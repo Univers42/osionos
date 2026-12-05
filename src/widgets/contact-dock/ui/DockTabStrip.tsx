@@ -40,8 +40,10 @@ export const DockTabStrip: React.FC = () => {
   const aiVisible = aiDockTabVisible(isAiConfigured());
   if (!aiVisible && !aiOpen && openTabs.length === 0) return null;
 
+  // min-w-0: on a phone the open chat and the contacts panel (or its button) share the 100vw
+  // dock; without it the strip keeps the chat's full 19rem and pushes the dock past the edge.
   return (
-    <div className="flex items-end gap-[var(--osio-space-3)]">
+    <div className="flex min-w-0 items-end gap-[var(--osio-space-3)]">
       {aiOpen && aiVisible && <AiDockPanel onClose={toggleAi} />}
       {openTabs.map((tab) => (
         <DockChatTab
