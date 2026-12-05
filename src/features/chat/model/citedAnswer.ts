@@ -38,6 +38,7 @@ import { renderReact } from "@osionos/markdown-engine/react";
 
 import { ASSISTANT_MARKDOWN_OPTIONS } from "./assistantMarkdown";
 import { segmentAnswer, type Citation } from "./citations";
+import { BRAND } from "@/shared/config/brand";
 
 /** The token that stands for a marker while the answer is parsed. */
 const MARK_OPEN = "\uE000";
@@ -230,8 +231,8 @@ export function renderCitationSources(
             : citation.collection === "pack"
             ? React.createElement(
                 "span",
-                { className: `${SOURCE_CHIP} border-dashed border-[var(--osio-border-default)] text-[var(--osio-fg-muted)]`, title: chipTitle(`${citation.n}. ${citation.title} · osionos docs`, citation.snippet) },
-                React.createElement("span", { className: "truncate" }, `${citation.n}. ${citation.title} · osionos docs`),
+                { className: `${SOURCE_CHIP} border-dashed border-[var(--osio-border-default)] text-[var(--osio-fg-muted)]`, title: chipTitle(`${citation.n}. ${citation.title} · ${BRAND.name} docs`, citation.snippet) },
+                React.createElement("span", { className: "truncate" }, `${citation.n}. ${citation.title} · ${BRAND.name} docs`),
               )
             : React.createElement(
                 "button",

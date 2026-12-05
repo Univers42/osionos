@@ -78,7 +78,7 @@ const connection = (extra: Partial<AiConnection>): AiConnection => ({
 const providers: AiProvider[] = [{ id: "anthropic", name: "Anthropic", kind: "api_key", supported: true, modelCount: 3 }];
 
 test("the recipient: platform, a user connection, this device", () => {
-  assert.equal(recipientOf(PLATFORM, [], []).text, "osionos sends this to OpenRouter, which routes it to the model's provider");
+  assert.equal(recipientOf(PLATFORM, [], []).text, "ASAP sends this to OpenRouter, which routes it to the model's provider");
   assert.equal(recipientOf(null, [], []).kind, "platform");
   // runs/upstream.ts and gateway/resolve.ts:221 (platformBudget: false): a user connection is paid by the user.
   assert.equal(
@@ -96,7 +96,7 @@ test("the recipient: platform, a user connection, this device", () => {
 test("the section markup: recipient and every row label, under its anchor", () => {
   const html = renderToStaticMarkup(React.createElement(OutgoingContextSection));
   assert.match(html, /data-settings-anchor="ai-privacy"/);
-  assert.ok(html.includes("osionos sends this to OpenRouter"));
+  assert.ok(html.includes("ASAP sends this to OpenRouter"));
   for (const label of [
     "Your message and this conversation", "Account context", "Pages you add with @",
     "Search results from your workspace", "Approved memories", "Attached files and images",
@@ -106,7 +106,7 @@ test("the section markup: recipient and every row label, under its anchor", () =
   assert.ok(!html.includes('aria-label="Account context"'), "the switch is AiSwitches' row, drawn once");
 });
 
-test("Settings › osionos AI renders the block", () => {
+test("Settings › Binocle renders the block", () => {
   const html = renderToStaticMarkup(React.createElement(AiPanel));
   assert.ok(html.includes("What your next message sends"));
 });

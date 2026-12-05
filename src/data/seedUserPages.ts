@@ -16,6 +16,7 @@ import {
   h1, h2, h3, p, bullet, todo, code,
   quote, callout, divider, toggle,
 } from './seedBlockHelpers';
+import { BRAND } from "@/shared/config/brand";
 
 const alexWsId = 'mock-ws-private-1';
 
@@ -117,8 +118,8 @@ export const quickNotes: SeedPage = {
     p('A place to jot down ideas and thoughts.'),
     divider(),
     h2('April 2026'),
-    p('Started exploring the osionos playground. The offline mode works great!'),
-    bullet('Sidebar looks exactly like the real osionos'),
+    p(`Started exploring the ${BRAND.name} playground. The offline mode works great!`),
+    bullet(`Sidebar looks exactly like the real ${BRAND.name}`),
     bullet('Block rendering is clean and readable'),
     bullet('User switching is instant'),
     divider(),

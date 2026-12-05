@@ -159,7 +159,7 @@ test("a pack source is a plain line with its snippet, not a button", () => {
     React.createElement("div", null, renderCitationSources([PACK_SOURCE], () => undefined)),
   );
   assert.doesNotMatch(html, /<button/, "a pack passage is not a page to open");
-  assert.match(html, /<span[^>]*title="2\. Getting started · osionos docs — the pack passage"[^>]*><span class="truncate">2\. Getting started · osionos docs<\/span><\/span>/);
+  assert.match(html, /<span[^>]*title="2\. Getting started · ASAP docs — the pack passage"[^>]*><span class="truncate">2\. Getting started · ASAP docs<\/span><\/span>/);
 });
 
 test("a page source is still a button", () => {

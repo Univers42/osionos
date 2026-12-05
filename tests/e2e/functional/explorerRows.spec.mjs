@@ -222,7 +222,7 @@ const codeToken = (el, property, token) =>
 
 for (const mode of ["light", "dark"]) {
   // The offline build has no hosted sandbox, so the dock's terminal is this computer's (de444432);
-  // with no osionos Connector answering, its state block is what the dock shows.
+  // with no ASAP Connector answering, its state block is what the dock shows.
   test(`the offline terminal state is a muted icon, a title and a kit Try again button on the code palette (${mode})`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.addInitScript((value) => localStorage.setItem("osionos:theme-mode", value), mode);

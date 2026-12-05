@@ -30,6 +30,7 @@ import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import type { ActivePageKind, PageEntry } from "@/entities/page";
 import type { MenuActionCtx, PageMenuAction } from "../types";
 import { createChild } from "./dirActions";
+import { BRAND } from "@/shared/config/brand";
 
 function activeKindOf(page: PageEntry): ActivePageKind {
   return page.databaseId ? "database" : "page";
@@ -176,14 +177,14 @@ export const FILE_ACTIONS: PageMenuAction[] = [
   {
     id: "select-for-compare", label: "Select for compare", icon: GitCompareArrows,
     scope: "file", section: "vcs",
-    run: (ctx) => { ctx.toast({ kind: "info", title: "Version history isn't available in osionos yet" }); },
+    run: (ctx) => { ctx.toast({ kind: "info", title: `Version history isn't available in ${BRAND.name} yet` }); },
   },
   {
     id: "open-changes", label: "Open changes", icon: GitBranch, scope: "file", section: "vcs",
-    run: (ctx) => { ctx.toast({ kind: "info", title: "Version history isn't available in osionos yet" }); },
+    run: (ctx) => { ctx.toast({ kind: "info", title: `Version history isn't available in ${BRAND.name} yet` }); },
   },
   {
     id: "file-history", label: "File history", icon: History, scope: "file", section: "vcs",
-    run: (ctx) => { ctx.toast({ kind: "info", title: "Version history isn't available in osionos yet" }); },
+    run: (ctx) => { ctx.toast({ kind: "info", title: `Version history isn't available in ${BRAND.name} yet` }); },
   },
 ];

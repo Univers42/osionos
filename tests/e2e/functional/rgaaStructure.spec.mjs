@@ -39,10 +39,10 @@ test.describe("RGAA structure", () => {
     await openFreshPage(page, baseURL);
     const title = pageTitleEditor(page);
     await title.fill("Quarterly plan");
-    await expect(page).toHaveTitle("Quarterly plan — osionos");
+    await expect(page).toHaveTitle("Quarterly plan — ASAP");
 
     await title.fill("Quarterly plan v2");
-    await expect(page).toHaveTitle("Quarterly plan v2 — osionos");
+    await expect(page).toHaveTitle("Quarterly plan v2 — ASAP");
   });
 
   test("an open page has one level-1 heading named after it, and one main landmark", async ({ page, baseURL }) => {

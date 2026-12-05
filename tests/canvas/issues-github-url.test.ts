@@ -37,7 +37,7 @@ function row(overrides: Partial<IssueRow> = {}): IssueRow {
 test("the issue says a screenshot exists, never where it is, nor whose workspace", () => {
   const url = buildGithubIssueUrl(row());
   const body = new URL(url).searchParams.get("body") ?? "";
-  assert.match(body, /Screenshot: attached in osionos \(report report-1\)/);
+  assert.match(body, /Screenshot: attached in ASAP \(report report-1\)/);
   assert.match(body, /Route: page/);
   for (const secret of ["/api/media/", "99999999-9999", "11111111-1111", "Alice Private"]) {
     assert.ok(!url.includes(encodeURIComponent(secret)) && !body.includes(secret), secret);

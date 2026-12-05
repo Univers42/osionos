@@ -21,6 +21,7 @@ import { PrimitivesSection } from "./sections/PrimitivesSection";
 import { ElevationSection, RadiusSection } from "./sections/ShapeSections";
 import { TypeSection } from "./sections/TypeSection";
 import { StyleGuideToolbar } from "./StyleGuideToolbar";
+import { BRAND } from "@/shared/config/brand";
 
 /**
  * DEV-only design-system reference. It renders once against the document's own
@@ -38,7 +39,7 @@ export const StyleGuideRoute: React.FC = () => (
           className="text-2xl font-bold text-[var(--osio-fg-strong)]"
           style={{ fontFamily: "var(--osio-font-family-serif)" }}
         >
-          osionos design system
+          {BRAND.name} design system
         </h1>
         <StyleGuideToolbar />
       </div>

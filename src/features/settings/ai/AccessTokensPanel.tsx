@@ -50,6 +50,7 @@ export {
   TOKEN_REFUSALS,
   tokenConfigSnippet,
 } from "./accessTokenWords";
+import { BRAND } from "@/shared/config/brand";
 
 /** A workspace the user may give a token. */
 export interface AccessTokenWorkspace {
@@ -167,7 +168,7 @@ export const AccessTokensPanel: React.FC<{ workspaces: AccessTokenWorkspace[] }>
       <div className="space-y-1">
         <h4 className="text-sm font-medium text-[var(--osio-fg-default)]">Personal access tokens</h4>
         <p className="text-sm leading-[18px] text-[var(--osio-fg-muted)]">
-          A token lets an agent of yours reach osionos with your own rights, in the
+          A token lets an agent of yours reach {BRAND.name} with your own rights, in the
           workspaces you choose. It is shown once, and the server keeps only a hash of it.
         </p>
       </div>

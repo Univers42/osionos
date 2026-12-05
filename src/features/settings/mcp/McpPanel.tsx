@@ -19,12 +19,13 @@ import type { McpSettings } from "@/store/settings";
 import { MCP_TOOL_OPTIONS, canConnectApp, useMcpSettingsStore } from "@/store/settings";
 import { AppIcon, MCP_APP_CATEGORIES, MCP_APP_CATALOG, type McpApp } from "./mcpCatalog";
 import { McpManageTab } from "./McpManageTab";
+import { BRAND } from "@/shared/config/brand";
 
 type TabId = "discover" | "manage";
 interface Member { id: string; name: string }
 
 function disabledReason(settings: McpSettings): string {
-  if (!settings.connected) return "Turn on osionos MCP to connect apps";
+  if (!settings.connected) return `Turn on ${BRAND.name} MCP to connect apps`;
   if (settings.restrictPolicy === "none") return "Your workspace admin turned off app connections";
   if (settings.restrictPolicy === "approved") return "Not approved by your workspace admin";
   return "";
@@ -113,7 +114,7 @@ const Capabilities: React.FC<{ workspaceId: string; settings: McpSettings }> = (
   return (
     <section className="space-y-3 border-t border-[var(--osio-border-default)] pt-5">
       <div>
-        <div className="text-sm font-medium text-[var(--osio-fg-default)]">osionos MCP capabilities</div>
+        <div className="text-sm font-medium text-[var(--osio-fg-default)]">{BRAND.name} MCP capabilities</div>
         <div className="mt-1 text-sm text-[var(--osio-fg-muted)]">What connected AI apps are allowed to do in this workspace.</div>
       </div>
       <div className="grid gap-1 rounded-lg border border-[var(--osio-border-default)] p-2 sm:grid-cols-2">
@@ -132,7 +133,7 @@ const Capabilities: React.FC<{ workspaceId: string; settings: McpSettings }> = (
         <Toggle checked={settings.developerMode} onChange={(checked) => update(workspaceId, { developerMode: checked })} label="Developer mode" />
       </label>
       {settings.developerMode && (
-        <pre className="overflow-auto rounded-md bg-[var(--osio-bg-subtle)] p-3 text-xs text-[var(--osio-fg-muted)]">claude mcp add osionos --url {`${window.location.origin}`}/mcp</pre>
+        <pre className="overflow-auto rounded-md bg-[var(--osio-bg-subtle)] p-3 text-xs text-[var(--osio-fg-muted)]">claude mcp add {BRAND.name} --url {`${window.location.origin}`}/mcp</pre>
       )}
     </section>
   );
@@ -155,10 +156,10 @@ export const McpPanel: React.FC = () => {
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--osio-bg-subtle)] text-[var(--osio-accent)]"><Bot size={16} /></span>
           <div className="min-w-0 flex-1">
-            <h4 className="text-sm font-medium text-[var(--osio-fg-default)]">Connect osionos to your AI tools</h4>
+            <h4 className="text-sm font-medium text-[var(--osio-fg-default)]">Connect {BRAND.name} to your AI tools</h4>
             <p className="mt-1 text-sm leading-[18px] text-[var(--osio-fg-muted)]">Summarize, search, and move faster with MCP-compatible clients like ChatGPT, Claude, Cursor and more.</p>
           </div>
-          <Toggle checked={settings.connected} onChange={(checked) => update(workspaceId, { connected: checked })} label="Enable osionos MCP" />
+          <Toggle checked={settings.connected} onChange={(checked) => update(workspaceId, { connected: checked })} label={`Enable ${BRAND.name} MCP`} />
         </div>
       </div>
 

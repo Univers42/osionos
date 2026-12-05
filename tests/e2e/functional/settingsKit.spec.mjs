@@ -61,7 +61,7 @@ test.describe("settings use the kit", () => {
 
   test("a primary button is the accent colour at the kit's control height", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await openSettings(page, "osionos AI");
+    await openSettings(page, "Binocle");
 
     const upgrade = region(page).getByRole("button", { name: "Upgrade" }).first();
     await expect(upgrade).toBeVisible();
@@ -93,7 +93,7 @@ test.describe("settings use the kit", () => {
       const sectionId = await row.getAttribute("data-settings-section");
       await row.click();
       await expect(row).toHaveAttribute("aria-current", "page");
-      await expect(body.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(region(page).getByRole("heading", { level: 1 })).toBeVisible();
       await expect(region(page).locator(`[data-settings-panel="${sectionId}"]`)).toBeVisible();
       // Nav rows and switches are not Buttons. The appearance controls belong to the
       // appearance sections (theme, style, color, layout, motion, accessibility), whose swatches and
@@ -137,7 +137,7 @@ test.describe("settings use the kit", () => {
     // b removed the fake default connection, so arrange one first.
     await openSettings(page, "Mail & Calendar");
     await region(page).getByRole("button", { name: "Add address" }).click();
-    await page.getByRole("dialog", { name: "Mail provider" }).getByRole("button", { name: "osionos Mail" }).click();
+    await page.getByRole("dialog", { name: "Mail provider" }).getByRole("button", { name: "ASAP Mail" }).click();
 
     const danger = await resolvedToken(page, "background-color", "--osio-danger");
     const dangerText = await resolvedToken(page, "color", "--osio-danger");
@@ -169,7 +169,7 @@ test.describe("settings use the kit", () => {
   test("at phone width the section nav is a strip above the panel and nothing is clipped", async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFreshPage(page, baseURL);
-    await openSettings(page, "osionos AI");
+    await openSettings(page, "Binocle");
     await page.setViewportSize({ width: 390, height: 844 });
 
     const body = region(page);

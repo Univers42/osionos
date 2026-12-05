@@ -31,6 +31,7 @@ import { refreshAwareFetch } from './sessionRefreshAware';
 import { revocationAwareFetch } from './sessionRevocation';
 import { stepUpFirstFetch } from './stepUpFirst';
 import { sudoRequiredAwareFetch } from './sudoRequired';
+import { BRAND } from "@/shared/config/brand";
 
 export { ApiError };
 export type { ApiErrorBody } from '@osionos/http-gate';
@@ -122,7 +123,7 @@ export const api = createHttpClient({
   baseUrl: API_BASE,
   maxConcurrent: 6,
   fetchImpl: guardedFetch,
-  missingBaseUrlMessage: 'This version of osionos is not connected to a server.',
+  missingBaseUrlMessage: `This version of ${BRAND.name} is not connected to a server.`,
 });
 
 /**
@@ -137,5 +138,5 @@ export const realtimeApi = createHttpClient({
   baseUrl: API_BASE,
   maxConcurrent: 4,
   fetchImpl: guardedFetch,
-  missingBaseUrlMessage: 'This version of osionos is not connected to a server.',
+  missingBaseUrlMessage: `This version of ${BRAND.name} is not connected to a server.`,
 });

@@ -34,6 +34,7 @@ import {
 // imports this file directly, bypassing the barrel's registration.
 import "../model/dataSourceProvider";
 import { databaseShellClass } from "../model/databaseShellClass";
+import { BRAND } from "@/shared/config/brand";
 
 interface WorkspaceDatabaseBlockProps {
   databaseId: string;
@@ -74,7 +75,7 @@ export const WorkspaceRecordPeek: React.FC<{
 }> = ({ pageId, onClose, action }) => {
   const osionosPage = usePageStore((state) => state.pageById(pageId));
   return (
-    <RecordPeekFrame label="Workspace record · osionos page" onClose={onClose} action={action}>
+    <RecordPeekFrame label={`Workspace record · ${BRAND.name} page`} onClose={onClose} action={action}>
       {osionosPage ? <OsionosPage pageId={pageId} chrome="bar" /> : (
         <div className="mx-auto max-w-3xl px-10 py-10 text-sm text-[var(--osio-fg-muted)]">Page unavailable</div>
       )}

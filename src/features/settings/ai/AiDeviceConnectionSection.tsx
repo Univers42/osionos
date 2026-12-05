@@ -15,6 +15,7 @@ import React, { useEffect, useState } from "react";
 import { validateDeviceUrl, readDeviceEngine, writeDeviceEngine, clearDeviceEngine } from "@/features/ai/model/deviceEngine";
 import { ChoiceCard } from "./aiConnectionControls";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "./aiPanelClasses";
+import { BRAND } from "@/shared/config/brand";
 
 export const AiDeviceConnectionSection: React.FC = () => {
   const [deviceUrl, setDeviceUrl] = useState("");
@@ -117,7 +118,7 @@ export const AiDeviceConnectionSection: React.FC = () => {
         ) : null}
         {deviceTestResult ? <p className="text-sm text-[var(--osio-fg-muted)]">{deviceTestResult}</p> : null}
         <p className="text-sm text-[var(--osio-fg-muted)]">
-          This device: no approvals, no write tools, no MCP, no usage metering. Only your workspace sources come from osionos.
+          This device: no approvals, no write tools, no MCP, no usage metering. Only your workspace sources come from {BRAND.name}.
         </p>
         <div className="space-y-1 text-xs text-[var(--osio-fg-muted)]">
           <p>{`OLLAMA_ORIGINS=${origin}`}</p>

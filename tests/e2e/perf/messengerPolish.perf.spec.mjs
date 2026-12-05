@@ -52,7 +52,7 @@ test("AI composer keystroke", async ({ page }) => {
   await bootApp(page);
   await page.getByRole("tab", { name: /^Conversations/ }).click();
   await page.locator('[data-sidebar-panel="conversations"]').getByRole("button", { name: "New AI chat" }).click();
-  const input = page.getByPlaceholder("Ask osionos AI…");
+  const input = page.getByPlaceholder("Ask Binocle…");
   await input.focus();
   const floor = await measureFloor(page);
   await input.focus();

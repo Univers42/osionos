@@ -127,8 +127,9 @@ test("the colours kept outside the stylesheet match the generated palette", () =
   const html = readAppFile("index.html");
   assert.ok(html.includes(`content="${light["--osio-bg-canvas"]}" media="(prefers-color-scheme: light)"`), "light theme-color");
   assert.ok(html.includes(`content="${dark["--osio-bg-canvas"]}" media="(prefers-color-scheme: dark)"`), "dark theme-color");
-  assert.ok(readAppFile("public/favicon.svg").includes(`fill="${light["--osio-accent"]}"`), "favicon");
-  assert.ok(readAppFile("src/features/auth/ui/Portal.tsx").includes(`fill="${light["--osio-accent"]}"`), "sign-in brand mark");
+  // The mark is no longer a palette colour: it carries the brand's own gradient (public/favicon.svg,
+  // pinned by brand.test.ts), and the sign-in screen draws that same file through BrandMark.
+  assert.ok(readAppFile("src/features/auth/ui/Portal.tsx").includes("<BrandMark"), "sign-in brand mark");
 });
 
 // Muted and subtle text are two tiers: when they are the same colour, a caption and a

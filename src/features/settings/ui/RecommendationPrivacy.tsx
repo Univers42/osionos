@@ -29,11 +29,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Toggle, useToastStore } from '@/shared/ui';
 import { clearActivity, downloadActivity, readPersonalization, writePersonalization } from '../api/personalization';
 import { SettingRow } from './settingsKit';
+import { BRAND } from "@/shared/config/brand";
 
-const NOTICE = 'Your likes, reactions, comments, shares and favorites shape the pages and people osionos suggests to you. Turn this off and nothing more is collected.';
+const NOTICE = `Your likes, reactions, comments, shares and favorites shape the pages and people ${BRAND.name} suggests to you. Turn this off and nothing more is collected.`;
 const BEACON_TITLE = 'Use the pages I see and open to improve recommendations';
 const BEACON_NOTICE = 'We keep which page was shown to you or that you opened, and when — never what you typed.';
-const ACTIVITY_NOTE = 'Download everything osionos has recorded about what you do, or erase it. The erasure cannot be undone.';
+const ACTIVITY_NOTE = `Download everything ${BRAND.name} has recorded about what you do, or erase it. The erasure cannot be undone.`;
 const DERIVED_NOTE = 'The file includes the recommendation vectors computed from your activity.';
 const CONFIRM_LABEL = 'Confirm — this cannot be undone';
 const CONFIRM_MS = 5000;

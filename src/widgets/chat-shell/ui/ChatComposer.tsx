@@ -43,6 +43,7 @@ import { PANEL_MIN } from "@/features/chat/model/agentPanel";
 import { AgentPanelRow } from "./AgentPanelRow";
 import { useContextPicker } from "../model/useContextPicker";
 import { useSlashPalette } from "../model/useSlashPalette";
+import { BRAND } from "@/shared/config/brand";
 
 interface Props {
   value: string;
@@ -204,7 +205,7 @@ export const ChatComposer: React.FC<Props> = ({
         onSelect={(e) => { picker.sync(e.currentTarget, value); slash.sync(e.currentTarget, value); }}
         onKeyDown={onKeyDown}
         rows={1}
-        placeholder="Ask osionos AI…"
+        placeholder={`Ask ${BRAND.assistantName}…`}
         aria-label="Message the assistant"
         aria-controls={slash.open ? SLASH_LISTBOX_ID : undefined}
         aria-expanded={slash.open ? true : undefined}

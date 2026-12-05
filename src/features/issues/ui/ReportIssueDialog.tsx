@@ -23,6 +23,7 @@ import { recentErrors } from "@/features/issues/model/errorRing";
 import { useUserStore } from "@/features/auth/model/useUserStore";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { findPane } from "@/widgets/workspace-grid/model/layoutTree";
+import { BRAND } from "@/shared/config/brand";
 
 export const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
 const ALLOWED_SCREENSHOT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
@@ -288,7 +289,7 @@ export const ReportIssueDialog: React.FC<ReportIssueDialogProps> = ({ open: open
         ) : null}
 
         <p className="text-xs text-[var(--osio-fg-subtle)]">
-          Sent to osionos staff. They see your name, this text, the screenshot and the kind of screen you were on (not its content).
+          {`Sent to ${BRAND.name} staff. They see your name, this text, the screenshot and the kind of screen you were on (not its content).`}
         </p>
         {redactedDescription !== description ? (
           <p className="text-xs text-[var(--osio-fg-subtle)]">Sent with secrets and addresses removed: {redactedDescription}</p>

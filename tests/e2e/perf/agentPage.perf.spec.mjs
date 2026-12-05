@@ -35,7 +35,7 @@ async function openAgentComposer(page) {
   await bootApp(page);
   await page.getByRole("tab", { name: /^Conversations/ }).click();
   await page.locator('[data-sidebar-panel="conversations"]').getByRole("button", { name: "Research agent" }).click();
-  const composer = page.getByPlaceholder("Ask osionos AI…");
+  const composer = page.getByPlaceholder("Ask Binocle…");
   await composer.waitFor({ timeout: 15_000 });
   await composer.click();
   return composer;

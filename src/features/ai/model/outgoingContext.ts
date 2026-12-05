@@ -15,6 +15,7 @@
 import type { AiConnection, AiProvider } from "../api/aiContract";
 import { DEVICE_CONNECTION_ID } from "./deviceEngine";
 import { PLATFORM_CONNECTION_ID, type AiSelection } from "./aiSelection";
+import { BRAND } from "@/shared/config/brand";
 
 /** One thing a message can carry out of the browser. */
 export interface OutgoingRow {
@@ -75,7 +76,7 @@ function searchRow(device: boolean): OutgoingRow {
     id: "search",
     label: "Search results from your workspace",
     detail: device
-      ? "Snippets of pages you can read, found by osionos for your question and handed to the model on this device."
+      ? `Snippets of pages you can read, found by ${BRAND.name} for your question and handed to the model on this device.`
       : "Snippets of pages you can read, when you add the workspace with @ or the assistant searches while it answers.",
     sent: true,
     conditional: !device,
@@ -114,11 +115,11 @@ export function recipientOf(
   providers: readonly AiProvider[],
 ): Recipient {
   if (isDevice(selection)) {
-    return { kind: "device", text: "Stays on this device. Only your question goes to osionos, to find matching pages." };
+    return { kind: "device", text: `Stays on this device. Only your question goes to ${BRAND.name}, to find matching pages.` };
   }
   const own = selection && selection.connectionId !== PLATFORM_CONNECTION_ID
     ? connections.find((connection) => connection.id === selection.connectionId)
     : undefined;
   if (own) return { kind: "connection", text: connectionRecipient(own, providers) };
-  return { kind: "platform", text: "osionos sends this to OpenRouter, which routes it to the model's provider" };
+  return { kind: "platform", text: `${BRAND.name} sends this to OpenRouter, which routes it to the model's provider` };
 }

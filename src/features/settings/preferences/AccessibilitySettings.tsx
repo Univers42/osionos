@@ -24,6 +24,7 @@ import { APPEARANCE_CHOICES } from '@/shared/config/appearanceChoices';
 import { AxisRow } from '@/features/theme/ui/AppearanceRow';
 import { Segmented } from '@/features/theme/ui/Segmented';
 import { Section } from '../ui/settingsKit';
+import { BRAND } from "@/shared/config/brand";
 
 export const AccessibilitySettings: React.FC = () => {
   const [appearance, change] = useAppearance();
@@ -32,7 +33,7 @@ export const AccessibilitySettings: React.FC = () => {
   return (
     <Section title="Accessibility">
       <p className="mb-3 text-sm text-[var(--osio-fg-muted)]">
-        How osionos moves, animates and answers your pointer. These choices are kept on this device.
+        How {BRAND.name} moves, animates and answers your pointer. These choices are kept on this device.
       </p>
       <AxisRow {...row} axes={['linkUnderline']} title="Link underlines" description="Underline every link at rest, not only the ones inside a page.">
         <Segmented

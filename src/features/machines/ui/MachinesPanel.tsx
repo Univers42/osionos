@@ -26,6 +26,7 @@ import { listMachines, machineFailure, removeMachine, setDefaultMachine, type Ma
 import { useMachinesStore } from "../model/machinesStore";
 import { AddMachineModal } from "./AddMachineModal";
 import { ForgetComputerButton } from "./ForgetComputerButton";
+import { BRAND } from "@/shared/config/brand";
 
 const HEADERS = ["Name", "Platform", "Fingerprint", "Status", "Actions"];
 
@@ -110,7 +111,7 @@ export const MachinesPanel: React.FC = () => {
       {rowError && <p role="alert" className="text-sm text-[var(--osio-danger)]">{rowError}</p>}
       <PanelStatus status={status} error={error} onRetry={reload}>
         {machines.length === 0 ? (
-          <EmptyState icon={<Laptop size={16} />} title="No machines yet." hint="Add a machine to open its folders and its terminal from osionos." />
+          <EmptyState icon={<Laptop size={16} />} title="No machines yet." hint={`Add a machine to open its folders and its terminal from ${BRAND.name}.`} />
         ) : (
           <DataTable headers={HEADERS} rows={rows} />
         )}
@@ -119,7 +120,7 @@ export const MachinesPanel: React.FC = () => {
       {pendingRemove && (
         <ConfirmModal
           title="Remove machine"
-          message={`Remove ${pendingRemove.name || pendingRemove.id}? It stops accepting osionos at its next check-in, every 30 seconds, and has to be paired again to come back.`}
+          message={`Remove ${pendingRemove.name || pendingRemove.id}? It stops accepting ${BRAND.name} at its next check-in, every 30 seconds, and has to be paired again to come back.`}
           actionLabel="Remove"
           danger
           onConfirm={() => remove(pendingRemove)}

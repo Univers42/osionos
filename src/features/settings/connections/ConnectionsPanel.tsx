@@ -20,6 +20,7 @@ import { useConnectionsStore } from "@/store/settings";
 import type { ConnectionRecord } from "@/store/settings";
 import { CONNECTIONS_CATALOG, CONNECTIONS_CATEGORIES, ConnIcon, findConnApp, type ConnApp } from "./connectionsCatalog";
 import { beginConnect } from "./connectionsOAuth";
+import { BRAND } from "@/shared/config/brand";
 
 type TabId = "discover" | "installed";
 
@@ -148,7 +149,7 @@ export const ConnectionsPanel: React.FC<{ activeUserId: string; personaEmail?: s
         <div className="flex items-start gap-3">
           <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--osio-bg-subtle)] text-[var(--osio-accent)]"><LayoutGrid size={16} /></span>
           <div className="min-w-0 flex-1">
-            <h4 className="text-sm font-medium text-[var(--osio-fg-default)]">Connect the apps you use with osionos</h4>
+            <h4 className="text-sm font-medium text-[var(--osio-fg-default)]">Connect the apps you use with {BRAND.name}</h4>
             <p className="mt-1 text-sm leading-[18px] text-[var(--osio-fg-muted)]">Google apps sign in with real OAuth. Other apps are added to your workspace and activate fully once their provider credentials are configured.</p>
           </div>
         </div>
@@ -166,7 +167,7 @@ export const ConnectionsPanel: React.FC<{ activeUserId: string; personaEmail?: s
       {leaving && (
         <ConfirmModal
           title={`Disconnect ${leaving.name}?`}
-          message={`${leaving.name} stops working in osionos until you connect it again.`}
+          message={`${leaving.name} stops working in ${BRAND.name} until you connect it again.`}
           actionLabel="Disconnect"
           danger
           onConfirm={() => onDisconnect(leaving)}

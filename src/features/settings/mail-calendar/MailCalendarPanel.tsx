@@ -20,6 +20,7 @@ import { DataTable, EmptyState, PanelStatus, Section, SettingRow } from '../ui/s
 import { runAsync } from '../model/settingsCalls';
 import { useSettingsHydration } from '../model/settingsHydration';
 import type { ConnectionRecord } from '@/store/settings';
+import { BRAND } from "@/shared/config/brand";
 
 const CONNECTION_PROVIDERS = [
   { provider: 'chartbase', label: 'ChartBase', scopes: ['content.read'] },
@@ -27,8 +28,8 @@ const CONNECTION_PROVIDERS = [
   { provider: 'github', label: 'GitHub', scopes: ['links.preview', 'databases.sync'] },
   { provider: 'whimsical', label: 'Whimsical', scopes: ['files.preview'] },
   { provider: 'adobe-xd', label: 'Adobe XD', scopes: ['files.preview'] },
-  { provider: 'mail', label: 'osionos Mail', scopes: ['mail.read'] },
-  { provider: 'calendar', label: 'osionos Calendar', scopes: ['calendar.read'] },
+  { provider: 'mail', label: `${BRAND.name} Mail`, scopes: ['mail.read'] },
+  { provider: 'calendar', label: `${BRAND.name} Calendar`, scopes: ['calendar.read'] },
 ] as const;
 
 function connectionProvider(provider: string) {
@@ -84,7 +85,7 @@ export const MailCalendarPanel: React.FC<{ activeUserId: string; personaEmail?: 
         <Button onClick={() => setModal({ name: 'mail-provider' })}>Add address</Button>
       </Section>
       <Section title="Connected calendars">
-        <DataTable headers={['Calendar', 'Account', 'Status']} rows={calendarRows} empty={<EmptyState icon={<CalendarDays size={16} />} title="No calendars connected yet" hint="Add a calendar to see its events in osionos." />} />
+        <DataTable headers={['Calendar', 'Account', 'Status']} rows={calendarRows} empty={<EmptyState icon={<CalendarDays size={16} />} title="No calendars connected yet" hint={`Add a calendar to see its events in ${BRAND.name}.`} />} />
         <Button className="mt-4" onClick={() => setModal({ name: 'calendar-provider' })}>Add calendar</Button>
       </Section>
       {modal?.name === 'mail-provider' && <ProviderPickerModal title="Mail provider" providers={['mail']} onSelect={(provider) => { runAsync(connect(providerConnectionInput(userId, provider, accountSuffix(personaEmail)))); setModal(null); }} onClose={() => setModal(null)} />}
@@ -92,7 +93,7 @@ export const MailCalendarPanel: React.FC<{ activeUserId: string; personaEmail?: 
       {leaving && (
         <ConfirmModal
           title={`Disconnect ${leaving.label.split(' · ')[0]}?`}
-          message="It stops syncing with osionos. You can add it again at any time."
+          message={`It stops syncing with ${BRAND.name}. You can add it again at any time.`}
           actionLabel="Disconnect"
           danger
           onConfirm={() => disconnect(leaving._id)}

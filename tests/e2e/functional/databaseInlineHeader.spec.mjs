@@ -160,7 +160,7 @@ test.describe("database-inline-header", () => {
     // Create a record from the toolbar (opens the record page peek).
     await block.hover();
     await block.locator(".odb-topbar-actions").getByRole("button", { name: "New", exact: true }).click();
-    const peek = page.locator("aside").filter({ hasText: "osionos page" }).first();
+    const peek = page.locator("aside").filter({ hasText: "ASAP page" }).first();
     await peek.waitFor({ timeout: 10_000 });
 
     // Set a cover from the page header.
@@ -191,7 +191,7 @@ test.describe("database-inline-header", () => {
     await chevron.click();
     await expect(page.getByText(/Templates for/)).toBeVisible();
     await page.getByRole("button", { name: "New template" }).click();
-    const peek = page.locator("aside").filter({ hasText: "osionos page" }).first();
+    const peek = page.locator("aside").filter({ hasText: "ASAP page" }).first();
     await peek.waitFor({ timeout: 10_000 });
     await peek.getByRole("textbox", { name: "Page title" }).fill("Meeting template");
     await peek.getByRole("button", { name: "Close", exact: true }).click();

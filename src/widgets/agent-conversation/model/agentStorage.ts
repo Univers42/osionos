@@ -16,6 +16,7 @@ import { setItemEvictingPageCaches } from '@/store/pageStore.helpers';
 
 import { createId, nowIso } from "./agentIds";
 import type { AgentMessage, AgentRunSettings } from "./types";
+import { BRAND } from "@/shared/config/brand";
 
 export const AGENT_THREADS_STORAGE_KEY = "osionos:agent-conversations";
 export const AGENT_SETTINGS_STORAGE_KEY = "osionos:agent-settings";
@@ -78,7 +79,7 @@ export function initialMessages(): AgentMessage[] {
     id: createId("assistant"),
     role: "assistant",
     createdAt: nowIso(),
-    body: "Claude is ready. Ask normally for conversation, or ask it to use the osionos MCP tools to work with pages.",
+    body: `Claude is ready. Ask normally for conversation, or ask it to use the ${BRAND.name} MCP tools to work with pages.`,
   }];
 }
 

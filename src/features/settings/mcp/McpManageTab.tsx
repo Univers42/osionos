@@ -18,6 +18,7 @@ import { ConfirmModal } from "../ui/ConfirmModals";
 import type { McpRestrictPolicy, McpSettings } from "@/store/settings";
 import { useMcpSettingsStore } from "@/store/settings";
 import { AppIcon, MCP_APP_CATALOG, findMcpApp } from "./mcpCatalog";
+import { BRAND } from "@/shared/config/brand";
 
 const POLICY_OPTIONS: ReadonlyArray<{ value: McpRestrictPolicy; label: string }> = [
   { value: "all", label: "Any app" },
@@ -79,7 +80,7 @@ export const McpManageTab: React.FC<McpManageTabProps> = ({ workspaceId, setting
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-[220px] flex-1">
             <div className="text-sm font-medium text-[var(--osio-fg-default)]">Restrict AI apps members can connect</div>
-            <div className="mt-1 text-sm text-[var(--osio-fg-muted)]">Control which external AI apps members can connect through osionos MCP.</div>
+            <div className="mt-1 text-sm text-[var(--osio-fg-muted)]">Control which external AI apps members can connect through {BRAND.name} MCP.</div>
           </div>
           <div className="relative flex items-center">
             {/* Native select — a custom popup dropdown self-closes inside the focus-trapped Settings modal. */}
@@ -139,7 +140,7 @@ export const McpManageTab: React.FC<McpManageTabProps> = ({ workspaceId, setting
       <section className="rounded-lg border border-[var(--osio-danger)]/30 bg-[var(--osio-danger)]/5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-[220px] flex-1">
-            <div className="text-sm font-medium text-[var(--osio-fg-default)]">Disconnect from osionos MCP</div>
+            <div className="text-sm font-medium text-[var(--osio-fg-default)]">Disconnect from {BRAND.name} MCP</div>
             <div className="mt-1 text-sm text-[var(--osio-fg-muted)]">Immediately revoke every member connection to external AI apps.</div>
           </div>
           <button
@@ -156,7 +157,7 @@ export const McpManageTab: React.FC<McpManageTabProps> = ({ workspaceId, setting
 
       {confirmOpen && (
         <ConfirmModal
-          title="Disconnect all users from osionos MCP"
+          title={`Disconnect all users from ${BRAND.name} MCP`}
           message={`This clears the ${settings.connections.length} external app ${settings.connections.length === 1 ? "connection" : "connections"} listed here, for every member, on this device. It does not revoke access inside the AI apps themselves.`}
           actionLabel="Disconnect all users"
           danger

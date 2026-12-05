@@ -16,6 +16,7 @@ import {
   h1, h2, h3, p, bullet, numbered, todo, code,
   quote, callout, divider, toggle,
 } from './seedBlockHelpers';
+import { BRAND } from "@/shared/config/brand";
 
 const adminWsId = 'mock-ws-private-0';
 
@@ -27,10 +28,10 @@ export const gettingStarted: SeedPage = {
   ownerId: 'mock-user-0',
   content: [
     h1('Welcome to the Playground'),
-    p('This is a local-first osionos clone playground. Everything runs in the browser — no backend required.'),
+    p(`This is a local-first ${BRAND.name} clone playground. Everything runs in the browser — no backend required.`),
     divider(),
     h2('Quick overview'),
-    p('The sidebar mirrors the real osionos layout. You can navigate pages, create new ones, and switch between users.'),
+    p(`The sidebar mirrors the real ${BRAND.name} layout. You can navigate pages, create new ones, and switch between users.`),
     callout('This playground uses the exact same Block rendering pipeline as the main dashboard.', '💡'),
     h2('What you can do'),
     bullet('Browse and open pages in the sidebar'),
@@ -80,7 +81,7 @@ export const projectRoadmap: SeedPage = {
     todo('MongoDB adapter for workspace CRUD', true),
     todo('PostgreSQL adapter for analytics queries', true),
     todo('Multi-user auth with JWT refresh tokens', true),
-    todo('Sidebar redesign matching real osionos layout', true),
+    todo(`Sidebar redesign matching real ${BRAND.name} layout`, true),
     divider(),
     h2('🔄 In progress'),
     todo('Offline-first page store with seed data'),

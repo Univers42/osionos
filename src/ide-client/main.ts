@@ -19,6 +19,7 @@
 import { isLocalOpen, readHomeFolder, readMachineTarget, readSelf, type MachineTarget } from "../features/ide/vscode/machineSession.ts";
 import { linkToApp, type AppLink } from "./appSession.ts";
 import { REFUSAL_TEXT, report, show } from "./status.ts";
+import { BRAND } from "@/shared/config/brand";
 import "./ide.css";
 
 async function readJson(path: string): Promise<{ status: number; body: unknown }> {
@@ -56,7 +57,7 @@ async function main() {
   const target = await resolveTarget();
   document.title = target.node;
   const link = linkToApp(target.node, appOrigins);
-  if (!link) return report(null, "error", "open this machine from osionos");
+  if (!link) return report(null, "error", `open this machine from ${BRAND.name}`);
   appLink = link;
   link.onRefused((reason) => show("error", REFUSAL_TEXT[reason]));
   const workbench = import("./workbench.ts");

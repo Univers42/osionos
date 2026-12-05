@@ -1,4 +1,4 @@
-/** Settings › osionos AI status: the rail item, the spend format, and the markup of the status cards. */
+/** Settings › Binocle status: the rail item, the spend format, and the markup of the status cards. */
 
 import assert from "node:assert/strict";
 import test from "node:test";

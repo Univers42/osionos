@@ -79,6 +79,7 @@ import { databaseShellClass } from '../model/databaseShellClass';
 import { isCatalogueId } from '@/data/templates/catalogue/tplId';
 import { runAppAction } from '@/features/app-actions/model/runAppAction';
 import { CatalogueTemplatePeek } from './CatalogueTemplatePeek';
+import { BRAND } from "@/shared/config/brand";
 
 // Async boundary: the full osionos page (and its editor tree) loads only when
 // a database row is opened — keeping the database view chunk free of the
@@ -524,7 +525,7 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
           >
             <ArrowLeft size={14} className="shrink-0" />
             <span className="truncate">{database?.name ?? 'Database page'}</span>
-            <span className="shrink-0 text-[var(--osio-fg-subtle)]">· osionos page</span>
+            <span className="shrink-0 text-[var(--osio-fg-subtle)]">· {BRAND.name} page</span>
           </button>
           <button
             type="button"

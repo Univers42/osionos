@@ -18,6 +18,7 @@ import { defaultBillingState } from '@/store/settings/defaults';
 import { Button, Modal, useToastStore } from '@/shared/ui';
 import { FeatureCard, PanelStatus, Section } from '../ui/settingsKit';
 import { useSettingsHydration } from '../model/settingsHydration';
+import { BRAND } from "@/shared/config/brand";
 
 const faq = [
   ['Plans, billing & payment', 'Plans are set per workspace, and payment details live in the Billing section.'],
@@ -32,9 +33,9 @@ export const PlansPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId = '
   const billing = storedBilling ?? fallbackBilling;
   const [upgradePlan, setUpgradePlan] = useState<string | null>(null);
   const plans = [
-    ['Free', 'Basic forms, basic sites, custom databases, osionos Calendar, osionos Mail'],
+    ['Free', `Basic forms, basic sites, custom databases, ${BRAND.name} Calendar, ${BRAND.name} Mail`],
     ['Plus', 'Everything in Free, unlimited blocks, unlimited charts, custom forms, custom sites'],
-    ['Business', 'Popular · osionos Agent, Custom Agents, AI Meeting Notes, database permissions, SAML SSO'],
+    ['Business', `Popular · ${BRAND.name} Agent, Custom Agents, AI Meeting Notes, database permissions, SAML SSO`],
     ['Enterprise', 'AI analytics, zero data retention, SCIM, audit log, domain management'],
   ];
 
@@ -48,7 +49,7 @@ export const PlansPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId = '
   return (
     <PanelStatus status={hydration.status} error={hydration.error} onRetry={hydration.retry}>
       <FeatureCard title="Your current plan" description={billing.plan} action={<Check size={18} className="text-[var(--osio-accent)]" />} />
-      <FeatureCard icon={<Sparkles size={16} />} title="osionos AI" description="Upgrade to search everywhere, automate meeting notes & more" action={<Button tone="primary" onClick={() => setUpgradePlan('AI')}>Upgrade</Button>} />
+      <FeatureCard icon={<Sparkles size={16} />} title={BRAND.assistantName} description="Upgrade to search everywhere, automate meeting notes & more" action={<Button tone="primary" onClick={() => setUpgradePlan('AI')}>Upgrade</Button>} />
       <Section title="Compare all plans"><div className="grid gap-3 md:grid-cols-2">{plans.map(([name, description]) => <div key={name} className="rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] p-4"><div className="flex items-center justify-between"><h4 className="font-semibold text-[var(--osio-fg-default)]">{name}</h4>{name !== 'Free' && <span className="text-xs text-[var(--osio-fg-muted)]">billed monthly</span>}</div><p className="mt-3 text-sm leading-5 text-[var(--osio-fg-muted)]">{description}</p><Button className="mt-4 w-full" onClick={() => setUpgradePlan(name)}>Upgrade</Button></div>)}</div></Section>
       <Section title="FAQ">{faq.map(([question, answer]) => <details key={question} className="border-t border-[var(--osio-border-default)] py-3"><summary className="cursor-pointer text-sm font-medium text-[var(--osio-fg-default)]">{question}</summary><p className="mt-2 text-sm leading-[18px] text-[var(--osio-fg-muted)]">{answer}</p></details>)}</Section>
       {upgradePlan && <UpgradePlanModal plan={upgradePlan} onConfirm={() => { update(workspaceId, { plan: upgradePlan }); useToastStore.getState().push({ kind: 'success', title: `Plan set to ${upgradePlan} on this device.` }); setUpgradePlan(null); }} onClose={() => setUpgradePlan(null)} />}

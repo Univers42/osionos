@@ -12,6 +12,7 @@
 
 import { LegalLinks } from "@/features/legal/ui/LegalLinks";
 import { PRISMATICA_URL } from "@/features/auth/model/userStore.helpers";
+import { BRAND } from "@/shared/config/brand";
 
 /** The splash while the accounts sign in. */
 export function SigningInScreen() {
@@ -31,7 +32,7 @@ export function PrivateWorkspaceScreen() {
     <div className="flex h-screen w-screen items-center justify-center bg-[var(--osio-bg-page)] px-6 text-[var(--osio-fg-default)]">
       <section className="w-full max-w-md rounded-md border border-[var(--osio-border)] bg-[var(--osio-bg-panel)] p-6 shadow-osio-e1">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--osio-fg-muted)]">Private workspace</p>
-        <h1 className="mt-3 text-2xl font-semibold">Open osionos from Prismatica</h1>
+        <h1 className="mt-3 text-2xl font-semibold">Open {BRAND.name} from Prismatica</h1>
         <p className="mt-3 text-sm leading-6 text-[var(--osio-fg-muted)]">
           This app only opens after your Prismatica account creates a signed workspace handoff.
         </p>

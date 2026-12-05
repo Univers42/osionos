@@ -131,7 +131,7 @@ function editor(primary: typeof A, chain: typeof A[]) {
   );
 }
 
-test("Routing is an anchor of Settings › osionos AI that \"fallback\" finds", () => {
+test("Routing is an anchor of Settings › Binocle that \"fallback\" finds", () => {
   const anchor = SETTINGS_SECTIONS.find((section) => section.id === "ai")?.anchors.find((entry) => entry.id === "ai-routing");
   assert.ok(anchor?.keywords.includes("fallback"));
 });

@@ -10,6 +10,7 @@
 /* ************************************************************************** */
 
 import React from "react";
+import { BRAND } from "@/shared/config/brand";
 
 export type ConnCategory =
   | "Google Workspace"
@@ -43,9 +44,9 @@ const G = "https://www.googleapis.com/auth"; // Google scope prefix
 // provider's OAuth client_id/secret is configured (see connectionsOAuth).
 export const CONNECTIONS_CATALOG: ConnApp[] = [
   // Google Workspace — real OAuth (dev.pro.photo Google client already in repo)
-  { id: "google-calendar", name: "Google Calendar", description: "See events on your pages and create them from osionos.", category: "Google Workspace", color: "#4285F4", mark: "GC", live: true, scope: `${G}/calendar` },
+  { id: "google-calendar", name: "Google Calendar", description: `See events on your pages and create them from ${BRAND.name}.`, category: "Google Workspace", color: "#4285F4", mark: "GC", live: true, scope: `${G}/calendar` },
   { id: "gmail", name: "Gmail", description: "Preview threads and turn emails into tasks and notes.", category: "Google Workspace", color: "#EA4335", mark: "GM", live: true, scope: `${G}/gmail.modify` },
-  { id: "google-drive", name: "Google Drive", description: "Embed and search Drive files without leaving osionos.", category: "Google Workspace", color: "#1FA463", mark: "GD", live: true, scope: `${G}/drive.readonly` },
+  { id: "google-drive", name: "Google Drive", description: `Embed and search Drive files without leaving ${BRAND.name}.`, category: "Google Workspace", color: "#1FA463", mark: "GD", live: true, scope: `${G}/drive.readonly` },
   { id: "google-contacts", name: "Google Contacts", description: "Mention and enrich people from your Google contacts.", category: "Google Workspace", color: "#1A73E8", mark: "Gc", live: true, scope: `${G}/contacts.readonly` },
   // Communication
   { id: "slack", name: "Slack", description: "Preview threads and send page notifications to channels.", category: "Communication", color: "#4A154B", mark: "Sl" },
@@ -61,7 +62,7 @@ export const CONNECTIONS_CATALOG: ConnApp[] = [
   { id: "jira", name: "Jira", description: "Link issues and sprints; preview them inline.", category: "Productivity & PM", color: "#2684FF", mark: "Ji" },
   { id: "linear", name: "Linear", description: "Attach issues and cycles to specs and docs.", category: "Productivity & PM", color: "#5E6AD2", mark: "Ln" },
   { id: "trello", name: "Trello", description: "Embed boards and cards into your workspace.", category: "Productivity & PM", color: "#0079BF", mark: "Tr" },
-  { id: "clickup", name: "ClickUp", description: "Bring tasks, docs and goals into osionos.", category: "Productivity & PM", color: "#7B68EE", mark: "Cu" },
+  { id: "clickup", name: "ClickUp", description: `Bring tasks, docs and goals into ${BRAND.name}.`, category: "Productivity & PM", color: "#7B68EE", mark: "Cu" },
   { id: "shortcut", name: "Shortcut", description: "Link stories and epics to your pages.", category: "Productivity & PM", color: "#5B4CE5", mark: "Sc" },
   { id: "n8n", name: "n8n", description: "Trigger and run workflow automations from pages.", category: "Productivity & PM", color: "#EA4B71", mark: "n8" },
   { id: "streak", name: "Streak Share", description: "Share pipelines and CRM boxes into docs.", category: "Productivity & PM", color: "#4285F4", mark: "St" },

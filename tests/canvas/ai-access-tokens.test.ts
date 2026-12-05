@@ -73,7 +73,7 @@ test("the snippet reads the token from an environment variable, never the litera
 test("the panel says what an agent with the token will read", () => {
   assert.equal(
     AGENT_COPY,
-    "An agent using this token reads text that other members wrote. osionos cannot see or control the agent's other tools.",
+    "An agent using this token reads text that other members wrote. ASAP cannot see or control the agent's other tools.",
   );
   const markup = renderToStaticMarkup(React.createElement(ShowOnceTokenBox, { token: TOKEN }));
   assert.ok(markup.includes("reads text that other members wrote"));

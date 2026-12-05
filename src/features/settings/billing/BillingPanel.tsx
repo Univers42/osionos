@@ -22,6 +22,7 @@ import { DataTable, PanelStatus, Section, SettingRow } from '../ui/settingsKit';
 import { downloadBlob, stringPayload } from '../model/settingsFiles';
 import { runAsync } from '../model/settingsCalls';
 import { useSettingsHydration } from '../model/settingsHydration';
+import { BRAND } from "@/shared/config/brand";
 
 const EMPTY_BILLING_INVOICES: BillingInvoice[] = [];
 
@@ -90,7 +91,7 @@ async function downloadInvoicePdf(invoice: BillingInvoice) {
   const pdf = await PDFDocument.create();
   const page = pdf.addPage([595, 842]);
   const font = await pdf.embedFont(StandardFonts.Helvetica);
-  page.drawText('osionos invoice', { x: 56, y: 780, size: 24, font, color: rgb(0.1, 0.1, 0.1) });
+  page.drawText(`${BRAND.name} invoice`, { x: 56, y: 780, size: 24, font, color: rgb(0.1, 0.1, 0.1) });
   page.drawText(invoice.number, { x: 56, y: 744, size: 14, font });
   page.drawText(`${invoice.amount} ${invoice.currency} · ${invoice.status}`, { x: 56, y: 720, size: 12, font });
   const bytes = await pdf.save();

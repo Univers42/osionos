@@ -7,12 +7,13 @@ import React from "react";
 import { isFsError } from "../features/ide/vfs/errors";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { Button } from "@osionos/ui/atoms/Button";
+import { BRAND } from "@/shared/config/brand";
 
 type Listing = { path: string; dirs: string[]; truncated: boolean };
 type Status = { kind: "loading" } | { kind: "ready"; listing: Listing } | { kind: "error"; message: string };
 
 const describe = (error: unknown): string => {
-  if (isFsError(error) && error.code === "PermissionDenied") return "This folder cannot be opened here: osionos opens project folders inside your home folder, not your whole home.";
+  if (isFsError(error) && error.code === "PermissionDenied") return `This folder cannot be opened here: ${BRAND.name} opens project folders inside your home folder, not your whole home.`;
   return "This folder could not be read.";
 };
 

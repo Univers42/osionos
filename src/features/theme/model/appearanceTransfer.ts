@@ -7,6 +7,7 @@
 import { DEFAULT_APPEARANCE, PALETTES, parseAppearance, type Appearance, type ThemeMode } from '../../../shared/config/theme';
 import { parseThemeDoc, type ThemeDoc } from '../../../shared/config/themeDoc';
 import { isShippedThemeName } from '../../../shared/config/themes';
+import { BRAND } from "@/shared/config/brand";
 
 export const APPEARANCE_KIND = 'osionos-appearance';
 export const APPEARANCE_VERSION = 1;
@@ -83,7 +84,7 @@ export function importAppearance(text: string): ImportResult {
   if (text.length > MAX_IMPORT_CHARS) return { ok: false, error: `That is too long: the limit is ${MAX_IMPORT_CHARS} characters.` };
   const doc = parseJson(text);
   if (doc === undefined) return { ok: false, error: 'That is not valid JSON.' };
-  if (!isRecord(doc) || doc.kind !== APPEARANCE_KIND) return { ok: false, error: `This is not an osionos appearance: "kind" must be "${APPEARANCE_KIND}".` };
+  if (!isRecord(doc) || doc.kind !== APPEARANCE_KIND) return { ok: false, error: `This is not an ${BRAND.name} appearance: "kind" must be "${APPEARANCE_KIND}".` };
   if (doc.version !== APPEARANCE_VERSION) return { ok: false, error: `Unsupported version: expected ${APPEARANCE_VERSION}.` };
   const axes = isRecord(doc.appearance) ? doc.appearance : {};
   const appearance = parseAppearance(JSON.stringify({ ...DEFAULT_APPEARANCE, ...axes }));

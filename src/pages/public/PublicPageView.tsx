@@ -17,6 +17,7 @@ import { isPublishContainersEnabled } from "@/shared/config/featureFlags";
 import { IconValueView } from "@/shared/ui";
 import { PageBlocksRenderer } from "@/widgets/page-renderer";
 import { usePublicPage, type PublicPage } from "./usePublicPage";
+import { BRAND } from "@/shared/config/brand";
 
 /** The published page itself. `containers` renders block style and column modes: the copy only
  *  holds them when the bridge ran with its switch on, so a plain copy renders as before. */
@@ -36,7 +37,7 @@ export const PublicArticle: React.FC<{ page: PublicPage; containers: boolean }> 
       </LayoutModesContext.Provider>
     </ReadOnlyEmbedModeContext.Provider>
     <footer className="mt-16 border-t border-[var(--osio-border-default)] pt-4 text-xs text-[var(--osio-fg-subtle)]">
-      Published with osionos
+      Published with {BRAND.name}
     </footer>
   </article>
   );

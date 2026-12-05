@@ -132,10 +132,10 @@ test("the list keeps the valid rows and drops the ones it cannot draw", async ()
 /* The line of the agent                                                       */
 /* -------------------------------------------------------------------------- */
 
-test("the card names the external agent, and says what osionos cannot see", () => {
+test("the card names the external agent, and says what ASAP cannot see", () => {
   assert.equal(
     externalAgentWords("Claude Desktop"),
-    'Requested by external agent "Claude Desktop" — osionos cannot see what it read.',
+    'Requested by external agent "Claude Desktop" — ASAP cannot see what it read.',
   );
 });
 

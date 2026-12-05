@@ -33,6 +33,7 @@ import {
 import { Button, Dropdown, useToastStore } from '@/shared/ui';
 import { downloadBlob } from '../model/settingsFiles';
 import { PanelStatus, SettingRow, type PanelStatusState } from './settingsKit';
+import { BRAND } from "@/shared/config/brand";
 
 const FORMAT_OPTIONS = [
   { value: 'zip', label: 'ZIP (JSON and CSV)' },
@@ -139,7 +140,7 @@ export const AccountExportSection: React.FC = () => {
     <div data-testid="account-export" className="mt-6 space-y-2">
       <SettingRow
         title="Export my data"
-        description="Get a copy of the data osionos holds about your account. The file is prepared on the server, kept for seven days and only you can download it."
+        description={`Get a copy of the data ${BRAND.name} holds about your account. The file is prepared on the server, kept for seven days and only you can download it.`}
         action={
           <>
             <Dropdown label="Export format" value={format} options={FORMAT_OPTIONS} onChange={(value) => setFormat(value as ExportFormat)} align="end" width="auto" />

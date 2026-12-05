@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 test("dialog markup contains the staff preview line", async () => {
   const { ReportIssueDialog } = await import("@/features/issues/ui/ReportIssueDialog");
   const html = renderToStaticMarkup(React.createElement(ReportIssueDialog, { open: true }));
-  assert.match(html, /Sent to osionos staff/);
+  assert.match(html, /Sent to ASAP staff/);
 });
 
 test("a 6 MB file and an svg file are refused", async () => {

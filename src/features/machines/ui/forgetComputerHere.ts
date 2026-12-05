@@ -6,6 +6,7 @@ import { frameAllow } from "@/shared/lib/dom/frameAllow";
 import { forgetThisComputer } from "../model/forgetComputer";
 import { NODE_FRAME_PERMISSIONS } from "../model/machineWindow";
 import { TERMINAL_PAGE_URL } from "../model/terminalFrame";
+import { BRAND } from "@/shared/config/brand";
 
 export async function forgetComputerHere(): Promise<void> {
   const outcome = await forgetThisComputer({
@@ -33,5 +34,5 @@ export async function forgetComputerHere(): Promise<void> {
   });
   useToastStore.getState().push(outcome === "forgotten"
     ? { kind: "success", title: "This computer is forgotten", description: "The next time your terminal opens here, we email you a code first." }
-    : { kind: "error", title: "Could not reach osionos Connector", description: "Start osionos Connector on this computer, then try again." });
+    : { kind: "error", title: `Could not reach ${BRAND.name} Connector`, description: `Start ${BRAND.name} Connector on this computer, then try again.` });
 }

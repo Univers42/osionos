@@ -12,7 +12,7 @@ import { openSettings } from "../support/settingsHelpers.mjs";
 import { chooseViewAppearance } from "../support/viewMenu.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const AI_SECTIONS = ["osionos AI", "AI agents", "AI skills", "AI memory", "AI connections"];
+const AI_SECTIONS = ["Binocle", "AI agents", "AI skills", "AI memory", "AI connections"];
 
 async function violations(page) {
   const { violations: found } = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze();

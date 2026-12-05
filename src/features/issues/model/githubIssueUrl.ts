@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import type { IssueRow } from "@/features/issues/api/issuesApi";
+import { BRAND } from "@/shared/config/brand";
 
 /**
  * What a prefilled GitHub issue may carry (devil C222): the report's own text,
@@ -26,7 +27,7 @@ const MAX_URL = 8000;
 function buildBody(report: GithubIssueReport, description: string, errors: readonly string[]): string {
   const lines = [description, "", `Route: ${report.route_kind}`, `App version: ${report.app_version ?? ""}`, `Browser: ${report.user_agent ?? ""}`];
   if (errors.length > 0) lines.push("", "```", ...errors, "```");
-  if (report.screenshot_path) lines.push("", `Screenshot: attached in osionos (report ${report.id})`);
+  if (report.screenshot_path) lines.push("", `Screenshot: attached in ${BRAND.name} (report ${report.id})`);
   return lines.join("\n");
 }
 

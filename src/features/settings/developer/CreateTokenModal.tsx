@@ -28,6 +28,7 @@ import {
   patErrorMessage, presetWriteAttributes, scopeLabel, type PatCatalog, type PatKind, type PatToken, type TokenForm,
 } from "./patModel";
 import { PermissionPicker } from "./PermissionPicker";
+import { BRAND } from "@/shared/config/brand";
 
 const labelClass = "block text-sm font-medium text-[var(--osio-fg-default)]";
 const hintClass = "text-sm leading-[18px] text-[var(--osio-fg-muted)]";
@@ -102,7 +103,7 @@ export const CreateTokenModal: React.FC<{ catalog: PatCatalog; onClose: () => vo
       {secret ? <SecretView secret={secret} onClose={onClose} /> : (
         <form onSubmit={submit} className="space-y-4 p-6">
           <div className="space-y-1">
-            <Button onClick={applyPreset} disabled={!presetAvailable}>osionos MCP (Claude Code)</Button>
+            <Button onClick={applyPreset} disabled={!presetAvailable}>{BRAND.name} MCP (Claude Code)</Button>
             <p className={hintClass}>
               Fills in a 30-day token that reads and writes pages. Write includes archiving pages
               {presetFields.length > 0 ? `, and it can change: ${presetFields.join(", ")}.` : "."}

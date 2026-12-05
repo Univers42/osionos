@@ -12,9 +12,10 @@
 
 
 import type { AgentToolKey } from "./types";
+import { BRAND } from "@/shared/config/brand";
 
 export const CLAUDE_STREAM_ENDPOINT = "/api/agent/claude/stream";
-export const DEFAULT_PROMPT = "Ask Claude anything, or ask it to create/update osionos pages through MCP.";
+export const DEFAULT_PROMPT = `Ask Claude anything, or ask it to create/update ${BRAND.name} pages through MCP.`;
 
 export const TOOL_OPTIONS: Array<{ value: AgentToolKey; label: string }> = [
   { value: "app", label: "App map" },

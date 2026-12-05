@@ -5,15 +5,16 @@
 import { BookOpen, BotMessageSquare, Brain, Plug, Sparkles } from "lucide-react";
 
 import type { SettingsSection } from "./sectionTypes";
+import { BRAND } from "@/shared/config/brand";
 
 export const AI_SETTINGS_SECTIONS: readonly SettingsSection[] = [
   {
-    id: "ai", group: "features", label: "osionos AI", title: "osionos AI",
+    id: "ai", group: "features", label: BRAND.assistantName, title: BRAND.assistantName,
     subtitle: "Search everywhere, automate meeting notes and configure AI features", icon: Sparkles,
     anchors: [
       { id: "ai-overview", label: "AI overview", keywords: ["ai", "status", "health", "service", "model"] },
       { id: "ai-usage", label: "AI usage", keywords: ["usage", "spend", "spent", "cost", "limit", "budget"] },
-      { id: "osionos-ai", label: "osionos AI", keywords: ["ai", "meeting notes", "summaries", "search", "switches"] },
+      { id: "osionos-ai", label: BRAND.assistantName, keywords: ["ai", "meeting notes", "summaries", "search", "switches"] },
       { id: "ai-routing", label: "Model routing", keywords: ["routing", "fallback", "failover", "model", "busy"] },
       // Not "Privacy": Preferences › Privacy owns that label (cookies, discoverability).
       { id: "ai-privacy", label: "What your next message sends", keywords: ["ai", "privacy", "context", "sent", "outgoing", "data"] },

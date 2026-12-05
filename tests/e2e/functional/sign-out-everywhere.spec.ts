@@ -93,7 +93,7 @@ async function openDevice(browser: Browser, baseURL: string, bridge: ReturnType<
   return { context, page };
 }
 
-const signInHeading = (page: Page) => page.getByRole("heading", { name: "Open osionos from Prismatica" });
+const signInHeading = (page: Page) => page.getByRole("heading", { name: "Open ASAP from Prismatica" });
 
 test.describe("sign out of all devices", () => {
   test.skip(!API_URL, "offline build (VITE_API_URL unset) — set PLAYWRIGHT_API_URL to the dev server origin to run this");

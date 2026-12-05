@@ -4,12 +4,13 @@
 import { readIdeMessage } from "@/features/ide/vscode/ideFrameProtocol";
 import { LOCAL_NODE_ORIGIN, READY_TIMEOUT_MS } from "./machineWindow";
 import { OLD_NODE_PROBE_URL } from "./terminalFrame";
+import { BRAND } from "@/shared/config/brand";
 
 export function probeOldNode(): Promise<boolean> {
   return new Promise((resolve) => {
     const probe = document.createElement("iframe");
     probe.hidden = true;
-    probe.title = "osionos Connector check";
+    probe.title = `${BRAND.name} Connector check`;
     probe.src = OLD_NODE_PROBE_URL;
     const done = (answer: boolean) => {
       clearTimeout(timer);

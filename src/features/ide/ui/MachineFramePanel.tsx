@@ -10,6 +10,7 @@ import { PairCodeField } from "@/features/machines/ui/PairCodeField";
 import { openSettings } from "@/features/settings/model/settingsNav";
 import { useSudoPromptStore } from "@/features/settings/ui/sudo/sudoPromptModel";
 import { CODE_BUTTON, StateBlock } from "./ExplorerStates";
+import { BRAND } from "@/shared/config/brand";
 
 type Tone = "code" | "sidebar";
 
@@ -17,7 +18,7 @@ const PanelActions: React.FC<{ panel: TerminalFramePanel; onTryAgain: () => void
   <>
     {panel.confirm && <Button size="sm" tone="primary" className={buttonClass} onClick={() => useSudoPromptStore.getState().show()}>Confirm it’s me</Button>}
     {panel.download && (
-      <Button size="sm" tone="primary" className={buttonClass} onClick={() => globalThis.open(panel.download ?? "", "_blank", "noopener")}>Download osionos Connector</Button>
+      <Button size="sm" tone="primary" className={buttonClass} onClick={() => globalThis.open(panel.download ?? "", "_blank", "noopener")}>Download {BRAND.name} Connector</Button>
     )}
     {panel.pair && <Button size="sm" tone="primary" className={buttonClass} onClick={() => openSettings("machines")}>Open Settings › Machines</Button>}
     {panel.tryAgain && <Button size="sm" className={buttonClass} onClick={onTryAgain}>Try again</Button>}

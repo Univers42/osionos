@@ -9,9 +9,10 @@
  */
 
 import { stripMediaSignature } from "@/shared/lib/media/mediaSignature";
+import { BRAND } from "@/shared/config/brand";
 
 export const PRIVATE_MEDIA_NOTE =
-  "Uploaded images and files in this export are osionos links: they may stop opening outside osionos.";
+  `Uploaded images and files in this export are ${BRAND.name} links: they may stop opening outside ${BRAND.name}.`;
 
 const UPLOAD_IN_TEXT = /\/api\/media\/uploads\/[0-9a-f-]{36}\/[0-9a-f]{64}\.[a-z0-9]{1,8}/i;
 

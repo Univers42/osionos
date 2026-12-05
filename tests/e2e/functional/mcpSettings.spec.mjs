@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// Proves the osionos MCP settings panel (1) renders instead of blanking — the
+// Proves the ASAP MCP settings panel (1) renders instead of blanking — the
 // reported bug, whose root cause was a zustand-v5 fresh-default render loop —
 // and (2) that connect / manage / restrict / disconnect-all actually work end
 // to end, since there is no real external OAuth to lean on.
@@ -24,7 +24,7 @@ async function openMcpSettings(page, baseURL) {
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   // Section rows are navigation buttons inside the settings tab's region.
   await page.getByRole("region", { name: "Settings", exact: true }).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "osionos MCP" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "ASAP MCP" }).click();
   // The panel must actually mount (it used to blank on an unpersisted workspace).
   await expect(page.getByTestId("mcp-panel")).toBeVisible();
 }
@@ -34,12 +34,12 @@ function panelTab(page, name) {
   return page.getByTestId("mcp-panel").getByRole("tab", { name });
 }
 
-test.describe("osionos MCP settings", () => {
+test.describe("ASAP MCP settings", () => {
   test("panel renders and connect → manage → restrict → disconnect-all all work", async ({ page, baseURL }) => {
     await openMcpSettings(page, baseURL);
 
     // (1) Not blank: the master card heading and the Discover catalog are present.
-    await expect(page.getByRole("heading", { level: 4, name: "Connect osionos to your AI tools" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 4, name: "Connect ASAP to your AI tools" })).toBeVisible();
     const claude = page.getByTestId("mcp-app-toggle-claude");
     await expect(claude).toBeVisible();
 
@@ -60,7 +60,7 @@ test.describe("osionos MCP settings", () => {
     // (5) Disconnect all users → back to 0 connected.
     await panelTab(page, /Manage/).click();
     await page.getByTestId("mcp-disconnect-all").click();
-    const confirm = page.getByRole("dialog", { name: "Disconnect all users from osionos MCP" });
+    const confirm = page.getByRole("dialog", { name: "Disconnect all users from ASAP MCP" });
     await expect(confirm).toBeVisible();
     await confirm.getByRole("button", { name: "Disconnect all users" }).click();
     await expect(page.getByTestId("mcp-connected-count")).toHaveText("0");

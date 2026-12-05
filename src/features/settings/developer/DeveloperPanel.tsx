@@ -27,6 +27,7 @@ import { CreateTokenModal } from "./CreateTokenModal";
 import { KeysSection } from "./KeysSection";
 import { listTokens, revokeAllTokens, revokeToken } from "./patApi";
 import { dateLabel, expiryLabel, kindLabel, lastUsedLabel, patErrorMessage, permissionSummary, type PatCatalog, type PatToken } from "./patModel";
+import { BRAND } from "@/shared/config/brand";
 
 const HEADERS = ["Name", "Kind", "Permissions", "Last used", "Created", "Expires", "Actions"];
 const NO_CATALOG: PatCatalog = { resources: {}, permissions: [] };
@@ -98,7 +99,7 @@ export const DeveloperPanel: React.FC = () => {
         />
         <PanelStatus status={status} error={error} onRetry={() => void load()}>
           {tokens.length === 0 ? (
-            <EmptyState icon={<KeyRound size={16} />} title="No personal access tokens yet." hint="No apps can act for you yet. A token lets a script or an app call osionos as you, with only the permissions you give it." />
+            <EmptyState icon={<KeyRound size={16} />} title="No personal access tokens yet." hint={`No apps can act for you yet. A token lets a script or an app call ${BRAND.name} as you, with only the permissions you give it.`} />
           ) : (
             <>
               <DataTable headers={HEADERS} rows={rows} />

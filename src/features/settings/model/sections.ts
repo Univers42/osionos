@@ -44,6 +44,7 @@ import { isAccountDeleteEnabled } from "@/shared/config/featureFlags";
 
 import { AI_SETTINGS_SECTIONS } from "./aiSections";
 import type { SettingsAnchor, SettingsSection } from "./sectionTypes";
+import { BRAND } from "@/shared/config/brand";
 
 export { SETTINGS_GROUPS } from "./sectionTypes";
 export type { SettingsAnchor, SettingsGroup, SettingsGroupId, SettingsSection, SettingsSectionId } from "./sectionTypes";
@@ -68,7 +69,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "preferences", group: "account", label: "Preferences", title: "Preferences",
-    subtitle: "Choose how you want osionos to look and behave", icon: SlidersHorizontal,
+    subtitle: `Choose how you want ${BRAND.name} to look and behave`, icon: SlidersHorizontal,
     anchors: [
       { id: "appearance", label: "Theme", keywords: ["appearance", "theme", "dark", "light"] },
       { id: "style", label: "Style", keywords: ["preset", "classic", "paper", "soft", "frost", "frosted", "aurora", "glass", "surface", "depth", "shadow", "borders"] },
@@ -134,7 +135,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "mail_calendar", group: "account", label: "Mail & Calendar", title: "Mail & Calendar",
-    subtitle: "Manage emails and calendars connected to your osionos account", icon: Mail,
+    subtitle: `Manage emails and calendars connected to your ${BRAND.name} account`, icon: Mail,
     anchors: [
       { id: "connected-emails", label: "Connected emails", keywords: ["mail", "email", "address"] },
       { id: "connected-calendars", label: "Connected calendars", keywords: ["calendar", "holidays", "events"] },
@@ -158,7 +159,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "import", group: "workspace", label: "Import", title: "Import",
-    subtitle: "Import data from other apps and files into osionos", icon: Import,
+    subtitle: `Import data from other apps and files into ${BRAND.name}`, icon: Import,
     anchors: [
       { id: "import-content", label: "Import content", keywords: ["import", "upload", "csv", "pdf", "markdown", "html", "word"] },
       { id: "third-party-imports", label: "Third-party imports", keywords: ["asana", "confluence", "trello", "jira", "google docs"] },
@@ -182,9 +183,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   ...AI_SETTINGS_SECTIONS,
   {
-    id: "mcp", group: "features", label: "osionos MCP", title: "osionos MCP",
-    subtitle: "Connect osionos to your AI tools to summarize, search, and move faster", icon: Bot,
-    anchors: [{ id: "osionos-mcp", label: "osionos MCP", keywords: ["mcp", "tools", "developer", "ai clients"] }],
+    id: "mcp", group: "features", label: `${BRAND.name} MCP`, title: `${BRAND.name} MCP`,
+    subtitle: `Connect ${BRAND.name} to your AI tools to summarize, search, and move faster`, icon: Bot,
+    anchors: [{ id: "osionos-mcp", label: `${BRAND.name} MCP`, keywords: ["mcp", "tools", "developer", "ai clients"] }],
   },
   {
     id: "developer", group: "features", label: "Developer", title: "Developer",
@@ -197,7 +198,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "machines", group: "features", label: "Machines", title: "Machines",
-    subtitle: "Your own computers, opened from osionos", icon: Laptop,
+    subtitle: `Your own computers, opened from ${BRAND.name}`, icon: Laptop,
     anchors: [{ id: "machines", label: "Machines", keywords: ["machine", "computer", "laptop", "pair", "terminal", "vs code", "ide", "node"] }],
   },
   {
@@ -234,7 +235,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "plans", group: "access", label: "Explore plans", title: "Explore plans",
-    subtitle: "Compare all osionos plans", icon: CalendarDays,
+    subtitle: `Compare all ${BRAND.name} plans`, icon: CalendarDays,
     anchors: [{ id: "plans", label: "Explore plans", keywords: ["free", "plus", "business", "enterprise", "upgrade"] }],
   },
 ];

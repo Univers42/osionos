@@ -15,6 +15,7 @@ import { Loader2 } from "lucide-react";
 
 import type { AiAccessScope } from "@/features/ai/api/aiClient";
 import { FIELD_INPUT, FIELD_LABEL, PRIMARY_BUTTON } from "./aiPanelClasses";
+import { BRAND } from "@/shared/config/brand";
 
 /** The days a token may live: the choices the panel offers. */
 const EXPIRY_CHOICES = [7, 30, 90, 365];
@@ -22,7 +23,7 @@ const EXPIRY_CHOICES = [7, 30, 90, 365];
 /** The scopes the panel offers, with the words that say what they reach. */
 const SCOPE_CHOICES: { id: AiAccessScope; label: string }[] = [
   { id: "read", label: "Read" },
-  { id: "write_approval", label: "Propose changes (you approve each one in osionos)" },
+  { id: "write_approval", label: `Propose changes (you approve each one in ${BRAND.name})` },
 ];
 
 /** The form that mints a token. */

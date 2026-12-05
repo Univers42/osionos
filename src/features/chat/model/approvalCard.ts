@@ -36,6 +36,7 @@ import {
   type ApprovalPreview,
   type ApprovalStatus,
 } from "./approvals";
+import { BRAND } from "@/shared/config/brand";
 
 /** The state of a card: the status of the approval, or the unknown one. */
 export type ApprovalCardState = ApprovalStatus;
@@ -197,7 +198,7 @@ export function provenanceTitles(
  * reads are outside osionos, so the card never pretends to know them.
  */
 export function externalAgentWords(name: string): string {
-  return `Requested by external agent "${name}" — osionos cannot see what it read.`;
+  return `Requested by external agent "${name}" — ${BRAND.name} cannot see what it read.`;
 }
 
 /**

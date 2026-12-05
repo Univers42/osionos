@@ -26,6 +26,7 @@ import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsSection, type Settings
 import type { StaticPersona } from "@/features/auth";
 import { Button } from "@/shared/ui";
 import { Avatar } from "@/features/settings/ui/settingsKit";
+import { BRAND } from "@/shared/config/brand";
 
 interface SettingsSectionsNavProps {
   section: SettingsSectionId;
@@ -78,7 +79,7 @@ export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ sectio
         {/* Below the list, never over it: a sticky footer covered the row under it (#224). */}
         <div className="hidden border-t border-[var(--osio-border-default)] bg-[var(--osio-bg-subtle)] p-4 @min-[720px]:block @min-[720px]:shrink-0">
           <Button className="w-full" onClick={exploreAi}>
-            <Sparkles size={16} /> Get osionos AI
+            <Sparkles size={16} /> Get {BRAND.assistantName}
           </Button>
         </div>
       </div>

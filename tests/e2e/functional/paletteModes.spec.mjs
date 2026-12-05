@@ -23,7 +23,7 @@ import { mockPageCreate } from "../support/profilePageMocks.mjs";
 const bar = (page) => page.getByRole("combobox", { name: "Search pages or run a command" });
 const barMode = (page) => page.locator("[data-palette-mode]");
 const chip = (page) => page.locator("#osio-topbar-mode");
-const composer = (page) => page.getByPlaceholder("Ask osionos AI…");
+const composer = (page) => page.getByPlaceholder("Ask Binocle…");
 const welcomeAsk = (page) => page.getByTestId("empty-workspace").getByRole("button", { name: /^Ask Binocle/ });
 
 // The bar waits this long after the last key before it searches (usePaletteResults.ts).

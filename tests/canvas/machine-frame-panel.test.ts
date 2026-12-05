@@ -16,7 +16,7 @@ test("D5: the not-running panel shows how to start the Connector before offering
   assert.ok(start >= 0, "the lead is shown");
   assert.ok(html.includes("systemctl --user start osionos-node"));
   assert.ok(html.includes("launchctl load ~/Library/LaunchAgents/com.osionos.node.plist"));
-  assert.ok(start < html.indexOf("Download osionos Connector"), "starting comes before installing");
+  assert.ok(start < html.indexOf("Download ASAP Connector"), "starting comes before installing");
 });
 
 test("the pairing-code field leads the start lines, so a short dock panel still shows the one input", () => {

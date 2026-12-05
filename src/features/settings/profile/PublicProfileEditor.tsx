@@ -25,6 +25,7 @@ import { EmptyState, PanelStatus } from '../ui/settingsKit';
 import { BannerUpload } from './BannerUpload';
 import { ProfileEditForm, type ProfileEditFormProps } from './ProfileEditForm';
 import { ProfilePhotoRow } from './ProfilePhotoRow';
+import { BRAND } from "@/shared/config/brand";
 
 export const PublicProfileEditor: React.FC<Omit<ProfileEditFormProps, 'media'>> = (formProps) => {
   const { status, profile, error, hydrate } = useAccountProfileStore();
@@ -44,7 +45,7 @@ export const PublicProfileEditor: React.FC<Omit<ProfileEditFormProps, 'media'>> 
         <EmptyState
           icon={<UserX size={16} />}
           title="Your public profile can't be edited here"
-          hint="This version of osionos is not connected to a server that stores profiles. Connect to your workspace server to edit it."
+          hint={`This version of ${BRAND.name} is not connected to a server that stores profiles. Connect to your workspace server to edit it.`}
         />
         {close}
       </>

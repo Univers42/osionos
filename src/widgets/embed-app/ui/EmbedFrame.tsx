@@ -13,6 +13,7 @@
 import React from "react";
 
 import { isWhiteboardFrameUrl, useHydrawnHost } from "@/features/whiteboard/model/useHydrawnHost";
+import { BRAND } from "@/shared/config/brand";
 
 interface Props {
   /** Already validated with `embeddableUrl`: this component trusts it. */
@@ -72,7 +73,7 @@ export const EmbedFrame: React.FC<Props> = ({ url, title }) => {
           </span>
           <span className="max-w-md text-xs text-[var(--osio-fg-subtle)]">
             Nothing answered at {url}. The service may still be starting, or it may not be
-            running. The rest of osionos is unaffected.
+            running. The rest of {BRAND.name} is unaffected.
           </span>
         </div>
       ) : null}

@@ -25,6 +25,7 @@ import { runAsync } from '../model/settingsCalls';
 import { useSettingsHydration } from '../model/settingsHydration';
 import { readZipEntries } from './zipEntries';
 import { linkImportedPages } from './relativeLinks';
+import { BRAND } from "@/shared/config/brand";
 
 const EMPTY_IMPORT_HISTORY: ImportHistoryEntry[] = [];
 
@@ -132,7 +133,7 @@ export const ImportPanel: React.FC<{ workspaceId?: string; activeUserId: string 
       const at = new Date().toISOString();
       const entry = { userId: activeUserId || 'anonymous', workspaceId, source: 'file' as const, fileName: file.name, byteSize: file.size, pageIds: [], startedAt: at, finishedAt: at, removedAt: null };
       if (kind === 'file') {
-        const error = `osionos cannot import ${extension || 'these'} files yet.`;
+        const error = `${BRAND.name} cannot import ${extension || 'these'} files yet.`;
         addImportEntry(workspaceId, { ...entry, status: 'failed', error });
         useToastStore.getState().push({ kind: 'error', title: `${file.name} was not imported`, description: `${error} ZIP, Markdown, HTML, JSON and text files become pages; images, audio and video go to your asset library.` });
         continue;
@@ -179,7 +180,7 @@ export const ImportPanel: React.FC<{ workspaceId?: string; activeUserId: string 
       <Section title="Import your content">
         <button type="button" className="w-full rounded-[var(--osio-radius-panel)] border border-dashed border-[var(--osio-border-default)] bg-[var(--osio-bg-subtle)] p-8 text-center" onClick={() => fileInputRef.current?.click()} onDrop={handleDrop} onDragOver={(event) => event.preventDefault()}>
           <Upload className="mx-auto text-[var(--osio-accent)]" size={28} />
-          <h4 className="mt-3 font-medium text-[var(--osio-fg-default)]">Import your content to osionos</h4>
+          <h4 className="mt-3 font-medium text-[var(--osio-fg-default)]">Import your content to {BRAND.name}</h4>
           <p className="mt-2 text-sm text-[var(--osio-fg-muted)]">ZIP, Markdown, HTML, JSON and text files become pages; images, audio and video go to your asset library.</p>
           <p className="mt-1 text-xs text-[var(--osio-fg-subtle)]">A zip holds up to 2000 files of 32 MB each.</p>
           <input name="import-file" ref={fileInputRef} type="file" multiple className="hidden" onChange={handleLibraryImport} />
@@ -197,7 +198,7 @@ export const ImportPanel: React.FC<{ workspaceId?: string; activeUserId: string 
 const TypedImportModal: React.FC<{ kind: string; onChoose: () => void; onClose: () => void }> = ({ kind, onChoose, onClose }) => (
   <Modal open onClose={onClose} title={`${kind} import`} size="sm">
     <div className="space-y-4 p-6">
-      <p className="text-sm text-[var(--osio-fg-muted)]">Choose a local file and osionos will route it to pages or the asset library based on type.</p>
+      <p className="text-sm text-[var(--osio-fg-muted)]">Choose a local file and {BRAND.name} will route it to pages or the asset library based on type.</p>
       <div className="flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button tone="primary" onClick={() => { onChoose(); onClose(); }}>Choose file</Button></div>
     </div>
   </Modal>

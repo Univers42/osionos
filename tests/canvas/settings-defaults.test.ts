@@ -12,7 +12,7 @@
 
 // The settings stores must not invent data: a user with no bridge sees nothing
 // connected, and the default plan is the free one. The previous defaults handed
-// every user a connected osionos Mail + Calendar and an "Education Plus" plan.
+// every user a connected ASAP Mail + Calendar and an "Education Plus" plan.
 
 import assert from "node:assert/strict";
 import test from "node:test";

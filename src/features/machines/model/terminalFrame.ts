@@ -9,6 +9,7 @@ import { readIdeMessage } from "../../ide/vscode/ideFrameProtocol.ts";
 import type { TerminalColors } from "../../ide/model/terminalPort.ts";
 import type { Machine } from "../api/machinesApi.ts";
 import { LOCAL_NODE_ORIGIN } from "./machineWindow.ts";
+import { BRAND } from "@/shared/config/brand";
 
 export const TERMINAL_PAGE_URL = `${LOCAL_NODE_ORIGIN}/terminal/index.html`;
 /** The IDE page's light entry: an osionos-node too old for /terminal/ still answers ready there. */
@@ -127,14 +128,14 @@ const START_CONNECTOR: StartCommands = {
 const ALLOW_LOCAL = "If your browser asked to connect to apps on this device and it was blocked, allow it in the site settings (the icon left of the address), then try again.";
 
 const PANELS: Record<Exclude<TerminalFramePhase, "connected">, Omit<TerminalFramePanel, "download" | "confirm" | "start"> & { offersDownload: boolean }> = {
-  connecting: { title: "Connecting to this computer…", detail: "Your browser may ask to let osionos connect to apps on this device. Allow it to open your terminal here.", tryAgain: false, pair: false, offersDownload: false },
+  connecting: { title: "Connecting to this computer…", detail: `Your browser may ask to let ${BRAND.name} connect to apps on this device. Allow it to open your terminal here.`, tryAgain: false, pair: false, offersDownload: false },
   "step-up": { title: "Confirm it's you", detail: "We email you a six-digit code. Enter it, and your terminal opens right here.", tryAgain: false, pair: false, offersDownload: false },
-  "no-node": { title: "osionos Connector isn't running on this computer.", detail: ALLOW_LOCAL, tryAgain: true, pair: false, offersDownload: true },
-  "lna-blocked": { title: "Your browser is blocking osionos from this computer.", detail: "Allow apps on this device for this site in the browser's site settings (the icon left of the address), then try again.", tryAgain: true, pair: false, offersDownload: false },
-  "old-node": { title: "osionos Connector needs an update.", detail: null, tryAgain: true, pair: false, offersDownload: true },
-  "other-account": { title: "This computer is connected to another osionos account.", detail: "Connect it to your account in Settings › Machines.", tryAgain: false, pair: true, offersDownload: false },
-  mismatch: { title: "Something else answered for osionos Connector on this computer.", detail: "Restart osionos Connector, then try again.", tryAgain: true, pair: false, offersDownload: false },
-  unavailable: { title: "osionos could not check this computer against your account.", detail: "Try again in a moment.", tryAgain: true, pair: false, offersDownload: false },
+  "no-node": { title: `${BRAND.name} Connector isn't running on this computer.`, detail: ALLOW_LOCAL, tryAgain: true, pair: false, offersDownload: true },
+  "lna-blocked": { title: `Your browser is blocking ${BRAND.name} from this computer.`, detail: "Allow apps on this device for this site in the browser's site settings (the icon left of the address), then try again.", tryAgain: true, pair: false, offersDownload: false },
+  "old-node": { title: `${BRAND.name} Connector needs an update.`, detail: null, tryAgain: true, pair: false, offersDownload: true },
+  "other-account": { title: `This computer is connected to another ${BRAND.name} account.`, detail: "Connect it to your account in Settings › Machines.", tryAgain: false, pair: true, offersDownload: false },
+  mismatch: { title: `Something else answered for ${BRAND.name} Connector on this computer.`, detail: `Restart ${BRAND.name} Connector, then try again.`, tryAgain: true, pair: false, offersDownload: false },
+  unavailable: { title: `${BRAND.name} could not check this computer against your account.`, detail: "Try again in a moment.", tryAgain: true, pair: false, offersDownload: false },
   error: { title: "The terminal could not start on this computer.", detail: null, tryAgain: true, pair: false, offersDownload: false },
 };
 

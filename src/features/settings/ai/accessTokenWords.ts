@@ -13,6 +13,7 @@
 import type { AiAccessToken } from "@/features/ai/api/aiClient";
 import { AiError } from "@/features/ai/api/aiContract";
 import { errorWords } from "@/widgets/chat-shell/ui/errorWords";
+import { BRAND } from "@/shared/config/brand";
 
 /** The environment variable the snippet reads the token from (C112). */
 export const PAT_ENV_VAR = "OSIONOS_PAT";
@@ -24,7 +25,7 @@ export const PAT_ENV_VAR = "OSIONOS_PAT";
  * agent's other tools are outside our reach, and we say so.
  */
 export const AGENT_COPY =
-  "An agent using this token reads text that other members wrote. osionos cannot see or control the agent's other tools.";
+  `An agent using this token reads text that other members wrote. ${BRAND.name} cannot see or control the agent's other tools.`;
 
 /** The words of a session that is too old to mint a token (C113). */
 export const REAUTH_MESSAGE = "Sign in again to create a token.";

@@ -64,6 +64,8 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/features/block-editor/ui/media/useDescribeImage.ts"] },
   { site: "Block background picture (ADR 0069, no caller yet): must use useSignedMediaUrl", status: "pending", issue: "osionos#233 D233-7 (ADR 0069)",
     files: ["src/shared/lib/media/imageSource.ts"] },
+  { site: "Brand mark", status: "not-upload", why: "/favicon.svg: a static file of the app shell, never a bridge upload",
+    files: ["src/shared/ui/brand/BrandMark.tsx"] },
   { site: "Avatars and banners", status: "not-upload", why: "/api/media/avatars: a separate route that enforce leaves public",
     files: ["src/features/collab/ui/CollabAvatar.tsx", "src/features/collab/ui/SummonPrompt.tsx", "src/features/connections/RequestsInbox.tsx",
       "src/features/settings/people/PeoplePeek.tsx", "src/features/settings/profile/BannerUpload.tsx", "src/widgets/profile-page/ProfileShell.tsx",

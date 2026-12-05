@@ -23,7 +23,7 @@ import { openSettings, region, searchSettings } from "../support/settingsHelpers
 
 async function connectMail(page) {
   await region(page).getByRole("button", { name: "Add address" }).click();
-  await page.getByRole("dialog", { name: "Mail provider" }).getByRole("button", { name: "osionos Mail" }).click();
+  await page.getByRole("dialog", { name: "Mail provider" }).getByRole("button", { name: "ASAP Mail" }).click();
 }
 
 test.describe("account-side settings honesty (offline build)", () => {
@@ -43,14 +43,14 @@ test.describe("account-side settings honesty (offline build)", () => {
 
     await region(page).getByRole("button", { name: "Add address" }).click();
     const mail = page.getByRole("dialog", { name: "Mail provider" });
-    await expect(mail.getByRole("button", { name: "osionos Mail" })).toBeVisible();
+    await expect(mail.getByRole("button", { name: "ASAP Mail" })).toBeVisible();
     await expect(mail.getByRole("button", { name: "Slack" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(mail).toHaveCount(0);
 
     await region(page).getByRole("button", { name: "Add calendar" }).click();
     const calendar = page.getByRole("dialog", { name: "Calendar provider" });
-    await expect(calendar.getByRole("button", { name: "osionos Calendar" })).toBeVisible();
+    await expect(calendar.getByRole("button", { name: "ASAP Calendar" })).toBeVisible();
     await expect(calendar.getByRole("button", { name: "GitHub" })).toHaveCount(0);
   });
 

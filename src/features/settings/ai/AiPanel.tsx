@@ -22,14 +22,15 @@ import { AiOverview, AiUsage } from './AiOverview';
 import { AiRoutingSection } from './AiRoutingSection';
 import { AiSwitches } from './AiSwitches';
 import { OutgoingContextSection } from './OutgoingContextSection';
+import { BRAND } from "@/shared/config/brand";
 
 export const AiPanel = () => (
   <>
     <Section title="Overview" anchor="ai-overview"><AiOverview /></Section>
     <Section title="Usage" anchor="ai-usage"><AiUsage /></Section>
-    <Section title="osionos AI">
+    <Section title={BRAND.assistantName}>
       <p className="mb-3 text-sm text-[var(--osio-fg-muted)]">These switches are kept on this device.</p>
-      <FeatureCard className="mb-3" icon={<Sparkles size={16} />} title="osionos AI" description="Search everywhere, automate meeting notes, create summaries, and run agents." action={<Button tone="primary" onClick={() => openSettings('plans')}>Upgrade</Button>} />
+      <FeatureCard className="mb-3" icon={<Sparkles size={16} />} title={BRAND.assistantName} description="Search everywhere, automate meeting notes, create summaries, and run agents." action={<Button tone="primary" onClick={() => openSettings('plans')}>Upgrade</Button>} />
       <AiSwitches />
     </Section>
     <Section title="Routing" anchor="ai-routing"><AiRoutingSection /></Section>

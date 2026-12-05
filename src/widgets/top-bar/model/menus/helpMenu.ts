@@ -15,6 +15,7 @@ import { LEGAL_LINKS } from "@/features/legal/model/siteLegalLinks";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import type { MenuAction, MenuContext, MenuGroup } from "../menuTypes";
 import { palette } from "./menuActions";
+import { BRAND } from "@/shared/config/brand";
 
 const DOCS_URL = "https://github.com/Univers42/osionos";
 
@@ -42,7 +43,7 @@ export function helpMenu(ctx: MenuContext): MenuGroup {
       { id: "help.shortcuts", label: "Keyboard shortcuts", run: () => ctx.openSettings("shortcuts") },
       { id: "help.report", label: "Report an issue…", run: () => useIssueReportRequest.getState().open({ title: "", description: "" }), separatorAfter: true },
       ...legalRows(),
-      { id: "help.about", label: "About osionos", run: () => useToastStore.getState().push({ kind: "info", title: "osionos", description: "Notion-style collaborative workspace" }) },
+      { id: "help.about", label: `About ${BRAND.name}`, run: () => useToastStore.getState().push({ kind: "info", title: BRAND.name, description: "Notion-style collaborative workspace" }) },
     ],
   };
 }

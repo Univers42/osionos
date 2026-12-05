@@ -210,7 +210,7 @@ test("one table: a Last used column beside the confirmed per-row Revoke, and the
   assert.match(panel, /accurate to the hour/);
   assert.match(panel, /No apps can act for you yet\./);
   const modal = read("src/features/settings/developer/CreateTokenModal.tsx");
-  assert.match(modal, /osionos MCP \(Claude Code\)/);
+  assert.match(modal, /\{BRAND\.name\} MCP \(Claude Code\)/);
   assert.match(modal, /archiving pages/);
   assert.doesNotMatch(modal, /onClick=\{[^}]*(submit|createToken)\(/, "a preset click never creates");
   assert.doesNotMatch(modal, /OSIONOS_MCP_TOKEN=osio_pat/, "no literal secret in a sample");

@@ -63,7 +63,7 @@ async function openAgentPage(page, baseURL) {
   await tab.waitFor({ timeout: 20_000 });
   await tab.click();
   await page.locator('[data-sidebar-panel="conversations"]').getByRole("button", { name: "Research agent" }).click();
-  const composer = page.getByPlaceholder("Ask osionos AI…");
+  const composer = page.getByPlaceholder("Ask Binocle…");
   await expect(composer).toBeVisible({ timeout: 15_000 });
   return composer;
 }

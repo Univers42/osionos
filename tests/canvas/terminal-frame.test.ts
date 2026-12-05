@@ -135,8 +135,8 @@ test("W14: every panel is plain words and buttons: no command, no path, no flag"
     assert.doesNotMatch(`${panel.title} ${panel.detail ?? ""}`, /osionos-node|~\/|\.osionos|pnpm|--|`|\bnode\b|serve|cli\.mjs/, phase);
   }
   assert.equal(terminalFramePanel("connected", ""), null, "a connected frame shows nothing over it");
-  assert.equal(terminalFramePanel("no-node", "").title, "osionos Connector isn't running on this computer.");
-  assert.equal(terminalFramePanel("old-node", "").title, "osionos Connector needs an update.");
+  assert.equal(terminalFramePanel("no-node", "").title, "ASAP Connector isn't running on this computer.");
+  assert.equal(terminalFramePanel("old-node", "").title, "ASAP Connector needs an update.");
   assert.match(terminalFramePanel("no-node", "").detail ?? "", /allow/i, "W14: it names the blocked local network too");
   assert.match(terminalFramePanel("lna-blocked", "").detail ?? "", /site settings/);
 });
