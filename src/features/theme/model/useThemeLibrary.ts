@@ -26,6 +26,8 @@ import { THEME_LIMITS, themeSlug } from "../../../../scripts/bridge-theme-rules.
 import { applyCompiledTheme, persistCompiledTheme } from "@/shared/config/themeApply";
 import { compileTheme, parseThemeDoc, type ThemeDoc } from "@/shared/config/themeDoc";
 import { SHIPPED_THEMES } from "@/shared/config/themes";
+import { DEFAULT_THEME_NAME, initialActiveTheme } from "@/shared/config/defaultLook";
+import { subscribeThemeChoice } from "@/shared/config/theme";
 
 export type SaveThemeResult = { ok: true } | { ok: false; message: string };
 
@@ -57,11 +59,13 @@ function activate(doc: ThemeDoc | null) {
   persistCompiledTheme(compiled);
 }
 
+const LIBRARY_KEY = "osionos:theme-library";
+
 export const useThemeLibrary = create<ThemeLibraryState>()(
   persist(
     (set, get) => ({
       themes: {},
-      activeTheme: null,
+      activeTheme: initialActiveTheme(),
       setActiveTheme: (name) => {
         const doc = resolveTheme(name);
         activate(doc);
@@ -102,9 +106,16 @@ export const useThemeLibrary = create<ThemeLibraryState>()(
     }),
     // Caveat: a refused write evicts every workspace page cache (refetched on open) and may still
     // be refused; the state then lives in memory this session and the refusal is shown once.
-    { name: "osionos:theme-library", storage: noticingJsonStorage("Themes", setItemEvictingPageCaches) },
+    { name: LIBRARY_KEY, storage: noticingJsonStorage("Themes", setItemEvictingPageCaches) },
   ),
 );
+
+// A person on the implicit default who picks a palette has now chosen a look, and the next
+// visit shows the built-in one (defaultLook.ts); drop the default now so this visit agrees.
+subscribeThemeChoice(() => {
+  const { activeTheme, setActiveTheme } = useThemeLibrary.getState();
+  if (activeTheme === DEFAULT_THEME_NAME && globalThis.localStorage?.getItem(LIBRARY_KEY) == null) setActiveTheme(null);
+});
 
 /** A shipped theme or one of the person's, by name in any case; null when neither exists. */
 export function resolveTheme(name: string | null): ThemeDoc | null {

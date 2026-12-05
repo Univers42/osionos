@@ -12,6 +12,7 @@ import { MODES, PALETTES } from "../../scripts/tokens/palettes.mjs";
 import { contrastRatio } from "../../scripts/tokens/oklch.mjs";
 import { modeTokens } from "../../scripts/tokens/ramps.mjs";
 import { GENERATED_STYLESHEET, renderStylesheet } from "../../scripts/tokens/stylesheet.mjs";
+import { compileThemeDoc } from "../../scripts/tokens/themeCompile.mjs";
 import { malformedTokens } from "../../scripts/tokens/validity.mjs";
 import { AMBER_HUE, GREEN_HUE, hueOfHex, withinHue } from "./hue-ranges.ts";
 import { readAppFile } from "./tokens-css.ts";
@@ -122,11 +123,17 @@ test("global.css does not define a token the generator owns", () => {
 });
 
 test("the colours kept outside the stylesheet match the generated palette", () => {
-  const light = resolved("light");
-  const dark = resolved("dark");
+  // Both metas and the manifest carry ASAP's canvas, not the warm palette's: ASAP is the look of
+  // everybody without a choice, and it is dark even on a light-mode system (default-look.test.ts).
+  const asap = compileThemeDoc(JSON.parse(readAppFile("src/shared/config/themes/asap.json"))).vars["--osio-bg-canvas"];
+  assert.match(asap, /^#[0-9a-f]{6}$/i);
   const html = readAppFile("index.html");
-  assert.ok(html.includes(`content="${light["--osio-bg-canvas"]}" media="(prefers-color-scheme: light)"`), "light theme-color");
-  assert.ok(html.includes(`content="${dark["--osio-bg-canvas"]}" media="(prefers-color-scheme: dark)"`), "dark theme-color");
+  for (const scheme of ["light", "dark"]) {
+    assert.ok(html.includes(`content="${asap}" media="(prefers-color-scheme: ${scheme})"`), `${scheme} theme-color`);
+  }
+  const manifest = JSON.parse(readAppFile("public/manifest.webmanifest"));
+  assert.equal(manifest.background_color.toLowerCase(), asap.toLowerCase());
+  assert.equal(manifest.theme_color.toLowerCase(), asap.toLowerCase());
   // The mark is no longer a palette colour: it carries the brand's own gradient (public/favicon.svg,
   // pinned by brand.test.ts), and the sign-in screen draws that same file through BrandMark.
   assert.ok(readAppFile("src/features/auth/ui/Portal.tsx").includes("<BrandMark"), "sign-in brand mark");

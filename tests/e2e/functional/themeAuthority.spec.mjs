@@ -96,6 +96,9 @@ test.describe("theme authority", () => {
   test("a stored per-workspace appearance writes no colour onto <html>", async ({ page, baseURL }) => {
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
     await page.getByText("Explorer", { exact: true }).waitFor();
+    // The default look (ASAP) is already on <html> for a person with no choice; the appearance must add or change nothing.
+    const osioVars = () => page.evaluate(() => [...document.documentElement.style].filter((name) => name.startsWith("--osio-")).map((name) => `${name}:${document.documentElement.style.getPropertyValue(name)}`));
+    const before = await osioVars();
     await page.evaluate(async () => {
       const { useUserStore } = await import("/src/features/auth/model/useUserStore.ts");
       const { useWorkspaceConfigStore, workspaceConfigKey } = await import("/src/shared/config/workspaceConfigStore.ts");
@@ -105,6 +108,6 @@ test.describe("theme authority", () => {
       useWorkspaceConfigStore.setState((state) => ({ configs: { ...state.configs, [key]: { channels: [], ...state.configs[key], appearance } } }));
     });
     await page.waitForTimeout(300);
-    expect(await page.evaluate(() => [...document.documentElement.style].filter((name) => name.startsWith("--osio-")))).toEqual([]);
+    expect(await osioVars()).toEqual(before);
   });
 });

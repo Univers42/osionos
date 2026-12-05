@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 
 import { Button, Input, Textarea } from '@/shared/ui';
 import { downloadText } from '@/shared/lib/download/downloadText';
-import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, updateAppearance } from '@/shared/config/theme';
+import { DEFAULT_PALETTE, updateAppearance } from '@/shared/config/theme';
+import { DEFAULT_THEME_NAME } from '@/shared/config/defaultLook';
 import { useAppearance } from '@/features/theme/AppearanceControls';
 import {
   diffFromDefault,
@@ -10,6 +11,7 @@ import {
   importAppearance,
   MAX_IMPORT_CHARS,
 } from '@/features/theme/model/appearanceTransfer';
+import { resetLook } from '@/features/theme/model/resetLook';
 import { uniqueThemeName } from '@/features/theme/model/themeNaming';
 import { resolveTheme, useThemeLibrary } from '@/features/theme/model/useThemeLibrary';
 import type { ThemeDoc } from '@/shared/config/themeDoc';
@@ -51,9 +53,12 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
   const [text, setText] = useState('');
   const [confirming, setConfirming] = useState(false);
 
-  const differing =
-    Object.keys(diffFromDefault(appearance)).length + (theme.palette === DEFAULT_PALETTE ? 0 : 1) + (theme.mode === 'system' ? 0 : 1);
   const activeTheme = useThemeLibrary((state) => state.activeTheme);
+  const differing =
+    Object.keys(diffFromDefault(appearance)).length +
+    (theme.palette === DEFAULT_PALETTE ? 0 : 1) +
+    (theme.mode === 'system' ? 0 : 1) +
+    (activeTheme === DEFAULT_THEME_NAME ? 0 : 1);
   const exported = () => exportAppearance({ appearance, palette: theme.palette, mode: theme.mode, theme: resolveTheme(activeTheme) });
   const report = (ok: string, bad = '') => {
     setMessage(ok);
@@ -86,9 +91,7 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
   };
 
   const reset = () => {
-    updateAppearance(DEFAULT_APPEARANCE);
-    theme.selectPalette(DEFAULT_PALETTE);
-    theme.selectMode('system');
+    resetLook();
     setConfirming(false);
     report('Appearance reset');
   };

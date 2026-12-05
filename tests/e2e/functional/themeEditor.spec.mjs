@@ -54,6 +54,8 @@ test.describe("theme editor", () => {
   });
 
   test("an invalid value gets a marker and is not applied", async ({ page, baseURL }) => {
+    // A chosen built-in palette, so "before" is the look the draft previews over, not the implicit ASAP default.
+    await page.addInitScript(() => localStorage.setItem("osionos:palette", "warm"));
     await openEditor(page, baseURL);
     const before = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--osio-accent").trim());
     const input = await editorTextarea(page);

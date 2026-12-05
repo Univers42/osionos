@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Generates the app's colour tokens from the seeds in scripts/tokens/palettes.mjs
-// and the accent presets in scripts/tokens/accents.mjs.
+// and the accent presets in scripts/tokens/accents.mjs, and the default theme's
+// first-paint block in index.html from its theme file (scripts/tokens/prePaint.mjs).
 //
 //   node scripts/build-tokens.mjs           write every generated file
 //   node scripts/build-tokens.mjs --check   fail if a committed file is stale,
@@ -26,6 +27,7 @@ import { resolvedTokens } from "./tokens/aliases.mjs";
 import { contrastFailures } from "./tokens/contrast.mjs";
 import { BRIDGE_STYLESHEET, renderBridge, VENDORED_THEME } from "./tokens/databaseBridge.mjs";
 import { MODES, PALETTES } from "./tokens/palettes.mjs";
+import { INDEX_HTML, renderIndexHtml } from "./tokens/prePaint.mjs";
 import { GENERATED_REGISTRY, renderRegistry } from "./tokens/registry.mjs";
 import { GENERATED_STYLESHEET, renderStylesheet } from "./tokens/stylesheet.mjs";
 import { malformedTokens } from "./tokens/validity.mjs";
@@ -82,6 +84,7 @@ const OUTPUTS = [
   { path: GENERATED_ACCENT_STYLESHEET, render: renderAccentStylesheet },
   { path: GENERATED_ACCENT_REGISTRY, render: renderAccentRegistry },
   { path: BRIDGE_STYLESHEET, render: () => bridge.css },
+  { path: INDEX_HTML, render: renderIndexHtml },
 ];
 
 if (!process.argv.includes("--check")) {

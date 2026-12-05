@@ -19,6 +19,7 @@
 import React from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 
+import { hasExplicitLookChoice } from '@/shared/config/defaultLook';
 import { DEFAULT_PALETTE, isThemeBasePinned, PALETTES, type ThemeMode } from '@/shared/config/theme';
 import { useThemeLibrary, resolveTheme } from './model/useThemeLibrary';
 import type { ThemeSelection } from './model/useThemeSelection';
@@ -105,8 +106,11 @@ export const ThemeSettings: React.FC<{ theme: ThemeSelection }> = ({ theme }) =>
   // isThemeBasePinned) so this panel re-renders when the theme changes; for the
   // moment between choosing a theme and themeApply pinning it, this panel says
   // "Set by" while the top bar's ':' rows do not yet.
-  const pinnedBase = Boolean(activeThemeDoc?.base) || isThemeBasePinned();
-  const pinnedPalette = Boolean(activeThemeDoc?.palette);
+  // The implicit default (ASAP with no choice stored) is shown selected but pins nothing: the first
+  // mode or palette picked replaces it, as in the top bar (themeApply.ts).
+  const chosen = hasExplicitLookChoice();
+  const pinnedBase = chosen && (Boolean(activeThemeDoc?.base) || isThemeBasePinned());
+  const pinnedPalette = chosen && Boolean(activeThemeDoc?.palette);
   return (
     <>
       <ThemePreview />

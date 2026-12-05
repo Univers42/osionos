@@ -31,6 +31,9 @@ function osTheme(): "light" | "dark" {
 export interface ThemeOverrides {
   base?: "light" | "dark";
   palette?: string;
+  /** The implicit default look (defaultLook.ts): it paints, but blocks no mode or palette
+   *  choice, and gives way to the first one (themeApply.ts). */
+  yields?: boolean;
 }
 
 let overrides: ThemeOverrides | null = null;
@@ -42,11 +45,11 @@ export function setThemeOverrides(next: ThemeOverrides | null) {
 }
 
 export function isThemeBasePinned(): boolean {
-  return Boolean(overrides?.base);
+  return Boolean(overrides?.base) && !overrides?.yields;
 }
 
 export function isThemePalettePinned(): boolean {
-  return Boolean(overrides?.palette);
+  return Boolean(overrides?.palette) && !overrides?.yields;
 }
 
 /** Who shows the chosen mode or palette (Settings, the top bar) re-reads it on

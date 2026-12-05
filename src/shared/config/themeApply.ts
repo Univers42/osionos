@@ -19,8 +19,9 @@
 
 import { isSafeTokenValue } from "../../../scripts/bridge-theme-rules.mjs";
 
+import { compileDefaultTheme, hasExplicitLookChoice } from "./defaultLook";
 import { isThemesEnabled } from "./featureFlags";
-import { PALETTES, setThemeOverrides } from "./theme";
+import { PALETTES, setThemeOverrides, subscribeThemeChoice } from "./theme";
 import type { CompiledTheme } from "./themeDoc";
 
 export const THEME_VARS_KEY = "osionos:theme-vars";
@@ -29,8 +30,14 @@ const VAR_NAME = /^--osio-[a-z0-9-]{1,48}$/;
 /** The properties this module wrote, so the next theme can remove what it no longer sets. */
 let applied: Record<string, string> = {};
 
-/** Writes only the properties whose value changes and removes the ones `theme` drops; null removes them all. */
-export function applyCompiledTheme(theme: CompiledTheme | null) {
+/** True while the implicit default paints: no theme was chosen and no mode or palette either. */
+let showingImplicitDefault = false;
+
+/**
+ * Writes only the properties whose value changes and removes the ones `theme` drops; null removes them all.
+ * `yields` marks the implicit default, which pins nothing a person may choose.
+ */
+export function applyCompiledTheme(theme: CompiledTheme | null, yields = false) {
   if (typeof document === "undefined") return;
   const { style } = document.documentElement;
   const next = theme?.vars ?? {};
@@ -41,7 +48,8 @@ export function applyCompiledTheme(theme: CompiledTheme | null) {
     if (style.getPropertyValue(name) !== value) style.setProperty(name, value);
   }
   applied = { ...next };
-  setThemeOverrides(theme ? { base: theme.base, palette: theme.palette } : null);
+  showingImplicitDefault = theme !== null && yields;
+  setThemeOverrides(theme ? { base: theme.base, palette: theme.palette, yields } : null);
 }
 
 export function persistCompiledTheme(theme: CompiledTheme | null) {
@@ -77,10 +85,21 @@ export function isThemeSafeMode(): boolean {
   return /[?&]theme=safe(?:&|$)/.test(globalThis.location?.search ?? "");
 }
 
-/** The boot pass (App mount): applies the cached theme, or removes what index.html wrote when themes are off or the visit is in safe mode. */
+/**
+ * The boot pass (App mount): applies the cached theme, else the default theme to a person who
+ * chose no look (defaultLook.ts), or removes what index.html wrote when themes are off or the
+ * visit is in safe mode. The default is not cached: a person who never chose keeps no key.
+ */
 export function applyStoredTheme() {
   const cached = readCompiledTheme();
+  const stored = cached ?? (hasExplicitLookChoice() ? null : compileDefaultTheme());
   // index.html wrote these before this module loaded; counting them as applied lets the null case remove them.
-  if (cached) applied = { ...cached.vars, ...applied };
-  applyCompiledTheme(isThemesEnabled() && !isThemeSafeMode() ? cached : null);
+  if (stored) applied = { ...stored.vars, ...applied };
+  applyCompiledTheme(isThemesEnabled() && !isThemeSafeMode() ? stored : null, cached === null);
 }
+
+// The first mode or palette a person picks is a choice of look (defaultLook.ts): the next visit
+// paints the built-in look with it, so this visit drops the default now and agrees.
+subscribeThemeChoice(() => {
+  if (showingImplicitDefault && hasExplicitLookChoice()) applyCompiledTheme(null);
+});
