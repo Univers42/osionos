@@ -7,6 +7,7 @@ import { activityRail, railItem } from "../support/rail.mjs";
 
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { clippedPastRight, pageScrollsSideways } from "../support/viewportOverflow.mjs";
+import { isPhoneWidth, openMoreOnPhone, openSettingsOnPhone, phoneBack } from "../support/phoneNav.mjs";
 
 const DM = {
   id: "dm-bob", workspaceId: "ws-1", kind: "dm", name: "Bob Jones", topic: null,
@@ -19,6 +20,11 @@ const MESSAGE = {
 
 async function stubChat(page) {
   await stubBridge(page, (url, request) => {
+    // The create answers, so "New page" opens a new page: on a 503 the tablet test read the Home
+    // page's own title, and the phone (whose Home has none) found no title at all.
+    if (url.pathname === "/api/pages" && request.method() === "POST") {
+      return { json: { ...request.postDataJSON(), _id: NEW_PAGE_ID, updatedAt: new Date().toISOString(), archivedAt: null } };
+    }
     if (request.method() !== "GET") return undefined;
     if (url.pathname === "/api/chat/channels") return { json: { channels: [DM] } };
     if (url.pathname === `/api/chat/channels/${DM.id}/messages`) {
@@ -33,13 +39,21 @@ async function stubChat(page) {
 }
 
 /** The rail's panels and tabs other than Conversations and Calendar, which have their own tests. */
+const NEW_PAGE_ID = "33333333-3333-4333-8333-333333333333";
 const RAIL_SURFACES = ["Explorer", "Search", "Databases", "My Tasks", "Shared", "Library", "Source Control", "Run",
   "Problems", "Issues", "Assistant", "Notifications", "Marketplace", "Settings"];
+
+/** The phone shell's counterparts of RAIL_SURFACES: below 768px the rail is gone (b72f773d7), its
+ *  Search, Notifications and Assistant panels are the Search, Inbox and Agent tabs, and Library
+ *  and Settings sit in the account sheet. The other panels have no phone entry point by design. */
+const PHONE_TABS = ["Search", "Inbox", "Agent"];
+const phoneTab = (page, name) => page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name, exact: true });
 
 /** openSignedIn, minus its wait on the first "Settings" button, which a phone lays out hidden. */
 async function openSignedIn(page, baseURL) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-  await page.locator('[role="tab"][aria-label="Home"]').first().waitFor();
+  // The rail's Home tab on a tablet; the phone shell's bottom tab bar below 768px.
+  await page.locator('[role="tab"][aria-label="Home"]').or(page.getByRole("navigation", { name: "Primary" })).first().waitFor();
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
 }
 
@@ -81,7 +95,10 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
       await expectFits(page, "Home");
       await attachScreenshot(page, testInfo, `home-${viewport.width}`);
       await page.getByRole("button", { name: "New page", exact: true }).first().click();
-      const title = page.getByRole("textbox", { name: "Page title" });
+      // On a phone the new page is pushed over Home; on a tablet it replaces Home in the pane.
+      const opened = isPhoneWidth(page) ? page.getByTestId("phone-page").last() : page;
+      const title = opened.getByRole("textbox", { name: "Page title" });
+      await expect(opened.getByRole("heading", { level: 1, name: "Untitled", exact: true })).toBeVisible();
       await expect(title).toBeVisible();
       await expectFits(page, "New page");
       await expectInside(page, title, "Page title");
@@ -91,6 +108,22 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     test("every other rail surface fits the window", async ({ page, baseURL }, testInfo) => {
       await stubChat(page);
       await openSignedIn(page, baseURL);
+      if (isPhoneWidth(page)) {
+        for (const name of PHONE_TABS) {
+          await phoneTab(page, name).click();
+          await expectFits(page, name);
+          await attachScreenshot(page, testInfo, `${name.toLowerCase()}-${viewport.width}`);
+        }
+        await phoneTab(page, "Home").click();
+        await openMoreOnPhone(page, "Library");
+        await expectFits(page, "Library");
+        await attachScreenshot(page, testInfo, `library-${viewport.width}`);
+        await phoneBack(page);
+        await openSettingsOnPhone(page);
+        await expectFits(page, "Settings");
+        await attachScreenshot(page, testInfo, `settings-${viewport.width}`);
+        return;
+      }
       for (const name of RAIL_SURFACES) {
         await (await surfaceItem(page, name)).click();
         await expectFits(page, name);
@@ -101,8 +134,11 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     test("the messaging panel and a conversation fit the window", async ({ page, baseURL }, testInfo) => {
       await stubChat(page);
       await openSignedIn(page, baseURL);
-      await (await surfaceItem(page, "Conversations")).click();
-      const panel = page.locator('[data-sidebar-panel="conversations"]');
+      // A phone has no Conversations panel (the rail is gone): the messaging dock lists the DMs.
+      const phone = isPhoneWidth(page);
+      if (phone) await page.getByRole("button", { name: "Open messaging" }).click();
+      else await (await surfaceItem(page, "Conversations")).click();
+      const panel = phone ? page.getByRole("region", { name: "Messaging" }) : page.locator('[data-sidebar-panel="conversations"]');
       await expect(panel).toBeVisible();
       await expectFits(page, "Conversations panel");
       await expectInside(page, panel, "Conversations panel");
@@ -116,7 +152,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     test("the Calendar takes the window's width", async ({ page, baseURL }, testInfo) => {
       await stubChat(page);
       await openSignedIn(page, baseURL);
-      await (await surfaceItem(page, "Calendar")).click();
+      if (isPhoneWidth(page)) await openMoreOnPhone(page, "Calendar");
+      else await (await surfaceItem(page, "Calendar")).click();
       const frame = page.locator('iframe[src^="https://calendar.invalid"]');
       await expect(frame).toBeVisible();
       await expectFits(page, "Calendar");
