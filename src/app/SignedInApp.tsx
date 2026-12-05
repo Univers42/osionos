@@ -27,6 +27,8 @@ import type { ActivePage } from "@/entities/page";
 import { useLayoutPagePrune } from "@/widgets/workspace-grid/model/useLayoutPagePrune";
 import { useNavHistoryRecorder } from "@/widgets/workspace-grid/model/useNavHistory";
 import { useDocumentTitle } from "@/widgets/workspace-grid/model/tabTitle";
+import { activeTabOf } from "@/widgets/workspace-grid/model/layoutTree";
+import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { SidebarHosts } from "./SidebarHosts";
 import { LazyMachineView, LazyWorkbench } from "./lazyAppRegions";
 import { syncObjectDbForAccount } from "./objectDbAccountSync";
@@ -100,6 +102,11 @@ function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedIn
     if (!seeded || !persistedActivePage) return;
     const store = usePageStore.getState();
     if (store.activePage || store.showTrash) return;
+    // A boot deep link (?settings=, ?u=) may already have focused another tab of the restored
+    // layout without setting an active page; reopening the last page would take its focus back.
+    const layout = useWorkspaceLayout.getState();
+    const focused = layout.scope ? activeTabOf(layout.root, layout.activePaneId) : null;
+    if (focused && focused.pageId !== persistedActivePage.id) return;
     if (store.pageById(persistedActivePage.id)) store.openPage(persistedActivePage);
   }, [seeded, persistedActivePage]);
 }
