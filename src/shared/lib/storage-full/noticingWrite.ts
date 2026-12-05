@@ -66,7 +66,8 @@ export function noticingWriter(store: string, write: StorageWriter = trySetItem)
   };
 }
 
-function readItem(name: string): string | null {
+/** localStorage.getItem that reads an unreachable or throwing storage as absent. Never throws. */
+export function readItem(name: string): string | null {
   try {
     return globalThis.localStorage?.getItem(name) ?? null;
   } catch {
