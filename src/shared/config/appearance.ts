@@ -35,6 +35,8 @@ export type Roundness = "sharp" | "default" | "round";
 export type UiScale = "small" | "default" | "large";
 /** "always" underlines every link at rest; "default" keeps today's rules. */
 export type LinkUnderline = "default" | "always";
+/** "auto" shows a scrollbar thumb only under the pointer or focus; "always" keeps it drawn. */
+export type Scrollbars = "auto" | "always";
 /** "system" follows the OS; "reduce"/"full" override it in either direction. */
 export type MotionPreference = "system" | "reduce" | "full";
 /** "play" always animates; "still" never does; "system" follows the motion choice. */
@@ -88,6 +90,7 @@ export interface Appearance {
   radius: Roundness;
   uiScale: UiScale;
   linkUnderline: LinkUnderline;
+  scrollbars: Scrollbars;
   motion: MotionPreference;
   animatedImages: AnimatedImages;
   hovercards: Hovercards;
@@ -113,6 +116,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   radius: "default",
   uiScale: "default",
   linkUnderline: "default",
+  scrollbars: "auto",
   motion: "system",
   animatedImages: "play",
   hovercards: "on",
@@ -157,6 +161,7 @@ export function parseAppearance(raw: string | null): Appearance {
     radius: oneOf(stored.radius, ["sharp", "default", "round"], DEFAULT_APPEARANCE.radius),
     uiScale: oneOf(stored.uiScale, ["small", "default", "large"], DEFAULT_APPEARANCE.uiScale),
     linkUnderline: oneOf(stored.linkUnderline, ["default", "always"], DEFAULT_APPEARANCE.linkUnderline),
+    scrollbars: oneOf(stored.scrollbars, ["auto", "always"], DEFAULT_APPEARANCE.scrollbars),
     motion: oneOf(stored.motion, ["system", "reduce", "full"], DEFAULT_APPEARANCE.motion),
     animatedImages: oneOf(stored.animatedImages, ["play", "system", "still"], DEFAULT_APPEARANCE.animatedImages),
     hovercards: oneOf(stored.hovercards, ["on", "off"], DEFAULT_APPEARANCE.hovercards),

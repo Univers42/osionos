@@ -44,6 +44,15 @@ export const AccessibilitySettings: React.FC = () => {
           onChange={(linkUnderline) => change({ linkUnderline })}
         />
       </AxisRow>
+      <AxisRow {...row} axes={['scrollbars']} title="Scrollbars" description="Auto shows a scrollbar only when the pointer or keyboard is in that area. Always keeps every scrollbar drawn.">
+        <Segmented
+          label="Scrollbars"
+          value={appearance.scrollbars}
+          options={APPEARANCE_CHOICES.scrollbars.options}
+          previewAxis="scrollbars"
+          onChange={(scrollbars) => change({ scrollbars })}
+        />
+      </AxisRow>
       <AxisRow {...row} axes={['motion']} title="Motion" description="Turn the app's animations off or on, whatever your system asks for.">
         <Segmented
           label="Motion"

@@ -109,6 +109,7 @@ export function inlineSettings(): InlineSetting[] {
     axisSetting("caretShape", ["cursor"]),
     axisSetting("caretBlink", ["cursor"]),
     axisSetting("linkUnderline", ["accessibility"]),
+    axisSetting("scrollbars", ["scrollbar", "accessibility", "scroll"]),
     axisSetting("motion", ["animation", "accessibility"]),
     axisSetting("pageTransition", ["animation", "tab"]),
     axisSetting("overlayTransition", ["animation", "menu", "dialog"]),

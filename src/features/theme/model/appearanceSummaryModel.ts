@@ -32,6 +32,7 @@ export function sectionFor(axis: string): string {
     case 'dragMotion':
       return 'motion';
     case 'linkUnderline':
+    case 'scrollbars':
     case 'motion':
     case 'animatedImages':
     case 'hovercards':

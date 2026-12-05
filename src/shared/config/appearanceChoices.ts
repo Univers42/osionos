@@ -26,7 +26,7 @@ export type ChoiceAxis =
   | "density" | "radius" | "uiScale"
   | "surface" | "elevation" | "borders"
   | "caretColor" | "caretShape" | "caretBlink"
-  | "linkUnderline" | "motion" | "pageTransition" | "overlayTransition" | "motionSpeed" | "easing" | "pressFeedback"
+  | "linkUnderline" | "scrollbars" | "motion" | "pageTransition" | "overlayTransition" | "motionSpeed" | "easing" | "pressFeedback"
   | "dragMotion"
   | "animatedImages" | "hovercards" | "urlPaste";
 
@@ -55,6 +55,7 @@ export const APPEARANCE_CHOICES: { readonly [K in ChoiceAxis]: AxisChoices<K> } 
     options: [{ value: "bar", label: "Thin" }, { value: "thick", label: "Thick" }, { value: "block", label: "Block" }, { value: "underscore", label: "Underline" }],
   },
   caretBlink: { label: "Caret blink", options: [{ value: "on", label: "Blink" }, { value: "off", label: "Steady" }] },
+  scrollbars: { label: "Scrollbars", options: [{ value: "auto", label: "Auto" }, { value: "always", label: "Always" }] },
   linkUnderline: { label: "Link underlines", options: [{ value: "default", label: "Default" }, { value: "always", label: "Always" }] },
   motion: { label: "Motion", options: [{ value: "system", label: "System" }, { value: "reduce", label: "Reduce" }, { value: "full", label: "Full" }] },
   pageTransition: {

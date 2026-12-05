@@ -539,6 +539,52 @@ body {
   background: var(--osio-scrollbar-thumb-hover);
 }
 
+/* Quiet scrollbars: the thumb is transparent at rest and drawn while the pointer
+   or focus is inside its scroller; the slot stays, so nothing shifts. Off for
+   touch (platform overlay bars), forced colours and more-contrast, and when the
+   person picks Scrollbars: Always (data-scrollbars on <html>).
+   Caveat: :focus-within on <html> is true whenever anything is focused, so the
+   page's own bar shows then; the colour fade on the pseudo-element is untested
+   in a browser and may be instant. */
+@media (hover: hover) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+  ::-webkit-scrollbar-thumb {
+    background: transparent;
+    transition: background-color var(--osio-dur-fast) var(--osio-ease-standard);
+  }
+  :hover::-webkit-scrollbar-thumb,
+  :focus-within::-webkit-scrollbar-thumb {
+    background: var(--osio-scrollbar-thumb);
+  }
+  :hover::-webkit-scrollbar-thumb:hover,
+  :hover::-webkit-scrollbar-thumb:active {
+    background: var(--osio-scrollbar-thumb-hover);
+  }
+  :root[data-scrollbars="always"]::-webkit-scrollbar-thumb,
+  :root[data-scrollbars="always"] ::-webkit-scrollbar-thumb {
+    background: var(--osio-scrollbar-thumb);
+  }
+  :root[data-scrollbars="always"]::-webkit-scrollbar-thumb:hover,
+  :root[data-scrollbars="always"] ::-webkit-scrollbar-thumb:hover {
+    background: var(--osio-scrollbar-thumb-hover);
+  }
+}
+
+/* Firefox has no ::-webkit-scrollbar. Chromium ignores that pseudo once a
+   standard scrollbar property is set, so these stay out of its way. :where()
+   keeps them below a component's own scrollbar sizing. */
+@supports (-moz-appearance: none) {
+  @media (hover: hover) and (not (forced-colors: active)) and (not (prefers-contrast: more)) {
+    :where(*) {
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+    }
+    :where(:hover, :focus-within),
+    :where(:root[data-scrollbars="always"], :root[data-scrollbars="always"] *) {
+      scrollbar-color: var(--osio-scrollbar-thumb) transparent;
+    }
+  }
+}
+
 .osio-scrollbar-hidden {
   scrollbar-width: none;
 }

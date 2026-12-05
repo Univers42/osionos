@@ -28,6 +28,7 @@ type StoreLike<S> = { getState(): S; subscribe(listener: (state: S, previous: S)
 
 const ACCESSIBILITY_FIELDS: readonly FieldSpec[] = [
   { key: "linkUnderline", display: "segmented", ...APPEARANCE_CHOICES.linkUnderline },
+  { key: "scrollbars", display: "segmented", ...APPEARANCE_CHOICES.scrollbars },
   { key: "motion", display: "segmented", ...APPEARANCE_CHOICES.motion },
   { key: "animatedImages", display: "segmented", ...APPEARANCE_CHOICES.animatedImages },
   { key: "hovercards", display: "switch", label: APPEARANCE_CHOICES.hovercards.label },
@@ -75,6 +76,7 @@ export function createAccessibilitySource(deps: {
       const appearance = state ?? readCurrentAppearance();
       return {
         linkUnderline: appearance.linkUnderline ?? "default",
+        scrollbars: appearance.scrollbars ?? "auto",
         motion: appearance.motion ?? "system",
         animatedImages: appearance.animatedImages ?? "play",
         hovercards: appearance.hovercards === "on",
