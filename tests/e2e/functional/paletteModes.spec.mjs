@@ -17,36 +17,14 @@
 import { expect, test } from "@playwright/test";
 
 import { closeAllTabs, openFreshPage } from "../../browser/core/app.mjs";
-import { giveTheAppABridgeOrigin } from "../support/bridgeSession.mjs";
 import { launcherInput, openLauncher } from "../support/launcher.mjs";
-import { mockPageCreate } from "../support/profilePageMocks.mjs";
+import { quietFor, recordRequestsCarrying } from "../support/requestRecorder.mjs";
 
 const bar = launcherInput;
 const barMode = (page) => page.locator("[data-palette-mode]");
 const chip = (page) => page.locator("#osio-topbar-mode");
 const composer = (page) => page.getByPlaceholder("Ask Binocle…");
 const welcomeAsk = (page) => page.getByTestId("empty-workspace").getByRole("button", { name: /^Ask Binocle/ });
-
-// The bar waits this long after the last key before it searches (usePaletteResults.ts).
-const DEBOUNCE_MS = 180;
-// Caveat: a request that is NOT sent can only be waited for. Three debounces covers the
-// bar's own timer; a search that started later than that would be missed by these checks.
-const quietFor = (page) => page.waitForTimeout(DEBOUNCE_MS * 3);
-
-/** Sends the bar's searches to the dev server, answers them empty, and returns a live list
- *  of the paths of every request whose URL or body carries `token`. */
-async function recordRequestsCarrying(page, baseURL, token) {
-  await giveTheAppABridgeOrigin(page, new URL(baseURL).origin);
-  await mockPageCreate(page);
-  await page.route("**/api/pages/search**", (route) => route.fulfill({ json: [] }));
-  await page.route("**/api/directory/search**", (route) => route.fulfill({ json: { people: [] } }));
-  await page.route("**/api/chat/search**", (route) => route.fulfill({ json: { hits: [] } }));
-  const carried = [];
-  page.on("request", (request) => {
-    if (`${request.url()} ${request.postData() ?? ""}`.includes(token)) carried.push(new URL(request.url()).pathname);
-  });
-  return carried;
-}
 
 test.describe("top bar modes", () => {
   test("each prefix names its mode with the icon and a chip; a plain search has neither", async ({ page, baseURL }) => {
