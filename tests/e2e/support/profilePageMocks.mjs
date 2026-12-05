@@ -37,6 +37,10 @@ export const BOB_PUBLIC = {
 export async function giveTheAppABridgeOrigin(page, origin) {
   await mockPageCreate(page);
   await recordErrorToasts(page);
+  // The rail's invite check reads the roster (23f4723af). Unrouted, the dev server at this origin
+  // answers index.html and the roster raises a parse-error toast; a bridge that lacks the route
+  // answers 404, which the roster reads as "not served" and falls back quietly.
+  await page.route("**/api/workspaces/*/members", (route) => route.fulfill({ status: 404, json: { message: "not served" } }));
   await page.route("**/src/shared/api/client.ts", async (route) => {
     const response = await route.fetch();
     const source = await response.text();
