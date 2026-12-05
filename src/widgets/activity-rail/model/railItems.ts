@@ -72,6 +72,9 @@ export interface RailItem {
   requiredRole?: PlatformRole;
   /** Warms the item's lazy chunk while the pointer rests on it (tab items; panels use panelLoaders). */
   prefetch?: () => void;
+  /** Drawn on the rail itself; every other item is listed in the rail's "More" menu.
+   *  Five primary items plus the rail's own Home, Account and Settings make eight. */
+  primary?: true;
 }
 
 export interface RailGroup {
@@ -90,9 +93,9 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
     id: "workspace",
     label: "Workspace",
     items: [
-      { id: "files", label: "Explorer", Icon: Files, action: { kind: "panel", panel: "files" }, commandId: "focusExplorer" },
-      { id: "search", label: "Search", Icon: Search, action: { kind: "panel", panel: "search" }, commandId: "openSearchPanel" },
-      { id: "database", label: "Databases", Icon: Database, action: { kind: "panel", panel: "database" } },
+      { id: "files", label: "Explorer", Icon: Files, action: { kind: "panel", panel: "files" }, commandId: "focusExplorer", primary: true },
+      { id: "search", label: "Search", Icon: Search, action: { kind: "panel", panel: "search" }, commandId: "openSearchPanel", primary: true },
+      { id: "database", label: "Databases", Icon: Database, action: { kind: "panel", panel: "database" }, primary: true },
       // The panel lists catalogue templates, TD18 writers: absent with osio.layout.modes off
       // (groot ADR 0067 RD7). Read at load, like LayoutModesContext.
       ...(isLayoutModesEnabled() ? [TEMPLATES_ITEM] : []),
@@ -122,8 +125,8 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
     id: "conversations",
     label: "Conversations",
     items: [
-      { id: "conversations", label: "Conversations", Icon: MessagesSquare, action: { kind: "panel", panel: "conversations" }, commandId: "focusConversations" },
-      { id: "assistant", label: "Assistant", Icon: Sparkles, action: { kind: "panel", panel: "assistant" } },
+      { id: "conversations", label: "Conversations", Icon: MessagesSquare, action: { kind: "panel", panel: "conversations" }, commandId: "focusConversations", primary: true },
+      { id: "assistant", label: "Assistant", Icon: Sparkles, action: { kind: "panel", panel: "assistant" }, primary: true },
       { id: "notifications", label: "Notifications", Icon: Bell, action: { kind: "panel", panel: "notifications" } },
     ],
   },
@@ -148,6 +151,20 @@ export function visibleRailItems(group: RailGroup, role?: PlatformRole | null): 
     if (role !== undefined && item.requiredRole && !roleAtLeast(role, item.requiredRole)) return false;
     return item.isAvailable?.() ?? true;
   });
+}
+
+/** The rail split into what it draws and what its "More" menu lists, both keeping the
+ *  rail's group order; a group left without a reachable item is dropped. */
+export interface RailSplit {
+  primary: readonly RailGroup[];
+  more: readonly RailGroup[];
+}
+
+export function splitRailGroups(groups: readonly RailGroup[], role?: PlatformRole | null): RailSplit {
+  const pick = (isPrimary: boolean) => groups
+    .map((group) => ({ ...group, items: visibleRailItems(group, role).filter((item) => Boolean(item.primary) === isPrimary) }))
+    .filter((group) => group.items.length > 0);
+  return { primary: pick(true), more: pick(false) };
 }
 
 /** What the rail shows as "you are here". */

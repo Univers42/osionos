@@ -27,8 +27,9 @@ import { isListableApp } from "@/features/marketplace/model/launchPolicy";
 import { installedTab, railInstalledApps } from "@/features/marketplace/model/installedAppLauncher";
 import { RailIcon } from "./RailIcon";
 import { RailHomeButton } from "./RailHomeButton";
+import { RailMoreMenu } from "./RailMoreMenu";
 import { prefetchPanel } from "./panelLoaders";
-import { RAIL_GROUPS, isRailItemActive, visibleRailItems, type RailItem } from "../model/railItems";
+import { RAIL_GROUPS, isRailItemActive, splitRailGroups, type RailItem } from "../model/railItems";
 import { useConnectionNotifications, useIncomingInviteCount } from "@/widgets/notifications/model/useConnectionNotifications";
 import { useNotificationsStore } from "@/store/chat/useNotificationsStore";
 
@@ -38,9 +39,10 @@ interface Props {
 
 const Separator: React.FC = () => <div aria-hidden className="my-1 h-px w-6 shrink-0 bg-[var(--osio-border-default)]" />;
 
-/** The activity rail: one icon per place, grouped Workspace / Conversations /
- *  Apps. Clicking an icon opens its panel (the active one folds the panel); a
- *  pointer resting on an icon starts loading that panel. role=tablist with
+/** The activity rail: Home, the primary places (`primary` in railItems), a "More" menu
+ *  holding every other place and the installed apps, then Account and Settings.
+ *  Clicking an icon opens its panel (the active one folds the panel); a pointer resting
+ *  on an icon starts loading that panel. A navigation landmark around a tablist with
  *  roving arrow-key focus. Memoized: it re-renders only on its own state. */
 export const ActivityRail = React.memo(function ActivityRail({ onOpenSettings }: Props) {
   const sidebarMode = useUIStore((s) => s.sidebarMode);
@@ -90,28 +92,33 @@ export const ActivityRail = React.memo(function ActivityRail({ onOpenSettings }:
   }, []);
 
   const location = { activePanel, panelShown: sidebarMode !== "rail", activePageId };
+  const prefetchItem = (item: RailItem) => {
+    if (item.prefetch) item.prefetch();
+    else if (item.action.kind === "panel") prefetchPanel(item.action.panel);
+  };
   const badgeOf = (item: RailItem) => {
     if (item.id === "notifications") return inviteCount + notificationsUnread;
     if (item.id === "conversations") return unread;
     return undefined;
   };
 
+  const split = splitRailGroups(RAIL_GROUPS, platformRole);
+
   return (
-    <div
-      ref={listRef}
-      role="tablist"
-      aria-orientation="vertical"
-      aria-label="Activity bar"
-      onKeyDown={onKeyDown}
-      className="flex h-full w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden py-2"
-    >
-      <RailHomeButton />
-      {RAIL_GROUPS.map((group) => (
-        <React.Fragment key={group.id}>
-          <Separator />
-          {visibleRailItems(group, platformRole).map((item) => {
-            const panel = item.action.kind === "panel" ? item.action.panel : null;
-            return (
+    <nav aria-label="Activity rail" className="h-full shrink-0">
+      <div
+        ref={listRef}
+        role="tablist"
+        aria-orientation="vertical"
+        aria-label="Activity bar"
+        onKeyDown={onKeyDown}
+        className="flex h-full w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden py-2"
+      >
+        <RailHomeButton />
+        {split.primary.map((group) => (
+          <React.Fragment key={group.id}>
+            <Separator />
+            {group.items.map((item) => (
               <RailIcon
                 key={item.id}
                 label={item.label}
@@ -120,32 +127,34 @@ export const ActivityRail = React.memo(function ActivityRail({ onOpenSettings }:
                 active={isRailItemActive(item, location)}
                 badge={badgeOf(item)}
                 onClick={() => runItem(item)}
-                onIntent={item.prefetch ?? (panel ? () => prefetchPanel(panel) : undefined)}
+                onIntent={() => prefetchItem(item)}
               />
-            );
-          })}
-          {group.id === "apps" ? installedApps.map((entry) => (
-            <RailIcon
-              key={entry.identifier}
-              label={entry.title}
-              iconValue={entry.icon ?? "icon:box"}
-              onClick={() => useWorkspaceLayout.getState().openTab(installedTab(entry))}
-            />
-          )) : null}
-        </React.Fragment>
-      ))}
-
-      <div className="mt-auto flex flex-col items-center gap-1 pt-2">
-        <RailIcon
-          label="Account"
-          Icon={CircleUser}
-          onClick={() => {
-            const userId = useUserStore.getState().activeUserId;
-            if (userId) useWorkspaceLayout.getState().openTab(profileTab(userId));
-          }}
+            ))}
+          </React.Fragment>
+        ))}
+        <Separator />
+        <RailMoreMenu
+          groups={split.more}
+          apps={installedApps}
+          isActive={(item) => isRailItemActive(item, location)}
+          badgeOf={badgeOf}
+          onRun={runItem}
+          onIntent={prefetchItem}
+          onOpenApp={(entry) => useWorkspaceLayout.getState().openTab(installedTab(entry))}
         />
-        <RailIcon label="Settings" Icon={Settings} onClick={() => onOpenSettings?.()} />
+
+        <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+          <RailIcon
+            label="Account"
+            Icon={CircleUser}
+            onClick={() => {
+              const userId = useUserStore.getState().activeUserId;
+              if (userId) useWorkspaceLayout.getState().openTab(profileTab(userId));
+            }}
+          />
+          <RailIcon label="Settings" Icon={Settings} onClick={() => onOpenSettings?.()} />
+        </div>
       </div>
-    </div>
+    </nav>
   );
 });
