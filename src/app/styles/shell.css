@@ -1,7 +1,10 @@
 /* The Calm canvas shell: the sidebar panel and every pane are rounded cards that
    float on the canvas, a frame gap apart. These tokens are the only knobs; Zen,
    compact density and phone widths turn the gap and the radius to 0 so the
-   cards run edge to edge. */
+   cards run edge to edge. The collapse carries !important because a theme
+   writes its layout tokens inline on <html> (ASAP sets a 20px pane radius),
+   which would otherwise beat these rules and float cards in compact, zen and
+   phone. */
 :root {
   --osio-frame-gap: 6px;
   --osio-radius-pane: calc(12px * var(--osio-radius-scale, 1));
@@ -113,16 +116,16 @@
    edge); one seam hairline per division replaces them. */
 :root[data-density="compact"],
 [data-zen="1"] {
-  --osio-frame-gap: 0px;
-  --osio-radius-pane: 0px;
-  --osio-pane-outline-offset: -1px;
-  --osio-pane-border: transparent;
-  --osio-pane-shadow: none;
-  --osio-pane-seam: var(--osio-border-default);
-  --osio-sidebar-border-end: var(--osio-border-default);
-  --osio-dock-border-width: 0px;
-  --osio-dock-shadow: none;
-  --osio-statusbar-px: 6px;
+  --osio-frame-gap: 0px !important;
+  --osio-radius-pane: 0px !important;
+  --osio-pane-outline-offset: -1px !important;
+  --osio-pane-border: transparent !important;
+  --osio-pane-shadow: none !important;
+  --osio-pane-seam: var(--osio-border-default) !important;
+  --osio-sidebar-border-end: var(--osio-border-default) !important;
+  --osio-dock-border-width: 0px !important;
+  --osio-dock-shadow: none !important;
+  --osio-statusbar-px: 6px !important;
 }
 
 /* Zen hides the contact launcher (global.css), so nothing floats over the
@@ -133,16 +136,16 @@
 
 @media (max-width: 767.98px) {
   :root {
-    --osio-frame-gap: 0px;
-    --osio-radius-pane: 0px;
-    --osio-pane-outline-offset: -1px;
-    --osio-pane-border: transparent;
-    --osio-pane-shadow: none;
-    --osio-pane-seam: var(--osio-border-default);
-    --osio-sidebar-border-end: var(--osio-border-default);
-    --osio-dock-border-width: 0px;
-    --osio-dock-shadow: none;
-    --osio-statusbar-px: 6px;
+    --osio-frame-gap: 0px !important;
+    --osio-radius-pane: 0px !important;
+    --osio-pane-outline-offset: -1px !important;
+    --osio-pane-border: transparent !important;
+    --osio-pane-shadow: none !important;
+    --osio-pane-seam: var(--osio-border-default) !important;
+    --osio-sidebar-border-end: var(--osio-border-default) !important;
+    --osio-dock-border-width: 0px !important;
+    --osio-dock-shadow: none !important;
+    --osio-statusbar-px: 6px !important;
   }
 }
 

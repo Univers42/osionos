@@ -7,6 +7,9 @@ import { expect, test } from "@playwright/test";
 import { openRailItem } from "../support/rail.mjs";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
+import { pinWarmLook } from "../support/look.mjs";
+
+test.beforeEach(({ page }) => pinWarmLook(page));
 
 // A custom property resolves only where it is read (the code tokens live on the
 // dock, the gap and radius on the shell, which zen and compact density

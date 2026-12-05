@@ -9,6 +9,9 @@ import { expect, test } from "@playwright/test";
 import { activateFirstEditor, openFreshPage, openPageMenuPanel, slashMenu } from "../../browser/core/app.mjs";
 import { openSettings } from "../support/settingsHelpers.mjs";
 import { html, probe, setAttrs } from "../support/surfaceProbes.mjs";
+import { pinWarmLook } from "../support/look.mjs";
+
+test.beforeEach(({ page }) => pinWarmLook(page));
 
 /** Opens every kind of floating surface in turn, returning label to locator. */
 async function openSurfaces(page) {

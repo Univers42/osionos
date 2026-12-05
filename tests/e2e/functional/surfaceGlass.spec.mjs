@@ -12,6 +12,9 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { clearAttrs, composite, contrastRatio, parseColor, setAttrs } from "../support/surfaceProbes.mjs";
+import { pinWarmLook } from "../support/look.mjs";
+
+test.beforeEach(({ page }) => pinWarmLook(page));
 
 const SHELL = "[data-osio-shell]";
 const CARD = "[data-osio-sidebar-card]";

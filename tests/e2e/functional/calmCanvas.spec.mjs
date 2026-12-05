@@ -4,6 +4,9 @@
 
 import { test, expect } from "@playwright/test";
 import { activateFirstEditor, createNewWorkspacePage, openFreshPage } from "../../browser/core/app.mjs";
+import { pinWarmLook } from "../support/look.mjs";
+
+test.beforeEach(({ page }) => pinWarmLook(page));
 
 const pane = (page) => page.locator("[data-osio-pane]");
 
