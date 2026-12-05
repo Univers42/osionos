@@ -62,12 +62,16 @@ export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, 
     const to = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    rows[(to + rows.length) % rows.length]?.focus({ preventScroll: true });
+    const next = rows[(to + rows.length) % rows.length];
+    next?.focus({ preventScroll: true });
+    // The menu scrolls inside itself when it is taller than the window: keep the focused row in view
+    // there, without letting focus scroll the page behind it.
+    next?.scrollIntoView({ block: "nearest" });
   };
 
   return (
     <Popover anchorRef={anchorRef} open={open} align={align} side={side} animateExit={animateExit} onClose={onClose}>
-      <Menu ref={menuRef} aria-label={label} onKeyDown={onKeyDown} className="border-0 p-0 shadow-none">
+      <Menu ref={menuRef} aria-label={label} onKeyDown={onKeyDown} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain border-0 p-0 shadow-none">
         {children}
       </Menu>
     </Popover>
