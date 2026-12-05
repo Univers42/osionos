@@ -67,10 +67,14 @@ async function stubProfile(page, upload, path = "/api/profile/avatar") {
   });
 }
 
+const UPLOAD_PATHS = /^\/api\/profile\/(avatar|banner)$/;
+
 /** Opens the panel, then ends the session the way an expiry does; returns the region and the uploads sent. */
 async function openWithEndedSession(page, baseURL) {
   const posted = [];
-  page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/api/profile/")) posted.push(request.url()); });
+  // Only the two upload endpoints: the presence heartbeat also POSTs under /api/profile/ while
+  // the session is still live, and it is not an upload (SignedInApp mounts lazily since aed42ee73).
+  page.on("request", (request) => { if (request.method() === "POST" && UPLOAD_PATHS.test(new URL(request.url()).pathname)) posted.push(request.url()); });
   await stubProfile(page, UPLOAD);
   const region = await openProfilePanel(page, baseURL);
   // Ended only once the editor is drawn: before the profile read lands, the panel would show its offline notice.
