@@ -21,7 +21,7 @@ import { searchWorkspace } from "../model/searchEngine";
 import { replaceAll } from "../model/replaceEngine";
 import { useReplaceUndoStore } from "../model/replaceUndoStore";
 import { buildMatcher } from "../lib/matcher";
-import type { BlockMatch, PageGroup, SearchOptions } from "../model/resultModel";
+import { hasNarrowingFilters, type BlockMatch, type PageGroup, type SearchOptions } from "../model/resultModel";
 import { SearchResults } from "./SearchResults";
 
 const FlagButton: React.FC<{ active: boolean; title: string; onClick: () => void; children: React.ReactNode }> = ({
@@ -53,6 +53,13 @@ export const SearchPanel: React.FC = () => {
   const undo = useReplaceUndoStore((u) => u.undo);
   const [confirm, setConfirm] = useState<{ pages: number; matches: number } | null>(null);
   const [summary, setSummary] = useState<string | null>(null);
+
+  const clearFilters = useCallback(() => {
+    useSearchStore.getState().patch({
+      caseSensitive: false, wholeWord: false, regex: false,
+      includeGlob: "", excludeGlob: "", openEditorsOnly: false,
+    });
+  }, []);
 
   const runSearch = useCallback(async () => {
     const st = useSearchStore.getState();
@@ -173,7 +180,12 @@ export const SearchPanel: React.FC = () => {
         </div>
       ) : null}
 
-      <SearchResults results={s.results} onOpen={openMatch} />
+      <SearchResults
+        results={s.results}
+        onOpen={openMatch}
+        query={s.status === "done" ? s.query : undefined}
+        onClearFilters={hasNarrowingFilters(s) ? clearFilters : undefined}
+      />
 
       {confirm ? (
         <div className="absolute inset-0 z-[var(--osio-z-modal)] flex items-center justify-center bg-[var(--osio-overlay)] p-4">

@@ -38,3 +38,11 @@ export interface SearchOptions {
   excludeGlob: string;
   openEditorsOnly: boolean;
 }
+
+/** True when an option could be hiding matches, i.e. "Clear filters" would help. */
+export function hasNarrowingFilters(o: SearchOptions): boolean {
+  return (
+    o.caseSensitive || o.wholeWord || o.regex || o.openEditorsOnly ||
+    o.includeGlob.trim() !== "" || o.excludeGlob.trim() !== ""
+  );
+}
