@@ -20,6 +20,7 @@ import { usePageStore, type PageEntry } from "@/store/usePageStore";
 import { createId, nowIso } from "./agentIds";
 import { parseCreatedPageFromToolText } from "./agentBlocks";
 import { CLAUDE_STREAM_ENDPOINT } from "./agentOptions";
+import { takeFailedTurn } from "./agentRetry";
 import { initialMessages, loadMessages, readSettings, writeSettings, writeThread } from "./agentStorage";
 import { resultSummary, toolDetail, updateToolEvent, upsertToolEvent } from "./agentToolEvents";
 import type { AgentMessage, AgentRunSettings, AgentToolEvent, AgentToolKey } from "./types";
@@ -123,7 +124,7 @@ export function useAgentConversation(pageId: string) {
     };
   }
 
-  async function handleStreamEvent(messageId: string, event: string, data: StreamPayload, currentText: { value: string }) {
+  async function handleStreamEvent(messageId: string, event: string, data: StreamPayload, currentText: { value: string; error?: string }) {
     if (event === "delta") {
       currentText.value += data.text ?? "";
       patchAssistantText(messageId, currentText.value);
@@ -141,33 +142,39 @@ export function useAgentConversation(pageId: string) {
       patchAssistantText(messageId, currentText.value);
     }
     if (event === "error") {
-      const message = data.message ?? "Claude bridge failed.";
-      currentText.value = currentText.value || String(message);
-      patchAssistantText(messageId, currentText.value);
+      currentText.error = String(data.message ?? "Claude bridge failed.");
+      patchMessage(messageId, { error: currentText.error });
     }
   }
 
-  async function runAgent(prompt: string) {
+  async function runAgent(prompt: string, keepDraft = false) {
     if (running || !workspaceId) return;
     const cleanedPrompt = prompt.trim();
     if (!cleanedPrompt) return;
-    setDraft("");
+    if (!keepDraft) setDraft("");
 
     if (title === "New agent") updatePageTitle(pageId, "Claude MCP agent");
 
     const userMessage: AgentMessage = { id: createId("user"), role: "user", body: cleanedPrompt, createdAt: nowIso() };
     const assistantMessage: AgentMessage = { id: createId("assistant"), role: "assistant", body: "", createdAt: nowIso(), toolEvents: [] };
-    const currentText = { value: "" };
+    const currentText: { value: string; error?: string } = { value: "" };
     setMessages((current) => [...current, userMessage, assistantMessage]);
 
     try {
       await streamAgent({ prompt: cleanedPrompt, ...settings, context: appContext() }, (event, data) => handleStreamEvent(assistantMessage.id, event, data, currentText));
-      if (!currentText.value.trim()) patchAssistantText(assistantMessage.id, "Claude completed the request without a text response.");
+      if (!currentText.value.trim() && !currentText.error) patchAssistantText(assistantMessage.id, "Claude completed the request without a text response.");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Claude bridge failed.";
-      patchAssistantText(assistantMessage.id, message);
-      addToolEvent(assistantMessage.id, { id: createId("tool-error"), name: "claude-bridge", status: "error", detail: message });
+      patchMessage(assistantMessage.id, { error: message });
     }
+  }
+
+  function retryTurn(assistantId: string) {
+    if (running) return;
+    const taken = takeFailedTurn(messages, assistantId);
+    if (!taken) return;
+    setMessages(taken.messages);
+    void runAgent(taken.prompt, true);
   }
 
   function resetConversation() {
@@ -192,6 +199,6 @@ export function useAgentConversation(pageId: string) {
 
   return {
     title, messages, settings, draft, setDraft, running, scrollRef, latestCreatedPage,
-    runAgent, resetConversation, openLatestCreatedPage, patchSettings, toggleTool,
+    runAgent, retryTurn, resetConversation, openLatestCreatedPage, patchSettings, toggleTool,
   };
 }

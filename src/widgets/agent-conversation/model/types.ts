@@ -30,6 +30,8 @@ export interface AgentMessage {
   toolEvents?: AgentToolEvent[];
   createdPageId?: string;
   createdPageTitle?: string;
+  /** Why the turn failed; the answer shows it with a Retry. */
+  error?: string;
 }
 
 export interface AgentRunSettings {
