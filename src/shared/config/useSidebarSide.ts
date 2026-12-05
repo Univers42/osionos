@@ -13,7 +13,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { PHONE_QUERY } from "./useResponsiveSidebar";
+import { PHONE_QUERY, isPhoneViewport } from "./useResponsiveSidebar";
 import { useUIStore, type SidebarSide } from "./uiStore";
 
 function subscribePhone(onChange: () => void): () => void {
@@ -23,9 +23,6 @@ function subscribePhone(onChange: () => void): () => void {
   return () => mql.removeEventListener("change", onChange);
 }
 
-function isPhone(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
-}
 
 /**
  * The side the primary side bar renders on: the stored choice, except on a
@@ -33,6 +30,6 @@ function isPhone(): boolean {
  */
 export function useEffectiveSidebarSide(): SidebarSide {
   const stored = useUIStore((s) => s.sidebarSide);
-  const phone = useSyncExternalStore(subscribePhone, isPhone, () => false);
+  const phone = useSyncExternalStore(subscribePhone, isPhoneViewport, () => false);
   return phone ? "left" : stored;
 }

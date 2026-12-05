@@ -1030,7 +1030,7 @@ const BlockEditorImpl: React.FC<BlockEditorProps> = ({
           >
             {(wide) => (
               <div data-wide-block-content={wide ? "" : undefined} className={wide ? undefined : "contents"}>
-                <DeferredMount>
+                <DeferredMount phoneOnly>
                   <Suspense fallback={null}>
                     <DatabaseBlock
                       databaseId={block.databaseId}
@@ -1066,7 +1066,7 @@ const BlockEditorImpl: React.FC<BlockEditorProps> = ({
           className="relative group/dbblock my-0 min-h-[520px] overflow-hidden rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)]"
         >
           <div className="osio-block-scroll-x h-full">
-            <DeferredMount minHeight={520}>
+            <DeferredMount minHeight={520} phoneOnly>
               <Suspense fallback={null}>
                 <DatabaseBlock
                   databaseId={block.databaseId}

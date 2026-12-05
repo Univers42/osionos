@@ -12,11 +12,16 @@
 
 import React from "react";
 
+import { isPhoneViewport } from "@/shared/config/useResponsiveSidebar";
+
 interface DeferredMountProps {
   /** Reserved height while unmounted — avoids layout shift (CLS) when it pops in. */
   minHeight?: number;
   /** How far ahead of the viewport to mount (matches the canvas lazy-mounter). */
   rootMargin?: string;
+  /** Defer only on a phone; on a wider screen mount at once. Read once at mount: crossing the
+   *  breakpoint swaps the whole shell, which remounts the block anyway. */
+  phoneOnly?: boolean;
   children: React.ReactNode;
 }
 
@@ -27,8 +32,8 @@ interface DeferredMountProps {
  * work on first paint while still reserving their height. Falls back to mounting
  * immediately where IntersectionObserver is unavailable (tests/SSR).
  */
-export const DeferredMount: React.FC<DeferredMountProps> = ({ minHeight = 240, rootMargin = "400px 0px", children }) => {
-  const [visible, setVisible] = React.useState(() => typeof IntersectionObserver === "undefined");
+export const DeferredMount: React.FC<DeferredMountProps> = ({ minHeight = 240, rootMargin = "400px 0px", phoneOnly = false, children }) => {
+  const [visible, setVisible] = React.useState(() => typeof IntersectionObserver === "undefined" || (phoneOnly && !isPhoneViewport()));
   const ref = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {

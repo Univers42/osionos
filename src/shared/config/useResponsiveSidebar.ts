@@ -20,6 +20,10 @@ const MOBILE_MAX = 767;
 /** The phone breakpoint, shared with the sidebar's drawer (ActivitySidebar.module.scss). */
 export const PHONE_QUERY = `(max-width: ${MOBILE_MAX}px)`;
 
+export function isPhoneViewport(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
+}
+
 /**
  * Keep the pushing sidebar usable on narrow viewports. When the viewport crosses
  * into mobile the expanded panel collapses to the icon rail (content reclaims the
