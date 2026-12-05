@@ -1,15 +1,10 @@
 import { useState, type FormEvent } from "react";
 import { useUserStore } from "@/features/auth/model/useUserStore";
 import { LegalLinks } from "@/features/legal/ui/LegalLinks";
+import { BRAND } from "@/shared/config/brand";
+import { BrandMark } from "@/shared/ui/brand/BrandMark";
 
 type Mode = "login" | "signup";
-
-const OsionosMark = () => (
-  <svg viewBox="0 0 32 32" width="40" height="40" aria-hidden="true" style={{ borderRadius: 10 }}>
-    <rect width="32" height="32" rx="7" fill="#1F5BC4" />
-    <circle cx="16" cy="16" r="7.5" fill="none" stroke="#fff" strokeWidth="3.2" />
-  </svg>
-);
 
 /** Full-screen auth portal — the first thing shown when no one is signed in. */
 export function Portal() {
@@ -51,9 +46,9 @@ export function Portal() {
     <div className="flex h-screen w-screen items-center justify-center bg-[var(--osio-bg-page)] px-6 text-[var(--osio-fg-default)]">
       <section className="w-full max-w-sm rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-panel)] p-7 shadow-[var(--osio-shadow-modal)]">
         <div className="flex flex-col items-center gap-3 text-center">
-          <OsionosMark />
+          <BrandMark size={48} />
           <div>
-            <h1 className="text-xl font-semibold">Welcome to osionos</h1>
+            <h1 className="text-xl font-semibold">Welcome to {BRAND.name}</h1>
             <p className="mt-1 text-sm text-[var(--osio-fg-muted)]">
               {mode === "login" ? "Sign in to your workspace" : "Create your account"}
             </p>

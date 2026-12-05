@@ -12,11 +12,12 @@
 
 import { useEffect } from "react";
 
+import { BRAND } from "@/shared/config/brand";
 import { usePageStore } from "@/store/usePageStore";
 import { activeTabOf, type WorkspaceTab } from "./layoutTree";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
-const APP_NAME = "osionos";
+const APP_NAME = BRAND.name;
 
 /** The live page title for a page tab (renames show at once), the tab's own title otherwise. */
 export function useTabTitle(tab: WorkspaceTab | null): string {

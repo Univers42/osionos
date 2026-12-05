@@ -141,7 +141,7 @@ test("the page links a web app manifest that names the app, its start and its ic
   const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
   assert.match(html, /<link rel="manifest" href="\/manifest.webmanifest"/);
   const manifest = JSON.parse(readFileSync(new URL("../../public/manifest.webmanifest", import.meta.url), "utf8"));
-  assert.equal(manifest.name, "osionos");
+  assert.equal(manifest.name, "ASAP");
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.display, "standalone");
   assert.ok(manifest.icons.some((icon: { src: string }) => icon.src === "/favicon.svg"));
