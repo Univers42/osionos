@@ -152,6 +152,7 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^drag-gap$/, reason: "internal: the dragged tab's width, set on a tab strip during a drag" },
   { pattern: /^transition-(colors|press)$/, reason: "shorthand: a list of transitions built from dur-* and ease-*" },
   { pattern: /^motion-(fast|slow|standard)$/, reason: "shorthand: a duration and a curve; set dur-* and ease-*" },
+  { pattern: /^spring-(smooth|snappy|bouncy)$/, reason: "spring curves the Easing style preference maps onto ease-*; set ease-*" },
   { pattern: /^wide-/, reason: "local layout utility: measured from the page scroller, not a theme setting" },
   { pattern: /^(menu|dialog)-shadow$/, reason: "internal: the elevation style (data-elevation) remaps the shadow a menu or dialog reads; set overlay-shadow" },
   { pattern: /^aurora-[ab]$/, reason: "internal: the glass surface's canvas tints, derived from accent" },

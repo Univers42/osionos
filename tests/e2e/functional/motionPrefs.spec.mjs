@@ -113,7 +113,10 @@ test.describe("motion preferences", () => {
     test("Easing style overrides Meadow's curve and Standard hands it back", async ({ page, baseURL }) => {
       await openWithMeadow(page, baseURL);
       await choose(page, "Easing style", "Bouncy");
-      await expect.poll(async () => normalise(await token(page, "--osio-ease-standard"))).toBe("cubic-bezier(0.34,1.56,0.64,1)");
+      // Bouncy keeps hover/colour changes at the snappy spring (bounce 0.15); see motion.css.
+      const snappy = normalise(await token(page, "--osio-spring-snappy"));
+      expect(snappy).toMatch(/^linear\(0,/);
+      await expect.poll(async () => normalise(await token(page, "--osio-ease-standard"))).toBe(snappy);
       await choose(page, "Easing style", "Standard");
       await expect.poll(async () => normalise(await token(page, "--osio-ease-standard"))).toBe("cubic-bezier(0.33,1,0.68,1)");
     });

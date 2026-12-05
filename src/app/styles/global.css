@@ -268,10 +268,12 @@
   --osio-cell-max-content-width: 960px;
   --osio-cell-padding-inline: clamp(12px, 2vw, 24px);
   --osio-cell-padding-block: clamp(10px, 1.6vw, 20px);
-  --osio-motion-standard: 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --osio-motion-fast: 90ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --osio-motion-slow: 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --osio-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Legacy aliases follow the easing token (same curve by default) so themes and the
+     Easing style preference reach their callers too; their durations are unchanged. */
+  --osio-motion-standard: 140ms var(--osio-ease-standard);
+  --osio-motion-fast: 90ms var(--osio-ease-standard);
+  --osio-motion-slow: 240ms var(--osio-ease-standard);
+  --osio-ease-out: var(--osio-ease-standard);
 
   /* Motion vocabulary — one easing + duration system for every state change.
      (The legacy --osio-motion-* above are kept as aliases for existing callers.)
