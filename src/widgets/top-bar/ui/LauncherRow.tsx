@@ -14,7 +14,7 @@
 // section header, and the footer naming what Enter does. Part of the lazy list chunk.
 
 import React from "react";
-import { AtSign, CircleQuestionMark, FileText, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
+import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import type { PaletteResult } from "../model/search";
@@ -30,6 +30,8 @@ const KIND_ICONS: Record<PaletteResult["kind"], LucideIcon> = {
   person: AtSign,
   message: Hash,
   mode: CircleQuestionMark,
+  answer: Calculator,
+  fallback: CornerDownRight,
 };
 
 const KIND_LABELS: Record<PaletteResult["kind"], string> = {
@@ -39,6 +41,8 @@ const KIND_LABELS: Record<PaletteResult["kind"], string> = {
   person: "Person",
   message: "Message",
   mode: "Mode",
+  answer: "Copy",
+  fallback: "Action",
 };
 
 export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
@@ -48,6 +52,8 @@ export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
   person: "People",
   message: "Messages",
   mode: "Modes",
+  answer: "Calculator",
+  fallback: "Use this text",
 };
 
 export const optionId = (row: PaletteResult) => `osio-topbar-option-${encodeURIComponent(row.id)}`;
@@ -56,7 +62,8 @@ export const optionId = (row: PaletteResult) => `osio-topbar-option-${encodeURIC
 export function primaryLabel(row: PaletteResult | undefined): string | null {
   if (!row) return null;
   if (row.refine !== undefined) return "Choose";
-  return row.kind === "command" || row.kind === "setting" ? "Run" : "Open";
+  if (row.kind === "answer") return "Copy";
+  return row.kind === "command" || row.kind === "setting" || row.kind === "fallback" ? "Run" : "Open";
 }
 
 export const SectionHeader: React.FC<{ label: string }> = ({ label }) => (

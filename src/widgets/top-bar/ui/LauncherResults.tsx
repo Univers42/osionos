@@ -121,7 +121,8 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
     }
     // The row moves focus itself (a page opens its editor); the pre-open element must not take it back.
     forgetFocus();
-    frecency.record(row);
+    // Answers and fallbacks are built from the query itself: nothing to rank next time.
+    if (row.kind !== "answer" && row.kind !== "fallback") frecency.record(row);
     row.run();
     setQuery("");
     if (touch) { setOpen(false); inputRef.current?.blur(); }

@@ -20,7 +20,10 @@ import { useUserStore } from "@/features/auth";
 import { openAssistantWith } from "@/features/chat/model/openAssistantWith";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
 import { usePageStore } from "@/store/usePageStore";
+import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { openAssistant } from "./agentMenu";
+import { withFallbacks, type FallbackActions } from "./launcher/fallbacks";
+import { createPage } from "./menus/newPageAction";
 import type { PaletteCommand } from "./commands";
 import { askRows, helpRows, paletteModeHint, parsePaletteQuery, type PaletteMode, type PaletteScope } from "./paletteModes";
 import { rootSearchRows } from "./rootSearch";
@@ -39,6 +42,17 @@ interface Fetched {
 const NONE: Fetched = { query: "", rows: [] };
 const DEBOUNCE_MS = 180;
 const ASK_ACTIONS = { open: openAssistant, ask: (text: string) => openAssistantWith({ text }) };
+
+function copyAnswer(text: string): void {
+  const toast = useToastStore.getState().push;
+  const copied = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"));
+  copied.then(
+    () => toast({ kind: "success", title: `Copied ${text}` }),
+    () => toast({ kind: "error", title: "Could not copy the result. Allow clipboard access and try again." }),
+  );
+}
+
+const FALLBACK_ACTIONS: FallbackActions = { ...ASK_ACTIONS, createPage: (title) => createPage(title), copy: copyAnswer };
 
 const NOTHING_FOUND: Record<PaletteMode, string> = {
   search: "No pages found",
@@ -78,11 +92,14 @@ function useRemoteRows(open: boolean, query: string, mode: PaletteMode, term: st
   useEffect(() => {
     if (!open || !term.trim()) return;
     const timer = setTimeout(() => {
-      const keep = (set: (value: Fetched) => void) => (rows: PaletteResult[]) => set({ query, rows });
-      if (mode === "search") searchPagesRemote(term).then(keep(setPages)).catch(() => undefined);
-      if (mode === "search" || mode === "people") searchPeoplePalette(term).then(keep(setPeople)).catch(() => undefined);
+      // A failed fetch settles as no rows: left pending, it would hold the bar in
+      // "waiting" and keep the calculator answer off the Enter default forever.
+      const keep = (set: (value: Fetched) => void, fetch: Promise<PaletteResult[]>) =>
+        fetch.then((rows) => set({ query, rows }), () => set({ query, rows: [] }));
+      if (mode === "search") void keep(setPages, searchPagesRemote(term));
+      if (mode === "search" || mode === "people") void keep(setPeople, searchPeoplePalette(term));
       if (mode === "messages" || (mode === "search" && isUnifiedSearchEnabled())) {
-        searchMessagesPalette(term).then(keep(setMessages)).catch(() => undefined);
+        void keep(setMessages, searchMessagesPalette(term));
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
@@ -125,7 +142,8 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
         pages: input.pages ?? [], people: input.people ?? [], messages: input.messages ?? [],
         frecency: input.frecency,
       });
-      return { rows, waiting: input.pages === null };
+      const pagesSettled = input.pages !== null;
+      return { rows: withFallbacks({ term, rows, pagesSettled, scope, actions: FALLBACK_ACTIONS }), waiting: !pagesSettled };
     }
     case "command": return { rows: matchCommands(term, commands) };
     case "setting": return settingRows(term, input.settings);

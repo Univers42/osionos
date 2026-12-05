@@ -341,4 +341,25 @@ export default [
     files: HEX_ALLOWLIST,
     rules: { "no-restricted-syntax": ["error", ...CLASS_RULES] },
   },
+  {
+    // The launcher evaluates untrusted query text (calc.ts). Ruling LC19: never
+    // through the JS engine. Repeats the style rules because a later
+    // no-restricted-syntax replaces the earlier one.
+    files: ["src/widgets/top-bar/model/launcher/**/*.ts"],
+    rules: {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-restricted-syntax": [
+        "error",
+        ...CLASS_RULES,
+        ...HEX_RULE,
+        {
+          selector:
+            "CallExpression[callee.name=/^(eval|Function)$/], NewExpression[callee.name='Function'], MemberExpression[property.name=/^(eval|Function)$/]",
+          message: "No eval or Function in the launcher: parse the query (calc.ts) instead.",
+        },
+      ],
+    },
+  },
 ];

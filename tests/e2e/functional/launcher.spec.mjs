@@ -60,8 +60,10 @@ test.describe("launcher overlay", () => {
       await count(options(page));
       return (await input.boundingBox()).y;
     };
-    const none = await yWith("zzqqxxvv", (rows) => expect(rows).toHaveCount(0));
-    const one = await yWith("Quokkaland", (rows) => expect(rows).toHaveCount(1));
+    // Since L5 typed text always ends with the fallback rows, so "none" is no ranked row
+    // (Ask Binocle leads) and "one" is the page row leading them.
+    const none = await yWith("zzqqxxvv", (rows) => expect(rows.first()).toHaveAccessibleName(/^Ask Binocle/));
+    const one = await yWith("Quokkaland", (rows) => expect(rows.first()).toHaveAccessibleName(/^Quokkaland/));
     const overflows = (list) => list.evaluate((element) => element.scrollHeight > element.clientHeight);
     const many = await yWith(">", () => expect.poll(() => overflows(page.getByRole("listbox", { name: "Results" }))).toBe(true));
     expect(one).toBeCloseTo(none, 0);
