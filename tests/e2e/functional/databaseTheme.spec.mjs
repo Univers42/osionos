@@ -18,7 +18,7 @@
 import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, openFreshPage, openSlashMenuFromEditor, slashCommandEntry } from "../../browser/core/app.mjs";
-import { insertInlineDatabase } from "../support/databaseHelpers.mjs";
+import { liveInlineDatabase, insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 async function bootWith(page, { palette = "warm", mode = "light" } = {}) {
   await page.addInitScript(([storedPalette, storedMode]) => {
@@ -75,7 +75,7 @@ test.describe("database theme bridge", () => {
     const editor = await activateFirstEditor(page);
     await openSlashMenuFromEditor(editor, "/database");
     await slashCommandEntry(page, "Database - Inline").click();
-    await page.locator(".osionos-database-block--inline").first().waitFor({ timeout: 15_000 });
+    await liveInlineDatabase(page).waitFor({ timeout: 15_000 });
     expect(await rootValue(page, "--color-line-medium")).not.toBe("");
   });
 

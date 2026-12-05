@@ -22,12 +22,15 @@ import {
   slashCommandEntry,
 } from "../../browser/core/app.mjs";
 
+/** The first visible inline database: the kept Home tab can hold a hidden sys:my-tasks block first. */
+export const liveInlineDatabase = (page) => page.locator(".osionos-database-block--inline").filter({ visible: true }).first();
+
 export async function insertInlineDatabase(page) {
   await openFreshPage(page, "/");
   const editor = await activateFirstEditor(page);
   await openSlashMenuFromEditor(editor, "/database");
   await slashCommandEntry(page, "Database - Inline").click();
-  const block = page.locator(".osionos-database-block--inline").first();
+  const block = liveInlineDatabase(page);
   await block.waitFor({ timeout: 15_000 });
   return block;
 }

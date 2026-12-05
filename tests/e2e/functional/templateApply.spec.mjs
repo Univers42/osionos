@@ -28,6 +28,7 @@ import {
   pressEnter,
   slashCommandEntry,
 } from "../../browser/core/app.mjs";
+import { liveInlineDatabase } from "../support/databaseHelpers.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa"];
 
@@ -51,7 +52,7 @@ async function addInlineDatabase(page) {
   const editor = getEditors(page).nth(1);
   await openSlashMenuFromEditor(editor, "/database");
   await slashCommandEntry(page, "Database - Inline").click();
-  await page.locator(".osionos-database-block--inline").first().waitFor({ timeout: 15_000 });
+  await liveInlineDatabase(page).waitFor({ timeout: 15_000 });
 }
 
 // A page carrying a typed line and an inline database: apply must ask first.

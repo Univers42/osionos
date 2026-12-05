@@ -13,7 +13,7 @@
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
-import { addPropertyOfType, closeViewSettings, fillCell, insertInlineDatabase } from "../support/databaseHelpers.mjs";
+import { liveInlineDatabase, addPropertyOfType, closeViewSettings, fillCell, insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 test.describe("automations-sheet", () => {
   test("⚡ opens the sheet, empty state shows the templates", async ({ page }) => {
@@ -69,7 +69,7 @@ test.describe("automations-sheet", () => {
     await expect(dialog).toHaveCount(0);
 
     await page.reload();
-    const block2 = page.locator(".osionos-database-block--inline").first();
+    const block2 = liveInlineDatabase(page);
     await block2.waitFor({ timeout: 15_000 });
     await block2.hover();
     await block2.locator('[aria-label="Automations"]').click();

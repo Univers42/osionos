@@ -17,7 +17,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { closeViewSettings, fillCell } from "../support/databaseHelpers.mjs";
+import { liveInlineDatabase, closeViewSettings, fillCell } from "../support/databaseHelpers.mjs";
 import {
   activateFirstEditor,
   openFreshPage,
@@ -30,7 +30,7 @@ async function insertInlineDatabase(page) {
   const editor = await activateFirstEditor(page);
   await openSlashMenuFromEditor(editor, "/database");
   await slashCommandEntry(page, "Database - Inline").click();
-  const block = page.locator(".osionos-database-block--inline").first();
+  const block = liveInlineDatabase(page);
   await block.waitFor({ timeout: 15_000 });
   return block;
 }
@@ -88,7 +88,7 @@ test.describe("database-inline-header", () => {
     await expect.poll(() => page.evaluate(() => window.localStorage.getItem("osionos.databases.created.v1"))).toContain("Reading list");
 
     await page.reload();
-    const reloaded = page.locator(".osionos-database-block--inline").first();
+    const reloaded = liveInlineDatabase(page);
     await reloaded.waitFor({ timeout: 15_000 });
     await expect(reloaded.getByRole("button", { name: "Reading list", exact: true })).toBeVisible({ timeout: 10_000 });
   });

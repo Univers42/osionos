@@ -17,7 +17,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createParagraphs, focusEditorEnd, getEditors, openFreshPage, pressEnter, slashCommandEntry } from "../../browser/core/app.mjs";
-import { addView } from "../support/databaseHelpers.mjs";
+import { liveInlineDatabase, addView } from "../support/databaseHelpers.mjs";
 
 const ABOVE = 20;
 const BELOW = 20;
@@ -31,7 +31,7 @@ async function databaseMidPage(page) {
   await pressEnter(anchor);
   await page.keyboard.type("/database");
   await slashCommandEntry(page, "Database - Inline").click();
-  const block = page.locator(".osionos-database-block--inline").first();
+  const block = liveInlineDatabase(page);
   await expect(block.getByText("Untitled Database").first()).toBeVisible({ timeout: 15_000 });
   return block;
 }
