@@ -95,7 +95,7 @@ const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onT
         {section.detail && <span className="min-w-0 truncate text-[var(--osio-fg-subtle)]">{section.detail}</span>}
       </button>
       {section.actions && (
-        <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-[var(--osio-dur-fast)] group-hover/section:opacity-100 group-focus-within/section:opacity-100 [@media(hover:none)]:opacity-100">
+        <div className="flex shrink-0 items-center gap-0.5 osio-reveal opacity-0 transition-opacity duration-[var(--osio-dur-fast)] group-hover/section:opacity-100 group-focus-within/section:opacity-100 [@media(hover:none)]:opacity-100">
           {section.actions}
         </div>
       )}

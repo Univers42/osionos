@@ -49,7 +49,7 @@ export const BlockListCollapse: React.FC<{
       <button
         {...props}
         className={`${BUTTON} flex h-6 w-4 shrink-0 transition-opacity duration-(--osio-dur-fast) ${
-          collapsed ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+          collapsed ? "opacity-100" : "osio-reveal opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
         }`}
       >
         {chevron}

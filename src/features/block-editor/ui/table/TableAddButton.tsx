@@ -15,7 +15,7 @@ import { Plus } from "lucide-react";
 import { startPointerDrag, stopPointerDrag } from "./tableCaretDom";
 import type { Axis } from "./tableTypes";
 
-const ADD_BUTTON_CLASS = "z-[var(--osio-z-raised)] flex h-6 w-6 min-h-[24px] min-w-[24px] items-center justify-center rounded-full border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] text-[var(--osio-fg-muted)] opacity-0 shadow-[var(--osio-shadow-sm)] transition-colors transition-opacity hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)] group-hover/table:opacity-100 group-focus-within/table:opacity-100";
+const ADD_BUTTON_CLASS = "z-[var(--osio-z-raised)] flex h-6 w-6 min-h-[24px] min-w-[24px] items-center justify-center rounded-full border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] text-[var(--osio-fg-muted)] osio-reveal opacity-0 shadow-[var(--osio-shadow-sm)] transition-colors transition-opacity hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)] group-hover/table:opacity-100 group-focus-within/table:opacity-100";
 const STEP_PX = { column: 110, row: 40 };
 
 /**

@@ -97,7 +97,7 @@ export const BlockResizeFrame: React.FC<BlockResizeFrameProps> = ({
               ? { role: "separator", "aria-label": `Resize ${label}`, "aria-orientation": resizesHeight ? "horizontal" : "vertical" } as const
               : { "aria-hidden": true })}
             {...handleProps(edge)}
-            className={`absolute z-[calc(var(--osio-z-raised)+1)] touch-none opacity-0 transition-opacity group-hover/resize:opacity-100 ${isDragging ? "opacity-100" : ""} ${EDGE_CLASS[edge]}`}
+            className={`absolute z-[calc(var(--osio-z-raised)+1)] touch-none osio-reveal opacity-0 transition-opacity group-hover/resize:opacity-100 group-focus-within/resize:opacity-100 focus-visible:opacity-100 ${isDragging ? "opacity-100" : ""} ${EDGE_CLASS[edge]}`}
           >
             {PILL_CLASS[edge] ? <div className={`rounded-full bg-[var(--osio-border-strong)] ${PILL_CLASS[edge]}`} /> : null}
           </div>

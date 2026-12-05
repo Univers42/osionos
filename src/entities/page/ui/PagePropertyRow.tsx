@@ -64,7 +64,7 @@ export const PagePropertyRow: React.FC<Props> = ({ property, workspaceId, pageId
       // Shown on hover AND whenever focus is in the row: a keyboard user could tab onto
       // an invisible button before (#162).
       <button type="button" onClick={() => onRemove(property.key)} title="Remove property"
-        className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-[var(--osio-fg-muted)] opacity-0 hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">
+        className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-xs text-[var(--osio-fg-muted)] osio-reveal opacity-0 hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)] group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">
         <X size={14} />
       </button>
     ) : null}

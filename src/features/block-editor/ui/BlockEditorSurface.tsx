@@ -860,8 +860,8 @@ const BlockEditorSurfaceBody: React.FC<BlockEditorSurfaceProps> = ({
 						handleAddBlock(blocksRef.current);
 					}}
 				>
-					<Plus size={14} className="opacity-0 transition-opacity group-hover:opacity-100" />
-					<span className="opacity-0 transition-opacity group-hover:opacity-100">Add a block</span>
+					<Plus size={14} className="osio-reveal opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100" />
+					<span className="osio-reveal opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">Add a block</span>
 				</button>
 			)}
 

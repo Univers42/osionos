@@ -26,7 +26,7 @@ const BUTTON =
 
 /** The hover bar of an embed or bookmark. Visible on hover or keyboard focus. */
 export const LinkBlockToolbar: React.FC<LinkBlockToolbarProps> = ({ kind, openUrl, onReplace, onConvert }) => (
-  <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] p-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover/link:opacity-100">
+  <div className="absolute right-2 top-2 z-10 flex items-center gap-0.5 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] p-0.5 osio-reveal opacity-0 transition-opacity focus-within:opacity-100 group-hover/link:opacity-100">
     <button type="button" className={BUTTON} onClick={onReplace}>
       Replace link
     </button>

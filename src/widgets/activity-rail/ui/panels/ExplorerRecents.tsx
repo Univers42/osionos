@@ -50,7 +50,7 @@ const StripSection: React.FC<StripSectionProps> = ({ label, children }) => {
           <ChevronDown
             size={12}
             aria-hidden="true"
-            className={`shrink-0 text-[var(--osio-fg-subtle)] opacity-0 transition-transform duration-(--osio-dur-fast) group-hover:opacity-100 group-focus-within:opacity-100 ${open ? "" : "-rotate-90"}`}
+            className={`shrink-0 text-[var(--osio-fg-subtle)] osio-reveal opacity-0 transition-transform duration-(--osio-dur-fast) group-hover:opacity-100 group-focus-within:opacity-100 ${open ? "" : "-rotate-90"}`}
           />
         </button>
       </div>

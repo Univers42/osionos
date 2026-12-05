@@ -29,7 +29,7 @@ interface DataSourceButtonProps {
 export const DataSourceButton: React.FC<DataSourceButtonProps> = ({ databaseId, onChange }) => {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="absolute right-2 top-2 z-[var(--osio-z-raised)] opacity-0 transition-opacity group-hover/dbblock:opacity-100 focus-within:opacity-100">
+    <div className="absolute right-2 top-2 z-[var(--osio-z-raised)] osio-reveal opacity-0 transition-opacity group-hover/dbblock:opacity-100 focus-within:opacity-100">
       {open ? (
         <DataSourcePicker
           current={databaseId}

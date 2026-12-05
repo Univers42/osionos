@@ -51,7 +51,7 @@ export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, is
           </span>
         </span>
       </button>
-      <span className="flex shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+      <span className="flex shrink-0 items-center gap-1 osio-reveal opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">
         {!installed && onInstall ? (
           <Button tone="primary" className="px-2 py-1 text-xs" onClick={onInstall}>
             Install

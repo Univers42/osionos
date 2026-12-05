@@ -22,7 +22,7 @@ import { openAssistantWith } from '@/features/chat/model/openAssistantWith';
 const QUICK_EMOJI = ['👍', '❤️', '🔥', '🎉'];
 const BUTTON_CLASS = '!h-7 !w-7';
 const PILL_BASE = 'absolute -top-3 right-2 z-10 flex items-center gap-0.5 rounded-lg border border-[var(--osio-overlay-border)] bg-[var(--osio-overlay-bg)] p-0.5 shadow-[var(--osio-overlay-shadow)] transition-opacity motion-reduce:transition-none forced-colors:border-[CanvasText]';
-const PILL_HIDDEN = 'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100';
+const PILL_HIDDEN = 'pointer-events-none osio-reveal opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100';
 const PILL_SHOWN = 'opacity-100';
 
 interface MessageToolbarProps {

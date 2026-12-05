@@ -41,6 +41,15 @@
   padding: var(--osio-safe-top) var(--osio-safe-right) var(--osio-safe-bottom) var(--osio-safe-left);
 }
 
+/* Controls revealed by hover (opacity-0 + group-hover:opacity-100) do not exist on a
+   touch screen. Sites carry .osio-reveal; tests/canvas/hover-reveal-fallback.test.ts
+   fails when one forgets it or its focus fallback. */
+@media (hover: none) {
+  .osio-reveal {
+    opacity: 1 !important;
+  }
+}
+
 /* A finger needs 44px. The top bar, the rail and the status bar keep their look and
    grow only the hit area (a centred ::before); the dock tabs sit in a scrolling strip
    that would clip one, so they grow instead (the workspace tab strip does the same,

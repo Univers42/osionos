@@ -37,7 +37,7 @@ export const RecordLimitButton: React.FC<RecordLimitButtonProps> = ({ value, onC
   const [open, setOpen] = React.useState(false);
   const label = value ? `${value} rows` : "All rows";
   return (
-    <div className="absolute right-[84px] top-2 z-[var(--osio-z-raised)] opacity-0 transition-opacity group-hover/dbblock:opacity-100 focus-within:opacity-100">
+    <div className="absolute right-[84px] top-2 z-[var(--osio-z-raised)] osio-reveal opacity-0 transition-opacity group-hover/dbblock:opacity-100 focus-within:opacity-100">
       {open ? (
         <Menu className="absolute right-0 top-0 w-40" onMouseLeave={() => setOpen(false)}>
           {PRESETS.map((preset) => (

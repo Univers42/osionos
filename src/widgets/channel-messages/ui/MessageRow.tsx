@@ -118,7 +118,7 @@ const MessageRowImpl: React.FC<MessageRowProps> = ({ message, isAuthor, canInter
     <article className={`group relative flex gap-3 rounded-md px-2 py-1.5 ${isMentioned ? ROW_MENTIONED : ROW_PLAIN}`}>
       {grouped ? (
         <div className="flex h-9 w-9 shrink-0 items-start justify-end pt-1" aria-hidden>
-          <time className="text-3xs tabular-nums text-[var(--osio-fg-subtle)] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">{GUTTER_TIME_FORMAT.format(new Date(message.createdAt))}</time>
+          <time className="text-3xs tabular-nums text-[var(--osio-fg-subtle)] osio-reveal opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">{GUTTER_TIME_FORMAT.format(new Date(message.createdAt))}</time>
         </div>
       ) : message.isAi ? (
         <div className="mt-0.5 shrink-0"><AssistantAvatar size={36} /></div>
