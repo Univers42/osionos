@@ -13,6 +13,7 @@
 import React, { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
+import { ConfirmDialog } from "@osionos/ui/molecules/ConfirmDialog";
 import { useUserStore } from "@/features/auth";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { usePageStore } from "@/store/usePageStore";
@@ -26,6 +27,7 @@ import { rebuildServerUp, runHostRebuild } from "../model/rebuild";
  */
 export const UpdateButton: React.FC = () => {
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
 
   async function refresh(): Promise<void> {
     const user = useUserStore.getState();
@@ -38,12 +40,21 @@ export const UpdateButton: React.FC = () => {
     if (busy) return;
     setBusy(true);
     try {
-      if (!(await rebuildServerUp())) {
-        await refresh();
-        useToastStore.getState().push({ kind: "info", title: "Workspace refreshed", description: "Run `make rebuild-server` so Update rebuilds the app." });
+      if (await rebuildServerUp()) {
+        setConfirming(true);
         return;
       }
-      if (!globalThis.confirm("Rebuild the ft_transcendence stack via `make all`? This recreates the containers and takes a few minutes.")) return;
+      await refresh();
+      useToastStore.getState().push({ kind: "info", title: "Workspace refreshed", description: "Run `make rebuild-server` so Update rebuilds the app." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onConfirmRebuild(): Promise<void> {
+    setConfirming(false);
+    setBusy(true);
+    try {
       useToastStore.getState().push({ kind: "info", title: "Rebuilding via make all…", description: "Takes a few minutes — watch the rebuild-server terminal." });
       const result = await runHostRebuild();
       if (result.ok) {
@@ -58,6 +69,7 @@ export const UpdateButton: React.FC = () => {
   }
 
   return (
+    <>
     <button
       type="button"
       aria-label="Update — rebuild the app (make all) or refresh the workspace"
@@ -70,5 +82,16 @@ export const UpdateButton: React.FC = () => {
       <RefreshCw size={12} aria-hidden className={busy ? "animate-spin" : undefined} />
       Update
     </button>
+    {confirming ? (
+      <ConfirmDialog
+        title="Rebuild the stack?"
+        confirmLabel="Rebuild"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => { void onConfirmRebuild(); }}
+      >
+        Rebuild the ft_transcendence stack via `make all`? This recreates the containers and takes a few minutes.
+      </ConfirmDialog>
+    ) : null}
+    </>
   );
 };
