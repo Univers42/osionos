@@ -19,6 +19,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openFreshPage } from "../../browser/core/app.mjs";
+import { isPhoneWidth, openSettingsOnPhone } from "../support/phoneNav.mjs";
 import { nav, region } from "../support/settingsHelpers.mjs";
 
 const WIDTHS = [
@@ -28,9 +29,10 @@ const WIDTHS = [
 const THEMES = ["light", "dark"];
 const OUT = "target/shots/settings";
 
-// The rail renders Settings as a tab on a narrow viewport and a button on a wide one.
+// Below 768px there is no rail (the phone shell, b72f773d7): Settings opens from the account sheet.
 async function openSettingsTab(page) {
-  await page.getByRole("tab", { name: "Settings", exact: true }).or(page.getByRole("tab", { name: "Settings", exact: true })).first().click();
+  if (isPhoneWidth(page)) await openSettingsOnPhone(page);
+  else await page.getByRole("tab", { name: "Settings", exact: true }).or(page.getByRole("tab", { name: "Settings", exact: true })).first().click();
   await region(page).waitFor();
 }
 
