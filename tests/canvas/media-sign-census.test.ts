@@ -66,6 +66,8 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/shared/lib/media/imageSource.ts"] },
   { site: "Brand mark", status: "not-upload", why: "/favicon.svg: a static file of the app shell, never a bridge upload",
     files: ["src/shared/ui/brand/BrandMark.tsx"] },
+  { site: "Bot portraits", status: "not-upload", why: "/bots/*.webp: static files of the app shell, never a bridge upload",
+    files: ["src/shared/ui/bots/BotPortrait.tsx"] },
   { site: "Avatars and banners", status: "not-upload", why: "/api/media/avatars: a separate route that enforce leaves public",
     files: ["src/features/collab/ui/CollabAvatar.tsx", "src/features/collab/ui/SummonPrompt.tsx", "src/features/connections/RequestsInbox.tsx",
       "src/features/settings/people/PeoplePeek.tsx", "src/features/settings/profile/BannerUpload.tsx", "src/widgets/profile-page/ProfileShell.tsx",

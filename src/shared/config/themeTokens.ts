@@ -148,6 +148,7 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^shadow-rgb$/, reason: "an rgb triplet the shadows mix, not a colour" },
   { pattern: /^fade-(top|bottom)$/, reason: "internal: set by a scrolling list as it scrolls" },
   { pattern: /^pane-zoom$/, reason: "internal: written by the pane zoom control" },
+  { pattern: /^bot-[a-z]+$/, reason: "a robot's identity colour: fixed per bot, not a theme setting" },
   { pattern: /^splitter-hit-min$/, reason: "internal: the pane splitter's hit area" },
   { pattern: /^drag-gap$/, reason: "internal: the dragged tab's width, set on a tab strip during a drag" },
   { pattern: /^transition-(colors|press)$/, reason: "shorthand: a list of transitions built from dur-* and ease-*" },

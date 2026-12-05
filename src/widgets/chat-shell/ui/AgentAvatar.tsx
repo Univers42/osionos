@@ -1,6 +1,8 @@
 import React from "react";
 
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
+import { botForAgent } from "@/shared/config/bots";
+import { BotPortrait } from "@/shared/ui/bots/BotPortrait";
 import { AssistantAvatar } from "@/shared/ui/mascot/AssistantAvatar";
 import type { BinocleMood } from "@/shared/ui/mascot/BinocleMascot";
 import { agentInitials, agentTint } from "../model/brainHome";
@@ -13,10 +15,12 @@ interface Props {
   mood?: BinocleMood;
 }
 
-/** Who answers: the binocle for the general assistant, a tinted monogram for an agent. */
+/** Who answers: the binocle for the general assistant, its robot portrait for a built-in agent, a tinted monogram for a custom one. */
 export const AgentAvatar: React.FC<Props> = ({ agent, size = 28, mood = "curious" }) => {
   const box = { width: size, height: size };
   if (!agent) return <AssistantAvatar size={size} mood={mood} />;
+  const bot = botForAgent(agent.id);
+  if (bot) return <BotPortrait bot={bot} size={size} />;
   return (
     <span
       aria-hidden="true"

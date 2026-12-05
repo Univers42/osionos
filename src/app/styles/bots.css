@@ -1,0 +1,26 @@
+/* A robot's identity colour: fixed per bot, never a theme setting. BotPortrait mixes it
+   into the panel colour through [data-bot], so no colour string crosses the component. */
+:root {
+  --osio-bot-assistant: #8fc2ff;
+  --osio-bot-architect: #aab4c8;
+  --osio-bot-writer: #a9a2f5;
+  --osio-bot-analyst: #4f6dff;
+  --osio-bot-guide: #e6eaf6;
+  --osio-bot-apprentice: #ffc94d;
+  --osio-bot-keeper: #7fd9a8;
+  --osio-bot-courier: #ff8560;
+}
+
+[data-bot] {
+  --bot-tint: var(--osio-bot-assistant);
+  background: color-mix(in srgb, var(--bot-tint) 20%, var(--osio-bg-panel));
+  color: var(--bot-tint);
+}
+[data-bot="assistant"] { --bot-tint: var(--osio-bot-assistant); }
+[data-bot="architect"] { --bot-tint: var(--osio-bot-architect); }
+[data-bot="writer"] { --bot-tint: var(--osio-bot-writer); }
+[data-bot="analyst"] { --bot-tint: var(--osio-bot-analyst); }
+[data-bot="guide"] { --bot-tint: var(--osio-bot-guide); }
+[data-bot="apprentice"] { --bot-tint: var(--osio-bot-apprentice); }
+[data-bot="keeper"] { --bot-tint: var(--osio-bot-keeper); }
+[data-bot="courier"] { --bot-tint: var(--osio-bot-courier); }

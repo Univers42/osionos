@@ -35,6 +35,7 @@
 @import "./appearance.css";
 @import "./surface.css";
 @import "./presets.css";
+@import "./bots.css";
 @import "./motion.css";
 /* Member identity colours, the ink printed on them, and remote-caret motion. */
 @import "./collab.css";
