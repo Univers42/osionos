@@ -14,6 +14,7 @@
 // opening Settings. The table of settings lives with Settings
 // (features/settings/model/inlineSettings.ts); this file only matches it.
 
+import type { RowItem } from "./launcher/rootRows";
 import type { PaletteResult } from "./search";
 
 export interface InlineSettingOption {
@@ -132,4 +133,15 @@ export function matchSettings(term: string, settings: InlineSetting[], limit = 3
     }
   }
   return (byName.length > 0 ? byName : byKeyword).slice(0, limit);
+}
+
+/** Every `<Setting>: <Option>` as a root-search rank item; its row reads the setting's state when built. */
+export function settingOptionItems(settings: readonly InlineSetting[]): RowItem[] {
+  return settings.flatMap((setting) => setting.options.map((option) => ({
+    kind: "action" as const,
+    id: `setting:${setting.id}:${option.value}`,
+    title: `${setting.label}: ${option.label}`,
+    keywords: setting.keywords,
+    toRow: () => optionRow(readState(setting), option),
+  })));
 }

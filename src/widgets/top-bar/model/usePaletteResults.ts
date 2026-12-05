@@ -23,7 +23,8 @@ import { usePageStore } from "@/store/usePageStore";
 import { openAssistant } from "./agentMenu";
 import type { PaletteCommand } from "./commands";
 import { askRows, helpRows, paletteModeHint, parsePaletteQuery, type PaletteMode, type PaletteScope } from "./paletteModes";
-import { matchCommands, searchMessagesPalette, searchPages, searchPagesRemote, withoutArchived, type PaletteResult } from "./search";
+import { rootSearchRows } from "./rootSearch";
+import { matchCommands, searchMessagesPalette, searchPagesRemote, withoutArchived, type PaletteResult } from "./search";
 import { searchPeoplePalette } from "./searchPeople";
 import { matchSettings, type InlineSetting } from "./settingRows";
 
@@ -105,7 +106,7 @@ interface ModeInput {
   pages: PaletteResult[] | null;
   people: PaletteResult[] | null;
   messages: PaletteResult[] | null;
-  instantPages: PaletteResult[];
+  frecency?: ReadonlyMap<string, number>;
 }
 
 function settingRows(term: string, settings: SettingsTable): ModeRows {
@@ -118,8 +119,13 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
   const { term, commands, scope } = input;
   switch (mode) {
     case "search": {
-      const pages = input.pages && input.pages.length > 0 ? input.pages : input.instantPages;
-      return { rows: [...pages, ...(input.people ?? []), ...(input.messages ?? [])], waiting: input.pages === null };
+      const rows = rootSearchRows({
+        term, commands,
+        settings: Array.isArray(input.settings) ? input.settings : null,
+        pages: input.pages ?? [], people: input.people ?? [], messages: input.messages ?? [],
+        frecency: input.frecency,
+      });
+      return { rows, waiting: input.pages === null };
     }
     case "command": return { rows: matchCommands(term, commands) };
     case "setting": return settingRows(term, input.settings);
@@ -130,16 +136,18 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
   }
 }
 
-/** What the bar lists for `query`: the mode it selects, its rows, and the text shown when there are none. */
-export function usePaletteResults(open: boolean, query: string, commands: PaletteCommand[], settings: SettingsTable): PaletteView {
+/** What the bar lists for `query`: the mode it selects, its rows, and the text shown when there are none.
+ *  `frecency` (`kind:id` → f) orders root search; the prefix modes keep their own filters. */
+export function usePaletteResults(
+  open: boolean, query: string, commands: PaletteCommand[], settings: SettingsTable, frecency?: ReadonlyMap<string, number>,
+): PaletteView {
   const scope = { messages: isUnifiedSearchEnabled() };
   const { mode, term } = parsePaletteQuery(query, scope);
   const remote = useRemoteRows(open, query, mode, term);
   const arrived = (fetched: Fetched) => (fetched.query === query ? fetched.rows : null);
   const livePages = useLivePages(remote.pages.rows);
-  const instantPages = mode === "search" ? searchPages(term) : [];
   const { rows, waiting, status } = modeRows(mode, {
-    term, commands, settings, scope, instantPages,
+    term, commands, settings, scope, frecency,
     pages: remote.pages.query === query ? livePages : null,
     people: arrived(remote.people),
     messages: arrived(remote.messages),

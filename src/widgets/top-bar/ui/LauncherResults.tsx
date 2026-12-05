@@ -23,8 +23,11 @@ import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayo
 import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import type { PaletteCommand } from "../model/commands";
 import { forgetFocus } from "../model/focusReturn";
+import { topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
 import { nextActiveIndex, sectionsOf } from "../model/launcherNav";
+import { commandRankIndex } from "../model/rootSearch";
+import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { usePalette } from "../model/usePalette";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
 import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, primaryLabel, type LauncherRowData } from "./LauncherRow";
@@ -45,15 +48,16 @@ interface LauncherResultsProps {
 /** A page icon shown as-is when it is an emoji; an uploaded image URL falls back to the kind icon. */
 const emojiOf = (icon: string | undefined) => (icon && icon.length <= 8 && !/[/:.]/.test(icon) ? icon : undefined);
 
-/** Favourites, then recent pages, for the empty query. Re-reads when either list changes. */
-function useSuggestionRows(enabled: boolean): LauncherRowData[] {
+/** Favourites, recent pages, then the most frecent commands (LC7), for the empty query. */
+function useSuggestionRows(enabled: boolean, commands: PaletteCommand[], frecency: ReadonlyMap<string, number>): LauncherRowData[] {
   const favouriteIds = useFavoritesStore((state) => state.pageIds);
   const recents = usePageStore((state) => state.recents);
   return useMemo(() => {
     const workspaceId = useUserStore.getState().activeWorkspace()?._id;
     if (!enabled || !workspaceId) return [];
     const { pageById } = usePageStore.getState();
-    return pickSuggestions({ favouriteIds, recents, workspaceId, pageById }).map((suggestion) => ({
+    const frequent = topFrecent(commandRankIndex(commands), frecency).map((row) => ({ ...row, section: "Frequent" }));
+    const pages = pickSuggestions({ favouriteIds, recents, workspaceId, pageById }).map((suggestion) => ({
       id: suggestion.id,
       title: suggestion.title,
       kind: "page" as const,
@@ -64,7 +68,8 @@ function useSuggestionRows(enabled: boolean): LauncherRowData[] {
         if (page) useWorkspaceLayout.getState().openTab(pageEntryToTab(page));
       },
     }));
-  }, [enabled, favouriteIds, recents]);
+    return [...pages, ...frequent];
+  }, [enabled, favouriteIds, recents, commands, frecency]);
 }
 
 /** Mirrors the list state onto the input, which React renders before this chunk exists. */
@@ -86,9 +91,10 @@ function useComboboxAttributes(inputRef: LauncherResultsProps["inputRef"], activ
 
 export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch }) => {
   const { open, query, setQuery, close, setOpen } = usePalette();
-  const view = usePaletteResults(open, query, commands, settings);
+  const frecency = useLauncherFrecency(open);
+  const view = usePaletteResults(open, query, commands, settings, frecency.table);
   const suggesting = view.mode === "search" && query.trim().length === 0;
-  const suggestions = useSuggestionRows(suggesting);
+  const suggestions = useSuggestionRows(suggesting, commands, frecency.table);
   const rows: LauncherRowData[] = useMemo(
     () => (suggesting ? suggestions : view.results.map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }))),
     [suggesting, suggestions, view.results],
@@ -115,6 +121,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
     }
     // The row moves focus itself (a page opens its editor); the pre-open element must not take it back.
     forgetFocus();
+    frecency.record(row);
     row.run();
     setQuery("");
     if (touch) { setOpen(false); inputRef.current?.blur(); }
