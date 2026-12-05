@@ -28,6 +28,8 @@ export const launcherTrigger = (page) => page.getByTestId("launcher-trigger");
 export async function openLauncher(page) {
   const input = launcherInput(page);
   if (!(await input.isVisible())) await launcherTrigger(page).click();
+  // The phone's inline Search-tab input does not grab focus on its own; a user taps it.
+  else if (!(await input.evaluate((element) => element === document.activeElement))) await input.click();
   await expect(input).toBeFocused();
   return input;
 }

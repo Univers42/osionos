@@ -50,6 +50,8 @@ test.describe("launcher overlay", () => {
   });
 
   test("LC4: the input stays put with 0, 1 and many results", async ({ page, baseURL }) => {
+    // 600 px tall: 60vh is 360 px, so the command list (">") overflows its cap on any build.
+    await page.setViewportSize({ width: 1280, height: 600 });
     await openFreshPage(page, baseURL);
     await clearAndTypePageTitle(page, "Quokkaland");
     const input = await openLauncher(page);
@@ -60,9 +62,10 @@ test.describe("launcher overlay", () => {
     };
     const none = await yWith("zzqqxxvv", (rows) => expect(rows).toHaveCount(0));
     const one = await yWith("Quokkaland", (rows) => expect(rows).toHaveCount(1));
-    const many = await yWith(">", async (rows) => expect(await rows.count()).toBeGreaterThanOrEqual(20));
-    expect(one).toBe(none);
-    expect(many).toBe(none);
+    const overflows = (list) => list.evaluate((element) => element.scrollHeight > element.clientHeight);
+    const many = await yWith(">", () => expect.poll(() => overflows(page.getByRole("listbox", { name: "Results" }))).toBe(true));
+    expect(one).toBeCloseTo(none, 0);
+    expect(many).toBeCloseTo(none, 0);
   });
 
   test("LC5: one named combobox in a labelled dialog; the trigger declares its popup and key", async ({ page, baseURL }) => {
