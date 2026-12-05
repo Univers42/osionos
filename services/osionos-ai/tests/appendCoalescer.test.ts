@@ -78,6 +78,24 @@ async function aRunOf(conversationId: string): Promise<string> {
 	return runId;
 }
 
+/**
+ * Runs `body` with the coalescing window widened. The siblings reach the coalescer
+ * one verdict-and-claim DB round trip apart, which a loaded CI runner stretches past
+ * 25 ms (CI: `2 !== 1`); the window's length is pinned by its own test, this one pins
+ * the merge. The step waits the window out, so this test takes about a second.
+ */
+async function withWideWindow<T>(body: () => Promise<T>): Promise<T> {
+	const realSetTimeout = globalThis.setTimeout;
+	// The rest arguments are forwarded: Node's own timers (undici) pass them.
+	globalThis.setTimeout = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) =>
+		realSetTimeout(fn, ms === COALESCE_WINDOW_MS ? 1_000 : ms, ...args)) as typeof setTimeout;
+	try {
+		return await body();
+	} finally {
+		globalThis.setTimeout = realSetTimeout;
+	}
+}
+
 describe('appends to one page in one step (AM6)', () => {
 	beforeEach(() => {
 		bridge.reset();
@@ -90,7 +108,7 @@ describe('appends to one page in one step (AM6)', () => {
 		const target = await page();
 		const id = await autoConversation();
 		script([step([add(target, 'a'), add(target, 'b'), add(target, 'c')])]);
-		const events = await run(id);
+		const events = await withWideWindow(() => run(id));
 		assert.equal(events.filter((e) => e.event === 'write.applied').length, 3);
 		assert.equal(appends().length, 1, 'one append call');
 		const sent = (appends()[0].body as { blocks: Array<{ id: string; content: string }>; idempotencyKey: string });
