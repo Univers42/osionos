@@ -152,8 +152,9 @@ test("open quick-find palette (Ctrl+K)", async ({ page }) => {
   await runInteraction(page, {
     spec: SPEC, name: "search", floor, target: OPEN_TARGET, budget: BUDGET.search, startEvent: "keydown",
     before: async () => {
-      if (await input.evaluate((node) => node === document.activeElement)) await page.keyboard.press("Escape");
-      await expect(input).not.toBeFocused();
+      // The input lives in the launcher dialog (LC1): Escape closes it, so each run opens it from closed.
+      if (await input.isVisible()) await page.keyboard.press("Escape");
+      await expect(input).toBeHidden();
     },
     action: () => page.keyboard.press("Control+k"),
     until: { selector: 'input[role="combobox"]:focus' },

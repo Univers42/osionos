@@ -25,6 +25,7 @@ import { expect, test } from "@playwright/test";
 import { openRailItem } from "../support/rail.mjs";
 
 import { seedSession } from "../support/bridgeSession.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const SWAP_DIR = process.env.DEPLOY_SWAP_DIR;
 
@@ -102,8 +103,7 @@ test("a tab open across a deploy lazy-loads its build's chunks: no console noise
   await deployNextBuild();
   expect(await servedBuild(page)).not.toBe(tabBuild);
 
-  const palette = page.getByRole("combobox", { name: "Search pages or run a command" });
-  await palette.click();
+  const palette = await openLauncher(page);
   await palette.fill(">Accessibility");
   await expect(page.getByRole("option", { name: /Settings: Accessibility & voice/ })).toBeVisible();
   await page.keyboard.press("Escape");

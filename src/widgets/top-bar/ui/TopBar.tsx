@@ -21,7 +21,8 @@ import { AgentButton } from "./AgentButton";
 import { LayoutToggles } from "./LayoutToggles";
 import { PhoneMenu } from "./PhoneMenu";
 import { TopBarMenu } from "./TopBarMenu";
-import { TopBarSearch } from "./TopBarSearch";
+import { Launcher } from "./Launcher";
+import { LauncherTrigger } from "./LauncherTrigger";
 import { UpdateButton } from "./UpdateButton";
 import { WindowControls } from "./WindowControls";
 import { QuickCaptureButton } from "@/features/quick-capture/ui/QuickCaptureButton";
@@ -53,7 +54,8 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenSettings }) => {
       </div>
 
       <div className="flex min-w-0 flex-1 justify-center px-3">
-        <TopBarSearch commands={commands} settings={inlineSettings} />
+        <LauncherTrigger />
+        <Launcher commands={commands} settings={inlineSettings} />
       </div>
 
       <AgentButton ctx={ctx} />

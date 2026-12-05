@@ -30,7 +30,7 @@ feature checks them.
    motion come from `--osio-*` tokens (`src/app/styles/README.md`). A new look for one
    feature is a design-system change, made there for everyone.
 7. **The top bar is the keyboard way in.** The welcome has no search field of its own;
-   every action, setting and question starts in the top bar (`TopBarSearch`). A
+   every action, setting and question starts in the top bar (the launcher, `widgets/top-bar/ui/Launcher.tsx`). A
    feature adds a command to the palette (`src/widgets/top-bar/model/commands.ts`)
    rather than a shortcut button, and a setting with a short fixed list of values adds
    an entry to `inlineSettings()` (`src/features/settings/model/inlineSettings.ts`) so it

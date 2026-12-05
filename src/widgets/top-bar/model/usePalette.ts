@@ -14,6 +14,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { isAutomationsEnabled } from "@/shared/config/featureFlags";
+import { captureFocus } from "./focusReturn";
 import { literalQuery } from "./paletteModes";
 
 interface PaletteState {
@@ -31,17 +32,24 @@ interface PaletteState {
   close: () => void;
 }
 
-export const usePalette = create<PaletteState>((set) => ({
-  open: false,
-  query: "",
-  focusSeq: 0,
-  setQuery: (query) => set({ query }),
-  setOpen: (open) => set({ open }),
-  openSearch: (text = "") => set((state) => ({ open: true, query: literalQuery(text), focusSeq: state.focusSeq + 1 })),
-  openWith: (prefix) => set((state) => ({ open: true, query: prefix, focusSeq: state.focusSeq + 1 })),
-  openCommand: () => set((state) => ({ open: true, query: ">", focusSeq: state.focusSeq + 1 })),
-  close: () => set({ open: false }),
-}));
+export const usePalette = create<PaletteState>((set, get) => {
+  /** Opens with `query`, recording where focus was when the bar was closed (LC5). */
+  const openAt = (query: string) => {
+    if (!get().open) captureFocus();
+    set((state) => ({ open: true, query, focusSeq: state.focusSeq + 1 }));
+  };
+  return {
+    open: false,
+    query: "",
+    focusSeq: 0,
+    setQuery: (query) => set({ query }),
+    setOpen: (open) => set({ open }),
+    openSearch: (text = "") => openAt(literalQuery(text)),
+    openWith: (prefix) => openAt(prefix),
+    openCommand: () => openAt(">"),
+    close: () => set({ open: false }),
+  };
+});
 
 /**
  * Global top-bar chords, mounted once by TopBar: ⌘K search, ⌘⇧P command,

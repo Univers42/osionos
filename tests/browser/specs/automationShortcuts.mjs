@@ -21,8 +21,9 @@ async function enableFlags(page, ...flags) {
 }
 
 async function openShortcutManager(page) {
+  // The top-bar field is a trigger; the search input lives in the launcher dialog it opens.
+  await page.getByTestId("launcher-trigger").click();
   const search = page.getByRole("combobox", { name: "Search pages or run a command" });
-  await search.click();
   await search.fill(">shortcut");
   await page.getByRole("option").filter({ hasText: /Keyboard shortcuts/i }).first().click();
 }

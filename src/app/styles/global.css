@@ -37,6 +37,7 @@
 @import "./presets.css";
 @import "./bots.css";
 @import "./motion.css";
+@import "./launcher.css";
 /* Member identity colours, the ink printed on them, and remote-caret motion. */
 @import "./collab.css";
 /* Typing indicator and the flash over a block a collaborator just edited. */

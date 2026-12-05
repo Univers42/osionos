@@ -1,0 +1,38 @@
+/* The launcher overlay (widgets/top-bar Launcher): opens with the snappy spring,
+   scale 0.98 → 1 plus a fade. It unmounts on close, so the close is instant —
+   no exit animation to outlast. Under reduced motion it fades only: the global
+   reset in global.css would cut the whole entrance to 0.01 ms, so these
+   selectors out-rank it (one class more) and keep a short opacity fade. */
+@keyframes osio-launcher-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes osio-launcher-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.osio-launcher-in {
+  animation: osio-launcher-in var(--osio-dur-fast) var(--osio-spring-snappy);
+  transform-origin: 50% 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) .osio-launcher-in {
+    animation-name: osio-launcher-fade !important;
+    animation-duration: 120ms !important;
+  }
+}
+
+:root[data-motion="reduce"] .osio-launcher-in {
+  animation-name: osio-launcher-fade !important;
+  animation-duration: 120ms !important;
+}

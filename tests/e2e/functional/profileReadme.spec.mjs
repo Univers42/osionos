@@ -18,6 +18,7 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { BOB_PUBLIC, OTHER, giveTheAppABridgeOrigin, heading, mockApi, openProfile, seedSession } from "../support/profilePageMocks.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const README_ID = "22222222-2222-4222-8222-222222222222";
 const READMES = {
@@ -74,8 +75,7 @@ test.describe("your own README", () => {
       }
       return route.fulfill({ json: { userId: mine, version: 1, readmePageId: null } });
     });
-    const box = page.getByRole("combobox", { name: "Search pages or run a command" });
-    await box.click();
+    const box = await openLauncher(page);
     await box.fill("user:Me");
     await page.getByRole("option").filter({ hasText: "Me Myself" }).first().click();
     await expect(page.getByRole("button", { name: "Edit profile", exact: true })).toBeVisible();

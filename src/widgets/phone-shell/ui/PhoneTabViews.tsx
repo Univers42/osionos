@@ -41,7 +41,7 @@ const NewPageButton: React.FC = () => (
 /** The palette on top of the Search tab: pages, commands, settings (':') and people ('user:'), as on desktop. */
 const SearchTabHeader: React.FC = () => (
   <div className="shrink-0 px-3 py-2">
-    <CommandSearch onOpenSettings={openSettings} touch />
+    <CommandSearch onOpenSettings={openSettings} />
   </div>
 );
 

@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { clearAndTypePageTitle, explorerRow, openFreshPage } from "../../browser/core/app.mjs";
 import { tokenValue } from "../support/styleguideHelpers.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const CHROME_PROPERTIES = [
   "border-top-left-radius",
@@ -93,7 +94,7 @@ test.describe("shell menus draw the overlay chrome", () => {
 
   test("the top bar search results", async ({ page, baseURL }) => {
     await openPage(page, baseURL);
-    await page.getByRole("combobox", { name: /Search pages/ }).fill("Quarterly");
+    await (await openLauncher(page)).fill("Quarterly");
     await expectChrome(page, page.locator("#osio-topbar-results"));
   });
 

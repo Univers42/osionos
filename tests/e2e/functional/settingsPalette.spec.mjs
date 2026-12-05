@@ -18,13 +18,10 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { openSearchOnPhone } from "../support/phoneNav.mjs";
+import { launcherInput, launcherTrigger, openLauncher } from "../support/launcher.mjs";
 
 function settingsRegion(page) {
   return page.getByRole("region", { name: "Settings", exact: true });
-}
-
-function paletteInput(page) {
-  return page.getByRole("combobox", { name: "Search pages or run a command" });
 }
 
 function settingsTabInStrip(page) {
@@ -34,12 +31,12 @@ function settingsTabInStrip(page) {
 test.describe("settings from the palette, the chord and the link", () => {
   test("'>' plus 'notif' lists a Notifications command and Enter opens that section", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await paletteInput(page).fill(">notif");
+    await (await openLauncher(page)).fill(">notif");
 
     const option = page.getByRole("option", { name: /Settings: Notifications/ }).first();
     await expect(option).toBeVisible();
 
-    await paletteInput(page).press("Enter");
+    await launcherInput(page).press("Enter");
     await expect(settingsRegion(page)).toBeVisible();
     await expect(settingsRegion(page).getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
   });
@@ -48,7 +45,7 @@ test.describe("settings from the palette, the chord and the link", () => {
     await openFreshPage(page, baseURL);
     // The chord is taken by the document dispatcher, which ignores keys typed
     // inside the layout grid: focus the top bar (outside it) first.
-    await paletteInput(page).click();
+    await launcherTrigger(page).focus();
     await page.keyboard.press("Control+Comma");
 
     await expect(settingsTabInStrip(page)).toHaveCount(1);
@@ -69,7 +66,7 @@ test.describe("settings from the palette, the chord and the link", () => {
     await openFreshPage(page, baseURL);
     await page.setViewportSize({ width: 375, height: 812 });
     await openSearchOnPhone(page);
-    await paletteInput(page).fill(">notif");
+    await launcherInput(page).fill(">notif");
 
     const anchors = ["In-app notifications", "Slack notifications", "Discord notifications", "Email notifications"];
     for (const label of anchors) {

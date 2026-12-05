@@ -1,0 +1,33 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   launcher.mjs                                       :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/05 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/05 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// The launcher as a user reaches it (LC1): on desktop the top-bar field is a trigger that opens a
+// centred dialog holding the search input; on a phone the Search tab shows the input inline.
+// Specs that used to fill the always-visible top-bar input open the launcher first.
+
+import { expect } from "@playwright/test";
+
+export const LAUNCHER_INPUT_NAME = "Search pages or run a command";
+
+/** The launcher's search input, wherever it is mounted (dialog on desktop, Search tab on phone). */
+export const launcherInput = (page) => page.getByRole("combobox", { name: LAUNCHER_INPUT_NAME });
+
+/** The top-bar button that opens the launcher dialog. */
+export const launcherTrigger = (page) => page.getByTestId("launcher-trigger");
+
+/** Opens the launcher unless its input is already on screen, and returns the focused input. */
+export async function openLauncher(page) {
+  const input = launcherInput(page);
+  if (!(await input.isVisible())) await launcherTrigger(page).click();
+  await expect(input).toBeFocused();
+  return input;
+}

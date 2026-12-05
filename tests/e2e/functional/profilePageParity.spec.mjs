@@ -22,6 +22,7 @@ import { expect, test } from "@playwright/test";
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { isPhoneWidth } from "../support/phoneNav.mjs";
 import { BOB_PUBLIC, OTHER, expectNoErrorToast, giveTheAppABridgeOrigin, heading, mockApi, openProfile, seedSession } from "../support/profilePageMocks.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const SHOTS = "target/shots/profile";
 const BANNER = "/e2e-profile-banner.png";
@@ -61,8 +62,7 @@ async function openOwn(page, baseURL) {
   const public_ = { ...BOB_PUBLIC, userId: mine, username: "me-user", displayName: "Me Myself", bannerUrl: BANNER };
   await mockApi(page, { id: mine, username: "me-user", name: "Me Myself", publicBody: public_, profileExtra: { bannerUrl: BANNER } });
   if (isPhoneWidth(page)) await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search" }).click();
-  const box = page.getByRole("combobox", { name: "Search pages or run a command" });
-  await box.click();
+  const box = await openLauncher(page);
   await box.fill("user:Me");
   await page.getByRole("option").filter({ hasText: "Me Myself" }).first().click();
 }

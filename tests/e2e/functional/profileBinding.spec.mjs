@@ -18,6 +18,7 @@ import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, openFreshPage, selectSlashMenuEntry } from "../../browser/core/app.mjs";
 import { BOB_PUBLIC, OTHER, giveTheAppABridgeOrigin, heading, mockApi, openProfile, seedSession } from "../support/profilePageMocks.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const README_ID = "22222222-2222-4222-8222-222222222222";
 const SECRET = "owner-only@example.com";
@@ -39,8 +40,7 @@ async function openOwnReadme(page, baseURL, profileFields) {
 		if (route.request().method() === "PATCH") linked = route.request().postDataJSON().readmePageId;
 		return route.fulfill({ json: row(linked) });
 	});
-	const box = page.getByRole("combobox", { name: "Search pages or run a command" });
-	await box.click();
+	const box = await openLauncher(page);
 	await box.fill("user:Me");
 	await page.getByRole("option").filter({ hasText: "Me Myself" }).first().click();
 	await page.getByRole("button", { name: "Customize", exact: true }).click();

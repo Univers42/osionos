@@ -14,6 +14,7 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { giveTheAppABridgeOrigin, seedSession } from "../support/profilePageMocks.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const region = (page) => page.getByRole("region", { name: "Settings", exact: true });
 
@@ -57,7 +58,7 @@ test.describe("the teams block of the Teamspaces settings page", () => {
     await seedSession(page);
     await page.evaluate(() => globalThis.__playgroundUserStore.setState({ personas: [{ id: "user-grace", email: "g@x.test", password: "", name: "Grace Hopper", emoji: "G", roleBadge: "" }] }));
 
-    const palette = page.getByRole("combobox", { name: "Search pages or run a command" });
+    const palette = await openLauncher(page);
     await palette.fill(">teams");
     await page.getByRole("option", { name: /^Teams\b/ }).first().click();
     const r = region(page);

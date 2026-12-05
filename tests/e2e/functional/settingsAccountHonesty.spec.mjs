@@ -20,6 +20,7 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { openSettings, region, searchSettings } from "../support/settingsHelpers.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 async function connectMail(page) {
   await region(page).getByRole("button", { name: "Add address" }).click();
@@ -103,7 +104,7 @@ test.describe("account-side settings honesty (offline build)", () => {
 
   test("'>' contacts finds the Contacts anchors", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await page.getByRole("combobox", { name: "Search pages or run a command" }).fill(">contacts");
+    await (await openLauncher(page)).fill(">contacts");
     await expect(page.getByRole("option", { name: /Your connections/ }).first()).toBeVisible();
   });
 

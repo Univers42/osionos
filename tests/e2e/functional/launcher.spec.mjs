@@ -1,0 +1,131 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   launcher.spec.mjs                                  :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/05 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/05 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// The L1 launcher (launcher ruling LC2, LC4, LC5, LC6, LC8, LC10): a centred overlay on
+// the kit Modal whose input exists before its list chunk does. The a11y half of LC5
+// (axe, light and dark) lives in a11yAudit.spec.mjs; the zen chord (LC3) in its own specs.
+
+import { expect, test } from "@playwright/test";
+
+import { activateFirstEditor, clearAndTypePageTitle, editorText, openFreshPage } from "../../browser/core/app.mjs";
+import { launcherInput, launcherTrigger, openLauncher } from "../support/launcher.mjs";
+
+const dialog = (page) => page.getByRole("dialog", { name: "Search" });
+const options = (page) => page.getByRole("listbox", { name: "Results" }).getByRole("option");
+const panel = (page) => page.locator(".osio-launcher-panel");
+
+/** A fresh page whose body holds "hello" with the caret after "hel". */
+async function editorWithCaret(page, baseURL) {
+  await openFreshPage(page, baseURL);
+  const editor = await activateFirstEditor(page);
+  await page.keyboard.type("hello");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  return editor;
+}
+
+test.describe("launcher overlay", () => {
+  test("LC2: keys typed while the list chunk loads go into the query, not the page", async ({ page, baseURL }) => {
+    let release;
+    const held = new Promise((resolve) => { release = resolve; });
+    // Holds the list chunk (dev module or built asset) until 500 ms after Control+k.
+    await page.route("**/LauncherResults*", async (route) => { await held; await route.fallback(); });
+    const editor = await editorWithCaret(page, baseURL);
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("drk");
+    await expect(page.getByRole("listbox", { name: "Results" })).toHaveCount(0);
+    setTimeout(release, 500);
+    await expect(launcherInput(page)).toHaveValue("drk");
+    expect(await editorText(editor)).toBe("hello");
+    await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
+  });
+
+  test("LC4: the input stays put with 0, 1 and many results", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await clearAndTypePageTitle(page, "Quokkaland");
+    const input = await openLauncher(page);
+    const yWith = async (query, count) => {
+      await input.fill(query);
+      await count(options(page));
+      return (await input.boundingBox()).y;
+    };
+    const none = await yWith("zzqqxxvv", (rows) => expect(rows).toHaveCount(0));
+    const one = await yWith("Quokkaland", (rows) => expect(rows).toHaveCount(1));
+    const many = await yWith(">", async (rows) => expect(await rows.count()).toBeGreaterThanOrEqual(20));
+    expect(one).toBe(none);
+    expect(many).toBe(none);
+  });
+
+  test("LC5: one named combobox in a labelled dialog; the trigger declares its popup and key", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await expect(launcherTrigger(page)).toHaveAttribute("aria-haspopup", "dialog");
+    await expect(launcherTrigger(page)).toHaveAttribute("aria-keyshortcuts", /Control\+K/);
+    await openLauncher(page);
+    await expect(dialog(page)).toHaveAttribute("aria-modal", "true");
+    await expect(page.getByRole("combobox", { name: "Search pages or run a command" })).toHaveCount(1);
+    await expect(dialog(page).getByRole("combobox")).toHaveCount(1);
+  });
+
+  test("LC5: section headers are not options and option ids are keyed by result id", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await openLauncher(page);
+    // The fresh page is a recent, so the empty query shows the Recent section.
+    await expect(page.getByRole("listbox", { name: "Results" }).getByText("Recent", { exact: true })).toBeVisible();
+    await expect(options(page).filter({ hasText: /^Recent$/ })).toHaveCount(0);
+    await expect(options(page).first()).toHaveAttribute("id", /^osio-topbar-option-/);
+  });
+
+  test("LC5: closing returns focus and caret to the editor that had them", async ({ page, baseURL }) => {
+    const editor = await editorWithCaret(page, baseURL);
+    await page.keyboard.press("Control+k");
+    await expect(launcherInput(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+    await page.keyboard.type("X");
+    await expect.poll(() => editorText(editor)).toBe("helXlo");
+  });
+
+  test("LC6: Escape closes and so does a backdrop click", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await openLauncher(page);
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toBeHidden();
+    await openLauncher(page);
+    const { height } = page.viewportSize();
+    await page.mouse.click(8, height - 8);
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test("LC10: the open is a spring scale; reduced motion makes it a fade", async ({ page, baseURL }) => {
+    const animation = () => panel(page).evaluate((node) => getComputedStyle(node).animationName);
+    await openFreshPage(page, baseURL);
+    await openLauncher(page);
+    expect(await animation()).toBe("osio-launcher-in");
+    await page.keyboard.press("Escape");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openLauncher(page);
+    expect(await animation()).toBe("osio-launcher-fade");
+  });
+});
+
+test.describe("launcher on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("LC8: the Search tab shows the list inline, with no modal and no body lock", async ({ page, baseURL }) => {
+    await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+    await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search" }).tap();
+    await launcherInput(page).tap();
+    await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
+    await expect(page.locator('[aria-modal="true"]')).toHaveCount(0);
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).not.toBe("hidden");
+  });
+});

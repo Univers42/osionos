@@ -18,6 +18,7 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { BOB_PUBLIC, OTHER, giveTheAppABridgeOrigin, heading, mockApi, openProfile, seedSession } from "../support/profilePageMocks.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 test.describe("the profile page shows the saved public profile", () => {
   test("another person's page shows pronouns, company, link labels, ORCID, Patreon and local time", async ({ page, baseURL }) => {
@@ -84,8 +85,7 @@ test.describe("the profile page shows the saved public profile", () => {
     await openFreshPage(page, baseURL);
     const mine = await seedSession(page);
     await mockApi(page, { id: mine, username: "me-user", name: "Me Myself", publicBody: { ...BOB_PUBLIC, userId: mine, username: "me-user", displayName: "Me Myself" }, profileExtra: { online: true } });
-    const box = page.getByRole("combobox", { name: "Search pages or run a command" });
-    await box.click();
+    const box = await openLauncher(page);
     await box.fill("user:Me");
     await page.getByRole("option").filter({ hasText: "Me Myself" }).first().click();
     await expect(heading(page, "Me Myself")).toBeVisible();

@@ -28,6 +28,7 @@ import {
   selectText,
 } from "../../browser/core/app.mjs";
 import { insertInlineDatabase } from "../support/databaseHelpers.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
@@ -120,8 +121,16 @@ for (const theme of ["light", "dark"]) {
 
     test("the search palette has no AA violation", async ({ page, baseURL }) => {
       await openFreshPage(page, baseURL);
-      await page.getByRole("combobox", { name: "Search pages or run a command" }).fill("Getting");
+      await (await openLauncher(page)).fill("Getting");
       await expect(page.getByRole("option").first()).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    // LC5: the empty query shows Suggestions (or their empty note) inside the open dialog.
+    test("the launcher with an empty query has no AA violation", async ({ page, baseURL }) => {
+      await openFreshPage(page, baseURL);
+      await openLauncher(page);
+      await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 
@@ -129,7 +138,7 @@ for (const theme of ["light", "dark"]) {
     for (const prefix of [":", "/", "?"]) {
       test(`the bar's "${prefix}" mode has no AA violation`, async ({ page, baseURL }) => {
         await openFreshPage(page, baseURL);
-        await page.getByRole("combobox", { name: "Search pages or run a command" }).fill(prefix);
+        await (await openLauncher(page)).fill(prefix);
         await expect(page.getByRole("option").first()).toBeVisible();
         expect(await violations(page)).toEqual([]);
       });
@@ -148,7 +157,7 @@ for (const theme of ["light", "dark"]) {
         { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", name: "Ada Lovelace", username: "ada", avatar: null, headline: "Mathematician", online: false },
       ] } }));
       await openFreshPage(page, baseURL);
-      const search = page.getByRole("combobox", { name: "Search pages or run a command" });
+      const search = await openLauncher(page);
       await search.fill("user:ada");
       const person = page.getByRole("option", { name: /Ada Lovelace/ });
       await expect(person).toBeVisible();

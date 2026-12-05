@@ -11,6 +11,7 @@ import { expect, test } from "@playwright/test";
 import { explorerRow } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
+import { openLauncher } from "../support/launcher.mjs";
 
 const PAGE_ID = "65a0000000000000000000c1";
 const HOST = { _id: PAGE_ID, title: "Palette host", workspaceId: WS, ownerId: "mock-user-0", visibility: "private", collaborators: [], parentPageId: null, databaseId: null, archivedAt: null };
@@ -47,7 +48,6 @@ async function openHost(page, baseURL, content = [], layoutModes = true) {
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
 }
 
-const paletteInput = (page) => page.getByRole("combobox", { name: "Search pages or run a command" });
 const body = (page) => page.locator(".osionos-page-body");
 const HERO_TITLE = "Say what you do in one line";
 const KEEP = [{ id: "keep", type: "paragraph", content: "Keep me" }];
@@ -55,7 +55,7 @@ const KEEP = [{ id: "keep", type: "paragraph", content: "Keep me" }];
 test("with the flag off '>' lists no section or shell command", async ({ page, baseURL }) => {
   await bridge(page);
   await openHost(page, baseURL, [], false);
-  const input = paletteInput(page);
+  const input = await openLauncher(page);
   // A Settings row proves the '>' registry (settings and page commands land in one
   // state update) has settled, so the absences below are not read against a list
   // still waiting for its async half.
@@ -78,12 +78,12 @@ test("'>' applies a shell to the empty page, closes the palette and PATCHes its 
   await openHost(page, baseURL);
   // The page commands run against the focused editor: give the empty body one.
   await page.getByRole("button", { name: /Click here to start writing/i }).click();
-  const input = paletteInput(page);
+  const input = await openLauncher(page);
   await input.fill(">Apply shell: Landing page");
   await expect(page.getByRole("option", { name: "Apply shell: Landing page" })).toBeVisible();
   await input.press("Enter");
   await expect(body(page).getByText(HERO_TITLE)).toBeVisible();
-  await expect(input).toHaveAttribute("aria-expanded", "false");
+  await expect(input).toBeHidden();
   const carried = () => patches.some(({ pathname, body: sent }) =>
     pathname === `/api/pages/${PAGE_ID}` && JSON.stringify(sent?.content ?? []).includes(HERO_TITLE));
   await expect.poll(carried).toBe(true);
@@ -95,7 +95,7 @@ test("'>' inserts a section below the page's own blocks", async ({ page, baseURL
   await expect(body(page).getByText("Keep me")).toBeVisible();
   // The commands run against the focused editor: caret into the paragraph first.
   await page.locator('.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
-  const input = paletteInput(page);
+  const input = await openLauncher(page);
   await input.fill(">Insert section: Hero");
   await expect(page.getByRole("option", { name: "Insert section: Hero" })).toBeVisible();
   await input.press("Enter");
@@ -110,7 +110,7 @@ test("'>' refuses a shell on a page that already has blocks", async ({ page, bas
   await bridge(page, { content: KEEP });
   await openHost(page, baseURL, KEEP);
   await page.locator('.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
-  const input = paletteInput(page);
+  const input = await openLauncher(page);
   await input.fill(">Apply shell: Landing page");
   await expect(page.getByRole("option", { name: "Apply shell: Landing page" })).toBeVisible();
   await input.press("Enter");
@@ -125,7 +125,7 @@ test("'>' without a selected column list refuses the layout preset", async ({ pa
   await bridge(page);
   await openHost(page, baseURL);
   await page.getByRole("button", { name: /Click here to start writing/i }).click();
-  const input = paletteInput(page);
+  const input = await openLauncher(page);
   await input.fill(">Layout: grid 3 columns");
   await expect(page.getByRole("option", { name: "Layout: grid 3 columns" })).toBeVisible();
   await input.press("Enter");

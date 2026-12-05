@@ -18,9 +18,10 @@ import { expect, test } from "@playwright/test";
 
 import { closeAllTabs, openFreshPage } from "../../browser/core/app.mjs";
 import { giveTheAppABridgeOrigin } from "../support/bridgeSession.mjs";
+import { launcherInput, openLauncher } from "../support/launcher.mjs";
 import { mockPageCreate } from "../support/profilePageMocks.mjs";
 
-const bar = (page) => page.getByRole("combobox", { name: "Search pages or run a command" });
+const bar = launcherInput;
 const barMode = (page) => page.locator("[data-palette-mode]");
 const chip = (page) => page.locator("#osio-topbar-mode");
 const composer = (page) => page.getByPlaceholder("Ask Binocle…");
@@ -50,6 +51,7 @@ async function recordRequestsCarrying(page, baseURL, token) {
 test.describe("top bar modes", () => {
   test("each prefix names its mode with the icon and a chip; a plain search has neither", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
+    await openLauncher(page);
     const modes = [[">", "command", "Commands"], [":", "setting", "Settings"], ["/", "ask", "Ask Binocle"],
       ["@", "people", "People"], ["#", "messages", "Messages"], ["?", "help", "Help"]];
     for (const [prefix, mode, label] of modes) {
@@ -66,6 +68,7 @@ test.describe("top bar modes", () => {
   test("with message search off, '#' is a plain search and '?' does not offer it", async ({ page, baseURL }) => {
     await page.addInitScript(() => localStorage.setItem("osio.search.unified", "0"));
     await openFreshPage(page, baseURL);
+    await openLauncher(page);
     await bar(page).fill("#1 roadmap");
     await expect(barMode(page)).toHaveAttribute("data-palette-mode", "search");
     await expect(chip(page)).toHaveCount(0);
@@ -95,6 +98,7 @@ test.describe("top bar modes", () => {
     const token = "zq7palette";
     const carried = await recordRequestsCarrying(page, baseURL, token);
     await openFreshPage(page, baseURL);
+    await openLauncher(page);
 
     for (const prefix of [">", ":", "?", "/"]) {
       await bar(page).fill(`${prefix}${token}`);
@@ -125,13 +129,15 @@ test.describe("top bar modes", () => {
     const token = "zq7plan";
     const carried = await recordRequestsCarrying(page, baseURL, token);
     await openFreshPage(page, baseURL);
+    await openLauncher(page);
 
     await bar(page).fill(`/Plan my week ${token}`);
     await expect(page.getByRole("option", { name: /Ask Binocle: “Plan my week/ })).toBeVisible();
     await bar(page).press("Enter");
     await expect(composer(page)).toHaveValue(new RegExp(`Plan my week ${token}`), { timeout: 15_000 });
     await expect(page.getByTestId("ai-context-chips")).toHaveCount(0);
-    await expect(bar(page)).toHaveValue("");
+    await expect(bar(page)).toBeHidden();
+    await expect(await openLauncher(page)).toHaveValue("");
     await quietFor(page);
     expect(carried).toEqual([]);
   });
@@ -163,15 +169,15 @@ test.describe("top bar modes", () => {
     await openFreshPage(page, baseURL);
     const before = await themeWrites();
 
-    await bar(page).click();
+    await openLauncher(page);
     await page.keyboard.type(":theme d");
     await expect(page.getByRole("option").first()).toContainText("Theme: Dark");
     await page.keyboard.press("Enter");
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await expect(bar(page)).toHaveValue("");
+    await expect(bar(page)).toBeHidden();
     expect(await themeWrites()).toBe(before + 1);
 
-    await bar(page).click();
+    await openLauncher(page);
     await page.keyboard.type(":");
     await expect(page.getByRole("option").first()).toContainText("Theme");
     await page.keyboard.press("Enter");
