@@ -107,7 +107,8 @@ for (const percent of ZOOMS) {
       await page.keyboard.type("# A heading tall enough to show a misplaced handle");
       await waitForRenderStability(page);
       await editor.hover();
-      const handle = page.locator('[data-testid="block-drag-handle"]').first();
+      // The heading's own handle: the first one in the DOM can belong to the kept, hidden Home tab.
+      const handle = editor.locator("xpath=ancestor::article[1]").getByTestId("block-drag-handle");
       await expect(handle).toBeVisible();
 
       const offset = await handle.evaluate((button) => {
@@ -125,7 +126,7 @@ for (const percent of ZOOMS) {
       await openZoomedPage(page, baseURL, percent);
       await createParagraphs(page, Array.from({ length: 16 }, (_, line) => `Paragraph ${line + 1}`));
       await waitForRenderStability(page);
-      const scroller = page.locator(".osionos-page").first();
+      const scroller = page.locator(".osionos-page").filter({ visible: true }).first();
       await scroller.evaluate((element) => { element.scrollTop = 0; });
 
       const start = await scroller.evaluate((element) => {
@@ -224,7 +225,7 @@ test("a long, virtualized page keeps its blocks in place when zoomed", async ({ 
   }
   await waitForRenderStability(page);
   expect(await page.locator("[data-block-id]").count()).toBeLessThan(66);
-  const scroller = page.locator(".osionos-page").first();
+  const scroller = page.locator(".osionos-page").filter({ visible: true }).first();
   await scroller.evaluate((element) => { element.scrollTop = 0; });
   await waitForRenderStability(page);
 

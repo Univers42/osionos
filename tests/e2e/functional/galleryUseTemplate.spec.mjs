@@ -47,7 +47,7 @@ async function insertInlineGallery(page, baseURL) {
   const editor = await activateFirstEditor(page);
   await openSlashMenuFromEditor(editor, "/database");
   await slashCommandEntry(page, "Database - Inline").click();
-  const block = page.locator(".osionos-database-block--inline").first();
+  const block = page.locator(".osionos-database-block--inline").filter({ visible: true }).first();
   await block.waitFor({ timeout: 15_000 });
   await block.hover();
   await block.locator('[aria-label="Add view"]').click();

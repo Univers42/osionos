@@ -91,7 +91,8 @@ test("media and database handles sit on the top row of what they move", async ({
   await page.locator('.osionos-page article[data-draggable-block-id="m-img"] img').evaluate((img) => img.decode());
 
   for (const { id } of MEDIA) {
-    const article = page.locator(`.osionos-page article[data-draggable-block-id="${id}"]`).first();
+    // Visible only: the kept Home tab (PaneView, content-visibility: hidden) can list the same blocks first.
+    const article = page.locator(`.osionos-page article[data-draggable-block-id="${id}"]`).filter({ visible: true }).first();
     await article.hover();
     const offset = await article.evaluate((el) => {
       const anchor = el.querySelector("[data-database-title]") ?? el.querySelector("img, video, audio, iframe, a[href], [data-handle-anchor]");

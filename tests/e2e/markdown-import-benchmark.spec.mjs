@@ -259,6 +259,9 @@ async function waitForBlocksRendered(page, t0) {
     .locator(
       '[role="textbox"][aria-multiline="true"], [data-block-id], .page-block',
     )
+    // Visible only: the kept Home tab (PaneView, content-visibility: hidden) lists its blocks first,
+    // and waiting on that hidden one ran out the 20 s timeout on every import.
+    .filter({ visible: true })
     .first()
     .waitFor({ state: "visible", timeout: 20_000 });
 
@@ -284,6 +287,7 @@ async function verifyPageTitle(page, filePath) {
 async function verifyBlockCount(page, minBlocks = 3) {
   const count = await page
     .locator('[data-block-id], [role="textbox"][aria-multiline="true"]')
+    .filter({ visible: true })
     .count();
   return count >= minBlocks;
 }
@@ -295,6 +299,7 @@ async function verifyBlockCount(page, minBlocks = 3) {
 async function verifyHeadingPresent(page) {
   const headings = await page
     .locator('[data-block-type="heading_1"], [data-block-type="heading_2"], [data-block-type="heading_3"]')
+    .filter({ visible: true })
     .count();
   return headings > 0;
 }

@@ -21,6 +21,7 @@ import {
   focusEditorEnd,
   focusEditorStart,
   getEditors,
+  LIVE,
   openFreshPage,
   pressEnter,
   waitForRenderStability,
@@ -37,10 +38,10 @@ async function openVirtualizedEditorPage(page, appUrl, blockCount = 90) {
   // kept out of the prod bundle on purpose) — it lands a tick or two after
   // domcontentloaded, so wait for the global instead of racing it.
   await page.waitForFunction(() => typeof globalThis.__perfSeedPage === "function");
-  const seed = await page.evaluate((count) => {
   // The signed-in app mounts on demand (aed42ee73) and, as it mounts, restores this account's
   // tab layout (usePageSync), which drops a page opened before it. Seed once its tree is up.
   await page.getByRole("treeitem").first().waitFor();
+  const seed = await page.evaluate((count) => {
     const seeded = globalThis.__perfSeedPage(count);
     return { ...seeded, blockIdPrefix: `perf-block-${count}-` };
   }, blockCount);
@@ -119,7 +120,7 @@ export const focusManagementScenarios = [
       await page.keyboard.press("ArrowDown");
       await expect.poll(async () => activeBlockId(page)).toBe(virtualBlockId(seed, lastRenderedIndex + 1));
 
-      await page.locator(".osionos-page").evaluate((node) => {
+      await page.locator(`.osionos-page${LIVE}`).evaluate((node) => {
         node.scrollTop = Math.max(node.scrollHeight * 0.65, node.clientHeight * 2);
       });
       await waitForRenderStability(page);
