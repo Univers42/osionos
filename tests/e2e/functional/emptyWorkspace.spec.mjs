@@ -69,6 +69,20 @@ test.describe("empty workspace", () => {
     await expect(bar).toHaveValue("/");
   });
 
+  test("the second column is never empty: the starter kits stand in until a page was visited", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await closeAllTabs(page);
+
+    const recent = emptyWorkspace(page).getByRole("region", { name: "Recent" });
+    const kits = emptyWorkspace(page).getByRole("region", { name: "Start from a kit" });
+    await expect(recent.or(kits)).toBeVisible();
+    if (await kits.isVisible()) {
+      await expect(kits.getByRole("button")).toHaveCount(3);
+      await kits.getByRole("button").first().focus();
+      await expect(kits.getByRole("button").first()).toBeFocused();
+    }
+  });
+
   test("Recent lists the page just visited and reopens it", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
     await closeAllTabs(page);

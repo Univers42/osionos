@@ -11,17 +11,11 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { Briefcase, GraduationCap, Heart, type LucideIcon } from "lucide-react";
 import { Modal } from "@osionos/ui/primitives/Modal";
 import { useToastStore } from "@/shared/ui";
 import { createWorkspaceWithIntent, useWorkspaceOnboarding } from "../model/useWorkspaceOnboarding";
 import type { WorkspaceIntent } from "../model/starterKits";
-
-const INTENTS: { key: WorkspaceIntent; Icon: LucideIcon; title: string; desc: string }[] = [
-  { key: "work", Icon: Briefcase, title: "For work", desc: "Track projects, company goals, meeting notes" },
-  { key: "personal", Icon: Heart, title: "For personal life", desc: "Write better, think more clearly, stay organized" },
-  { key: "school", Icon: GraduationCap, title: "For school", desc: "Keep notes, research, and tasks in one place" },
-];
+import { INTENT_CHOICES } from "../model/intentChoices";
 
 /** "What is this space for?" — pick an intent → create + seed a new workspace. */
 export const WorkspaceIntentModal: React.FC = () => {
@@ -37,7 +31,7 @@ export const WorkspaceIntentModal: React.FC = () => {
   return (
     <Modal open={open} onClose={() => { if (!busy) setOpen(false); }} title="What is this space for?" description="Just a few more steps to unlock your new workspace" size="md">
       <div className="flex flex-col gap-3 p-6">
-        {INTENTS.map(({ key, Icon, title, desc }) => (
+        {INTENT_CHOICES.map(({ key, Icon, title, desc }) => (
           <button
             key={key}
             type="button"

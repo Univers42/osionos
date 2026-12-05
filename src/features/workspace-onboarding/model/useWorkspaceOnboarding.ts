@@ -61,14 +61,32 @@ export async function createWorkspaceWithIntent(intent: WorkspaceIntent): Promis
     const kit = STARTER_KITS[intent];
     const workspace = await useUserStore.getState().createWorkspace(kit.defaultName, toSlug(kit.defaultName));
     if (!workspace) return false;
-    const jwt = useUserStore.getState().activeSession()?.accessToken ?? "";
     usePageStore.getState().clearWorkspace(workspace._id);
-    const first = await seedStarterPages(intent, workspace._id, jwt);
-    if (kit.withCalendar && calendarAppUrl() !== "") useWorkspaceLayout.getState().openTab(calendarTab());
-    if (first) usePageStore.getState().openPage({ id: first.id, workspaceId: workspace._id, kind: "page", title: first.title });
-    await offerProfession();
+    await seedAndOpen(intent, workspace._id);
     return true;
   } finally {
     useWorkspaceOnboarding.setState({ busy: false, open: false });
+  }
+}
+
+/** Seed the kit's pages, open the first (+ the Calendar tab), then offer the profession
+ *  picker. False when no page could be saved. */
+async function seedAndOpen(intent: WorkspaceIntent, workspaceId: string): Promise<boolean> {
+  const jwt = useUserStore.getState().activeSession()?.accessToken ?? "";
+  const first = await seedStarterPages(intent, workspaceId, jwt);
+  if (STARTER_KITS[intent].withCalendar && calendarAppUrl() !== "") useWorkspaceLayout.getState().openTab(calendarTab());
+  if (first) usePageStore.getState().openPage({ id: first.id, workspaceId, kind: "page", title: first.title });
+  await offerProfession();
+  return first !== null;
+}
+
+/** Start an existing workspace from a kit: the welcome screen's starter cards. Adds pages,
+ *  never removes any. */
+export async function seedWorkspaceWithIntent(intent: WorkspaceIntent, workspaceId: string): Promise<boolean> {
+  useWorkspaceOnboarding.setState({ busy: true });
+  try {
+    return await seedAndOpen(intent, workspaceId);
+  } finally {
+    useWorkspaceOnboarding.setState({ busy: false });
   }
 }

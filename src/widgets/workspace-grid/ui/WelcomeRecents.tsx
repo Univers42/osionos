@@ -11,18 +11,22 @@
 /* ************************************************************************** */
 
 // "Pick up where you left off" on the empty workspace: the sidebar's own recent
-// rows (same menu, rename and delete), for the active workspace only.
+// rows (same menu, rename and delete), for the active workspace only. Until a
+// page was visited the column offers the starter kits instead, so it is never empty.
 
 import React from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { useUserStore } from "@/features/auth";
 import { usePageStore } from "@/store/usePageStore";
+import { starterCardsFor } from "@/features/workspace-onboarding/model/intentChoices";
 import { RecentPageRow } from "@/widgets/activity-rail/ui/RecentPageRow";
+
+import { WelcomeStarters } from "./WelcomeStarters";
 
 const WELCOME_RECENTS_CAP = 5;
 
-/** Renders nothing until a loaded page of this workspace has been visited. */
+/** The starter kits until a loaded page of this workspace has been visited. */
 export const WelcomeRecents: React.FC<{ headingClass: string }> = ({ headingClass }) => {
   const workspaceId = useUserStore((state) => state.activeWorkspace()?._id ?? "");
   const openPage = usePageStore((state) => state.openPage);
@@ -34,7 +38,8 @@ export const WelcomeRecents: React.FC<{ headingClass: string }> = ({ headingClas
       state.recents.filter((recent) => recent.workspaceId === workspaceId && state.pagesIndex[recent.id]).slice(0, WELCOME_RECENTS_CAP),
     ),
   );
-  if (recents.length === 0) return null;
+  const starters = starterCardsFor(recents.length);
+  if (starters.length > 0) return <WelcomeStarters cards={starters} workspaceId={workspaceId} headingClass={headingClass} />;
 
   return (
     <section aria-labelledby={headingId}>
