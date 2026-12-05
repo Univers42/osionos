@@ -24,7 +24,7 @@ import { test, expect } from "@playwright/test";
 
 import { activateFirstEditor, createNewWorkspacePage, explorerRow, getEditors, slashMenu, waitForRenderStability } from "../../browser/core/app.mjs";
 import { runInteraction } from "./interactionRun.mjs";
-import { PERF_USE, bootApp, measureFloor, writeReport } from "./perfHarness.mjs";
+import { PERF_USE, bootApp, measureFloor, measureToPaint, summarize, writeReport } from "./perfHarness.mjs";
 
 test.use(PERF_USE);
 
@@ -158,6 +158,21 @@ test("open quick-find palette (Ctrl+K)", async ({ page }) => {
     action: () => page.keyboard.press("Control+k"),
     until: { selector: 'input[role="combobox"]:focus' },
   });
+});
+
+// Cold: the first Ctrl+K of a page load (the warm case above discards its warmups, which pay
+// any lazy chunk). Five fresh loads in one context: the HTTP cache is warm, module evaluation
+// and React mounting are not. Report-only, no budget: n=5 cannot carry a p95.
+test("open quick-find palette (Ctrl+K), first open of a load", async ({ page }) => {
+  test.setTimeout(240_000);
+  const samples = [];
+  for (let load = 0; load < 5; load += 1) {
+    await bootApp(page);
+    await explorerRow(page, START.title).waitFor({ state: "visible", timeout: 30_000 });
+    await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
+    samples.push((await measureToPaint(page, () => page.keyboard.press("Control+k"), { runs: 1, warmups: 0, until: { selector: 'input[role="combobox"]:focus' } })).median);
+  }
+  writeReport(SPEC, "search.cold", { samples, ...summarize(samples) });
 });
 
 test("open settings", async ({ page }) => {
