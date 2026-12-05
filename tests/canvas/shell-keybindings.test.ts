@@ -29,7 +29,7 @@ class FakeField extends ElementBase {
 
 import { DEFAULT_AUTOMATIONS } from "../../src/features/automations/model/defaultAutomations.ts";
 import { matchAutomation } from "../../src/features/automations/model/automationMatch.ts";
-import { keyIsOwnedElsewhere } from "../../src/features/automations/model/dispatchGuards.ts";
+import { keyIsOwnedElsewhere, modalOwnsKey } from "../../src/features/automations/model/dispatchGuards.ts";
 import type { Automation, CommandContext } from "../../src/features/automations/model/types.ts";
 
 function ctxIn(field: boolean): CommandContext {
@@ -101,4 +101,14 @@ test("a key already handled, mid-composition or under an open dialog is not ours
   assert.equal(keyIsOwnedElsewhere({ ...plain, isComposing: true }, false), true);
   assert.equal(keyIsOwnedElsewhere({ ...plain, keyCode: 229 }, false), true);
   assert.equal(keyIsOwnedElsewhere(plain, true), true);
+});
+
+test("a pending chord's second step reaches the table when the only open modal is the launcher (LC3)", () => {
+  const launcher = { isLauncher: true };
+  const other = { isLauncher: false };
+  assert.equal(modalOwnsKey([], false), false);
+  assert.equal(modalOwnsKey([launcher], true), false);
+  assert.equal(modalOwnsKey([launcher], false), true);
+  assert.equal(modalOwnsKey([other], true), true);
+  assert.equal(modalOwnsKey([launcher, other], true), true);
 });

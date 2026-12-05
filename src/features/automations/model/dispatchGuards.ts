@@ -28,3 +28,13 @@ const IME_KEY_CODE = 229;
 export function keyIsOwnedElsewhere(event: KeyFacts, modalOpen: boolean): boolean {
   return event.defaultPrevented || event.isComposing || event.keyCode === IME_KEY_CODE || modalOpen;
 }
+
+/**
+ * True when an open modal owns the keyboard. One exception: ⌘K opens the launcher
+ * AND arms the "⌘K z" chord, so while a chord is pending and every open modal is
+ * the launcher, the second step still reaches the table (launcher ruling LC3).
+ */
+export function modalOwnsKey(openModals: readonly { isLauncher: boolean }[], chordPending: boolean): boolean {
+  if (openModals.length === 0) return false;
+  return !(chordPending && openModals.every((modal) => modal.isLauncher));
+}
