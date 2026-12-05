@@ -82,5 +82,24 @@ Counts marked (H) are regex heuristics.
   edit flash in the collab layer, first in the starter's view, then for peers.
 - **F4 Team runs.** Handoff between agents (the 2–3 agent panel exists client-side).
 
+### G — Feel and personalisation (owner, 2026-12-05)
+- **G1 Quiet scrollbars.** Scrollbars are visible everywhere and read as clutter. Overlay-style:
+  hidden at rest, a thin thumb while scrolling or when the pointer is over the scroller, edge
+  fades that say "there is more"; always available to keyboard and to people who ask for
+  visible scrollbars.
+- **G2 A personalisation library.** Icon sets, pointer cursors, decorations and accents as
+  data: more to choose from, the best ones as defaults, every choice reversible. One
+  registry (ties into E1), nothing hard-coded in components.
+- **G3 Pointer hover effect.** The pointer-over affordance Apple uses: the hovered control
+  lifts into a soft highlight that follows the pointer, from one shared primitive, off under
+  reduced motion and on touch.
+- **G4 Left sidebar.** After C1: the page tree's density, hierarchy, hover and selection
+  states, section headers and empty states.
+- **G5 Messenger.** An audit first (what a conversation needs that it lacks: unread state,
+  grouping, search, reactions, threads, presence), then the redesign from its findings.
+- **G6 A living team.** Binocle and the robots animated together; the answering robot shows
+  working and done. ASAP becomes the default look for anyone who has not chosen one.
+
 ## Order
-A1 → A2 → B1 → B2 → A3 → A4 → F1 → C1 → C2 → C3 → C4 → C5 → B3 → E1 → E2 → F2 → F3 → D1 (ratchet runs alongside) → F4.
+Done: A1, A2, A3, A4, B1, B2, F1 (server half not promoted). In progress: C1, G6, the CI repair.
+Next: G1 → C2 → G4 → C3 → C5 → G5 → G3 → G2 (with E1) → C4 → B3 → E2 → F2 → F3 → D1 (ratchet runs alongside) → F4.
