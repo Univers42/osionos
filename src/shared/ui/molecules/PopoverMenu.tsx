@@ -30,12 +30,15 @@ interface Props {
   onClose: () => void;
   label: string;
   align?: "start" | "end";
+  side?: "bottom" | "right";
+  /** The menu closes back into its trigger instead of vanishing. */
+  animateExit?: boolean;
   children: React.ReactNode;
 }
 
 const ROWS = "[role=menuitem],[role=menuitemradio],[role=menuitemcheckbox]";
 
-export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, align = "start", children }) => {
+export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, align = "start", side, animateExit, children }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const wasOpen = useRef(false);
 
@@ -45,7 +48,9 @@ export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, 
     if (open) {
       const rows = enabledRows();
       (rows.find((row) => row.getAttribute("aria-checked") === "true") ?? rows[0])?.focus({ preventScroll: true });
-    } else if (wasOpen.current && (document.activeElement === document.body || !document.activeElement)) {
+    } else if (wasOpen.current && (document.activeElement === document.body || !document.activeElement
+      // A menu playing its exit animation is still mounted and still holds the focus.
+      || menuRef.current?.contains(document.activeElement))) {
       anchorRef.current?.querySelector("button")?.focus();
     }
     wasOpen.current = open;
@@ -61,7 +66,7 @@ export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, 
   };
 
   return (
-    <Popover anchorRef={anchorRef} open={open} align={align} onClose={onClose}>
+    <Popover anchorRef={anchorRef} open={open} align={align} side={side} animateExit={animateExit} onClose={onClose}>
       <Menu ref={menuRef} aria-label={label} onKeyDown={onKeyDown} className="border-0 p-0 shadow-none">
         {children}
       </Menu>

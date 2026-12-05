@@ -865,6 +865,16 @@ body {
   }
 }
 
+/* osio-pop-in played backwards: a popover closing back into its trigger. Its own name,
+   because changing animation-direction on a running animation does not restart it. */
+@keyframes osio-pop-out {
+  to {
+    opacity: var(--osio-overlay-from-opacity, 0);
+    transform: var(--osio-overlay-from-transform, translateY(4px) scale(0.98));
+    filter: var(--osio-overlay-from-filter, none);
+  }
+}
+
 /* The selection panel's entrance: the same 200 ms opacity/scale pop as the
    slash menu, owned here so the panel and the menu cannot drift apart. */
 @keyframes osio-slash-menu-in {
