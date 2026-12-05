@@ -95,7 +95,7 @@ test.describe("shell menus draw the overlay chrome", () => {
   test("the top bar search results", async ({ page, baseURL }) => {
     await openPage(page, baseURL);
     await (await openLauncher(page)).fill("Quarterly");
-    await expectChrome(page, page.locator("#osio-topbar-results"));
+    await expectChrome(page, page.locator(".osio-launcher-panel"));
   });
 
   test("the share popover", async ({ page, baseURL }) => {

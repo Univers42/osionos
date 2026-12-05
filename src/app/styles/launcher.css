@@ -20,6 +20,12 @@
   to { opacity: 1; }
 }
 
+/* The kit Modal lifts its panel with e4; the launcher is shell overlay chrome, so it follows the
+   overlay shadow that the surface styles (flat, deep, glass) retune. */
+.osio-launcher-panel {
+  box-shadow: var(--osio-overlay-shadow);
+}
+
 .osio-launcher-in {
   animation: osio-launcher-in var(--osio-dur-fast) var(--osio-spring-snappy);
   transform-origin: 50% 0;
