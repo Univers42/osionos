@@ -11,8 +11,8 @@
 /* ************************************************************************** */
 
 // File-only actions (scope:"file"). Each run() is real behaviour or a clearly
-// worded toast stub. Reuses store.openPage, useWorkspaceLayout.splitWith +
-// pageEntryToTab, pageConfigStore (raw mode), useHomeVariantStore (graph) and
+// worded toast stub. Reuses store.openPage, useWorkspaceLayout.splitWith via
+// openPageToSide, pageConfigStore (raw mode), useHomeVariantStore (graph) and
 // the global useShareTarget seam — no logic reimplemented here.
 
 import {
@@ -26,7 +26,7 @@ import { LEGACY_SECOND_BRAIN_ENABLED } from "@/shared/config/legacySecondBrain";
 import { pageNodeId, requestGraphFocus } from "@/features/graph-studio";
 import { useShareTarget } from "@/features/share/useShareTarget";
 import { useExportTarget } from "@/features/page-export/model/useExportTarget";
-import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
+import { openPageToSide } from "@/widgets/workspace-grid/model/pageToTab";
 import type { ActivePageKind, PageEntry } from "@/entities/page";
 import type { MenuActionCtx, PageMenuAction } from "../types";
 import { createChild } from "./dirActions";
@@ -138,10 +138,7 @@ export const FILE_ACTIONS: PageMenuAction[] = [
   {
     id: "open-to-side", label: "Open to side", icon: PanelRightOpen, scope: "file",
     section: "open",
-    run: (ctx) => {
-      const layout = ctx.layout.getState();
-      layout.splitWith(layout.activePaneId, "row", pageEntryToTab(ctx.page), "after");
-    },
+    run: (ctx) => openPageToSide(ctx.layout.getState(), ctx.page),
   },
   {
     id: "share", label: "Share", icon: Share2, scope: "file", section: "share",

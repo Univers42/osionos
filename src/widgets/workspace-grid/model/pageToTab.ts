@@ -32,6 +32,19 @@ export function pageEntryToTab(
   };
 }
 
+type TabSource = Parameters<typeof pageEntryToTab>[0];
+
+/** The slice of the workspace layout store that opening beside the active pane needs. */
+export interface SideSplitLayout {
+  activePaneId: string;
+  splitWith: (paneId: string, direction: "row" | "column", tab: WorkspaceTab, side: "before" | "after") => void;
+}
+
+/** Open a page in a new pane to the right of the active one ("Open to side" / "Open in split"). */
+export function openPageToSide(layout: SideSplitLayout, page: TabSource): void {
+  layout.splitWith(layout.activePaneId, "row", pageEntryToTab(page), "after");
+}
+
 /** Build a tab descriptor from the legacy ActivePage shape (openPage handoff). */
 export function activePageToTab(page: ActivePage): WorkspaceTab {
   const kind: TabKind = page.kind === "home" ? "home" : page.kind;
