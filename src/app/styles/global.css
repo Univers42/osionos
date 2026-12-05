@@ -1113,19 +1113,27 @@ body {
   min-height: 3.75rem;
 }
 
-/* Theme tokens with no utility behind them. In base, so a utility such as
-   border-dashed still wins. Only icons left at lucide's default stroke follow
-   the token: a component that chose its own weight chose it for a reason. */
-@layer base {
+/* Theme tokens that Tailwind's preflight also sets (button font, border style). They sit in
+   components, not base: the lazy database chunk ships its own `@import "tailwindcss"`, whose
+   preflight is @layer base too and, arriving later, won — buttons dropped from 500 to 400 the
+   moment a database loaded, and a dashed-border theme went solid. Components is above base
+   whatever loads when, and below utilities, so font-semibold or border-dashed still win. */
+@layer components {
   *, ::before, ::after { border-style: var(--osio-border-style); }
-  :focus-visible { outline-style: var(--osio-focus-ring-style); }
-  .lucide[stroke-width="2"] { stroke-width: var(--osio-icon-stroke); }
-  body { letter-spacing: var(--osio-letter-spacing-ui); }
-  ::selection { background-color: var(--osio-selection-bg); color: var(--osio-selection-fg); }
   button {
     letter-spacing: var(--osio-letter-spacing-button);
     font-weight: var(--osio-font-weight-button);
   }
+}
+
+/* Theme tokens with no utility behind them. In base, so a utility such as
+   border-dashed still wins. Only icons left at lucide's default stroke follow
+   the token: a component that chose its own weight chose it for a reason. */
+@layer base {
+  :focus-visible { outline-style: var(--osio-focus-ring-style); }
+  .lucide[stroke-width="2"] { stroke-width: var(--osio-icon-stroke); }
+  body { letter-spacing: var(--osio-letter-spacing-ui); }
+  ::selection { background-color: var(--osio-selection-bg); color: var(--osio-selection-fg); }
   /* Only the Button atom: a raw <button> also shows content (a page title in Recents, a
      settings section), and an uppercase theme rewrote it (osionos#290). */
   [data-osio-button] { text-transform: var(--osio-button-transform); }
