@@ -3,6 +3,7 @@
 // 390 px had the messaging panel past the edge ("Mes") and the rail beside a clipped Calendar.
 
 import { expect, test } from "@playwright/test";
+import { activityRail, railItem } from "../support/rail.mjs";
 
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { clippedPastRight, pageScrollsSideways } from "../support/viewportOverflow.mjs";
@@ -42,8 +43,12 @@ async function openSignedIn(page, baseURL) {
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
 }
 
-/** The rail item, wherever the layout puts it at this width (rail, drawer or bottom bar). */
-const railItem = (page, name) => page.getByRole("button", { name, exact: true }).or(page.getByRole("tab", { name, exact: true })).first();
+/** The rail item, wherever the layout puts it at this width: the rail (or its More menu)
+ *  when the activity rail is drawn, else the phone drawer or bottom bar. */
+async function surfaceItem(page, name) {
+  if (await activityRail(page).isVisible()) return railItem(page, name);
+  return page.getByRole("button", { name, exact: true }).or(page.getByRole("tab", { name, exact: true })).first();
+}
 
 /** A screenshot kept on disk for the PR, pass or fail (the done-when of #295 asks for them). */
 async function attachScreenshot(page, testInfo, name) {
@@ -87,7 +92,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
       await stubChat(page);
       await openSignedIn(page, baseURL);
       for (const name of RAIL_SURFACES) {
-        await railItem(page, name).click();
+        await (await surfaceItem(page, name)).click();
         await expectFits(page, name);
         await attachScreenshot(page, testInfo, `${name.toLowerCase().replaceAll(" ", "-")}-${viewport.width}`);
       }
@@ -96,7 +101,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     test("the messaging panel and a conversation fit the window", async ({ page, baseURL }, testInfo) => {
       await stubChat(page);
       await openSignedIn(page, baseURL);
-      await railItem(page, "Conversations").click();
+      await (await surfaceItem(page, "Conversations")).click();
       const panel = page.locator('[data-sidebar-panel="conversations"]');
       await expect(panel).toBeVisible();
       await expectFits(page, "Conversations panel");
@@ -111,7 +116,7 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 
     test("the Calendar takes the window's width", async ({ page, baseURL }, testInfo) => {
       await stubChat(page);
       await openSignedIn(page, baseURL);
-      await railItem(page, "Calendar").click();
+      await (await surfaceItem(page, "Calendar")).click();
       const frame = page.locator('iframe[src^="https://calendar.invalid"]');
       await expect(frame).toBeVisible();
       await expectFits(page, "Calendar");

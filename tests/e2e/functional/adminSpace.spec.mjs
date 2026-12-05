@@ -16,6 +16,7 @@
 // server's refusal is covered by the bridge suites.
 
 import { expect, test } from "@playwright/test";
+import { openRailItem, railItem } from "../support/rail.mjs";
 
 const USER_ID = "user-admin-space";
 const WORKSPACE = { _id: "ws-admin", name: "Home", slug: "home", ownerId: USER_ID, memberIds: [USER_ID], settings: {} };
@@ -42,17 +43,16 @@ async function openAs(page, baseURL, claims) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
 }
 
-const railAdmin = (page) => page.getByRole("tab", { name: "Admin", exact: true });
 const adminTabInStrip = (page) => page.locator('[data-osio-tabstrip] [data-tab-id][title="Admin"]');
 const section = (page, name) => page.getByRole("navigation", { name: "Admin sections" }).getByRole("button", { name });
 
 test.describe("the Admin space", () => {
   test("an admin opens one Admin tab from the rail and sees every section", async ({ page, baseURL }) => {
     await openAs(page, baseURL, { platform_role: "admin", is_admin: true });
-    await railAdmin(page).click();
+    await openRailItem(page, "Admin");
     await expect(adminTabInStrip(page)).toHaveCount(1);
 
-    await railAdmin(page).click();
+    await openRailItem(page, "Admin");
     await expect(adminTabInStrip(page)).toHaveCount(1);
 
     await expect(section(page, "Templates")).toBeVisible();
@@ -62,7 +62,7 @@ test.describe("the Admin space", () => {
 
   test("a moderator reaches the space but sees Moderation and not Templates", async ({ page, baseURL }) => {
     await openAs(page, baseURL, { platform_role: "moderator", is_admin: false });
-    await railAdmin(page).click();
+    await openRailItem(page, "Admin");
     await expect(adminTabInStrip(page)).toHaveCount(1);
 
     await expect(section(page, "Moderation")).toBeVisible();
@@ -73,12 +73,12 @@ test.describe("the Admin space", () => {
   test("a plain user has no Admin button", async ({ page, baseURL }) => {
     await openAs(page, baseURL, { platform_role: "user", is_admin: false });
     await expect(page.getByRole("tab", { name: "Explorer", exact: true })).toBeVisible();
-    await expect(railAdmin(page)).toHaveCount(0);
+    await expect(await railItem(page, "Admin")).toHaveCount(0);
   });
 
   test("with no session there is no Admin button", async ({ page, baseURL }) => {
     await openAs(page, baseURL, null);
     await expect(page.getByRole("tab", { name: "Explorer", exact: true })).toBeVisible();
-    await expect(railAdmin(page)).toHaveCount(0);
+    await expect(await railItem(page, "Admin")).toHaveCount(0);
   });
 });

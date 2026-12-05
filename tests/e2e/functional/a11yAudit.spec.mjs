@@ -17,6 +17,7 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import {
   activateFirstEditor,
@@ -161,8 +162,8 @@ for (const theme of ["light", "dark"]) {
 
     test("the marketplace has no AA violation", async ({ page, baseURL }) => {
       await openFreshPage(page, baseURL);
-      await page.getByRole("tab", { name: "Marketplace", exact: true }).click();
-      await expect(page.getByRole("region", { name: "Marketplace" }).or(page.getByRole("tab", { name: /Marketplace/ })).first()).toBeVisible();
+      await openRailItem(page, "Marketplace");
+      await expect(page.locator('[data-sidebar-panel="marketplace"]:not([hidden])')).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 

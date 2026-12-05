@@ -18,6 +18,7 @@
 import { expect, test } from "@playwright/test";
 
 import { stubBridge } from "../support/bridgeStub.mjs";
+import { closeRailMore, openRailItem, railItem } from "../support/rail.mjs";
 
 const id = (n) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -63,7 +64,7 @@ async function stubInbox(page, { refuse = null } = {}) {
 async function openInbox(page, baseURL) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
-  await page.getByRole("tab", { name: /^Notifications/ }).click();
+  await openRailItem(page, /^Notifications/, { exact: false });
   const inbox = page.getByRole("region", { name: "Inbox" });
   await expect(inbox.getByRole("listitem")).toHaveCount(3);
   return inbox;
@@ -82,7 +83,7 @@ test.describe("the notification inbox", () => {
     await expect(row(inbox, "Looks good to me")).toContainText("Comment on your page");
     await expect(row(inbox, "Ship the release notes")).toContainText("Task due");
     await expect(row(inbox, "Ship the release notes")).not.toContainText("Unread");
-    await expect(page.getByRole("tab", { name: "Notifications (2 new)" })).toBeVisible();
+    await expect(await railItem(page, "Notifications (2 new)")).toBeVisible();
   });
 
   test("marks one notification read at the bridge", async ({ page, baseURL }) => {
@@ -93,7 +94,7 @@ test.describe("the notification inbox", () => {
 
     await expect(row(inbox, "Can you review the roadmap?")).not.toContainText("Unread");
     await expect(row(inbox, "Can you review the roadmap?").getByRole("button", { name: "Mark as read" })).toHaveCount(0);
-    await expect(page.getByRole("tab", { name: "Notifications (1 new)" })).toBeVisible();
+    await expect(await railItem(page, "Notifications (1 new)")).toBeVisible();
     await expect.poll(() => rows.find((entry) => entry.id === id(1)).readAt).not.toBeNull();
     expect(rows.find((entry) => entry.id === id(2)).readAt).toBeNull();
   });
@@ -108,7 +109,7 @@ test.describe("the notification inbox", () => {
     await expect(row(inbox, "Looks good to me")).toHaveCount(0);
     await expect.poll(() => calls).toContain(`DELETE /api/notifications/${id(2)}`);
     expect(rows.map((entry) => entry.id)).toEqual([id(1), id(3)]);
-    await expect(page.getByRole("tab", { name: "Notifications (1 new)" })).toBeVisible();
+    await expect(await railItem(page, "Notifications (1 new)")).toBeVisible();
   });
 
   test("marks all read, then clears the inbox", async ({ page, baseURL }) => {
@@ -117,7 +118,8 @@ test.describe("the notification inbox", () => {
 
     await inbox.getByRole("button", { name: "Mark all read" }).click();
     await expect(inbox).not.toContainText("Unread");
-    await expect(page.getByRole("tab", { name: "Notifications", exact: true })).toBeVisible();
+    await expect(await railItem(page, "Notifications")).toBeVisible();
+    await closeRailMore(page);
     await expect.poll(() => calls).toContain("POST /api/notifications/read-all");
 
     await inbox.getByRole("button", { name: "Clear all" }).click();

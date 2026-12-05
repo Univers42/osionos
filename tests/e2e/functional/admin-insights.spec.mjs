@@ -16,6 +16,7 @@
 
 import { readdirSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import { giveTheAppABridgeOrigin, seedSession, stubRestOfTheBridge } from "../support/bridgeSession.mjs";
 import { isPhoneWidth, openMoreOnPhone } from "../support/phoneNav.mjs";
@@ -45,7 +46,7 @@ async function gotoInsights(page) {
     await adminNav(page).getByRole("button", { name: "Insights" }).click();
     return;
   }
-  await page.getByRole("tab", { name: "Admin", exact: true }).click();
+  await openRailItem(page, "Admin");
   await adminNav(page).getByRole("button", { name: "Insights" }).click();
 }
 
@@ -98,7 +99,7 @@ test.describe("the Insights section", () => {
 
   test("a moderator does not get the Insights section", async ({ page, baseURL }) => {
     const requests = await openInsights(page, baseURL, "moderator", { ok: true, cells: CELLS, totalOfShownCells: 65 });
-    await page.getByRole("tab", { name: "Admin", exact: true }).click();
+    await openRailItem(page, "Admin");
     await expect(adminNav(page).getByRole("button", { name: "Moderation" })).toBeVisible();
     await expect(adminNav(page).getByRole("button", { name: "Insights" })).toHaveCount(0);
     expect(requests).toEqual([]);

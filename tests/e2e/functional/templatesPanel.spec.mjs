@@ -12,6 +12,7 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa"];
 
@@ -24,7 +25,7 @@ const panel = (page) => page.locator('[data-sidebar-panel="templates"]');
 
 async function openTemplates(page, baseURL) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-  await page.getByRole("tab", { name: "Templates", exact: true }).click();
+  await openRailItem(page, "Templates");
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).getByRole("option").first()).toBeVisible();
 }

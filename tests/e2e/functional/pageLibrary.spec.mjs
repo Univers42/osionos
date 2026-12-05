@@ -13,6 +13,7 @@
 // page lands first in Recents, and a parent expands to its child as a sub-item.
 
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import {
   clearAndTypePageTitle,
@@ -21,7 +22,6 @@ import {
   waitForUntitledPage,
 } from "../../browser/core/app.mjs";
 
-const railLibrary = (page) => page.getByRole("tab", { name: "Library", exact: true });
 const libraryRegion = (page) => page.getByRole("region", { name: "Library", exact: true });
 const viewTab = (library, name) => library.locator(`[data-view-tab][aria-label="${name}"]`);
 const libraryRow = (library, text) => library.locator("tr[data-page-id]").filter({ hasText: text }).first();
@@ -29,7 +29,7 @@ const libraryRow = (library, text) => library.locator("tr[data-page-id]").filter
 test.describe("the Library", () => {
   test("is the database view: its views, the Minimal table, and a new page first in Recents", async ({ page, baseURL }) => {
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-    await railLibrary(page).click();
+    await openRailItem(page, "Library");
 
     const library = libraryRegion(page);
     await expect(library.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
@@ -47,7 +47,7 @@ test.describe("the Library", () => {
     const title = `Library page ${Date.now()}`;
     await clearAndTypePageTitle(page, title);
 
-    await railLibrary(page).click();
+    await openRailItem(page, "Library");
     await viewTab(library, "Recents").click();
     const row = library.locator("tr[data-page-id]").first();
     await expect(row).toContainText(title, { timeout: 15_000 });
@@ -56,7 +56,7 @@ test.describe("the Library", () => {
 
   test("templates are files too: the Templates view lists them", async ({ page, baseURL }) => {
     await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-    await railLibrary(page).click();
+    await openRailItem(page, "Library");
     const library = libraryRegion(page);
     await viewTab(library, "Templates").click();
     const rows = library.locator("tr[data-page-id]");
@@ -79,7 +79,7 @@ test.describe("the Library", () => {
     const child = `Library child ${Date.now()}`;
     await clearAndTypePageTitle(page, child);
 
-    await railLibrary(page).click();
+    await openRailItem(page, "Library");
     // All files is the default view; clicking the active tab would open its menu.
     const library = libraryRegion(page);
     const row = libraryRow(library, parent);

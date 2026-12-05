@@ -5,10 +5,11 @@
 
 import { expect, test } from "@playwright/test";
 
+import { activityRail as rail, railItem } from "../support/rail.mjs";
 import { HYDRAWN_ORIGIN, mockHydrawn, mockInstalled, skipWhenOffline, WHITEBOARD_INSTALLED } from "../support/whiteboardMocks.mjs";
 
-const rail = (page) => page.getByRole("tablist", { name: "Activity bar" });
-const whiteboardIcons = (page) => rail(page).getByRole("tab", { name: "Whiteboard", exact: true });
+// On the rail or in its More menu: either way exactly one entry.
+const whiteboardIcons = (page) => railItem(page, "Whiteboard");
 
 async function openApp(page, baseURL) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
@@ -20,9 +21,9 @@ test.describe("whiteboard rail icon", () => {
     await mockInstalled(page, {});
     await mockHydrawn(page);
     await openApp(page, baseURL);
-    await expect(whiteboardIcons(page)).toHaveCount(1);
+    await expect(await whiteboardIcons(page)).toHaveCount(1);
 
-    await whiteboardIcons(page).click();
+    await (await whiteboardIcons(page)).click();
     await expect(page.locator(`iframe[src^="${HYDRAWN_ORIGIN}"]`)).toBeVisible();
   });
 
@@ -35,14 +36,14 @@ test.describe("whiteboard rail icon", () => {
     await mockHydrawn(page);
     await openApp(page, baseURL);
     await skipWhenOffline(page, probe);
-    await expect(whiteboardIcons(page)).toHaveCount(1);
-    await expect(rail(page).getByRole("tab", { name: "Draw", exact: true })).toHaveCount(0);
+    await expect(await whiteboardIcons(page)).toHaveCount(1);
+    await expect(await railItem(page, "Draw")).toHaveCount(0);
   });
 
   test("the osio.whiteboard kill-switch hides it", async ({ page, baseURL }) => {
     await page.addInitScript(() => window.localStorage.setItem("osio.whiteboard", "0"));
     await openApp(page, baseURL);
-    await expect(rail(page).getByRole("tab", { name: "Marketplace", exact: true })).toHaveCount(1);
-    await expect(whiteboardIcons(page)).toHaveCount(0);
+    await expect(await railItem(page, "Marketplace")).toHaveCount(1);
+    await expect(await whiteboardIcons(page)).toHaveCount(0);
   });
 });

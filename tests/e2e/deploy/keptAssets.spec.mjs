@@ -22,6 +22,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import { seedSession } from "../support/bridgeSession.mjs";
 
@@ -106,7 +107,7 @@ test("a tab open across a deploy lazy-loads its build's chunks: no console noise
   await palette.fill(">Accessibility");
   await expect(page.getByRole("option", { name: /Settings: Accessibility & voice/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.getByRole("tab", { name: /^Notifications/ }).click();
+  await openRailItem(page, /^Notifications/, { exact: false });
   await expect(page.getByText("You're all caught up.")).toBeVisible();
   await page.waitForTimeout(3000);
 

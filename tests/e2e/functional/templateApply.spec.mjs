@@ -16,6 +16,7 @@
 
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import {
   clearAndTypePageTitle,
@@ -41,7 +42,7 @@ const dialog = (page) => page.getByRole("dialog");
 const crmHeading = (page) => page.locator("main .osio-h1").filter({ hasText: "CRM pipeline" });
 
 async function openTemplatesPanel(page) {
-  await page.getByRole("tab", { name: "Templates", exact: true }).click();
+  await openRailItem(page, "Templates");
   await expect(panel(page).getByRole("option").first()).toBeVisible();
 }
 

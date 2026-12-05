@@ -15,6 +15,7 @@
 // back. Runs against a stubbed bridge (PLAYWRIGHT_BRIDGE_STUB=1) that the test can cut.
 
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import { clearAndTypePageTitle, explorerRow } from "../../browser/core/app.mjs";
 import { BRIDGE_STUB_ORIGIN, stubBridge } from "../support/bridgeStub.mjs";
@@ -86,7 +87,7 @@ test.describe("connection notices", () => {
     await openSeededPage(page, baseURL);
 
     bridge.down = true;
-    await page.getByRole("tab", { name: /^Notifications/ }).click();
+    await openRailItem(page, /^Notifications/, { exact: false });
     await expect(chip(page)).toHaveText("Connection unstable");
     await expect(page.getByText("The connection to the server is unstable")).toBeVisible();
 

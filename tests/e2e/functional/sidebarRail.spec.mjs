@@ -16,8 +16,9 @@
 // the pointer on the left edge slides it in, the pin docks it again.
 
 import { test, expect } from "@playwright/test";
+import { activityRail, openRailItem } from "../support/rail.mjs";
 
-const rail = (page) => page.getByRole("tablist", { name: "Activity bar" });
+const rail = activityRail;
 const explorer = (page) => page.getByText("Explorer", { exact: true });
 const peek = (page) => page.locator("[data-sidebar-peek]");
 
@@ -187,7 +188,7 @@ test.describe("activity rail sidebar", () => {
     }
 
     // The panel title already says "Shared"; a second label of the same style read as a stutter.
-    await rail(page).getByRole("tab", { name: /^Shared/ }).click();
+    await openRailItem(page, "Shared");
     await expect(page.locator('[data-sidebar-panel="public"]:not([hidden]) [data-section-label]')).toHaveCount(0);
   });
 });

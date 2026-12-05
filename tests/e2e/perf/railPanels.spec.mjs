@@ -15,6 +15,7 @@
 // FIRST_OPEN_LOADS fresh loads per panel (each sample cold for the chunk, warm in the HTTP cache).
 
 import { test } from "@playwright/test";
+import { activityRail, railItem } from "../support/rail.mjs";
 
 import { PERF_USE, assertBudget, bootApp, measureFloor, measureToPaint, summarize } from "./perfHarness.mjs";
 
@@ -30,16 +31,15 @@ const FIRST_OPEN_LOADS = 8;
 // a re-open only unhides it). 29 sat below this host's floor; budget = 31.3 x 1.2 = 38, the
 // method codeTyping and dockToggle use for floor-bound cases.
 const BUDGET = { firstOpen: 50, reopen: 38 };
-const RAIL = { name: "Activity bar" };
 
 async function collapseToRail(page) {
   const collapse = page.getByRole("button", { name: "Collapse to rail" });
   if (await collapse.count()) await collapse.click();
-  await page.getByRole("tablist", RAIL).waitFor({ state: "visible" });
+  await activityRail(page).waitFor({ state: "visible" });
 }
 
 async function openOnce(page, name) {
-  const tab = page.getByRole("tablist", RAIL).getByRole("tab", { name, exact: true });
+  const tab = await railItem(page, name);
   return measureToPaint(page, () => tab.click(), {
     runs: 1,
     warmups: 0,
@@ -80,7 +80,7 @@ test("rail re-open (chunk loaded) per panel", async ({ page }) => {
     await collapseToRail(page);
     await openOnce(page, name); // loads the chunk
     await collapseToRail(page);
-    const tab = page.getByRole("tablist", RAIL).getByRole("tab", { name, exact: true });
+    const tab = await railItem(page, name);
     const stats = await measureToPaint(page, () => tab.click(), {
       startEvent: "click",
       until: { selector: "span[data-panel-title]", text: name },

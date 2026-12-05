@@ -4,6 +4,7 @@
 // is unreachable, so the terminal shows its offline state over a live xterm.
 
 import { expect, test } from "@playwright/test";
+import { openRailItem } from "../support/rail.mjs";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 
@@ -251,7 +252,7 @@ test.describe("editor title bar", () => {
     await openFreshPage(page, baseURL);
     const page_ = await rect(page.locator("[data-osio-editor-titlebar] > div").first());
     const crumb = await rect(page.getByRole("navigation", { name: "Page breadcrumbs" }).locator("button, span").first());
-    await page.getByRole("tab", { name: "Archived files", exact: true }).click();
+    await openRailItem(page, "Archived files");
     const plain = page.locator("[data-osio-editor-titlebar]").filter({ hasText: /rash|rchived/ }).locator("> div").first();
     await expect(plain).toBeVisible();
     const box = await rect(plain);

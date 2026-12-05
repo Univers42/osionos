@@ -14,9 +14,9 @@
 import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
+import { railItem } from "../support/rail.mjs";
 
 const PANELS = ["Source Control", "Run", "Problems"];
-const RAIL = { name: "Activity bar" };
 
 async function open(page, baseURL, { persistedPanel }) {
   await page.addInitScript(
@@ -51,11 +51,9 @@ function collectErrors(page) {
 test("each rail panel shows its title and renders without errors", async ({ page, baseURL }) => {
   const errors = collectErrors(page);
   await open(page, baseURL, { persistedPanel: undefined });
-  // The rail sits beside the panel, so every Workbench tab is reachable directly.
-  const rail = page.getByRole("tablist", RAIL);
-
+  // On the rail or in its More menu: the menu closes on each pick, so ask again per panel.
   for (const name of PANELS) {
-    const button = rail.getByRole("tab", { name, exact: true });
+    const button = await railItem(page, name);
     await expect(button).toBeVisible();
     await button.click();
     await expect(page.locator("span[data-panel-title]", { hasText: name })).toBeVisible();
