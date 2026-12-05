@@ -20,7 +20,7 @@ import { usePageStore } from "@/store/usePageStore";
 import { useUserStore } from "@/features/auth";
 import { ExplorerDeleteConfirm } from "@/features/ide/ui/ExplorerStates";
 import { IdeInlineInput } from "@/features/ide/ui/IdeInlineInput";
-import { validateName } from "@/features/ide/model/workspacePath";
+import { renamePageTitle } from "@/features/page-management/model/renamePage";
 import { PageContextMenu } from "@/features/page-management/context-menu/PageContextMenu";
 import type { MenuActionCtx } from "@/features/page-management/context-menu/types";
 import { usePageContextClipboard } from "@/features/page-management/context-menu/clipboardStore";
@@ -76,15 +76,7 @@ export const RecentPageRow: React.FC<RecentPageRowProps> = ({ recent, activePage
   const submitRename = (name: string): void => {
     if (renameHandled.current) return;
     renameHandled.current = true;
-    try {
-      usePageStore.getState().updatePageTitle(page._id, validateName(name));
-    } catch (error) {
-      useToastStore.getState().push({
-        kind: "error",
-        title: "Could not rename page",
-        description: error instanceof Error ? error.message : String(error),
-      });
-    }
+    renamePageTitle(page._id, name);
     setRenaming(false);
   };
 
