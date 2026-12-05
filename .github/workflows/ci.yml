@@ -284,9 +284,11 @@ jobs:
       # fail the O(databases x rows) loops it replaced (numbers in the bench file).
       # Variables resolve on every keystroke in a block holding {{…}}; their budgets
       # keep a 50-chip block and the {{ menu inside the 20 ms typing target.
-      - name: Object-database sync and variables benches
+      # The launcher ranks 5,000 pages + 400 commands per keystroke; its 4 ms p95
+      # budget is the launcher ruling's (LC11-LC15).
+      - name: Object-database sync, variables and launcher rank benches
         if: matrix.scope == 'root'
-        run: make test-bench BENCH="tests/bench/object-database-sync.bench.ts tests/bench/variables.bench.ts"
+        run: make test-bench BENCH="tests/bench/object-database-sync.bench.ts tests/bench/variables.bench.ts tests/bench/launcherRank.bench.ts"
 
       - name: SonarQube scan
         if: matrix.scope == 'root' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
