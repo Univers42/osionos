@@ -12,6 +12,7 @@
 
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
 import { useAgentRequest } from "@/features/chat/model/agentRequest";
+import { agentDisplayName } from "@/shared/config/bots";
 import { chatTab } from "@/widgets/workspace-grid/model/layoutPersist";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import type { MenuAction, MenuContext } from "./menuTypes";
@@ -50,7 +51,7 @@ function isRunnable(agent: AgentSummary): boolean {
 function agentRow(agent: AgentSummary): MenuAction {
   return {
     id: `agent.${agent.id}`,
-    label: agent.name,
+    label: agentDisplayName(agent),
     run: () => {
       useAgentRequest.getState().request(agent.id);
       openAssistant();

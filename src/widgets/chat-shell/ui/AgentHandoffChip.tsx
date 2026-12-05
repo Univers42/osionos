@@ -4,6 +4,7 @@ import React from "react";
 import { ArrowRight } from "lucide-react";
 
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
+import { agentDisplayName } from "@/shared/config/bots";
 import { AgentAvatar } from "./AgentAvatar";
 
 interface Props {
@@ -21,7 +22,7 @@ export const AgentHandoffChip: React.FC<Props> = ({ agent, reason, disabled, onA
   >
     <AgentAvatar agent={agent} size={24} />
     <div className="min-w-0 flex-1">
-      <div className="font-medium text-[var(--osio-fg-default)]">{agent.name} can take this</div>
+      <div className="font-medium text-[var(--osio-fg-default)]">{agentDisplayName(agent)} can take this</div>
       <div className="text-[var(--osio-fg-muted)]">{reason}</div>
     </div>
     <button
@@ -30,7 +31,7 @@ export const AgentHandoffChip: React.FC<Props> = ({ agent, reason, disabled, onA
       onClick={onAsk}
       className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1 font-medium text-[var(--osio-accent)] transition-colors hover:bg-[var(--osio-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)] disabled:cursor-not-allowed disabled:opacity-50"
     >
-      Ask {agent.name}
+      Ask {agentDisplayName(agent)}
       <ArrowRight size={12} aria-hidden="true" />
     </button>
   </div>

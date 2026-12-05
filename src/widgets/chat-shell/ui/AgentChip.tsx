@@ -19,6 +19,7 @@ import { Button, MenuItem, PopoverMenu } from "@/shared/ui";
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
 import { scopeWords } from "@/features/ai/model/agentForm";
 import { PANEL_MAX, PANEL_MIN, togglePanelMember } from "@/features/chat/model/agentPanel";
+import { agentDisplayName, agentDisplayRole } from "@/shared/config/bots";
 import { AgentAvatar } from "./AgentAvatar";
 
 interface Props {
@@ -42,6 +43,7 @@ export const AgentChip: React.FC<Props> = ({ agents, agentId, onChange, panel = 
   const row = (agent: AgentSummary | null) => {
     const id = agent?.id ?? null;
     const review = agent?.kind === "custom" && agent.needsReview;
+    const role = agent ? agentDisplayRole(agent) : null;
     const detail = agent?.kind === "custom" ? ` · ${scopeWords(agent.scope)}${review ? " · needs review" : ""}` : "";
     return (
       <MenuItem
@@ -49,11 +51,12 @@ export const AgentChip: React.FC<Props> = ({ agents, agentId, onChange, panel = 
         role="menuitemradio"
         aria-checked={id === (current?.id ?? null)}
         disabled={review}
-        icon={<AgentAvatar agent={agent} size={20} />}
+        icon={<AgentAvatar agent={agent} size={24} />}
         onClick={() => { onChange?.(id); setOpen(false); }}
       >
         <span className="flex items-center gap-2">
-          <span className="min-w-0 truncate">{(agent?.name ?? "General assistant") + detail}</span>
+          <span className="min-w-0 truncate">{(agent ? agentDisplayName(agent) : "General assistant") + detail}</span>
+          {role ? <span className="shrink-0 text-xs text-[var(--osio-fg-muted)]">{role}</span> : null}
           {id === (current?.id ?? null) ? <Check size={14} aria-hidden="true" className="ml-auto shrink-0 text-[var(--osio-accent)]" /> : null}
         </span>
       </MenuItem>
@@ -76,11 +79,11 @@ export const AgentChip: React.FC<Props> = ({ agents, agentId, onChange, panel = 
         role="menuitemcheckbox"
         aria-checked={picked}
         disabled={review || (!picked && (draft?.length ?? 0) >= PANEL_MAX)}
-        icon={<AgentAvatar agent={agent} size={20} />}
+        icon={<AgentAvatar agent={agent} size={24} />}
         onClick={() => setDraft((ids) => togglePanelMember(ids ?? [], agent.id))}
       >
         <span className="flex items-center gap-2">
-          <span className="min-w-0 truncate">{agent.name}</span>
+          <span className="min-w-0 truncate">{agentDisplayName(agent)}</span>
           {picked ? <Check size={14} aria-hidden="true" className="ml-auto shrink-0 text-[var(--osio-accent)]" /> : null}
         </span>
       </MenuItem>
@@ -97,12 +100,12 @@ export const AgentChip: React.FC<Props> = ({ agents, agentId, onChange, panel = 
           size="sm"
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label={`Agent: ${current?.name ?? "General assistant"}`}
+          aria-label={`Agent: ${current ? agentDisplayName(current) : "General assistant"}`}
           onClick={() => setOpen((on) => !on)}
           className="max-w-44 gap-1.5 rounded-full px-2 text-xs"
         >
           <AgentAvatar agent={current} size={18} />
-          <span className="truncate">{current?.name ?? "General assistant"}</span>
+          <span className="truncate">{current ? agentDisplayName(current) : "General assistant"}</span>
           <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
         </Button>
       </span>

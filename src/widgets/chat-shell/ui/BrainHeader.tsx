@@ -2,6 +2,7 @@ import React from "react";
 import { PanelLeft, SquarePen } from "lucide-react";
 
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
+import { agentDisplayName } from "@/shared/config/bots";
 import { AgentAvatar } from "./AgentAvatar";
 
 interface Props {
@@ -29,7 +30,7 @@ export const BrainHeader: React.FC<Props> = ({ title, agent, trailCount, onShowP
     <h2 className="min-w-0 flex-1 truncate font-sans text-sm font-medium text-[var(--osio-fg-default)]">{title}</h2>
     <span className="hidden items-center gap-1.5 rounded-full border border-[var(--osio-border-soft)] py-0.5 pl-0.5 pr-2.5 text-xs text-[var(--osio-fg-muted)] @[560px]:inline-flex">
       <AgentAvatar agent={agent} size={20} />
-      {agent?.name ?? "General assistant"}
+      {agent ? agentDisplayName(agent) : "General assistant"}
     </span>
   </header>
 );

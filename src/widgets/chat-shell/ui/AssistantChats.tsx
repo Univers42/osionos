@@ -6,6 +6,7 @@ import type { Conversation } from "@/features/chat/model/chatTypes";
 import { ConversationRow } from "@/features/chat/ui/ConversationRow";
 import { openSettings } from "@/features/settings/model/settingsNav";
 import { groupConversations } from "../model/brainHome";
+import { agentDisplayName } from "@/shared/config/bots";
 import { AgentAvatar } from "./AgentAvatar";
 
 interface Props {
@@ -46,7 +47,7 @@ const AgentRow: React.FC<{ agent: AgentSummary | null; picked: boolean; onPick: 
       }`}
     >
       <AgentAvatar agent={agent} size={22} />
-      <span className="min-w-0 flex-1 truncate">{agent?.name ?? "General assistant"}</span>
+      <span className="min-w-0 flex-1 truncate">{agent ? agentDisplayName(agent) : "General assistant"}</span>
       {agent?.kind === "custom" ? (
         <span className="shrink-0 text-2xs text-[var(--osio-fg-subtle)]">{agent.scope === "workspace" ? "Team" : "Yours"}</span>
       ) : null}

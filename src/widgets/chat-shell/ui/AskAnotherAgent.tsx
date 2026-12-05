@@ -5,6 +5,7 @@ import { UsersRound } from "lucide-react";
 
 import { MenuItem, PopoverMenu } from "@/shared/ui";
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
+import { agentDisplayName } from "@/shared/config/bots";
 import { AgentAvatar } from "./AgentAvatar";
 
 interface Props {
@@ -42,10 +43,10 @@ export const AskAnotherAgent: React.FC<Props> = ({ agents, disabled, onPick }) =
             <MenuItem
               key={agent.id}
               role="menuitem"
-              icon={<AgentAvatar agent={agent} size={20} />}
+              icon={<AgentAvatar agent={agent} size={24} />}
               onClick={() => { setOpen(false); onPick(agent.id); }}
             >
-              <span className="min-w-0 truncate">{agent.name}</span>
+              <span className="min-w-0 truncate">{agentDisplayName(agent)}</span>
             </MenuItem>
           ))}
         </div>

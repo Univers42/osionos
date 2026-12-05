@@ -17,6 +17,7 @@ import { ChatComposer } from "./ChatComposer";
 import { ConnectorsStrip } from "./ConnectorsStrip";
 import { BrainLens } from "./BrainLens";
 import { AssistantMascot } from "@/features/ai/ui/AssistantMascot";
+import { BotTeam } from "@/shared/ui/bots/BotTeam";
 import { greetingFor } from "@/shared/lib/date/greeting";
 import { STARTER_GROUPS, type Starter } from "../model/brainHome";
 import type { AiSelection } from "@/features/ai/model/aiSelection";
@@ -142,7 +143,16 @@ export const EmptyStateHero: React.FC<Props> = ({
     <div className="@container min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-7 px-4 py-10 @[720px]:py-16">
         <div className="flex flex-col items-center gap-3 text-center">
-          <AssistantMascot size={60} followPointer typing={value.length > 0} />
+          {onAgentChange && agents.length > 0 ? (
+            <BotTeam
+              lead={<AssistantMascot size={60} followPointer typing={value.length > 0} />}
+              offered={agents.map((agent) => agent.id)}
+              selected={agentId}
+              onSelect={onAgentChange}
+            />
+          ) : (
+            <AssistantMascot size={60} followPointer typing={value.length > 0} />
+          )}
           <div>
             <p className="text-sm text-[var(--osio-fg-muted)]">{greeting}</p>
             <h1 className="mt-1 font-[family-name:var(--osio-font-display)] text-3xl leading-[1.1] tracking-[-0.02em] text-[var(--osio-fg-strong)] @[640px]:text-4xl">

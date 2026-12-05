@@ -25,6 +25,7 @@ import { shortcutLabel } from "@/features/automations/model/shortcutLabel";
 import type { Automation, CommandId } from "@/features/automations/model/types";
 import { greetingFor } from "@/shared/lib/date/greeting";
 import { BinocleMascot } from "@/shared/ui/mascot/BinocleMascot";
+import { BotTeam } from "@/shared/ui/bots/BotTeam";
 
 import { START_ACTIONS } from "../model/welcomeActions";
 import { WelcomeRecents } from "./WelcomeRecents";
@@ -103,7 +104,7 @@ export const EmptyWorkspace: React.FC = () => {
     <div data-testid="empty-workspace" className="osio-empty-workspace flex h-full items-center justify-center overflow-auto p-6">
       <div className="osio-welcome-card w-full">
         <div className="osio-welcome-head">
-          <BinocleMascot size={64} mood="curious" />
+          <BotTeam compact lead={<BinocleMascot size={56} mood="curious" />} />
           <div>
             <h1 className="text-lg font-semibold tracking-tight text-[var(--osio-fg-default)]">
               {greetingFor(visit.hour)}{firstName ? `, ${firstName}` : ""}

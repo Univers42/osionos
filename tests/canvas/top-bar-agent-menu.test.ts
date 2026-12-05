@@ -41,7 +41,8 @@ test("no agents: a disabled placeholder, then the AI settings and the manage row
 
 test("archived custom agents are left out, built-ins and live custom agents stay", () => {
   const rows = agentMenuItems([builtin("analyst"), custom("c1", false), custom("c2", true)], ctx);
-  assert.deepEqual(rows.slice(0, -2).map((row) => row.label), ["analyst", "c1"]);
+  // The built-in "analyst" is shown by its robot's name (agentDisplayName); a custom agent keeps its own.
+  assert.deepEqual(rows.slice(0, -2).map((row) => row.label), ["Analyst", "c1"]);
 });
 
 test("the list is capped at 8 agents", () => {

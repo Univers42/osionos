@@ -14,6 +14,7 @@
  */
 
 import type { AgentSummary } from "@/features/ai/model/aiAgents";
+import { agentDisplayName } from "@/shared/config/bots";
 import type { ChatMessage, ChatMessagePart } from "./chatTypes";
 
 /** The name of an answer's author when its agent is unknown or deleted. */
@@ -28,9 +29,10 @@ export interface HandoffPart {
   reason: string;
 }
 
-/** The name an answer is shown under: its agent's, or "Assistant". */
+/** The name an answer is shown under: its agent's robot or own name, or "Assistant". */
 export function agentName(agentId: string | undefined, agents: readonly AgentSummary[]): string {
-  return agents.find((agent) => agent.id === agentId)?.name ?? DEFAULT_AGENT_NAME;
+  const agent = agents.find((one) => one.id === agentId);
+  return agent ? agentDisplayName(agent) : DEFAULT_AGENT_NAME;
 }
 
 /** The agents a user may ask instead: not the author of the answer, not an archived one. */

@@ -24,3 +24,201 @@
 [data-bot="apprentice"] { --bot-tint: var(--osio-bot-apprentice); }
 [data-bot="keeper"] { --bot-tint: var(--osio-bot-keeper); }
 [data-bot="courier"] { --bot-tint: var(--osio-bot-courier); }
+
+/* ==========================================================================
+   The robots move (BotPortrait `mood` → data-bot-mood; BotTeam rows).
+   Keyframes touch transform and opacity only, and use the individual
+   translate/rotate properties so they compose with the pointer lean, which
+   owns `transform`. Only "working" loops, and only while a run streams.
+   Durations are multiples of the motion tokens, so data-motion-speed scales them.
+   ========================================================================== */
+:root {
+  --bot-spring-snappy: var(--osio-ease-emphasized);
+  --bot-spring-bouncy: var(--osio-ease-spring);
+}
+
+/* The spring tokens are linear(); an engine without it would drop the whole
+   declaration to `ease`, so they are only borrowed where linear() parses. */
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --bot-spring-snappy: var(--osio-spring-snappy);
+    --bot-spring-bouncy: var(--osio-spring-bouncy);
+  }
+}
+
+/* The tinted glow behind a working robot; quiet in every other mood. */
+[data-bot-mood]::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  border-radius: 9999px;
+  background: radial-gradient(closest-side, var(--bot-tint), transparent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Idle at rest: a float on hover or focus, three times, then still. */
+[data-bot-mood="idle"]:hover,
+:focus-visible > [data-bot-mood="idle"] {
+  animation: osio-bot-float calc(var(--osio-dur-slow) * 10) var(--osio-ease-standard) 3;
+}
+
+[data-bot-mood="greeting"] {
+  animation: osio-bot-wave calc(var(--osio-dur-slow) * 3) var(--osio-ease-standard) 1;
+}
+
+[data-bot-mood="working"] {
+  animation: osio-bot-bob calc(var(--osio-dur-slow) * 5) var(--osio-ease-standard) infinite alternate;
+}
+[data-bot-mood="working"]::before {
+  animation: osio-bot-glow calc(var(--osio-dur-slow) * 5) var(--osio-ease-standard) infinite alternate;
+}
+
+/* Done: one hop that lands with a little overshoot — the run finished, the
+   only cause in the product that earns a bounce. */
+[data-bot-mood="done"] {
+  animation: osio-bot-hop calc(var(--osio-dur-slow) * 3) var(--osio-ease-decelerate) 1;
+}
+
+@keyframes osio-bot-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
+}
+
+@keyframes osio-bot-wave {
+  0% { translate: 0 0; rotate: 0deg; }
+  25% { translate: 0 -5px; rotate: -9deg; }
+  50% { translate: 0 -3px; rotate: 8deg; }
+  75% { translate: 0 -1px; rotate: -4deg; }
+  100% { translate: 0 0; rotate: 0deg; }
+}
+
+@keyframes osio-bot-bob {
+  0% { translate: 0 0; }
+  100% { translate: 0 -2px; }
+}
+
+@keyframes osio-bot-glow {
+  0% { opacity: 0.2; }
+  100% { opacity: 0.65; }
+}
+
+@keyframes osio-bot-hop {
+  0% { translate: 0 0; animation-timing-function: var(--osio-ease-decelerate); }
+  35% { translate: 0 -7px; animation-timing-function: var(--bot-spring-bouncy); }
+  100% { translate: 0 0; }
+}
+
+@keyframes osio-bot-enter {
+  0% { opacity: 0; translate: 0 12px; }
+  100% { opacity: 1; translate: 0 0; }
+}
+
+@keyframes osio-bot-fade {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* ---- The team row -------------------------------------------------------- */
+.osio-bot-team {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.75rem;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  padding: 0.375rem 0.5rem;
+}
+
+/* Each member springs in from below, 50 ms after the one before it. */
+.osio-bot-team__item {
+  display: inline-flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  scroll-snap-align: center;
+  animation: osio-bot-enter calc(var(--osio-dur-slow) * 2) var(--bot-spring-snappy) both;
+  animation-delay: calc(var(--bot-i, 0) * var(--osio-dur-instant) * 0.625);
+}
+
+button.osio-bot-team__item {
+  border-radius: var(--osio-radius-control, 0.5rem);
+  padding: 0.25rem 0.375rem;
+  color: var(--osio-fg-muted);
+  cursor: pointer;
+  transition: color var(--osio-dur-fast) var(--osio-ease-standard);
+}
+button.osio-bot-team__item:hover,
+button.osio-bot-team__item[aria-pressed="true"] {
+  color: var(--osio-fg-default);
+}
+button.osio-bot-team__item:focus-visible {
+  outline: var(--osio-focus-ring-width) solid var(--osio-focus-ring-color);
+  outline-offset: var(--osio-focus-ring-offset);
+}
+
+/* The robots land after the row has entered, then float three times. */
+.osio-bot-team [data-bot-mood="idle"] {
+  animation: osio-bot-float calc(var(--osio-dur-slow) * 10) var(--osio-ease-standard) 3;
+  animation-delay: calc(var(--osio-dur-slow) * 3 + var(--bot-i, 0) * var(--osio-dur-instant) * 0.625);
+}
+
+/* A hello on hover or focus, played once. */
+button.osio-bot-team__item:is(:hover, :focus-visible) [data-bot-mood] {
+  animation: osio-bot-wave calc(var(--osio-dur-slow) * 3) var(--osio-ease-standard) 1;
+}
+
+.osio-bot-team__face {
+  display: inline-flex;
+  border-radius: 9999px;
+  transform: perspective(400px) rotateY(calc(var(--lean-x, 0) * 10deg)) rotateX(calc(var(--lean-y, 0) * -8deg));
+  transition: transform var(--osio-dur-base) var(--osio-ease-standard), box-shadow var(--osio-dur-fast) var(--osio-ease-standard);
+}
+
+.osio-bot-team__item[aria-pressed="true"] [data-bot] {
+  box-shadow: 0 0 0 2px var(--osio-bg-page), 0 0 0 4px var(--bot-tint);
+}
+.osio-bot-team__lead[aria-pressed="true"] .osio-bot-team__face {
+  box-shadow: 0 0 0 2px var(--osio-bg-page), 0 0 0 4px var(--osio-bot-assistant);
+}
+
+.osio-bot-team__name {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+}
+
+.osio-bot-team--compact {
+  gap: 0;
+  align-items: center;
+  overflow: visible;
+  padding: 0;
+}
+.osio-bot-team--compact .osio-bot-team__item:not(.osio-bot-team__lead) {
+  margin-inline-start: -0.375rem;
+}
+.osio-bot-team--compact [data-bot] {
+  box-shadow: 0 0 0 2px var(--osio-bg-surface);
+}
+
+/* Reduce motion (the OS, unless the person chose full; or the person's own
+   choice): no float, hop, bob or lean — a short fade only. The global reset in
+   global.css then collapses that fade's duration as it does every animation. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) :is([data-bot-mood], [data-bot-mood]::before, .osio-bot-team__item, .osio-bot-team__item [data-bot-mood]) {
+    animation-name: osio-bot-fade;
+  }
+  :root:not([data-motion="full"]) .osio-bot-team__face {
+    transform: none;
+  }
+}
+:root[data-motion="reduce"] :is([data-bot-mood], [data-bot-mood]::before, .osio-bot-team__item, .osio-bot-team__item [data-bot-mood]) {
+  animation-name: osio-bot-fade;
+}
+:root[data-motion="reduce"] .osio-bot-team__face {
+  transform: none;
+}

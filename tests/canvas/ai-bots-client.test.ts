@@ -65,6 +65,7 @@ test("a transcript answer carries its agent, a user turn never does", () => {
 
 test("a name resolves from the agents list; unknown or deleted reads Assistant", () => {
   assert.equal(agentName("analyst", agents), "Analyst");
+  assert.equal(agentName("db-architect", [{ id: "db-architect", name: "Database architect", kind: "builtin" } as never]), "Architect", "a built-in answers under its robot's name");
   assert.equal(agentName(CUSTOM, agents), "Mine");
   assert.equal(agentName("gone-agent", agents), "Assistant");
   assert.equal(agentName(undefined, agents), "Assistant");

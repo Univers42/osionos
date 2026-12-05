@@ -36,4 +36,51 @@ export function botForAgent(agentId: string | null | undefined): BotKey | null {
   return Object.hasOwn(BUILTIN_AGENT_BOT, agentId) ? BUILTIN_AGENT_BOT[agentId] : null;
 }
 
+/** The server's agent as the client sees it; `kind` "custom" is a person's own agent. */
+interface NamedAgent {
+  id: string;
+  name: string;
+  kind?: string;
+}
+
+const agentBot = (agent: NamedAgent): Bot | null => {
+  const key = agent.kind === "custom" ? null : botForAgent(agent.id);
+  return key ? (BOTS.find((bot) => bot.key === key) ?? null) : null;
+};
+
+/**
+ * The one name the client shows for an agent: a built-in agent is its robot, a custom agent
+ * keeps its own name. Display only: requests, @name parsing and stored values keep `agent.name`.
+ */
+export const agentDisplayName = (agent: NamedAgent): string => agentBot(agent)?.name ?? agent.name;
+
+/** The robot's role for a built-in agent, as secondary text; null for a custom agent. */
+export const agentDisplayRole = (agent: NamedAgent): string | null => agentBot(agent)?.role ?? null;
+
 export const botPortraitUrl = (key: BotKey): string => `/bots/${key}.webp`;
+
+/** How a robot moves; bots.css owns each animation. Only "working" may loop. */
+export const BOT_MOODS = ["idle", "greeting", "working", "done"] as const;
+export type BotMood = (typeof BOT_MOODS)[number];
+
+/** A run seen from its avatar: still streaming, or it just stopped streaming. */
+export function botRunMood({ working, finished }: { working: boolean; finished: boolean }): BotMood {
+  if (working) return "working";
+  return finished ? "done" : "idle";
+}
+
+const AGENT_FOR_BOT = new Map(Object.entries(BUILTIN_AGENT_BOT).map(([agentId, key]) => [key, agentId]));
+
+/**
+ * The robots that answer as built-in agents, in roster order, each with its agent id.
+ * `offered` is the server's agent list: a robot whose agent it lacks is left out.
+ * Absent, every agent robot is listed (a decorative team picks nothing).
+ */
+export function teamBots(offered?: readonly string[]): Array<{ bot: Bot; agentId: string }> {
+  const team: Array<{ bot: Bot; agentId: string }> = [];
+  for (const bot of BOTS) {
+    const agentId = AGENT_FOR_BOT.get(bot.key);
+    if (bot.group === "agent" && agentId && (!offered || offered.includes(agentId))) team.push({ bot, agentId });
+  }
+  return team;
+}
