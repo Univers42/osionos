@@ -9,6 +9,7 @@ import type { RunStatus } from './repo.ts';
 import * as runStore from './runStore.ts';
 import { buildUserTurn, fileChars, historyChars, historyMessages, memoryChars, quotedPageChars } from './prompt.ts';
 import { systemPromptFor } from '../agents/prompt.ts';
+import { cardAgentOf } from '../agents/card.ts';
 import { promptCharCount } from './estimate.ts';
 import { attemptsUsage, kindOf, providerOptionsFor, startAttempt } from './attempt.ts';
 import { createRunTimer, logRunTiming } from './runTiming.ts';
@@ -159,6 +160,8 @@ export async function runUpstream(input: UpstreamRunInput): Promise<void> {
 			skippedPageIds: [...skippedPageIds],
 			conversationTitle: title,
 			retrievedCount: sources.length,
+			// Who speaks (BT3): the agent the server resolved, never the request's; null is the general assistant.
+			agent: cardAgentOf(agent),
 		});
 		// A resting primary was skipped before any call: the reader still learns
 		// which model answers, as after a failed attempt (C260's closed reasons).

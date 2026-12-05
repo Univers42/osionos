@@ -37,6 +37,7 @@ import { truncatedFromEvent, type TruncatedFrame } from "./summaryNotice";
 import { handoffFromView } from "./agentHandoff";
 import { researchPlanFromEvent, researchProgressFromEvent, type ResearchFrame } from "./researchParts";
 import type { HandoffPart } from "./agentHandoff";
+import { speakerFromEvent } from "./runSpeaker";
 import { applyViewAction } from "@/features/ai/model/viewActions";
 
 /** What the dispatch needs from the store. */
@@ -180,6 +181,8 @@ export function dispatchRunEvent(
   }
   if (event === "run.started") {
     if (typeof data.runId === "string") actions.patchAssistant({ runId: data.runId });
+    const speaker = speakerFromEvent(data);
+    if (speaker !== undefined) actions.patchAssistant({ agentId: speaker?.id });
     if (typeof data.conversationTitle === "string") actions.applyServerTitle(data.conversationTitle);
     return;
   }

@@ -421,7 +421,8 @@
     "userMessageId": "<uuid>",
     "skippedPageIds": [],
     "conversationTitle": "thread",
-    "retrievedCount": 0
+    "retrievedCount": 0,
+    "agent": null
    }
   },
   {

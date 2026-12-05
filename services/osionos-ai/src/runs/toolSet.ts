@@ -147,6 +147,8 @@ export function buildRunTools(input: {
 }): RunTools {
 	const { db, user, pool, runId, conversationId, ownerId, pages, sources, emit } = input;
 	const agent = input.agent ?? null;
+	// One identity for every event of the run that names it (BT3, BT5).
+	const speaker = cardAgentOf(agent);
 	const skillIndex = input.skillIndex ?? buildSkillIndex(agent?.skills ?? [], []);
 	const cited: RetrievedChunk[] = [...sources];
 	const permissions: PermissionAsked[] = [];
@@ -184,7 +186,7 @@ export function buildRunTools(input: {
 		},
 		onApplied: async (applied: WriteApplied) => {
 			run.hadEffect = true;
-			await emit('write.applied', applied);
+			await emit('write.applied', { ...applied, agent: speaker });
 		},
 		onApproval: async (asked: PermissionAsked) => {
 			run.awaitingApproval = true;
@@ -206,7 +208,7 @@ export function buildRunTools(input: {
 		runId,
 		conversationId,
 		ownerId,
-		agent: cardAgentOf(agent),
+		agent: speaker,
 		// The pages the run had read or quoted: where the request comes
 		// from. It grows as the run reads more.
 		provenance: () => [

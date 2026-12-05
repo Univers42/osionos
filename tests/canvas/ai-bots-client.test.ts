@@ -30,6 +30,7 @@ import {
   withHandoff,
 } from "@/features/chat/model/agentHandoff";
 import { dispatchRunEvent, type RunEventActions } from "@/features/chat/model/runEventDispatch";
+import { speakerFromEvent } from "@/features/chat/model/runSpeaker";
 import { challengeText, panelTurns, runPanel, togglePanelMember } from "@/features/chat/model/agentPanel";
 
 const CUSTOM = "3f0c2b9e-5a41-4c1e-9d63-0a8f6f1b7c22";
@@ -172,4 +173,25 @@ test("a failed turn, a throw, or a cancel stops the panel", async () => {
   assert.equal(await runPanel(turns, async () => { throw new Error("boom"); }), 1);
   let cancelled = false;
   assert.equal(await runPanel(turns, async () => { cancelled = true; return true; }, () => cancelled), 1);
+});
+
+test("run.started names the speaker: the server's agent wins over the one the client asked for (BT3)", () => {
+  const patches: Partial<ChatMessage>[] = [];
+  const actions = { patchAssistant: (patch: Partial<ChatMessage>) => void patches.push(patch), applyServerTitle: () => undefined } as unknown as RunEventActions;
+  const agent = { kind: "builtin", id: "analyst", name: "Analyst", version: 1, scope: null };
+  dispatchRunEvent("run.started", { runId: "r1", agent }, actions);
+  dispatchRunEvent("run.started", { runId: "r2", agent: null }, actions);
+  dispatchRunEvent("run.started", { runId: "r3" }, actions);
+  dispatchRunEvent("run.started", { runId: "r4", agent: { id: 7, name: "x" } }, actions);
+  assert.deepEqual(patches, [{ runId: "r1" }, { agentId: "analyst" }, { runId: "r2" }, { agentId: undefined }, { runId: "r3" }, { runId: "r4" }]);
+  assert.ok("agentId" in patches[3], "the general assistant clears a requested agent");
+});
+
+test("a speaker is read only from a well-formed frame", () => {
+  assert.deepEqual(speakerFromEvent({ agent: { kind: "custom", id: CUSTOM, name: "Mine", version: 3, scope: "user" } }), { kind: "custom", id: CUSTOM, name: "Mine", version: 3 });
+  assert.equal(speakerFromEvent({ agent: null }), null);
+  assert.equal(speakerFromEvent({}), undefined);
+  for (const agent of [{ kind: "x", id: "a", name: "A", version: 1 }, { kind: "builtin", id: "", name: "A", version: 1 }, { kind: "builtin", id: "a", name: "A", version: "1" }, "analyst"]) {
+    assert.equal(speakerFromEvent({ agent }), undefined, JSON.stringify(agent));
+  }
 });

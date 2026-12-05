@@ -16,6 +16,7 @@ import { useUserStore } from "@/features/auth";
 import { currentAccountEpoch } from "@/store/settings/accountEpoch";
 
 import { reloadWrittenPage } from "./reloadWrittenPage";
+import { speakerFromEvent, type RunSpeaker } from "./runSpeaker";
 
 export interface AppliedWriteView {
   approvalId: string;
@@ -25,6 +26,8 @@ export interface AppliedWriteView {
   decidedBy: string;
   undoneAt: string | null;
   undoUntil: string;
+  /** The agent whose run applied it; null is the general assistant, absent an older service. */
+  agent?: RunSpeaker | null;
 }
 
 /** A row and where it is shown: `runId` may be "" for a run that never said its id. */
@@ -64,7 +67,9 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 export function appliedFromEvent(data: Record<string, unknown>): AppliedWriteView | null {
   const approvalId = str(data.approvalId);
   if (!approvalId) return null;
+  const agent = speakerFromEvent(data);
   return {
+    ...(agent === undefined ? {} : { agent }),
     approvalId,
     tool: str(data.tool),
     target: str(data.target),

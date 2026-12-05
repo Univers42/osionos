@@ -74,6 +74,13 @@ test("a write.applied event reaches the store through the turn, bound to its mes
   assert.equal(appliedFromEvent({ approvalId: 3 }), null);
 });
 
+test("an applied write carries the agent that wrote it; a frame without one stays without (BT5)", () => {
+  const agent = { kind: "builtin", id: "analyst", name: "Analyst", version: 1 };
+  assert.deepEqual(appliedFromEvent({ ...EVENT, agent: { ...agent, scope: null } })?.agent, agent);
+  assert.equal(appliedFromEvent({ ...EVENT, agent: null })?.agent, null);
+  assert.ok(!("agent" in (appliedFromEvent({ ...EVENT }) ?? {})));
+});
+
 test("the applied row says what happened, offers Undo and the window", () => {
   const out = html(React.createElement(AppliedWriteRow, { row: { ...view(), messageId: "m1", runId: "r1", turnId: "", undoable: true, busy: false, error: "" }, onUndo: noop }));
   assert.match(out, /Added 2 blocks to Plan/);
