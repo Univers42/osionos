@@ -38,6 +38,9 @@ async function openVirtualizedEditorPage(page, appUrl, blockCount = 90) {
   // domcontentloaded, so wait for the global instead of racing it.
   await page.waitForFunction(() => typeof globalThis.__perfSeedPage === "function");
   const seed = await page.evaluate((count) => {
+  // The signed-in app mounts on demand (aed42ee73) and, as it mounts, restores this account's
+  // tab layout (usePageSync), which drops a page opened before it. Seed once its tree is up.
+  await page.getByRole("treeitem").first().waitFor();
     const seeded = globalThis.__perfSeedPage(count);
     return { ...seeded, blockIdPrefix: `perf-block-${count}-` };
   }, blockCount);
