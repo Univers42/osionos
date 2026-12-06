@@ -79,7 +79,7 @@ export const AiMemoryPanel: React.FC<{ workspaces: AccessTokenWorkspace[] }> = (
     list.length === 0 ? (
       <p className="mt-2 text-xs text-[var(--osio-fg-muted)]">{empty}</p>
     ) : (
-      <ul className="mt-2 space-y-2">
+      <ul className="mt-2">
         {list.map((memory) => (
           <AiMemoryRow
             key={memory.id}

@@ -19,6 +19,7 @@ import React, { useState } from "react";
 
 import { MEMORY_BODY_MAX, validateMemoryBody, type AiMemory } from "@/features/ai/model/memories";
 import { DANGER_BUTTON, FIELD_INPUT, PRIMARY_BUTTON, SECONDARY_BUTTON } from "./aiPanelClasses";
+import { SettingRow } from "../ui/settingsKit";
 
 export interface AiMemoryRowProps {
   memory: AiMemory;
@@ -38,7 +39,7 @@ export const AiMemoryRow: React.FC<AiMemoryRowProps> = ({ memory, busy, onApprov
 
   if (draft !== null) {
     return (
-      <li className="rounded-md border border-[var(--osio-border-default)] p-2.5">
+      <li className="border-t border-[var(--osio-border-default)] py-3">
         <textarea name="ai-memory-textarea"
           rows={3}
           className={FIELD_INPUT}
@@ -62,21 +63,24 @@ export const AiMemoryRow: React.FC<AiMemoryRowProps> = ({ memory, busy, onApprov
     );
   }
 
+  const buttons = (
+    <>
+      {memory.status === "proposed" && (
+        <>
+          <button type="button" className={SECONDARY_BUTTON} disabled={busy} aria-label={label("Approve", memory.body)} onClick={onApprove}>Approve</button>
+          <button type="button" className={DANGER_BUTTON} disabled={busy} aria-label={label("Reject", memory.body)} onClick={onReject}>Reject</button>
+        </>
+      )}
+      <button type="button" className={SECONDARY_BUTTON} disabled={busy} aria-label={label("Edit", memory.body)} onClick={() => setDraft(memory.body)}>Edit</button>
+      {memory.status === "approved" && (
+        <button type="button" className={DANGER_BUTTON} disabled={busy} aria-label={label("Remove", memory.body)} onClick={onRemove}>Remove</button>
+      )}
+    </>
+  );
+
   return (
-    <li className="rounded-md border border-[var(--osio-border-default)] p-2.5">
-      <p className="whitespace-pre-wrap break-words text-sm text-[var(--osio-fg-default)]">{memory.body}</p>
-      <div className="mt-2 flex flex-wrap gap-1">
-        {memory.status === "proposed" && (
-          <>
-            <button type="button" className={SECONDARY_BUTTON} disabled={busy} aria-label={label("Approve", memory.body)} onClick={onApprove}>Approve</button>
-            <button type="button" className={DANGER_BUTTON} disabled={busy} aria-label={label("Reject", memory.body)} onClick={onReject}>Reject</button>
-          </>
-        )}
-        <button type="button" className={SECONDARY_BUTTON} disabled={busy} aria-label={label("Edit", memory.body)} onClick={() => setDraft(memory.body)}>Edit</button>
-        {memory.status === "approved" && (
-          <button type="button" className={DANGER_BUTTON} disabled={busy} aria-label={label("Remove", memory.body)} onClick={onRemove}>Remove</button>
-        )}
-      </div>
+    <li>
+      <SettingRow title={<span className="whitespace-pre-wrap break-words font-normal">{memory.body}</span>} action={buttons} />
     </li>
   );
 };

@@ -22,6 +22,7 @@ import { isSafeImageSource } from '@/shared/lib/media/bridgeMediaUrl';
 import { Avatar, Button, useToastStore } from '@/shared/ui';
 import { ConfirmModal } from '../ui/ConfirmModals';
 import { ImageAvatarUpload } from './ImageAvatarUpload';
+import { SettingRow } from '../ui/settingsKit';
 
 export const ProfilePhotoRow: React.FC<{ avatarUrl: string | null; name: string; onChanged: () => void }> = ({ avatarUrl, name, onChanged }) => {
   const toast = useToastStore((state) => state.push);
@@ -39,10 +40,16 @@ export const ProfilePhotoRow: React.FC<{ avatarUrl: string | null; name: string;
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-4 pb-2">
-      <Avatar name={name} src={isSafeImageSource(avatarUrl) ? avatarUrl : undefined} size="lg" />
-      <ImageAvatarUpload onUploaded={onChanged} />
-      {avatarUrl && <Button tone="danger" onClick={() => setAsking(true)}>Remove photo</Button>}
+    <>
+      <SettingRow
+        title={<Avatar name={name} src={isSafeImageSource(avatarUrl) ? avatarUrl : undefined} size="lg" />}
+        action={
+          <>
+            <ImageAvatarUpload onUploaded={onChanged} />
+            {avatarUrl && <Button tone="danger" onClick={() => setAsking(true)}>Remove photo</Button>}
+          </>
+        }
+      />
       {asking && (
         <ConfirmModal
           title="Remove your photo?"
@@ -53,6 +60,6 @@ export const ProfilePhotoRow: React.FC<{ avatarUrl: string | null; name: string;
           onClose={() => setAsking(false)}
         />
       )}
-    </div>
+    </>
   );
 };
