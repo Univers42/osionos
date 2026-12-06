@@ -24,6 +24,7 @@ import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import type { PaletteCommand } from "../model/commands";
 import { forgetFocus } from "../model/focusReturn";
 import { actionsOf, withPageActions } from "../model/launcher/actions";
+import type { LauncherView } from "../model/launcher/views";
 import { topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
 import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
@@ -93,7 +94,7 @@ function useComboboxAttributes(inputRef: LauncherResultsProps["inputRef"], activ
 }
 
 export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch }) => {
-  const { open, query, setQuery, close, setOpen } = usePalette();
+  const { open, query, setQuery, close, setOpen, pushView } = usePalette();
   const frecency = useLauncherFrecency(open);
   const view = usePaletteResults(open, query, commands, settings, frecency.table);
   const suggesting = view.mode === "search" && query.trim().length === 0;
@@ -121,12 +122,15 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
 
   function choose(row: LauncherRowData | undefined): void {
     if (!row) return;
-    if (row.refine !== undefined) {
-      setQuery(row.refine);
-      inputRef.current?.focus();
-      return;
-    }
+    // A refine row narrows the bar as a pushed list view: Esc gives back the query it left (L4, PM10).
+    if (row.refine !== undefined) { pushView({ kind: "list", title: row.title }, row.refine); return; }
+    if (row.view) { openView(row.view); return; }
     finish(row, (row.actions?.[0] ?? row).run);
+  }
+
+  function openView(view: LauncherView): void {
+    setPanelRow(null);
+    pushView(view);
   }
 
   /** Runs one of the row's actions, then closes like any chosen row. */
@@ -209,6 +213,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
               title={panelRow.title}
               actions={actionsOf(panelRow, primaryLabel(panelRow) ?? "Open")}
               onRun={(run) => finish(panelRow, run)}
+              onView={openView}
               onClose={closePanel}
             />
           )}

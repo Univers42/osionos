@@ -15,7 +15,6 @@
 
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { isFavoritesEnabled } from "@/shared/config/featureFlags";
-import { renamePageTitle } from "@/features/page-management/model/renamePage";
 import { copyPageLink } from "@/services/page-actions";
 import { useFavoritesStore } from "@/store/favorites/favoritesStore";
 import { usePageStore } from "@/store/usePageStore";
@@ -32,7 +31,6 @@ export const LAUNCHER_PAGE_ACTIONS: PageActionDeps = {
     if (page) openPageToSide(useWorkspaceLayout.getState(), page);
   },
   copyLink: (pageId) => copyPageLink(pageId, pageById(pageId)?.workspaceId),
-  rename: (pageId, title) => void renamePageTitle(pageId, title),
   canFavourite: isFavoritesEnabled,
   isFavourite: (pageId) => useFavoritesStore.getState().isFavorite(pageId),
   toggleFavourite: (pageId) => void useFavoritesStore.getState().toggle(pageId),

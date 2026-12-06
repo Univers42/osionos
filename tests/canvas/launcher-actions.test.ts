@@ -27,7 +27,6 @@ function recorder(options: { favourite?: boolean; favourites?: boolean; copy?: "
       calls.push(`copy:${id}`);
       return options.copy === "refused" ? Promise.reject(new Error("denied")) : Promise.resolve();
     },
-    rename: (id, title) => calls.push(`rename:${id}:${title}`),
     canFavourite: () => options.favourites ?? true,
     isFavourite: () => options.favourite ?? false,
     toggleFavourite: (id) => calls.push(`favourite:${id}`),
@@ -46,9 +45,9 @@ const runOf = (action: LauncherAction | undefined) => {
 };
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("a page offers Open, Open in split, Copy link, Rename and Add to favourites — no Delete", () => {
+test("a page offers Open, Open in split, Copy link, Rename, Preview and Add to favourites — no Delete", () => {
   const { deps } = recorder();
-  assert.deepEqual(titles(pageActions(pageRow("p1"), deps)), ["Open", "Open in split", "Copy link", "Rename", "Add to favourites"]);
+  assert.deepEqual(titles(pageActions(pageRow("p1"), deps)), ["Open", "Open in split", "Copy link", "Rename", "Preview", "Add to favourites"]);
 });
 
 test("a favourite page offers Remove from favourites", () => {
@@ -58,7 +57,7 @@ test("a favourite page offers Remove from favourites", () => {
 
 test("with favourites switched off the page offers no favourite action", () => {
   const { deps } = recorder({ favourites: false });
-  assert.deepEqual(titles(pageActions(pageRow("p1"), deps)), ["Open", "Open in split", "Copy link", "Rename"]);
+  assert.deepEqual(titles(pageActions(pageRow("p1"), deps)), ["Open", "Open in split", "Copy link", "Rename", "Preview"]);
 });
 
 test("the first action is the row's own run, so Enter keeps opening the page", () => {
@@ -67,16 +66,20 @@ test("the first action is the row's own run, so Enter keeps opening the page", (
   assert.deepEqual(calls, ["open:p1"]);
 });
 
-test("split, favourite and rename reach their dependencies with the page id", () => {
+test("split and favourite reach their dependencies with the page id", () => {
   const { calls, deps } = recorder();
   const actions = pageActions(pageRow("p1"), deps);
   runOf(actions[1])();
-  runOf(actions[4])();
-  const rename = actions[3];
-  assert.ok("prompt" in rename);
-  assert.equal(rename.prompt.initial, "Roadmap");
-  rename.prompt.submit("Plan 2027");
-  assert.deepEqual(calls, ["split:p1", "favourite:p1", "rename:p1:Plan 2027"]);
+  runOf(actions[5])();
+  assert.deepEqual(calls, ["split:p1", "favourite:p1"]);
+});
+
+test("Rename and Preview push a view on the page instead of running at once (L4)", () => {
+  const { deps } = recorder();
+  const [rename, preview] = pageActions(pageRow("p1"), deps).slice(3, 5);
+  assert.ok("view" in rename && "view" in preview);
+  assert.deepEqual(rename.view, { kind: "rename", pageId: "p1", title: "Roadmap" });
+  assert.deepEqual(preview.view, { kind: "preview", pageId: "p1", title: "Roadmap" });
 });
 
 test("Copy link confirms with a toast", async () => {
@@ -97,7 +100,7 @@ test("withPageActions gives page rows actions and leaves other rows alone", () =
   const { deps } = recorder();
   const command: PaletteResult = { id: "c1", title: "Toggle theme", kind: "command", run: () => undefined };
   const [page, other] = withPageActions([pageRow("p1"), command], deps);
-  assert.equal(page.actions?.length, 5);
+  assert.equal(page.actions?.length, 6);
   assert.equal(other.actions, undefined);
   assert.equal(other, command);
 });
@@ -118,6 +121,7 @@ test("actionsOf falls back to the primary action, and a refine row has none", ()
   runOf(actions[0])();
   assert.deepEqual(calls, ["c1"]);
   assert.deepEqual(actionsOf({ ...command, refine: "/" }, "Choose"), []);
+  assert.deepEqual(actionsOf({ ...command, view: { kind: "create-page" } }, "Choose"), []);
 });
 
 test("filterActions matches a trimmed, case-insensitive substring", () => {
@@ -125,6 +129,6 @@ test("filterActions matches a trimmed, case-insensitive substring", () => {
   const actions = pageActions(pageRow("p1"), deps);
   assert.deepEqual(titles(filterActions(actions, "  LINK ")), ["Copy link"]);
   assert.deepEqual(titles(filterActions(actions, "open")), ["Open", "Open in split"]);
-  assert.equal(filterActions(actions, "").length, 5);
+  assert.equal(filterActions(actions, "").length, 6);
   assert.deepEqual(filterActions(actions, "delete"), []);
 });

@@ -19,6 +19,7 @@ import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import type { PaletteCommand } from "./commands";
 import type { LauncherActions } from "./launcher/actions";
+import type { LauncherView } from "./launcher/views";
 
 export interface PaletteResult {
   id: string;
@@ -28,6 +29,8 @@ export interface PaletteResult {
   kind: "page" | "command" | "person" | "message" | "setting" | "mode" | "answer" | "fallback";
   /** Set on a row that narrows the bar instead of acting: choosing it replaces the query with this text. */
   refine?: string;
+  /** Set on a row that opens a view in the bar (L4): choosing it pushes this view instead of running. */
+  view?: LauncherView;
   /** The action panel's entries (LC17); the first is what Enter runs. */
   actions?: LauncherActions;
   run: () => void;
@@ -98,6 +101,7 @@ export function commandRow(command: PaletteCommand): PaletteResult {
     subtitle: command.group,
     accelerator: command.accelerator,
     kind: "command",
+    ...(command.view && { view: command.view }),
     run: command.run,
   };
 }

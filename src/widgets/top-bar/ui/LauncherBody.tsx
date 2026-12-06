@@ -6,28 +6,36 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/05 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/12/05 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 // The launcher's input and, below it, the lazily loaded list. Shared by the
 // desktop overlay and the phone Search tab (inline, no overlay). The input is
 // eager so a key typed in the frame ⌘K opens the bar is never lost (LC2); the
-// list registers its key handler here once its chunk has loaded.
+// list registers its key handler here once its chunk has loaded. A pushed view
+// (L4) covers the list; this owns the stack's keys: Esc pops before it closes,
+// Backspace pops from an empty input (LC6, LC18).
 
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { AtSign, CircleQuestionMark, Hash, Search, SlidersHorizontal, Sparkles, SquareChevronRight, type LucideIcon } from "lucide-react";
+import { AtSign, ChevronLeft, CircleQuestionMark, Hash, Search, SlidersHorizontal, Sparkles, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import type { PaletteCommand } from "../model/commands";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
+import { forgetFocus } from "../model/focusReturn";
+import { isFormView, shouldPopOnBackspace, viewTitle } from "../model/launcher/views";
 import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
 import { usePalette } from "../model/usePalette";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { LauncherKeyHandler } from "./LauncherResults";
+import type { ViewDone } from "./LauncherViews";
 
 const loadResults = () => import("./LauncherResults");
 const LauncherResults = React.lazy(() => loadResults().then((module) => ({ default: module.LauncherResults })));
+const loadViews = () => import("./LauncherViews");
+const LauncherViews = React.lazy(() => loadViews().then((module) => ({ default: module.LauncherViews })));
+const prefetch = () => { void loadResults(); void loadViews(); };
 
 const MODE_ICONS: Record<PaletteMode, LucideIcon> = {
   search: Search,
@@ -51,16 +59,16 @@ interface LauncherBodyProps {
 function usePrefetchResults(): void {
   useEffect(() => {
     if (typeof window.requestIdleCallback !== "function") {
-      const timer = window.setTimeout(() => void loadResults(), 2000);
+      const timer = window.setTimeout(prefetch, 2000);
       return () => window.clearTimeout(timer);
     }
-    const handle = window.requestIdleCallback(() => void loadResults(), { timeout: 4000 });
+    const handle = window.requestIdleCallback(prefetch, { timeout: 4000 });
     return () => window.cancelIdleCallback(handle);
   }, []);
 }
 
 export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, inputRef: givenRef, touch = false }) => {
-  const { open, query, focusSeq, setQuery, setOpen, openCommand } = usePalette();
+  const { open, query, focusSeq, views, announcement, setQuery, setOpen, openCommand, close, popView } = usePalette();
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = givenRef ?? ownRef;
   const keyHandler = useRef<LauncherKeyHandler | null>(null);
@@ -77,12 +85,30 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
     input.setSelectionRange(input.value.length, input.value.length);
   }, [focusSeq, inputRef]);
 
+  // Runs after the input's and the views' own handlers: the action panel's Esc
+  // (default prevented) wins, then a view pops, and only then the Modal closes.
+  function onStackKeys(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.defaultPrevented || event.nativeEvent.isComposing || usePalette.getState().views.length === 0) return;
+    const input = inputRef.current;
+    const popsOnBackspace = event.key === "Backspace" && event.target === input && input !== null && shouldPopOnBackspace(input);
+    if (event.key !== "Escape" && !popsOnBackspace) return;
+    event.preventDefault();
+    popView();
+  }
+
+  const closeLauncher: ViewDone = (moved) => {
+    if (moved) forgetFocus();
+    setQuery("");
+    if (touch) setOpen(false);
+    else close();
+  };
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
     // ⌘K while open toggles the action panel (L3) and must never re-open the bar: that resets the query (F3).
     if (isModChord(event, "k", false)) { event.preventDefault(); keyHandler.current?.(event); return; }
     if (isModChord(event, "p", true)) { event.preventDefault(); openCommand(); return; }
-    if (touch && event.key === "Escape") { setOpen(false); inputRef.current?.blur(); return; }
+    if (touch && event.key === "Escape" && views.length === 0) { setOpen(false); inputRef.current?.blur(); return; }
     keyHandler.current?.(event);
   }
 
@@ -91,10 +117,12 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const named = mode !== "search";
   const label = paletteModeLabel(mode);
   const showList = open || !touch;
+  const top = views.at(-1)?.view;
+  const form = top && isFormView(top) ? top : undefined;
 
   return (
-    <div data-palette-mode={mode} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
-      <div className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
+    <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
+      <div hidden={form !== undefined} className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
         <Icon
           size={touch ? 16 : 20}
           aria-hidden
@@ -115,7 +143,8 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           onFocus={touch ? () => setOpen(true) : undefined}
-          onBlur={touch ? () => setOpen(false) : undefined}
+          // A form view hides the input, which blurs it: that must not close the bar under the form.
+          onBlur={touch ? () => { if (!usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false); } : undefined}
           onKeyDown={onKeyDown}
           className={cx(
             touch
@@ -137,10 +166,24 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
         {/* Speaks a mode change only: empty while searching, and emptied when the bar closes. */}
         <span className="sr-only" aria-live="polite">{open && named ? `${label} mode` : ""}</span>
       </div>
+      {/* Speaks each push and pop of a view (LC18). */}
+      <span className="sr-only" aria-live="polite">{open ? announcement : ""}</span>
       {showList && (
-        <Suspense fallback={null}>
-          <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} />
-        </Suspense>
+        <div key={views.length} className={cx("flex min-h-0 flex-col", top && "osio-launcher-view-in")}>
+          {top && (
+            <div className="flex items-center gap-1 border-b border-[var(--osio-border-default)] px-2 py-1.5 text-sm text-[var(--osio-fg-muted)]">
+              <button type="button" aria-label="Back" onMouseDown={(event) => event.preventDefault()} onClick={() => popView()} className="rounded-md p-1 hover:bg-[var(--osio-bg-hover)]">
+                <ChevronLeft size={16} aria-hidden />
+              </button>
+              <span className="truncate">{viewTitle(top)}</span>
+            </div>
+          )}
+          <Suspense fallback={null}>
+            {form
+              ? <LauncherViews view={form} onDone={closeLauncher} />
+              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} />}
+          </Suspense>
+        </div>
       )}
     </div>
   );

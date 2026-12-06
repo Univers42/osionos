@@ -15,6 +15,7 @@ import { create } from "zustand";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { isAutomationsEnabled } from "@/shared/config/featureFlags";
 import { captureFocus } from "./focusReturn";
+import { popFrame, pushFrame, type LauncherView, type ViewFrame } from "./launcher/views";
 import { literalQuery } from "./paletteModes";
 
 interface PaletteState {
@@ -30,24 +31,45 @@ interface PaletteState {
   openWith: (prefix: string) => void;
   openCommand: () => void;
   close: () => void;
+  /** The views over the root list (L4); empty while the root list shows. */
+  views: ViewFrame[];
+  /** What the live region last said about a push or pop. */
+  announcement: string;
+  /** Covers the current view with `view`, whose search text starts as `query`. */
+  pushView: (view: LauncherView, query?: string) => void;
+  /** Returns to the view below, its search text as it was left; false when none is open. */
+  popView: () => boolean;
 }
+
+const NO_VIEWS = { views: [] as ViewFrame[], announcement: "" };
 
 export const usePalette = create<PaletteState>((set, get) => {
   /** Opens with `query`, recording where focus was when the bar was closed (LC5). */
   const openAt = (query: string) => {
     if (!get().open) captureFocus();
-    set((state) => ({ open: true, query, focusSeq: state.focusSeq + 1 }));
+    set((state) => ({ ...NO_VIEWS, open: true, query, focusSeq: state.focusSeq + 1 }));
   };
   return {
     open: false,
     query: "",
     focusSeq: 0,
     setQuery: (query) => set({ query }),
-    setOpen: (open) => set({ open }),
+    setOpen: (open) => set(open ? { open } : { ...NO_VIEWS, open }),
     openSearch: (text = "") => openAt(literalQuery(text)),
     openWith: (prefix) => openAt(prefix),
     openCommand: () => openAt(">"),
-    close: () => set({ open: false }),
+    close: () => set({ ...NO_VIEWS, open: false }),
+    ...NO_VIEWS,
+    pushView: (view, query = "") => set((state) => {
+      const pushed = pushFrame(state.views, view, state.query);
+      return { views: pushed.stack, announcement: pushed.announcement, query, focusSeq: state.focusSeq + 1 };
+    }),
+    popView: () => {
+      const popped = popFrame(get().views);
+      if (!popped) return false;
+      set((state) => ({ views: popped.stack, announcement: popped.announcement, query: popped.query, focusSeq: state.focusSeq + 1 }));
+      return true;
+    },
   };
 });
 

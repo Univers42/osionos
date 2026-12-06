@@ -15,13 +15,7 @@
 // gains actions keeps its Enter behaviour. Pages get no Delete until B3.
 
 import type { PaletteResult } from "../search";
-
-/** An inline text field the panel shows instead of running at once (Rename). */
-export interface ActionPrompt {
-  label: string;
-  initial: string;
-  submit: (text: string) => void;
-}
+import type { LauncherView } from "./views";
 
 export interface RunAction {
   id: string;
@@ -29,13 +23,14 @@ export interface RunAction {
   run: () => void;
 }
 
-export interface PromptAction {
+/** Pushes a view in the bar instead of running at once (Rename, Preview). */
+export interface ViewAction {
   id: string;
   title: string;
-  prompt: ActionPrompt;
+  view: LauncherView;
 }
 
-export type LauncherAction = RunAction | PromptAction;
+export type LauncherAction = RunAction | ViewAction;
 export type LauncherActions = readonly [RunAction, ...LauncherAction[]];
 
 export interface ActionToast {
@@ -49,7 +44,6 @@ export interface PageActionDeps {
   isLoaded: (pageId: string) => boolean;
   openInSplit: (pageId: string) => void;
   copyLink: (pageId: string) => Promise<unknown>;
-  rename: (pageId: string, title: string) => void;
   /** False while the favourites feature flag is off: the action is left out. */
   canFavourite: () => boolean;
   isFavourite: (pageId: string) => boolean;
@@ -74,11 +68,8 @@ export function pageActions(row: PaletteResult, deps: PageActionDeps): LauncherA
     { id: "open", title: "Open", run: row.run },
     { id: "open-split", title: "Open in split", run: () => deps.openInSplit(pageId) },
     { id: "copy-link", title: "Copy link", run: copyLink },
-    {
-      id: "rename",
-      title: "Rename",
-      prompt: { label: "New page name", initial: row.title, submit: (text) => deps.rename(pageId, text) },
-    },
+    { id: "rename", title: "Rename", view: { kind: "rename", pageId, title: row.title } },
+    { id: "preview", title: "Preview", view: { kind: "preview", pageId, title: row.title } },
     ...(deps.canFavourite() ? [favourite] : []),
   ];
 }
@@ -90,9 +81,9 @@ export function withPageActions<T extends PaletteResult>(rows: readonly T[], dep
   );
 }
 
-/** The row's actions, or its primary action alone; a row that narrows the query has none. */
+/** The row's actions, or its primary action alone; a row that narrows the query or opens a view has none. */
 export function actionsOf(row: PaletteResult, primaryTitle: string): readonly LauncherAction[] {
-  if (row.refine !== undefined) return [];
+  if (row.refine !== undefined || row.view) return [];
   return row.actions ?? [{ id: "primary", title: primaryTitle, run: row.run }];
 }
 

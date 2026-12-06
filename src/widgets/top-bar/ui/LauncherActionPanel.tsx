@@ -11,14 +11,14 @@
 /* ************************************************************************** */
 
 // The action panel (L3, LC17): what the active row can do, inside the launcher's
-// own dialog. One input serves both the filter and an action's prompt (Rename),
-// so focus never falls to the body when the panel switches between them.
+// own dialog. An action that needs input (Rename) pushes a view in the bar (L4).
 // Every key it handles is default-prevented: Modal closes on any Escape that is
 // not (F4), and the panel must close first (LC6).
 
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { cx } from "@osionos/ui/shared/classNames";
-import { filterActions, type LauncherAction, type PromptAction } from "../model/launcher/actions";
+import { filterActions, type LauncherAction } from "../model/launcher/actions";
+import type { LauncherView } from "../model/launcher/views";
 import { isModChord, nextActiveIndex } from "../model/launcherNav";
 import { Kbd } from "./LauncherRow";
 
@@ -31,48 +31,32 @@ interface LauncherActionPanelProps {
   actions: readonly LauncherAction[];
   /** Runs a chosen action the way the list runs a row: then the launcher closes. */
   onRun: (run: () => void) => void;
+  /** Opens an action's view in the bar, in place of the panel. */
+  onView: (view: LauncherView) => void;
   onClose: () => void;
 }
 
-export const LauncherActionPanel: React.FC<LauncherActionPanelProps> = ({ title, actions, onRun, onClose }) => {
+export const LauncherActionPanel: React.FC<LauncherActionPanelProps> = ({ title, actions, onRun, onView, onClose }) => {
   const [filter, setFilter] = useState("");
-  const [prompt, setPrompt] = useState<PromptAction | null>(null);
-  const [answer, setAnswer] = useState("");
   const [picked, setPicked] = useState({ filter, index: 0 });
   const shown = filterActions(actions, filter);
   const active = picked.filter === filter ? Math.min(picked.index, shown.length - 1) : shown.length > 0 ? 0 : -1;
   const activeAction = active >= 0 ? shown[active] : undefined;
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Focus on open; a prompt starts with its text selected, so typing replaces it.
-  useLayoutEffect(() => {
-    if (prompt) inputRef.current?.select();
-    else inputRef.current?.focus();
-  }, [prompt]);
+  useLayoutEffect(() => { inputRef.current?.focus(); }, []);
 
   function choose(action: LauncherAction | undefined): void {
     if (!action) return;
-    if ("run" in action) { onRun(action.run); return; }
-    setPrompt(action);
-    setAnswer(action.prompt.initial);
+    if ("run" in action) onRun(action.run);
+    else onView(action.view);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
     if (isModChord(event, "k", false)) { event.preventDefault(); onClose(); return; }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      if (prompt) setPrompt(null);
-      else onClose();
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (prompt) onRun(() => prompt.prompt.submit(answer));
-      else choose(activeAction);
-      return;
-    }
-    if (prompt) return;
+    if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+    if (event.key === "Enter") { event.preventDefault(); choose(activeAction); return; }
     const next = nextActiveIndex({ key: event.key, shift: event.shiftKey }, active, [{ label: "Actions", start: 0, end: shown.length }]);
     if (next === null) return;
     event.preventDefault();
@@ -93,7 +77,6 @@ export const LauncherActionPanel: React.FC<LauncherActionPanelProps> = ({ title,
         id={LIST_ID}
         role="listbox"
         aria-label={listLabel}
-        hidden={prompt !== null}
         onMouseDown={(event) => event.preventDefault()}
         className="max-h-60 overflow-y-auto py-1.5"
       >
@@ -116,20 +99,19 @@ export const LauncherActionPanel: React.FC<LauncherActionPanelProps> = ({ title,
           </li>
         ))}
       </ul>
-      {/* One element in both modes: swapping inputs would drop focus to the body and close the panel. */}
       <input
         ref={inputRef}
         name="launcher-action"
         type="text"
-        role={prompt ? undefined : "combobox"}
-        aria-expanded={prompt ? undefined : true}
-        aria-controls={prompt ? undefined : LIST_ID}
-        aria-autocomplete={prompt ? undefined : "list"}
-        aria-activedescendant={!prompt && activeAction ? actionOptionId(activeAction) : undefined}
-        aria-label={prompt ? prompt.prompt.label : `Search ${listLabel.toLowerCase()}`}
-        placeholder={prompt ? undefined : "Search actions"}
-        value={prompt ? answer : filter}
-        onChange={(event) => (prompt ? setAnswer : setFilter)(event.target.value)}
+        role="combobox"
+        aria-expanded
+        aria-controls={LIST_ID}
+        aria-autocomplete="list"
+        aria-activedescendant={activeAction ? actionOptionId(activeAction) : undefined}
+        aria-label={`Search ${listLabel.toLowerCase()}`}
+        placeholder="Search actions"
+        value={filter}
+        onChange={(event) => setFilter(event.target.value)}
         onKeyDown={onKeyDown}
         className="h-9 w-full border-t border-[var(--osio-border-default)] bg-transparent px-3 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none"
       />

@@ -49,16 +49,35 @@
   transform-origin: 100% 100%;
 }
 
+/* A pushed view (L4) slides in from the right; a pop re-enters the view below the same way. */
+@keyframes osio-launcher-view-slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.osio-launcher-view-in {
+  animation: osio-launcher-view-slide var(--osio-dur-fast) var(--osio-spring-smooth);
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="full"]) .osio-launcher-in,
-  :root:not([data-motion="full"]) .osio-launcher-actions-in {
+  :root:not([data-motion="full"]) .osio-launcher-actions-in,
+  :root:not([data-motion="full"]) .osio-launcher-view-in {
     animation-name: osio-launcher-fade !important;
     animation-duration: 120ms !important;
   }
 }
 
 :root[data-motion="reduce"] .osio-launcher-in,
-:root[data-motion="reduce"] .osio-launcher-actions-in {
+:root[data-motion="reduce"] .osio-launcher-actions-in,
+:root[data-motion="reduce"] .osio-launcher-view-in {
   animation-name: osio-launcher-fade !important;
   animation-duration: 120ms !important;
 }

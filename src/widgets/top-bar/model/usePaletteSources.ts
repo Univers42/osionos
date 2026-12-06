@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buildCommands, type PaletteCommand } from "./commands";
+import { withViewCommands } from "./launcher/views";
 import { usePalette } from "./usePalette";
 import type { SettingsTable } from "./usePaletteResults";
 
@@ -14,7 +15,7 @@ type PaletteCtx = Parameters<typeof buildCommands>[0];
 export function usePaletteSources(ctx: PaletteCtx): { commands: PaletteCommand[]; inlineSettings: SettingsTable } {
   const [settingsCommands, setSettingsCommands] = useState<PaletteCommand[] | null>(null);
   const paletteOpen = usePalette((state) => state.open);
-  const commands = buildCommands(ctx, settingsCommands ?? []);
+  const commands = withViewCommands(buildCommands(ctx, settingsCommands ?? []));
 
   useEffect(() => {
     if (!paletteOpen || settingsCommands !== null) return;

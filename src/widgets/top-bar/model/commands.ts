@@ -12,6 +12,7 @@
 
 import { isSubmenu, type MenuAction, type MenuContext, type MenuGroup } from "./menuTypes";
 import { buildMenus } from "./menus";
+import type { LauncherView } from "./launcher/views";
 
 export interface PaletteCommand {
   id: string;
@@ -20,6 +21,8 @@ export interface PaletteCommand {
   accelerator?: string;
   /** Extra words the '>' matcher also matches, ranked below the label. */
   keywords?: string[];
+  /** The launcher opens this view instead of calling `run` (L4); other surfaces still call `run`. */
+  view?: LauncherView;
   run: () => void;
 }
 
