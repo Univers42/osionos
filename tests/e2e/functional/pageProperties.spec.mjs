@@ -169,6 +169,9 @@ test.describe("page properties", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const name of ["Stage", "Add to Tags"]) {
       const trigger = properties(page).getByRole("combobox", { name });
+      // The list is placed once, at open: opened during the phone page's slide-in
+      // (b72f773d7) it sat 100 px right of a trigger that kept moving (CI shard 4).
+      await trigger.evaluate((el) => Promise.all((el.closest(".phone-page")?.getAnimations() ?? []).map((a) => a.finished)));
       await trigger.focus();
       await page.keyboard.press("Enter");
       const list = page.getByRole("listbox");
