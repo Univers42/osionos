@@ -16,6 +16,7 @@ import {
   getEditors,
   openFreshPage,
   pressEnter,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -38,12 +39,11 @@ export const hoverBehaviorScenarios = [
       await pressEnter(getEditors(page).last());
       await getEditors(page).last().type("Child B");
 
-      const calloutBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="callout"]')
+      const calloutBlock = shown(page, '[data-testid="draggable-block"][data-block-type="callout"]')
         .first();
       const calloutHandle = calloutBlock.locator('> [data-testid="block-drag-handle"]');
 
-      const children = page.locator('[data-parent-block-type="callout"] > li');
+      const children = shown(page, '[data-parent-block-type="callout"] > li');
       const childABlock = children.nth(0).locator('[data-testid="draggable-block"]').first();
       const childBBlock = children.nth(1).locator('[data-testid="draggable-block"]').first();
       const childAHandle = childABlock.locator('> [data-testid="block-drag-handle"]');
@@ -84,12 +84,11 @@ export const hoverBehaviorScenarios = [
       await pressEnter(getEditors(page).last());
       await getEditors(page).last().type("Child B");
 
-      const quoteBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="quote"]')
+      const quoteBlock = shown(page, '[data-testid="draggable-block"][data-block-type="quote"]')
         .first();
       const quoteHandle = quoteBlock.locator('> [data-testid="block-drag-handle"]');
 
-      const children = page.locator('[data-parent-block-type="quote"] > li');
+      const children = shown(page, '[data-parent-block-type="quote"] > li');
       const childABlock = children.nth(0).locator('[data-testid="draggable-block"]').first();
       const childBBlock = children.nth(1).locator('[data-testid="draggable-block"]').first();
       const childAHandle = childABlock.locator('> [data-testid="block-drag-handle"]');
@@ -117,8 +116,7 @@ export const hoverBehaviorScenarios = [
       const editor = getEditors(page).first();
       await editor.type("Heading one");
 
-      const h1Block = page
-        .locator('[data-testid="draggable-block"][data-block-type="heading_1"]')
+      const h1Block = shown(page, '[data-testid="draggable-block"][data-block-type="heading_1"]')
         .first();
       const h1Handle = h1Block.locator('> [data-testid="block-drag-handle"]');
 
@@ -144,11 +142,10 @@ export const hoverBehaviorScenarios = [
       await pressEnter(getEditors(page).last());
       await getEditors(page).last().type("Child B");
 
-      const quoteBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="quote"]')
+      const quoteBlock = shown(page, '[data-testid="draggable-block"][data-block-type="quote"]')
         .first();
       const quoteHandle = quoteBlock.locator('> [data-testid="block-drag-handle"]');
-      const children = page.locator('[data-parent-block-type="quote"] > li');
+      const children = shown(page, '[data-parent-block-type="quote"] > li');
       const childAHandle = children
         .nth(0)
         .locator('[data-testid="draggable-block"]')
@@ -177,8 +174,7 @@ export const hoverBehaviorScenarios = [
       await openFreshPage(page, appUrl);
       await createBlockViaSlash(page, "column", "2 columns");
 
-      const colEditors = page.locator(
-        '[data-parent-block-type="column"] [role="textbox"][aria-multiline="true"]',
+      const colEditors = shown(page, '[data-parent-block-type="column"] [role="textbox"][aria-multiline="true"]',
       );
       await colEditors.nth(0).waitFor();
       await colEditors.nth(0).click();
@@ -187,8 +183,7 @@ export const hoverBehaviorScenarios = [
       await colEditors.nth(1).click();
       await page.keyboard.type("Col 2");
 
-      const columnListBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="column_list"]')
+      const columnListBlock = shown(page, '[data-testid="draggable-block"][data-block-type="column_list"]')
         .first();
       const columnListHandle = columnListBlock.locator('> [data-testid="block-drag-handle"]');
 
@@ -237,8 +232,7 @@ export const hoverBehaviorScenarios = [
       await openFreshPage(page, appUrl);
       await createBlockViaSlash(page, "column", "2 columns");
 
-      const columnListBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="column_list"]')
+      const columnListBlock = shown(page, '[data-testid="draggable-block"][data-block-type="column_list"]')
         .first();
       await columnListBlock.hover();
 
@@ -267,8 +261,7 @@ export const hoverBehaviorScenarios = [
       await openFreshPage(page, appUrl);
       await createBlockViaSlash(page, "column", "2 columns");
 
-      const columnListBlock = page
-        .locator('[data-testid="draggable-block"][data-block-type="column_list"]')
+      const columnListBlock = shown(page, '[data-testid="draggable-block"][data-block-type="column_list"]')
         .first();
 
       // The dashed-bordered/backgrounded outer wrapper this test originally
