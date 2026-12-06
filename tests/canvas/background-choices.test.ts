@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { validateBackground } from "../../scripts/bridge-background-rules.mjs";
 import {
-  backgroundLabel, colourChoices, isSameBackground, patternChoices,
+  backgroundLabel, clearChoices, colourChoices, currentLabel, isSameBackground, patternChoices,
 } from "@/features/backgrounds/model/backgroundChoices";
 
 test("every pattern is offered once and validates in every scope", () => {
@@ -42,4 +42,34 @@ test("sameness is by value, and labels name the choice", () => {
   assert.equal(backgroundLabel({ kind: "media", mediaId: "/api/media/uploads/x" }), "Uploaded image");
   assert.equal(backgroundLabel({ kind: "unsplash", id: "a", url: "u", credit: { name: "Ada", username: "ada" } }), "Photo by Ada");
   assert.equal(backgroundLabel(null), "None");
+});
+
+// The removal defect (2026-12-06): Remove sent null, which on a page means "inherit", and was
+// disabled while a page showed the workspace default, so that default could not be removed.
+test("a page offers None (an explicit none that beats the default) and Use workspace default (null)", () => {
+  const dots = { kind: "pattern", id: "hero-polka-dots" } as const;
+  const inheriting = clearChoices("page", null);
+  assert.deepEqual(inheriting.map(({ label, background, pressed }) => [label, background, pressed]), [
+    ["None", { kind: "none" }, false],
+    ["Use workspace default", null, true],
+  ]);
+  for (const choice of inheriting) assert.ok(choice.background === null || validateBackground(choice.background, "page").ok);
+  assert.deepEqual(clearChoices("page", { kind: "none" }).map((choice) => choice.pressed), [true, false]);
+  assert.deepEqual(clearChoices("page", dots).map((choice) => choice.pressed), [false, false]);
+});
+
+test("workspace scopes inherit nothing, so they offer None alone and it clears the scope", () => {
+  for (const scope of ["workspace", "messenger", "sidebar"] as const) {
+    assert.deepEqual(clearChoices(scope, null).map(({ label, background, pressed }) => [label, background, pressed]), [["None", null, true]]);
+    assert.deepEqual(clearChoices(scope, { kind: "none" }).map((choice) => choice.pressed), [true]);
+    assert.deepEqual(clearChoices(scope, { kind: "solid", token: "red" }).map((choice) => choice.pressed), [false]);
+  }
+});
+
+test("a page that inherits names the default it shows", () => {
+  assert.equal(currentLabel("page", null, { kind: "solid", token: "red" }), "Workspace default (Red)");
+  assert.equal(currentLabel("page", null, null), "Workspace default (None)");
+  assert.equal(currentLabel("page", { kind: "none" }, { kind: "solid", token: "red" }), "None");
+  assert.equal(currentLabel("sidebar", null, null), "None");
+  assert.equal(currentLabel("page", { kind: "solid", token: "blue" }, null), "Blue");
 });

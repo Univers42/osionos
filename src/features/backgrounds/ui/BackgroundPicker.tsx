@@ -1,6 +1,7 @@
 /**
  * The background gallery (H3), shared by ⋯ → Background and Settings → Appearance. Every tile
- * previews through the renderer itself, so a choice applies live; None removes the background.
+ * previews through the renderer itself, so a choice applies live. None (and, on a page, Use
+ * workspace default) applies at once and offers Undo, like the other settings resets.
  */
 
 import { useMemo, useState } from "react";
@@ -8,8 +9,9 @@ import { useMemo, useState } from "react";
 import type { Background, BackgroundScope, PaletteToken } from "@/shared/lib/background/background";
 import { tokenFill } from "@/shared/lib/background/background";
 import { MiniTabs } from "@/features/settings/ui/settingsKit";
+import { offerUndo } from "@/shared/lib/undo/undoToast";
 
-import { backgroundLabel, colourChoices, INK_TOKENS, isSameBackground, patternChoices } from "../model/backgroundChoices";
+import { backgroundLabel, clearChoices, colourChoices, currentLabel, INK_TOKENS, isSameBackground, patternChoices } from "../model/backgroundChoices";
 import { BackgroundSwatch } from "./BackgroundSwatch";
 import { PhotoTab } from "./PhotoTab";
 
@@ -19,6 +21,8 @@ export interface BackgroundPickerProps {
   readonly onChange: (background: Background | null) => void;
   /** Who signs an uploaded image: the page id or workspace:<id> (HC19). */
   readonly authority: string;
+  /** What a page shows when it has none of its own: the workspace default. */
+  readonly inherited?: Background | null;
 }
 
 type Tab = "Patterns" | "Colours" | "Photos";
@@ -48,7 +52,31 @@ function InkRow({ ink, onInk }: { ink: PaletteToken; onInk: (ink: PaletteToken) 
   );
 }
 
-export function BackgroundPicker({ scope, value, onChange, authority }: BackgroundPickerProps) {
+function ClearRow({ scope, value, onChange }: Pick<BackgroundPickerProps, "scope" | "value" | "onChange">) {
+  const clear = (label: string, next: Background | null) => {
+    if (isSameBackground(next, value)) return;
+    const previous = value;
+    onChange(next);
+    offerUndo(`Background: ${label}`, () => onChange(previous));
+  };
+  return (
+    <div role="group" aria-label="No background of its own" className="flex flex-wrap gap-1">
+      {clearChoices(scope, value).map(({ label, background, pressed }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={pressed}
+          onClick={() => clear(label, background)}
+          className="rounded-[var(--osio-radius-xs)] border border-[var(--osio-border-default)] px-2 py-1 text-xs text-[var(--osio-fg-default)] hover:bg-[var(--osio-bg-hover)] aria-pressed:border-[var(--osio-accent)] aria-pressed:bg-[var(--osio-accent-subtle)] aria-pressed:text-[var(--osio-accent-text)]"
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function BackgroundPicker({ scope, value, onChange, authority, inherited = null }: BackgroundPickerProps) {
   const [tab, setTab] = useState<Tab>(() => startTab(value));
   const [ink, setInk] = useState<PaletteToken>(value?.kind === "pattern" && value.fg ? value.fg : "gray");
   const [status, setStatus] = useState("");
@@ -56,13 +84,9 @@ export function BackgroundPicker({ scope, value, onChange, authority }: Backgrou
   const photo = value?.kind === "media" || value?.kind === "unsplash" ? value : null;
   return (
     <div data-testid="background-picker" className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <MiniTabs tabs={TABS.map((label) => ({ label }))} active={tab} onChange={(label) => setTab(label as Tab)} />
-        <button type="button" onClick={() => onChange(null)} disabled={!value} className="rounded-[var(--osio-radius-xs)] px-2 py-1 text-xs text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] disabled:opacity-50">
-          Remove
-        </button>
-      </div>
-      <p className="text-xs text-[var(--osio-fg-muted)]">Current: {backgroundLabel(value)}</p>
+      <MiniTabs tabs={TABS.map((label) => ({ label }))} active={tab} onChange={(label) => setTab(label as Tab)} />
+      <ClearRow scope={scope} value={value} onChange={onChange} />
+      <p className="text-xs text-[var(--osio-fg-muted)]">Current: {currentLabel(scope, value, inherited)}</p>
       {tab === "Patterns" && <InkRow ink={ink} onInk={setInk} />}
       {tab === "Photos" ? (
         <>

@@ -1,6 +1,7 @@
 // H3 backgrounds: the same gallery picker from ⋯ → Background (the page) and Settings →
 // Appearance (workspace, messenger, sidebar); a pick paints the surface through the renderer's
-// data-osio-bg-<scope> hook, Remove clears it, Photos offers Unsplash only where a credit line
+// data-osio-bg-<scope> hook, None clears it (a page's None beats the workspace default; Use
+// workspace default returns to it), both survive a reload and offer Undo, Photos offers Unsplash only where a credit line
 // is drawn (HC16), the About section carries the pattern credits (HC15), and the picker passes
 // axe at WCAG 2.2 AA. Writes are local: non-GET requests are aborted, as appearanceSettings does.
 
@@ -48,9 +49,70 @@ test.describe("backgrounds", () => {
     await expect(picker.getByRole("textbox", { name: "Search Unsplash photos" })).toBeVisible();
     await expect(picker.getByRole("button", { name: "Upload" })).toBeVisible();
 
-    await picker.getByRole("button", { name: "Remove" }).click();
+    await picker.getByRole("button", { name: "None", exact: true }).click();
     await expect(pageSurface(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
   });
+
+  // The removal defect (2026-12-06): Remove sent null ("inherit") and was disabled while a page
+  // showed the workspace default, so a page could never drop the default.
+  test("a page's None beats the workspace default, Use workspace default returns to it, and both survive a reload", async ({ page, baseURL }) => {
+    await start(page, baseURL);
+    await openAppearance(page);
+    await region(page).getByTestId("background-setting-workspace").click();
+    const pages = page.getByRole("dialog", { name: "Pages background" });
+    await pages.getByRole("button", { name: "Polka Dots pattern" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Close Settings" }).click();
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "pattern");
+
+    let picker = (await openPageMenuPanel(page, "background")).getByTestId("background-picker");
+    await expect(picker).toContainText("Current: Workspace default (Polka Dots pattern)");
+    await expect(picker.getByRole("button", { name: "Use workspace default" })).toHaveAttribute("aria-pressed", "true");
+    await picker.getByRole("button", { name: "None", exact: true }).click();
+    await expect(pageSurface(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
+    await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("button", { name: "Open page configuration" }).first()).toBeVisible();
+    await expect(pageSurface(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
+    picker = (await openPageMenuPanel(page, "background")).getByTestId("background-picker");
+    await expect(picker.getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "true");
+
+    await picker.getByRole("button", { name: "Use workspace default" }).click();
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "pattern");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "pattern");
+  });
+
+  test("Undo takes a page's None back", async ({ page, baseURL }) => {
+    await start(page, baseURL);
+    const picker = (await openPageMenuPanel(page, "background")).getByTestId("background-picker");
+    await picker.getByRole("button", { name: "Polka Dots pattern" }).click();
+    await picker.getByRole("button", { name: "None", exact: true }).click();
+    await expect(pageSurface(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "pattern");
+  });
+
+  for (const [scope, title] of [["workspace", "Pages"], ["messenger", "Messenger"], ["sidebar", "Sidebar"]]) {
+    test(`Settings → ${title}: set, None, reload, still none`, async ({ page, baseURL }) => {
+      await start(page, baseURL);
+      await openAppearance(page);
+      const row = region(page).locator('[data-settings-anchor="backgrounds"]');
+      await region(page).getByTestId(`background-setting-${scope}`).click();
+      const dialog = page.getByRole("dialog", { name: `${title} background` });
+      await dialog.getByRole("button", { name: "Polka Dots pattern" }).click();
+      await expect(dialog.getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "false");
+      await expect(dialog.getByRole("button", { name: "Use workspace default" })).toHaveCount(0);
+      await dialog.getByRole("button", { name: "None", exact: true }).click();
+      await expect(dialog.getByRole("button", { name: "None", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await page.keyboard.press("Escape");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await openAppearance(page);
+      await expect(row).not.toContainText("Polka Dots");
+      if (scope !== "workspace") await expect(html(page)).not.toHaveAttribute(`data-osio-bg-${scope}`, /.+/);
+    });
+  }
 
   test("a page background paints inside the page pane, not the canvas around it", async ({ page, baseURL }) => {
     await start(page, baseURL);

@@ -4,7 +4,7 @@
  */
 
 import { GEO_STYLES, PALETTE_TOKENS } from "../../../../scripts/bridge-background-rules.mjs";
-import type { Background, PaletteToken } from "@/shared/lib/background/background";
+import type { Background, BackgroundScope, PaletteToken } from "@/shared/lib/background/background";
 import { HERO_PATTERNS } from "@/shared/lib/background/heroPatterns";
 
 export interface BackgroundChoice {
@@ -57,3 +57,28 @@ export function backgroundLabel(background: Background | null): string {
 /** Caveat: compares serialised values, so the same background with its keys in another order
  * reads as different; every value here and in the stores is built in the union's key order. */
 export const isSameBackground = (a: Background | null, b: Background | null) => JSON.stringify(a) === JSON.stringify(b);
+
+export interface ClearChoice {
+  readonly label: string;
+  readonly background: Background | null;
+  readonly pressed: boolean;
+}
+
+/**
+ * The ways to show no background of the scope's own. Only a page inherits (the workspace
+ * default), so only a page needs both: None is an explicit none that beats the default, and
+ * Use workspace default is null. Elsewhere null already shows nothing, so None is null.
+ */
+export function clearChoices(scope: BackgroundScope, value: Background | null): ClearChoice[] {
+  const isNone = value?.kind === "none";
+  if (scope !== "page") return [{ label: "None", background: null, pressed: value === null || isNone }];
+  return [
+    { label: "None", background: { kind: "none" }, pressed: isNone },
+    { label: "Use workspace default", background: null, pressed: value === null },
+  ];
+}
+
+/** What the picker says is shown: a page that inherits names the default it inherits. */
+export function currentLabel(scope: BackgroundScope, value: Background | null, inherited: Background | null): string {
+  return scope === "page" && value === null ? `Workspace default (${backgroundLabel(inherited)})` : backgroundLabel(value);
+}
