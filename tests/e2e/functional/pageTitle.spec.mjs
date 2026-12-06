@@ -19,6 +19,7 @@
 import { expect, test } from "@playwright/test";
 
 import { clearAndTypePageTitle, openFreshPage, pageTitleEditor } from "../../browser/core/app.mjs";
+import { launcherTrigger } from "../support/launcher.mjs";
 
 const LONG_TITLE = "A long page title that keeps going well past the first line of a phone screen";
 
@@ -111,7 +112,9 @@ test.describe("page title", () => {
       outline: "none",
     });
 
-    const search = page.getByTestId("app-topbar").getByRole("combobox");
+    // The top-bar field became the launcher trigger in L1; its combobox carries aria-activedescendant,
+    // which global.css exempts by design (the active option shows focus), so the trigger is checked.
+    const search = launcherTrigger(page);
     await page.keyboard.press("Tab");
     await search.focus();
     const ring = await search.evaluate((el) => ({ shadow: getComputedStyle(el).boxShadow, outline: getComputedStyle(el).outlineStyle }));
