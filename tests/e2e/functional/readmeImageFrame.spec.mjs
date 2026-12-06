@@ -31,6 +31,7 @@ test.describe("profile README image blocks", () => {
     await page.locator('[data-testid="in-readme"] [data-testid="media-block-image"]').waitFor();
 
     expect(await frame(page, "in-readme")).toEqual({ border: "0px", radius: "0px" });
-    expect(await frame(page, "in-page")).toEqual({ border: "1px", radius: "12px" });
+    // radius-lg is 14px under ASAP, the default look since 9bac19121 (was 12px under the built-in look).
+    expect(await frame(page, "in-page")).toEqual({ border: "1px", radius: "14px" });
   });
 });
