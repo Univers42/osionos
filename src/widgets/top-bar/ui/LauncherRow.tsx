@@ -66,10 +66,11 @@ export function primaryLabel(row: PaletteResult | undefined): string | null {
   return row.kind === "command" || row.kind === "setting" || row.kind === "fallback" ? "Run" : "Open";
 }
 
+// px-4 = a row's mx-1.5 + px-2.5, so headers, hints and row icons share one 16px text column.
 export const SectionHeader: React.FC<{ label: string }> = ({ label }) => (
   <li
     role="presentation"
-    className="sticky top-0 z-[1] bg-[var(--osio-overlay-bg)] px-3 pb-1 pt-2 text-xs font-medium text-[var(--osio-fg-muted)]"
+    className="sticky top-0 z-[1] bg-[var(--osio-overlay-bg)] px-4 pb-1 pt-2 text-xs font-medium text-[var(--osio-fg-muted)]"
   >
     {label}
   </li>
