@@ -15,8 +15,6 @@ import React, { useEffect, type MutableRefObject } from "react";
 
 import { useUserStore } from "@/features/auth/model/useUserStore";
 import { useAppBackgrounds } from "@/features/backgrounds/model/useAppBackgrounds";
-import { BackgroundCredit } from "@/features/backgrounds/ui/BackgroundCredit";
-import type { UnsplashCredit } from "@/shared/lib/background/background";
 import { usePageSync } from "@/store/sync/usePageSync";
 import { useUnreadSync } from "@/store/chat/useUnreadSync";
 import { useNotifyLive } from "@/store/chat/useNotifyLive";
@@ -71,7 +69,7 @@ export type SignedInAppProps = {
  * hooks, the top bar, sidebars and the workbench. App loads it lazily, so the sign-in
  * screen's chunk graph holds none of it.
  */
-function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedInAppProps): UnsplashCredit | null {
+function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedInAppProps): void {
   const activeUserId = useUserStore((s) => s.activeUserId);
   const seeded = usePageStore((s) => s.seeded);
   useEffect(() => {
@@ -112,11 +110,11 @@ function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedIn
     if (focused && focused.pageId !== persistedActivePage.id) return;
     if (store.pageById(persistedActivePage.id)) store.openPage(persistedActivePage);
   }, [seeded, persistedActivePage]);
-  return useAppBackgrounds();
+  useAppBackgrounds();
 }
 
 export default function SignedInApp(props: SignedInAppProps) {
-  const backgroundCredit = useSignedInServices(props);
+  useSignedInServices(props);
   const zen = useZenMode((s) => s.zen);
   const topBarAutoHide = useUIStore((s) => s.topBarAutoHide);
   const deniedPageId = usePageStore((s) => s.deniedPage?.pageId ?? null);
@@ -124,8 +122,7 @@ export default function SignedInApp(props: SignedInAppProps) {
   const onOpenSettings = () => openSettings();
 
   if (globalThis.location?.pathname === "/machine") return <LazyMachineView />;
-  const credit = <BackgroundCredit credit={backgroundCredit} />;
-  if (isPhone) return <><PhoneApp />{credit}</>;
+  if (isPhone) return <PhoneApp />;
 
   return (
     <BindingSourcesProvider>
@@ -162,7 +159,6 @@ export default function SignedInApp(props: SignedInAppProps) {
         </div>
 
         <ShellHosts />
-        {credit}
       </div>
     </BindingSourcesProvider>
   );

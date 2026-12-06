@@ -15,6 +15,8 @@ import React, { Suspense, useState } from "react";
 import { ErrorBoundary, LoadingPane } from "@/shared/ui";
 import { usePageStore } from "@/store/usePageStore";
 import { isAiConfigured } from "@/features/ai/api/aiClient";
+import { usePageBackground } from "@/features/backgrounds/model/usePageBackground";
+import { BackgroundCredit } from "@/features/backgrounds/ui/BackgroundCredit";
 import type { WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 import { tabToActivePage } from "@/widgets/workspace-grid/model/layoutSync";
 import { HomeTabView } from "./HomeTabView";
@@ -65,9 +67,17 @@ const PageTabView: React.FC<{ tab: WorkspaceTab; paneId?: string; chrome?: "bar"
   if (page.surface === "code") {
     return <div className="h-full overflow-hidden"><LazyCodeFileView pageId={tab.pageId} /></div>;
   }
+  return <PageSurface tab={tab} chrome={chrome} />;
+};
+
+/** The page surface: the one non-scrolling host the page background paints (H3), so it
+ *  covers the page inside its pane for every page type, never the canvas around it. */
+const PageSurface: React.FC<{ tab: WorkspaceTab; chrome?: "bar" | "none" }> = ({ tab, chrome }) => {
+  const [setSurface, credit] = usePageBackground(tab.pageId);
   return (
-    <div className="h-full overflow-hidden">
+    <div ref={setSurface} data-osio-page-surface className="relative h-full overflow-hidden">
       <LazyOsionosPage pageId={tab.pageId} activePageRef={tabToActivePage(tab)} chrome={chrome} />
+      <BackgroundCredit credit={credit} />
     </div>
   );
 };

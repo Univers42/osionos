@@ -11,6 +11,8 @@ import { openFreshPage, openPageMenuPanel } from "../../browser/core/app.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const html = (page) => page.locator("html");
+// The page scope paints the page surface inside the pane (PaneContent), not :root or #osio-main.
+const pageSurface = (page) => page.locator("#osio-main [data-osio-page-surface]:visible").first();
 const region = (page) => page.getByRole("region", { name: "Settings", exact: true });
 
 async function start(page, baseURL) {
@@ -34,12 +36,12 @@ test.describe("backgrounds", () => {
     await expect(picker.getByRole("tab", { name: "Photos" })).toBeVisible();
     expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     await picker.getByRole("button", { name: "Polka Dots pattern" }).click();
-    await expect(html(page)).toHaveAttribute("data-osio-bg-page", "pattern");
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "pattern");
     await expect(picker.getByRole("button", { name: "Polka Dots pattern" })).toHaveAttribute("aria-pressed", "true");
 
     await picker.getByRole("tab", { name: "Colours" }).click();
     await picker.getByRole("button", { name: "Pink to orange" }).click();
-    await expect(html(page)).toHaveAttribute("data-osio-bg-page", "fill");
+    await expect(pageSurface(page)).toHaveAttribute("data-osio-bg-page", "fill");
     await expect(picker).toContainText("Current: Pink to orange");
 
     await picker.getByRole("tab", { name: "Photos" }).click();
@@ -47,7 +49,61 @@ test.describe("backgrounds", () => {
     await expect(picker.getByRole("button", { name: "Upload" })).toBeVisible();
 
     await picker.getByRole("button", { name: "Remove" }).click();
+    await expect(pageSurface(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
+  });
+
+  test("a page background paints inside the page pane, not the canvas around it", async ({ page, baseURL }) => {
+    await start(page, baseURL);
+    const panel = await openPageMenuPanel(page, "background");
+    await panel.getByTestId("background-picker").getByRole("button", { name: "Polka Dots pattern" }).click();
+    const surface = pageSurface(page);
+    await expect(surface).toHaveAttribute("data-osio-bg-page", "pattern");
     await expect(html(page)).not.toHaveAttribute("data-osio-bg-page", /.+/);
+    await expect(page.locator("#osio-main")).not.toHaveAttribute("data-osio-bg-page", /.+/);
+    const drawn = await surface.evaluate((el) => {
+      const dots = getComputedStyle(el, "::before");
+      const box = el.getBoundingClientRect();
+      const main = document.getElementById("osio-main");
+      return {
+        dots: dots.display !== "none" && dots.maskImage !== "none" && Number(dots.opacity) > 0,
+        dotsCover: parseFloat(dots.width) === box.width && parseFloat(dots.height) === box.height,
+        pageSeeThrough: getComputedStyle(el.querySelector(".osionos-page")).backgroundColor,
+        mainPatterned: getComputedStyle(main, "::before").maskImage !== "none",
+        insideMain: main.contains(el),
+      };
+    });
+    expect(drawn).toEqual({ dots: true, dotsCover: true, pageSeeThrough: "rgba(0, 0, 0, 0)", mainPatterned: false, insideMain: true });
+  });
+
+  test("legibility: a photo gets an opaque reading card under reduced transparency; more contrast drops the pattern", async ({ page, baseURL }) => {
+    await start(page, baseURL);
+    const panel = await openPageMenuPanel(page, "background");
+    await panel.getByTestId("background-picker").getByRole("button", { name: "Polka Dots pattern" }).click();
+    await page.keyboard.press("Escape");
+    const surface = pageSurface(page);
+    await expect(surface).toHaveAttribute("data-osio-bg-page", "pattern");
+    await page.emulateMedia({ contrast: "more" });
+    expect(await surface.evaluate((el) => getComputedStyle(el, "::before").display)).toBe("none");
+    await page.emulateMedia({ contrast: "no-preference" });
+
+    // A photo is gated by the mode attribute alone (offline here, so no real upload): set it.
+    await surface.evaluate((el) => el.setAttribute("data-osio-bg-page", "image"));
+    const card = () => surface.evaluate((el) => {
+      const body = el.querySelector(".osionos-page-body");
+      const ground = getComputedStyle(document.documentElement).getPropertyValue("--osio-bg-page");
+      const probe = document.createElement("i");
+      probe.style.color = ground;
+      document.body.append(probe);
+      const opaque = getComputedStyle(probe).color;
+      probe.remove();
+      return { card: getComputedStyle(body).backgroundColor, opaque };
+    });
+    const veiled = await card();
+    expect(veiled.card).not.toBe(veiled.opaque);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+    const reduced = await card();
+    expect(reduced.card).toBe(reduced.opaque);
   });
 
   test("Settings sets the messenger and sidebar backgrounds; the sidebar offers no Unsplash", async ({ page, baseURL }) => {

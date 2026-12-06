@@ -1,9 +1,10 @@
 /* Backgrounds (groot track H, H3). The applier (shared/lib/background/applyBackgrounds.ts)
-   sets per-scope custom properties on :root through CSSOM, plus data-osio-bg-<scope> naming
-   the kind (fill | pattern | image); nothing here is drawn without that attribute.
-   Hosts: the page scope paints #osio-main behind a transparent page and a reading card;
-   messenger the dock's Messaging panel and chat tabs; sidebar the sidebar card; preview a
-   picker tile, which carries its own attribute and vars.
+   sets per-scope custom properties through CSSOM, plus data-osio-bg-<scope> naming the kind
+   (fill | pattern | image); nothing here is drawn without that attribute.
+   Hosts: messenger (the dock's Messaging panel and chat tabs) and sidebar (the sidebar card)
+   carry theirs on :root; page and preview carry theirs on the element itself — page on the
+   non-scrolling page surface inside the pane (PaneContent), behind a transparent page, so it
+   covers the page and never the canvas around it; preview on a picker tile.
    Fills and images are background-image layers; a pattern is a token-coloured ::before
    masked by a #000 SVG tile; an image on a chrome surface gets the same veil as the card. */
 
@@ -17,7 +18,7 @@
   :root { --osio-bgx-veil: var(--osio-bg-page); }
 }
 
-:root[data-osio-bg-page] #osio-main {
+[data-osio-bg-page] {
   background-color: var(--osio-bg-page);
   --bgx-fill: var(--osio-bgx-page-fill, none);
   --bgx-mask: var(--osio-bgx-page-mask, none);
@@ -51,7 +52,7 @@
 }
 
 [data-osio-bg-preview],
-:root[data-osio-bg-page] #osio-main,
+[data-osio-bg-page],
 :root[data-osio-bg-messenger] :is(section[aria-label="Messaging"], [aria-label^="Chat with "]),
 :root[data-osio-bg-sidebar] [data-osio-sidebar-card] {
   position: relative;
@@ -63,7 +64,7 @@
 }
 
 [data-osio-bg-preview="pattern"]::before,
-:root[data-osio-bg-page="pattern"] #osio-main::before,
+[data-osio-bg-page="pattern"]::before,
 :root[data-osio-bg-messenger="pattern"] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::before,
 :root[data-osio-bg-sidebar="pattern"] [data-osio-sidebar-card]::before {
   content: "";
@@ -81,12 +82,14 @@
   mask-repeat: repeat;
 }
 
-/* The page under a background is see-through; its content column is a reading card. */
-:root[data-osio-bg-page] #osio-main .osionos-page {
+/* The page under a background is see-through. A fill or a pattern is read through directly
+   (the ink stays under the AA bound, background-contrast.test.ts); under a photo the content
+   column is a reading card. */
+[data-osio-bg-page] .osionos-page {
   background: transparent;
 }
 
-:root[data-osio-bg-page] #osio-main :is(.osionos-page-header, .osionos-page-properties, .osionos-page-notice, .osionos-page-body, .osionos-wiki-pages-wrap) {
+[data-osio-bg-page="image"] :is(.osionos-page-header, .osionos-page-properties, .osionos-page-notice, .osionos-page-body, .osionos-wiki-pages-wrap) {
   background-color: var(--osio-bgx-veil);
 }
 
@@ -103,7 +106,7 @@
 /* More contrast or forced colours: no pattern, and the card and veil are opaque. */
 @media (prefers-contrast: more), (forced-colors: active) {
   [data-osio-bg-preview]::before,
-  :root[data-osio-bg-page] #osio-main::before,
+  [data-osio-bg-page]::before,
   :root[data-osio-bg-messenger] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::before,
   :root[data-osio-bg-sidebar] [data-osio-sidebar-card]::before {
     display: none;

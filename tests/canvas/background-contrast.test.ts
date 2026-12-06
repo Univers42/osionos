@@ -63,9 +63,9 @@ test("text on the reading card and image veil clears AA over a black or a white 
   }
 });
 
-test("text over a pattern on a chrome surface clears AA at the maximum pattern opacity", () => {
+test("text over a pattern on the page or a chrome surface clears AA at the maximum pattern opacity", () => {
   for (const [selector, theme] of THEMES) {
-    const fills = [colour("--osio-bg-surface", theme), ...TINTS.map((tint) => colour(`--osio-block-tint-${tint}-bg`, theme))];
+    const fills = [colour("--osio-bg-page", theme), colour("--osio-bg-surface", theme), ...TINTS.map((tint) => colour(`--osio-block-tint-${tint}-bg`, theme))];
     for (const fill of fills) {
       for (const ink of TINTS) {
         const ground = over(colour(`--osio-block-tint-${ink}-fg`, theme), PATTERN_OPACITY.max, fill);
@@ -79,6 +79,11 @@ test("text over a pattern on a chrome surface clears AA at the maximum pattern o
 test("reduced transparency makes the veil opaque; more contrast or forced colours drop the pattern", () => {
   assert.match(SHEET, /@media \(prefers-reduced-transparency: reduce\) \{\s*:root \{ --osio-bgx-veil: var\(--osio-bg-page\); \}/);
   const block = /@media \(prefers-contrast: more\), \(forced-colors: active\) \{([\s\S]*?)\n\}/.exec(SHEET)?.[1] ?? "";
-  assert.match(block, /#osio-main::before,[\s\S]*\[data-osio-sidebar-card\]::before \{\s*display: none;/);
+  assert.match(block, /\[data-osio-bg-page\]::before,[\s\S]*\[data-osio-sidebar-card\]::before \{\s*display: none;/);
   assert.match(block, /--osio-bgx-veil: var\(--osio-bg-page\);/);
+});
+
+test("the page background is hosted on the page surface, never on the canvas around it", () => {
+  assert.doesNotMatch(SHEET, /#osio-main/);
+  assert.match(SHEET, /\n\[data-osio-bg-page\] \{\s*background-color: var\(--osio-bg-page\);/);
 });
