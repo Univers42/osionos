@@ -59,6 +59,20 @@ function wholeBackgrounds(settings: WorkspaceSettings) {
   return Object.fromEntries(BACKGROUND_SCOPES.map((scope) => [scope, settings.backgrounds?.[scope as keyof typeof settings.backgrounds] ?? null]));
 }
 
+/**
+ * A body from the bridge is a trust boundary: a row written before the sidebar and analytics
+ * blocks existed, or a bare `{}`, comes back without them and every reader below assumes both.
+ */
+function completeSettings(remote: Partial<WorkspaceSettings>, workspaceId: string, name?: string): WorkspaceSettings {
+  const defaults = defaultWorkspaceSettings(workspaceId, name);
+  return {
+    ...defaults,
+    ...remote,
+    sidebar: { ...defaults.sidebar, ...remote.sidebar },
+    analytics: { ...defaults.analytics, ...remote.analytics },
+  };
+}
+
 function sidebarSettings(settings: WorkspaceSettings) {
   const sidebar = settings.sidebar as { newSidebar?: unknown; collapsed?: unknown; showApps?: unknown };
   return {
@@ -106,7 +120,7 @@ export const useWorkspaceSettingsStore = create<WorkspaceSettingsStore>()(
         set((state) => ({ loading: { ...state.loading, [workspaceId]: true }, error: { ...state.error, [workspaceId]: null } }));
         try {
           const remote = await trySettingsGet<WorkspaceSettings>(`/api/workspaces/${encodeURIComponent(workspaceId)}/settings`);
-          const next = remote ?? get().data[workspaceId] ?? defaultWorkspaceSettings(workspaceId, name);
+          const next = remote ? completeSettings(remote, workspaceId, name) : (get().data[workspaceId] ?? defaultWorkspaceSettings(workspaceId, name));
           set((state) => ({
             data: { ...state.data, [workspaceId]: next },
             loading: { ...state.loading, [workspaceId]: false },
@@ -137,8 +151,9 @@ export const useWorkspaceSettingsStore = create<WorkspaceSettingsStore>()(
           try {
             const remote = await trySettingsPatch<WorkspaceSettings>(`/api/workspaces/${encodeURIComponent(workspaceId)}/settings`, remotePatch);
             if (remote) {
-              set((state) => ({ data: { ...state.data, [workspaceId]: remote }, error: { ...state.error, [workspaceId]: null } }));
-              syncWorkspaceConfig(userId, workspaceId, remote);
+              const saved = completeSettings(remote, workspaceId, next.name);
+              set((state) => ({ data: { ...state.data, [workspaceId]: saved }, error: { ...state.error, [workspaceId]: null } }));
+              syncWorkspaceConfig(userId, workspaceId, saved);
             }
           } catch (error) {
             set((state) => ({ data: { ...state.data, [workspaceId]: previous }, error: { ...state.error, [workspaceId]: errorMessage(error) } }));
@@ -164,8 +179,9 @@ export const useWorkspaceSettingsStore = create<WorkspaceSettingsStore>()(
         try {
           const remote = await trySettingsPatch<WorkspaceSettings>(`/api/workspaces/${encodeURIComponent(workspaceId)}/settings`, remoteBody);
           if (remote) {
-            set((state) => ({ data: { ...state.data, [workspaceId]: remote }, error: { ...state.error, [workspaceId]: null } }));
-            syncWorkspaceConfig(userId, workspaceId, remote);
+            const saved = completeSettings(remote, workspaceId, next.name);
+            set((state) => ({ data: { ...state.data, [workspaceId]: saved }, error: { ...state.error, [workspaceId]: null } }));
+            syncWorkspaceConfig(userId, workspaceId, saved);
           }
         } catch (error) {
           set((state) => ({ data: { ...state.data, [workspaceId]: previous ?? next }, error: { ...state.error, [workspaceId]: errorMessage(error) } }));

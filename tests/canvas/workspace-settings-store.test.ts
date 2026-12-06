@@ -117,3 +117,21 @@ test("backgrounds merge per scope locally and PATCH the whole set", async () => 
   assert.ok(patches.length >= 1);
   assert.deepEqual(patches.at(-1)?.body, { backgrounds: { workspace: dots, messenger: null, sidebar: null } });
 });
+
+// A bridge that answers the settings route with a partial body (`{}` from a stub, an older row
+// with no sidebar block) must not make the hydrate throw: the toast "Cannot read properties of
+// undefined (reading 'newSidebar')" landed over the page and swallowed the first click on it.
+test("hydrate fills the sections a partial settings body leaves out", async () => {
+  useSession();
+  const original = globalThis.fetch;
+  globalThis.fetch = (async () => new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } })) as typeof fetch;
+  try {
+    await useWorkspaceSettingsStore.getState().hydrate("u", "partial-ws", "Team");
+  } finally {
+    globalThis.fetch = original;
+  }
+  const state = useWorkspaceSettingsStore.getState();
+  assert.equal(state.error["partial-ws"], null);
+  assert.deepEqual(state.data["partial-ws"]?.sidebar, { newSidebar: true, showApps: true });
+  assert.deepEqual(state.data["partial-ws"]?.analytics, { pageViews: true });
+});
