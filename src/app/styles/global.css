@@ -28,6 +28,7 @@
 @import "./floating-layers.css";
 @import "./type.css";
 @import "./recipes.css";
+@import "./menu-recipes.css";
 @import "./scroll-fade.css";
 /* The vendored database's colour bridge (database-bridge.generated.css) and its stock
    shadow/radius classes (database-overrides.css) are NOT imported here: nothing outside
