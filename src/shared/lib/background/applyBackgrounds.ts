@@ -6,7 +6,8 @@
 
 import type { Background, BackgroundLayer } from "./background";
 
-export type RenderScope = "page" | "messenger" | "sidebar";
+/** `preview` is a picker tile: the attribute and vars sit on the tile itself. */
+export type RenderScope = "page" | "messenger" | "sidebar" | "preview";
 export interface BackgroundTarget {
   readonly style: Pick<CSSStyleDeclaration, "setProperty" | "removeProperty">;
   setAttribute(name: string, value: string): void;

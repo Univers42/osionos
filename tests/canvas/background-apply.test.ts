@@ -51,3 +51,10 @@ test("a null layer clears every var and the attribute of that scope only", () =>
   assert.equal([...props.keys()].some((name) => name.startsWith("--osio-bgx-page-")), false);
   assert.equal(attrs.get("data-osio-bg-sidebar"), "pattern");
 });
+
+test("a picker tile is its own preview scope", () => {
+  const { target, props, attrs } = fakeTarget();
+  applyBackground(target, "preview", { kind: "pattern", id: "hero-aztec" }, patternLayer);
+  assert.equal(attrs.get("data-osio-bg-preview"), "pattern");
+  assert.equal(props.get("--osio-bgx-preview-mask-size"), "20px 20px");
+});
