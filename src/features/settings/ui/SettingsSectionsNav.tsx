@@ -16,13 +16,15 @@
 // horizontal strip above the panel when it does not (container-query variants).
 // The 720/719 breakpoints below are the same pair the region uses in
 // SettingsView.tsx: Tailwind needs literal class strings, so the two files
-// carry the same number and have to change together.
+// carry the same number and have to change together. The search query filters
+// the rows; ↑/↓ (←/→ on the strip) move focus between them and Enter opens one.
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { Sparkles } from "lucide-react";
 
 import { recordSettingsAction } from "@/store/settings";
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsSection, type SettingsSectionId } from "@/features/settings/model/sections";
+import { SETTINGS_GROUPS, SETTINGS_SECTIONS, sectionsMatching, type SettingsSection, type SettingsSectionId } from "@/features/settings/model/sections";
+import { useSettingsNav } from "@/features/settings/model/settingsNav";
 import type { StaticPersona } from "@/features/auth";
 import { Button } from "@/shared/ui";
 import { Avatar } from "@/features/settings/ui/settingsKit";
@@ -36,6 +38,11 @@ interface SettingsSectionsNavProps {
 
 export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ section: active, onSelect, persona }) => {
   const listRef = useRef<HTMLDivElement>(null);
+  const query = useSettingsNav((s) => s.query);
+  const shown = useMemo(() => {
+    const matching = query.trim() ? sectionsMatching(query) : null;
+    return SETTINGS_SECTIONS.filter((entry) => !matching || matching.has(entry.id));
+  }, [query]);
 
   // A deep link to a section scrolled past the horizontal strip or vertical column edge would
   // open out of sight; scroll the active row back into view when the list overflows horizontally or vertically.
@@ -58,12 +65,12 @@ export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ sectio
       className="shrink-0 border-[var(--osio-border-default)] bg-[var(--osio-bg-subtle)] @max-[719px]:border-b @min-[720px]:flex @min-[720px]:w-[240px] @min-[720px]:flex-col @min-[720px]:border-r"
     >
       <div className="@min-[720px]:flex @min-[720px]:min-h-0 @min-[720px]:flex-1 @min-[720px]:flex-col">
-        <div ref={listRef} className="flex gap-1 overflow-x-auto p-2 @min-[720px]:block @min-[720px]:min-h-0 @min-[720px]:flex-1 @min-[720px]:space-y-4 @min-[720px]:overflow-y-auto">
-          {SETTINGS_GROUPS.map((group) => (
-            <div key={group.id} className="flex gap-1 @min-[720px]:block">
+        <div ref={listRef} data-settings-list onKeyDown={moveFocus} className="flex gap-1 overflow-x-auto p-2 @min-[720px]:block @min-[720px]:min-h-0 @min-[720px]:flex-1 @min-[720px]:space-y-4 @min-[720px]:overflow-y-auto">
+          {SETTINGS_GROUPS.filter((group) => shown.some((entry) => entry.group === group.id)).map((group) => (
+            <div key={group.id} data-settings-group className="flex gap-1 @min-[720px]:block">
               <p className="@min-[720px]:block hidden px-2 py-1.5 text-xs font-medium text-[var(--osio-fg-subtle)]">{group.label}</p>
               <div className="flex gap-1 @min-[720px]:block @min-[720px]:space-y-0.5">
-                {SETTINGS_SECTIONS.filter((entry) => entry.group === group.id).map((entry) => (
+                {shown.filter((entry) => entry.group === group.id).map((entry) => (
                   <SectionRow
                     key={entry.id}
                     section={entry}
@@ -86,6 +93,20 @@ export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ sectio
     </nav>
   );
 };
+
+const FOCUS_STEP: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+
+// Focus only: arrowing past a row must not open it, or every keypress would
+// mount a panel. Enter (the button's own activation) opens it.
+function moveFocus(event: React.KeyboardEvent<HTMLDivElement>) {
+  const step = FOCUS_STEP[event.key];
+  if (step === undefined) return;
+  const rows = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-settings-section]")];
+  const current = rows.indexOf(document.activeElement as HTMLButtonElement);
+  if (current === -1) return;
+  event.preventDefault();
+  rows[Math.min(rows.length - 1, Math.max(0, current + step))]?.focus();
+}
 
 const SectionRow: React.FC<{
   section: SettingsSection;

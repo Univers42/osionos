@@ -167,30 +167,34 @@ test.describe("settings use the kit", () => {
     await expect(selected).toHaveCSS("border-top-color", await resolvedToken(page, "border-top-color", "--osio-accent"));
   });
 
-  test("at phone width the section nav is a strip above the panel and nothing is clipped", async ({ page, baseURL }) => {
+  test("at phone width each section opens over the list and nothing is clipped", async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFreshPage(page, baseURL);
     await openSettings(page, "Binocle");
     await page.setViewportSize({ width: 390, height: 844 });
 
+    // A section chosen on the desktop stays open: the phone shows it, with a way back.
     const body = region(page);
     await expect.poll(async () => (await body.boundingBox()).width).toBeGreaterThanOrEqual(300);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    const rows = nav(page).locator("button[data-settings-section]");
-    const count = await rows.count();
-    expect(count).toBeGreaterThan(10);
-    // Before any scroll: Overview and Usage sit above Upgrade, so reaching it scrolls the heading away.
-    const stripRow = await rows.first().boundingBox();
-    expect((await body.getByRole("heading", { level: 1 }).boundingBox()).y).toBeGreaterThan(stripRow.y);
-
+    const back = body.getByRole("button", { name: "All settings" });
+    await expect(back).toBeVisible();
     const upgrade = body.getByRole("button", { name: "Upgrade" }).first();
     await upgrade.scrollIntoViewIfNeeded();
     await expect(upgrade).toBeInViewport({ ratio: 1 });
+
+    // region, not nav: the nav leaves the a11y tree while a section covers it.
+    const rows = region(page).locator("button[data-settings-section]");
+    await back.click();
+    const count = await rows.count();
+    expect(count).toBeGreaterThan(10);
     for (let index = 0; index < count; index += 1) {
+      if (index > 0) await back.click();
       await rows.nth(index).scrollIntoViewIfNeeded();
       await rows.nth(index).click();
       await expect(rows.nth(index)).toHaveAttribute("aria-current", "page");
       await expect(body.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
   });
 

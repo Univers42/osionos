@@ -1,0 +1,118 @@
+/* Settings motion and the phone list/detail layout (SettingsView.tsx).
+   Unlayered on purpose: it overrides the Tailwind utilities on the same
+   elements (Tailwind v4 puts utilities in a cascade layer). Only `backwards`
+   fill: a transform left on a panel would re-anchor its fixed popovers. */
+
+[data-settings-panel] > * {
+  animation: settings-rise var(--osio-dur-slow) var(--osio-spring-snappy) backwards;
+}
+
+/* 44px: a touch target, since it only shows on a phone. */
+[data-settings-back] {
+  display: none;
+  min-height: 44px;
+  align-self: flex-start;
+  color: var(--osio-accent);
+}
+
+/* Under 520px of pane (a phone; a 555px split pane keeps the strip) Settings is a
+   list that pushes the section over it. The search stays on the list, above it. */
+@container (width < 520px) {
+  [data-settings-view="list"] [data-settings-body] {
+    order: -1;
+    flex: none;
+    overflow: visible;
+  }
+
+  [data-settings-view="list"] [data-settings-scroll] {
+    height: auto;
+    padding: 12px 16px 4px;
+  }
+
+  [data-settings-view="list"] [data-settings-body] header > :not([data-settings-search]),
+  [data-settings-view="list"] [data-settings-body] header ~ * {
+    display: none;
+  }
+
+  [data-settings-view="list"] nav {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    border-bottom: 0;
+    animation: settings-pop var(--osio-dur-slow) var(--osio-spring-snappy) backwards;
+  }
+
+  [data-settings-view="list"] [data-settings-list],
+  [data-settings-view="list"] [data-settings-group],
+  [data-settings-view="list"] [data-settings-group] > * {
+    display: block;
+  }
+
+  [data-settings-view="list"] [data-settings-group] + [data-settings-group] {
+    margin-top: 16px;
+  }
+
+  [data-settings-view="list"] [data-settings-section] {
+    width: 100%;
+    height: 44px;
+  }
+
+  [data-settings-view="detail"] nav {
+    display: none;
+  }
+
+  [data-settings-view="detail"] [data-settings-back] {
+    display: inline-flex;
+  }
+
+  [data-settings-view="detail"] [data-settings-body] {
+    animation: settings-push var(--osio-dur-slow) var(--osio-spring-snappy) backwards;
+  }
+}
+
+/* Reduced motion keeps the change visible as a crossfade instead of dropping it.
+   Specificity beats the global reset in global.css, which zeroes every duration;
+   only the three elements that animate above are named, at the widths they do. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="full"]) [data-settings-panel] > * {
+    animation-name: settings-fade !important;
+    animation-duration: var(--osio-dur-base) !important;
+  }
+
+  @container (width < 520px) {
+    :root:not([data-motion="full"]) [data-settings-view="list"] nav,
+    :root:not([data-motion="full"]) [data-settings-view="detail"] [data-settings-body] {
+      animation-name: settings-fade !important;
+      animation-duration: var(--osio-dur-base) !important;
+    }
+  }
+}
+
+:root[data-motion="reduce"] [data-settings-panel] > * {
+  animation-name: settings-fade !important;
+  animation-duration: var(--osio-dur-base) !important;
+}
+
+@container (width < 520px) {
+  :root[data-motion="reduce"] [data-settings-view="list"] nav,
+  :root[data-motion="reduce"] [data-settings-view="detail"] [data-settings-body] {
+    animation-name: settings-fade !important;
+    animation-duration: var(--osio-dur-base) !important;
+  }
+}
+
+@keyframes settings-rise {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@keyframes settings-push {
+  from { opacity: 0.6; transform: translateX(24px); }
+}
+
+@keyframes settings-pop {
+  from { opacity: 0.6; transform: translateX(-24px); }
+}
+
+@keyframes settings-fade {
+  from { opacity: 0; }
+}

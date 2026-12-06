@@ -13,9 +13,13 @@
 // button — the tab strip closes it. Width responds to the PANE (container
 // query), not the viewport: a split pane at 1440px can be 480px wide, a full
 // pane at 375px must stack. No close button: the tab strip owns closing.
+// Under 520px of pane (a phone) it is a list that pushes the section over it
+// with a back button; settings.css carries that layout and the panel motion.
 
 import React, { Suspense, useMemo, useRef } from "react";
+import { ChevronLeft } from "lucide-react";
 import { useUserStore } from "@/features/auth";
+import { Button } from "@/shared/ui";
 import { SETTINGS_SECTIONS, findSection } from "@/features/settings/model/sections";
 import { useSettingsNav } from "@/features/settings/model/settingsNav";
 import { SettingsSectionsNav } from "@/features/settings/ui/SettingsSectionsNav";
@@ -76,9 +80,29 @@ const SettingsAnchorTarget: React.FC<{ viewRef: React.RefObject<HTMLDivElement |
   return null;
 };
 
+// Must equal the `@container (width < 520px)` queries in settings.css: change them together.
+const LIST_DETAIL_WIDTH = 520;
+
+// A wide pane always shows a section, so it counts as the detail: narrowing it then keeps
+// that section on screen, the way a split view collapses, instead of swapping in the list.
+function useWidePaneShowsDetail(viewRef: React.RefObject<HTMLDivElement | null>): void {
+  React.useEffect(() => {
+    const view = viewRef.current;
+    if (!view || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(([entry]) => {
+      const nav = useSettingsNav.getState();
+      if (entry && entry.contentRect.width >= LIST_DETAIL_WIDTH && !nav.showsDetail) nav.setSection(nav.section);
+    });
+    observer.observe(view);
+    return () => observer.disconnect();
+  }, [viewRef]);
+}
+
 export const SettingsView: React.FC = () => {
   const sectionId = useSettingsNav((s) => s.section);
   const setSection = useSettingsNav((s) => s.setSection);
+  const showsDetail = useSettingsNav((s) => s.showsDetail);
+  const showList = useSettingsNav((s) => s.showList);
   const activeUserId = useUserStore((s) => s.activeUserId);
   const persona = useUserStore((s) => s.activePersona());
   const workspace = useUserStore((s) => s.activeWorkspace());
@@ -86,6 +110,7 @@ export const SettingsView: React.FC = () => {
   // A stale section id (an open tab persisted across a registry change) shows Profile.
   const section = findSection(sectionId) ?? SETTINGS_SECTIONS[0];
   const viewRef = useRef<HTMLDivElement>(null);
+  useWidePaneShowsDetail(viewRef);
 
   const Panel = SETTINGS_PANELS[section.id];
   const panelProps = useMemo<SettingsPanelProps>(() => ({
@@ -113,16 +138,21 @@ export const SettingsView: React.FC = () => {
         ref={viewRef}
         role="region"
         aria-label="Settings"
+        data-settings-view={showsDetail ? "detail" : "list"}
         className="@min-[720px]:flex-row flex h-full min-h-0 flex-col overflow-hidden bg-[var(--osio-bg-page)]"
       >
         <SettingsSectionsNav section={section.id} onSelect={setSection} persona={persona} />
-        <div className="min-w-0 flex-1 overflow-hidden">
+        <div data-settings-body className="min-w-0 flex-1 overflow-hidden">
           {/* cqw, not vw: the padding follows the PANE, so a 555px split pane
               does not keep a 1440px viewport's 60px gutters. The @container
               wrapper above is the reference container. */}
-          <div className="h-full overflow-y-auto px-[clamp(18px,5cqw,60px)] pb-20 pt-9">
+          <div data-settings-scroll className="h-full overflow-y-auto px-[clamp(18px,5cqw,60px)] pb-20 pt-9">
             <div className="mx-auto flex w-full max-w-[800px] flex-col gap-9">
               <header className="space-y-2">
+                {/* "All settings", not "Back": the phone shell's own Back button leaves Settings. */}
+                <Button tone="ghost" size="lg" data-settings-back aria-label="All settings" onClick={showList} className="pl-1">
+                  <ChevronLeft size={20} aria-hidden="true" /> Settings
+                </Button>
                 <h1 className="text-2xl font-semibold leading-8 text-[var(--osio-fg-default)]">{section.title}</h1>
                 <p className="text-base leading-6 text-[var(--osio-fg-default)]">{section.subtitle}</p>
                 <SettingsSearch />

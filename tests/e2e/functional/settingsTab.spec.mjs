@@ -18,6 +18,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
+import { openSettingsOnPhone } from "../support/phoneNav.mjs";
 
 function settingsTabInStrip(page) {
   return page.locator('[data-osio-tabstrip] [data-tab-id][title="Settings"]');
@@ -87,21 +88,23 @@ test.describe("the settings tab", () => {
     expect(consoleErrors).toEqual([]);
   });
 
-  test("at a phone width the section strip sits above the panel and nothing overflows", async ({ page, baseURL }) => {
-    await openFreshPage(page, baseURL);
-    await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
-    await expect(region(page)).toBeVisible();
-
-    // The tab is arranged at the default viewport: at a phone width the rail's
-    // gear sits under the status bar and drops out of the Chromium a11y tree
-    // (pre-existing rail behavior, outside this work package's files).
+  test("at a phone width Settings is the section list, and a row pushes its section", async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 375, height: 812 });
+    await openFreshPage(page, baseURL);
+    await openSettingsOnPhone(page);
 
-    const strip = page.getByRole("navigation", { name: "Settings sections" });
+    const list = page.getByRole("navigation", { name: "Settings sections" });
     const heading = region(page).getByRole("heading", { level: 1 });
-    await expect.poll(async () => Boolean((await strip.boundingBox()) && (await heading.boundingBox()))).toBe(true);
-    expect((await heading.boundingBox()).y).toBeGreaterThan((await strip.boundingBox()).y);
+    await expect(list).toBeVisible();
+    await expect(heading).toBeHidden();
+    await expect(region(page).getByRole("searchbox", { name: "Search settings" })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await list.locator('button[data-settings-section="motion"]').click();
+    await expect(heading).toBeVisible();
+    await expect(list).toBeHidden();
+    await region(page).getByRole("button", { name: "All settings" }).click();
+    await expect(list).toBeVisible();
   });
 
   test("in a split pane the nav stacks above the body and the Mode control fits its section", async ({ page, baseURL }) => {

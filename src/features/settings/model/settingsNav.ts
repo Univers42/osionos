@@ -29,27 +29,41 @@ interface SettingsNavState {
   section: SettingsSectionId;
   /** Pending search result: scrolled to and cleared once the panel is shown. */
   anchor: string | null;
+  /** Phone only (pane under 520px): the section pushed over the list, or the list. */
+  showsDetail: boolean;
+  /** The settings search text; the nav shows only the sections that answer it. */
+  query: string;
+  /** Bumped on every open, so a kept (already mounted) view focuses its search again. */
+  opens: number;
   open: (section?: SettingsSectionId, anchor?: string) => void;
   /** Switching section starts a new navigation context: a pending anchor
    *  belongs to the section that requested it, not to the one clicked. */
   setSection: (section: SettingsSectionId) => void;
+  showList: () => void;
+  setQuery: (query: string) => void;
   clearAnchor: () => void;
 }
 
 export const useSettingsNav = create<SettingsNavState>((set) => ({
   section: "profile",
   anchor: null,
-  open: (section = "profile", anchor) => {
-    set({ section, anchor: anchor ?? null });
+  showsDetail: false,
+  query: "",
+  opens: 0,
+  // No destination means "Settings" itself: on a phone that is the list.
+  open: (section, anchor) => {
+    set((state) => ({ section: section ?? "profile", anchor: anchor ?? null, showsDetail: section !== undefined, opens: state.opens + 1 }));
     useWorkspaceLayout.getState().openTab(settingsTab());
   },
   setSection: (section) =>
-    set((state) => (state.section === section ? state : { section, anchor: null })),
+    set((state) => (state.section === section ? { showsDetail: true } : { section, anchor: null, showsDetail: true })),
+  showList: () => set({ showsDetail: false }),
+  setQuery: (query) => set({ query }),
   clearAnchor: () => set({ anchor: null }),
 }));
 
 /** Open or focus the settings tab. `anchor` names a `[data-settings-anchor]`
  *  inside the section's panel that the view scrolls to after it renders. */
-export function openSettings(section: SettingsSectionId = "profile", anchor?: string): void {
+export function openSettings(section?: SettingsSectionId, anchor?: string): void {
   useSettingsNav.getState().open(section, anchor);
 }

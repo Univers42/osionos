@@ -44,7 +44,7 @@ import { isAccountDeleteEnabled } from "@/shared/config/featureFlags";
 
 import { AI_SETTINGS_SECTIONS } from "./aiSections";
 import { PREFERENCE_SETTINGS_SECTIONS } from "./preferenceSections";
-import type { SettingsAnchor, SettingsSection } from "./sectionTypes";
+import type { SettingsAnchor, SettingsSection, SettingsSectionId } from "./sectionTypes";
 import { BRAND } from "@/shared/config/brand";
 
 export { SETTINGS_GROUPS } from "./sectionTypes";
@@ -259,4 +259,12 @@ export function searchSettings(query: string): SettingsSearchHit[] {
     .filter(({ score }) => score > 0)
     .sort((left, right) => right.score - left.score || left.hit.anchor.label.localeCompare(right.hit.anchor.label))
     .map(({ hit }) => hit);
+}
+
+/** The sections the nav keeps while a query is typed: a label match, or any anchor hit. */
+export function sectionsMatching(query: string): Set<SettingsSectionId> {
+  const term = normalize(query);
+  const ids = new Set(searchSettings(query).map((hit) => hit.section.id));
+  for (const section of SETTINGS_SECTIONS) if (normalize(section.label).includes(term)) ids.add(section.id);
+  return ids;
 }

@@ -41,6 +41,8 @@
 @import "./backgrounds.css";
 @import "./bots.css";
 @import "./motion.css";
+/* Settings section motion and the phone list that pushes a section over it. */
+@import "./settings.css";
 @import "./launcher.css";
 /* Member identity colours, the ink printed on them, and remote-caret motion. */
 @import "./collab.css";
