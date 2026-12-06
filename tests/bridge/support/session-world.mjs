@@ -94,11 +94,11 @@ export function gatewayRequest(payload, { timestamp, secret = SHARED_SECRET, bad
 export async function postJson(base, path, { headers = {}, body = {} } = {}) {
 	const response = await fetch(`${base}${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
 	const text = await response.text();
-	return { status: response.status, text, body: text ? JSON.parse(text) : null };
+	return { status: response.status, headers: response.headers, text, body: text ? JSON.parse(text) : null };
 }
 
 export async function sendJson(base, path, { method = 'GET', headers = {}, body } = {}) {
 	const response = await fetch(`${base}${path}`, { method, headers, body });
 	const text = await response.text();
-	return { status: response.status, text, body: text ? JSON.parse(text) : null };
+	return { status: response.status, headers: response.headers, text, body: text ? JSON.parse(text) : null };
 }

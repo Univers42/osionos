@@ -231,8 +231,10 @@ describe('the revoke route filters what it may touch', () => {
 	it('refuses the 31st revoke of a minute', async (t) => {
 		const clock = { at: Date.now() };
 		const { base } = await startSessionBridge({ t, config: sessionConfig({ now: () => clock.at }), clock, kv: kvStub() });
-		const target = await sessionFor(t, base, USER_A);
-		const caller = await sessionFor(t, base, USER_A);
+		// USER_B: the revoke bucket is per process and per user (ruling 346), and the tests
+		// above already spent some of USER_A's.
+		const target = await sessionFor(t, base, USER_B);
+		const caller = await sessionFor(t, base, USER_B);
 		for (let attempt = 1; attempt <= 30; attempt += 1) {
 			const answer = await sendJson(base, `/api/account/sessions/${target.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${caller.accessToken}` } });
 			assert.ok([204, 404].includes(answer.status), `revoke ${attempt} answered ${answer.status}`);

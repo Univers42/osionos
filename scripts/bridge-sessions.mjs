@@ -37,7 +37,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { clientMeta, rateLimit, writeAudit } from './bridge-guard.mjs';
+import { clientMeta, writeAudit } from './bridge-guard.mjs';
+import { takeToken } from './bridge-ratelimit.mjs';
 import { familyRefreshExp, hashRefreshToken, mintRefreshToken, readRefreshToken, refreshTtlSeconds } from './bridge-refresh-token.mjs';
 import { bearerToken, readJsonBody, requireUuid, sendJson } from './bridge-social-core.mjs';
 import { assertAccountNotRefused } from './bridge-account-moderation.mjs';
@@ -63,14 +64,28 @@ const SESSION_COLUMNS = 'id,created_at,expires_at,last_seen_at,auth_method,ip_pr
 const LIST_LIMIT = 50;
 const LIST_PAGE_SIZE = 500;
 const MAX_LIST_PAGES = 10;
-const REFRESH_LIMIT = 60;
 const REFRESH_BODY_LIMIT_BYTES = 16_384;
-const REVOKE_LIMIT = 30;
-const REVOKE_WINDOW_MS = 60_000;
+// Per family and per user: 60 and 30 a minute (ruling 346 RJ1, RJ3).
+const REFRESH_BUCKET = { capacity: 60, refillPerSec: 1 };
+const REVOKE_BUCKET = { capacity: 30, refillPerSec: 0.5 };
 const AUTH_METHODS = new Set(['password', 'email_otp', 'passkey', 'oauth', 'handoff', 'refresh']);
 
 function sessionError(status, code, message) {
 	return Object.assign(new Error(message), { status, code });
+}
+
+/**
+ * A refresh or a revoke must not be refused by a Redis outage (ruling 346): the limit falls
+ * back to this process's bucket, while revocation and reuse stay in Postgres. The 429 keeps
+ * the wire contract of the guard's limiter: code `rate_limited` and a Retry-After.
+ */
+async function takeSessionToken(key, bucket, config) {
+	try {
+		await takeToken(key, { ...bucket, whenStoreDown: 'local', now: sessionClock(config) });
+	} catch (error) {
+		if (error?.status !== 429) throw error;
+		throw Object.assign(sessionError(429, 'rate_limited', 'Too many requests.'), { retryAfterSeconds: error.retryAfterSec });
+	}
 }
 
 /**
@@ -393,8 +408,8 @@ export async function sessionRowOf(pg, { sessionId, userId }) {
 	return Array.isArray(rows) ? rows[0] ?? null : null;
 }
 
-async function revokeSession({ config, pg, kv, session, meta, sessionId }, response) {
-	await rateLimit(kv, ['session-revoke', session.userId], { limit: REVOKE_LIMIT, windowMs: REVOKE_WINDOW_MS });
+async function revokeSession({ config, pg, session, meta, sessionId }, response) {
+	await takeSessionToken(`session-revoke:${session.userId}`, REVOKE_BUCKET, config);
 	await writeAudit(pg, { session, meta, eventType: 'session_revoke', details: { sessionId } });
 	// "Not yours" and "already revoked" are the same 404: the read carries the caller's id.
 	const found = await sessionRowOf(pg, { sessionId, userId: session.userId });
@@ -511,7 +526,7 @@ function childRow({ holder, tokens, now }) {
  * does not verify costs one HMAC and is never counted; a stolen family's own bucket is the
  * only brake on its holder.
  */
-async function refreshSession({ config, pg, kv, request, readRefreshClaims }, response) {
+async function refreshSession({ config, pg, request, readRefreshClaims }, response) {
 	if (!config.sessionRecords?.enabled) throw sessionError(503, 'session_records_off', 'Session records are off on this bridge.');
 	const meta = sessionClientMeta(request, config);
 	const body = await readJsonBody(request, REFRESH_BODY_LIMIT_BYTES);
@@ -522,7 +537,7 @@ async function refreshSession({ config, pg, kv, request, readRefreshClaims }, re
 	if (!read.payload) throw sessionError(401, read.code, 'The refresh token is not valid.');
 	const { payload } = read;
 	// After the signature check: unsigned garbage cannot spend a legitimate family's bucket.
-	await rateLimit(kv, ['session-refresh', payload.fam], { limit: REFRESH_LIMIT, windowMs: REVOKE_WINDOW_MS });
+	await takeSessionToken(`session-refresh:${payload.fam}`, REFRESH_BUCKET, config);
 	const holder = await holderOf(pg, presented);
 	assertHolds(holder, payload);
 	if (holder.revoked_at) throw sessionError(401, 'session_revoked', 'This session was signed out.');
@@ -566,10 +581,10 @@ async function refuseIfRevokedMeanwhile({ config, pg }, holder, childId) {
  * and POST /api/auth/bridge/refresh, which takes no session token (the refresh token in the
  * body is the credential and an Authorization header is never an alternative).
  */
-export function createSessionsRoutes({ config, pg, kv, verifySession, readRefreshClaims }) {
+export function createSessionsRoutes({ config, pg, verifySession, readRefreshClaims }) {
 	return async function handleAccountSessions(url, request, response) {
 		if (request.method === 'POST' && url.pathname === '/api/auth/bridge/refresh') {
-			return refreshSession({ config, pg, kv, request, readRefreshClaims }, response);
+			return refreshSession({ config, pg, request, readRefreshClaims }, response);
 		}
 		const isList = request.method === 'GET' && url.pathname === '/api/account/sessions';
 		const isRevoke = request.method === 'DELETE' && url.pathname.startsWith('/api/account/sessions/');
@@ -580,6 +595,6 @@ export function createSessionsRoutes({ config, pg, kv, verifySession, readRefres
 		}
 		const meta = sessionClientMeta(request, config);
 		if (isList) return listSessions({ config, pg, session }, response);
-		return revokeSession({ config, pg, kv, session, meta, sessionId: sessionIdFrom(url.pathname) }, response);
+		return revokeSession({ config, pg, session, meta, sessionId: sessionIdFrom(url.pathname) }, response);
 	};
 }

@@ -72,10 +72,10 @@ describe('takeToken shared through redis', () => {
 });
 
 describe('takeToken with redis down', () => {
-	async function downBridge(t) {
+	async function downBridge(t, log = () => {}) {
 		const kv = createKv({ redisUrl: 'redis://127.0.0.1:1', required: true, logger: () => {} });
 		const limiter = await freshProcess();
-		const unbind = limiter.bindRateLimitStore(kv);
+		const unbind = limiter.bindRateLimitStore(kv, { log });
 		t.after(() => { unbind(); kv.close(); });
 		return limiter;
 	}
@@ -89,5 +89,22 @@ describe('takeToken with redis down', () => {
 	it("refuses with the store's 503 when the limiter asks for 'refuse'", async (t) => {
 		const limiter = await downBridge(t);
 		await assert.rejects(limiter.takeToken('box', { ...LIMIT, whenStoreDown: 'refuse' }), (error) => error.status === 503);
+	});
+
+	it('counts each fallback by label and logs at most once a minute, without the key (ruling 346 RJ6)', async (t) => {
+		const lines = [];
+		const limiter = await downBridge(t, (line) => lines.push(line));
+		const start = 1_000_000;
+		await limiter.takeToken('session-refresh:fam-secret-1', { ...LIMIT, now: start });
+		await limiter.takeToken('session-refresh:fam-secret-2', { ...LIMIT, now: start + 59_000 });
+		await limiter.takeToken('session-revoke:user-secret', { ...LIMIT, now: start + 59_500 });
+		assert.equal(limiter.fallbackCount('session-refresh'), 2);
+		assert.equal(limiter.fallbackCount('session-revoke'), 1);
+		assert.equal(lines.length, 1);
+		await limiter.takeToken('session-refresh:fam-secret-3', { ...LIMIT, now: start + 60_000 });
+		assert.equal(lines.length, 2);
+		assert.ok(lines.every((line) => !/secret/.test(line)), lines.join('\n'));
+		await assert.rejects(limiter.takeToken('session-refuse:x', { ...LIMIT, whenStoreDown: 'refuse', now: start + 200_000 }));
+		assert.equal(limiter.fallbackCount('session-refuse'), 0, 'a refusal is not a fallback');
 	});
 });

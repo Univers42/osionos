@@ -66,7 +66,7 @@ function decode(buffer) {
 	}
 }
 
-export async function respServer(handle, { probe = true } = {}) {
+export async function respServer(handle, { probe = true, port: listenPort = 0 } = {}) {
 	const commands = [];
 	const connectionIds = [];
 	const sockets = new Set();
@@ -114,7 +114,7 @@ export async function respServer(handle, { probe = true } = {}) {
 			}
 		});
 	});
-	await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+	await new Promise((resolve) => server.listen(listenPort, '127.0.0.1', resolve));
 	const { port } = server.address();
 	return {
 		commands,
