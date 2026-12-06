@@ -102,7 +102,7 @@ export const CoverAssetPicker: React.FC<CoverAssetPickerProps> = ({
     if (!file) return;
     // Stored, not inlined: an inline cover rides in every page write and the page cache. The
     // inline copy is only the offline fallback, and the outbox moves it to storage later.
-    const source = await uploadPageMedia(file).catch(() => readFileAsDataUrl(file));
+    const source = await uploadPageMedia(file, "cover").catch(() => readFileAsDataUrl(file));
     const asset = addAsset(activeUserId, {
       kind: "cover", name: file.name, source, origin: "upload",
       mimeType: file.type, size: file.size,
