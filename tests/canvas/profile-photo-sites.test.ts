@@ -31,6 +31,8 @@ const { profileImageSrc } = await import("../../src/shared/lib/media/bridgeMedia
 const { ProfilePhoto } = await import("../../src/shared/ui/atoms/ProfilePhoto.tsx");
 const { DockContactRow } = await import("../../src/widgets/contact-dock/ui/DockContactRow.tsx");
 const { ProfileAvatar } = await import("../../src/widgets/profile-page/ProfileAvatar.tsx");
+const { FeedPhoto } = await import("../../src/shared/notion-database-sys/src/components/views/feed/FeedPhoto.tsx");
+const { HostAdaptersProvider } = await import("../../src/shared/notion-database-sys/src/hooks/useHostAdapters.tsx");
 const { personPage } = await import("../../src/features/settings/people/peopleModel.ts");
 
 const STORED = "/api/media/avatars/user-a/3235c1-160.webp";
@@ -76,5 +78,24 @@ test("no app file draws a profile photo with a raw <img>", () => {
     }
   };
   walk(root);
+  assert.deepEqual(offenders, []);
+});
+
+test("kit feed avatars (comment, share menu): the host's ProfilePhoto resolves the path; initials without a photo", () => {
+  const hosted = (src: string | null) =>
+    renderToStaticMarkup(
+      React.createElement(HostAdaptersProvider, { value: { ProfilePhoto } }, React.createElement(FeedPhoto, { src, fallback: "A" })),
+    );
+  assert.match(hosted(STORED), new RegExp(`<img[^>]*src="${RESOLVED}"`));
+  assert.equal(hosted(null), "A");
+  assert.equal(hosted("javascript:alert(1)"), "A");
+  // Standalone (no host adapter): the URL is drawn as given, initials when absent.
+  assert.match(renderToStaticMarkup(React.createElement(FeedPhoto, { src: "https://cdn.example.com/a.png", fallback: "A" })), /src="https:\/\/cdn\.example\.com\/a\.png"/);
+  assert.equal(renderToStaticMarkup(React.createElement(FeedPhoto, { src: null, fallback: "A" })), "A");
+});
+
+test("the kit's feed draws no avatar with a raw <img>", () => {
+  const dir = new URL("../../src/shared/notion-database-sys/src/components/views/feed/", import.meta.url).pathname;
+  const offenders = readdirSync(dir).filter((name) => /\.tsx$/.test(name) && /<img\b[^>]*src=\{[^}]*avatar/i.test(readFileSync(join(dir, name), "utf8")));
   assert.deepEqual(offenders, []);
 });

@@ -83,7 +83,7 @@ const MEDIA_CENSUS: Row[] = [
       "src/widgets/contact-dock/ui/DockContactRow.tsx", "src/widgets/messages-view/ui/ConversationList.tsx",
       "src/widgets/messages-view/ui/contact-info/ContactInfoPanel.tsx", "src/widgets/notifications/ui/NotificationsPanel.tsx",
       "src/widgets/people-search/PeopleSearchBar.tsx", `${KIT}components/views/feed/FeedCommentItem.tsx`,
-      `${KIT}components/views/feed/FeedShareMenu.tsx`] },
+      `${KIT}components/views/feed/FeedShareMenu.tsx`, `${KIT}components/views/feed/FeedPhoto.tsx`] },
   { site: "Channel attachments", status: "not-upload", why: "/api/chat/uploads through a Bearer fetch to an object URL, a different route",
     files: ["src/widgets/channel-messages/ui/attachments/MediaLightbox.tsx", "src/widgets/channel-messages/ui/attachments/WaveformPlayer.tsx",
       "src/widgets/channel-messages/ui/attachments/useAuthedObjectUrl.ts", "src/widgets/channel-messages/ui/composer/VoicePreview.tsx",

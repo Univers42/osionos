@@ -13,6 +13,7 @@
 import { useMemo } from "react";
 import type { HostAdapters } from "@notion-db/object-database";
 import { MermaidDiagram } from "@/shared/ui";
+import { ProfilePhoto } from "@/shared/ui/atoms/ProfilePhoto";
 import { useUserStore } from "@/features/auth";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { collabTab } from "@/widgets/workspace-grid/model/layoutPersist";
@@ -38,6 +39,8 @@ export function useDatabaseHostAdapters(): HostAdapters {
       },
       // A module-level component: the useMemo deps do not change.
       MermaidDiagram,
+      // Feed avatars: stored bridge paths must point at the bridge, not the app origin.
+      ProfilePhoto,
       // Read-only AI labels for an AI-filled select. The kit never writes them. Without an AI
       // service the kit offers no "AI sentiment" type: its column would stay "—" for good.
       autofill: isAiConfigured() ? { read: readAutofillLabels } : undefined,
