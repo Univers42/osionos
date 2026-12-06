@@ -17,6 +17,7 @@
  * minimized as an array and rehydrate it back into a Set.
  */
 
+import { isPhoneViewport } from '@/shared/config/useResponsiveSidebar';
 import { noticingJsonStorage } from '@/shared/lib/storage-full/noticingWrite';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -60,7 +61,8 @@ export const useDockStore = create<DockStore>()(
         const openTabs = existing
           ? get().openTabs
           : [tab, ...get().openTabs].slice(0, MAX_TABS);
-        set({ openTabs, minimized, focusedId: tab.channelId, collapsed: false });
+        // A phone shows one surface at a time (ContactDock), so a chat replaces the panel.
+        set({ openTabs, minimized, focusedId: tab.channelId, collapsed: isPhoneViewport() });
       },
       closeTab: (channelId) => {
         const minimized = new Set(get().minimized);
@@ -82,7 +84,10 @@ export const useDockStore = create<DockStore>()(
         minimized.delete(channelId);
         set({ minimized, focusedId: channelId });
       },
-      toggleAi: () => set({ aiOpen: !get().aiOpen, collapsed: false }),
+      toggleAi: () => {
+        const aiOpen = !get().aiOpen;
+        set({ aiOpen, collapsed: aiOpen && isPhoneViewport() });
+      },
     }),
     {
       name: STORE_NAME,
