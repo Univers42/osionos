@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { useUserStore } from "@/features/auth/model/useUserStore";
 import { pageConfigKey, usePageConfigStore } from "@/shared/config/pageConfigStore";
 import { applyBackground, type RenderScope } from "@/shared/lib/background/applyBackgrounds";
-import { resolveBackground, type Background, type PatternTile } from "@/shared/lib/background/background";
+import { resolveBackground, type Background, type PatternTile, type UnsplashCredit } from "@/shared/lib/background/background";
 import { appMediaSigner } from "@/shared/lib/media/appMediaSigner";
 import { useWorkspaceSettingsStore } from "@/store/settings/useWorkspaceSettingsStore";
 import { usePageStore } from "@/store/usePageStore";
@@ -31,7 +31,8 @@ function useScopePaint(scope: RenderScope, background: Background | null, author
   }, [scope, key, authority, tiles]);
 }
 
-export function useAppBackgrounds(): void {
+/** Returns the credit owed for the page background, when it is an Unsplash photo (HC16). */
+export function useAppBackgrounds(): UnsplashCredit | null {
   const userId = useUserStore((s) => s.activeUserId) ?? "";
   const workspaceId = useUserStore((s) => s.activeWorkspace()?._id ?? "");
   const pageId = usePageStore((s) => s.activePage?.id ?? "");
@@ -64,4 +65,5 @@ export function useAppBackgrounds(): void {
   useEffect(() => () => {
     for (const scope of RENDER_SCOPES) applyBackground(document.documentElement, scope, null, null);
   }, []);
+  return shown.page?.kind === "unsplash" ? shown.page.credit : null;
 }

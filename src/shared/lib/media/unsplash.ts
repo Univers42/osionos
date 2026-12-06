@@ -45,12 +45,15 @@ interface UnsplashRawPhoto {
   };
   user?: {
     name?: string;
+    username?: string;
   };
 }
 
 export interface UnsplashPickerAsset extends CoverPickerAsset {
   downloadLocation?: string;
   author?: string;
+  /** The author's Unsplash handle, for the profile link a background credit needs. */
+  authorUsername?: string;
 }
 
 type UnsplashGatewayPayload =
@@ -91,6 +94,7 @@ function normalizePhoto(raw: unknown): UnsplashPickerAsset | null {
       credit: photo.credit ?? "Unsplash",
       downloadLocation: photo.downloadLocation,
       author: photo.author,
+      authorUsername: photo.authorUsername,
     };
   }
 
@@ -111,6 +115,7 @@ function normalizePhoto(raw: unknown): UnsplashPickerAsset | null {
     credit: author ? `Unsplash · ${author}` : "Unsplash",
     downloadLocation: photo.links?.download_location,
     author,
+    authorUsername: photo.user?.username,
   };
 }
 
