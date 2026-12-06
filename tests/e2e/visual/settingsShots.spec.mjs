@@ -19,7 +19,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openFreshPage } from "../../browser/core/app.mjs";
-import { untilAnimationsSettle } from "../support/layoutProbe.mjs";
+import { probePhoneUnderlay, untilAnimationsSettle } from "../support/layoutProbe.mjs";
 import { isPhoneWidth, openSettingsOnPhone } from "../support/phoneNav.mjs";
 import { nav, region } from "../support/settingsHelpers.mjs";
 
@@ -72,6 +72,8 @@ for (const theme of THEMES) {
         const overflow = await overflowOf(page);
         expect(overflow.page, `${id}: page overflows at ${width}px`).toBeLessThanOrEqual(0);
         expect(overflow.region, `${id}: settings region overflows at ${width}px`).toBeLessThanOrEqual(0);
+        // The kept-alive Home tab view sits under the settings page; none of it may paint through.
+        if (isPhoneWidth(page)) expect(await probePhoneUnderlay(page), `${id}: the tab view beneath paints through`).toEqual([]);
         // A phone shows list THEN detail (d98a9791e): the next row is only reachable from the list.
         if (isPhoneWidth(page)) await region(page).getByRole("button", { name: "All settings" }).click();
       }

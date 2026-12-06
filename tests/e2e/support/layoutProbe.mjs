@@ -131,3 +131,37 @@ export async function probeLayout(page, target, { trigger, floating = true, maxG
 export async function expectLayoutClean(page, name, target, options) {
   expect(await probeLayout(page, target, options), name).toEqual([]);
 }
+
+// Runs inside the page. Walks columns 16px apart over the top phone page at every pixel row and names
+// what the hit-test finds there that belongs to a layer beneath it (the tab view or an earlier
+// page). The kept-alive tab view is inert, which also removes it from hit-testing, so inert is
+// lifted for the walk and restored before returning; nothing repaints in between.
+// Caveat: a hit-test sees only hittable boxes, so an underlay element with pointer-events:none
+// (or one narrower than 16px between two columns) is missed (under-reports). Overlays outside <main>, such as
+// the chat bubble, are not underlays and are never reported.
+function underlayAudit() {
+  const pages = document.querySelectorAll('[data-testid="phone-page"]');
+  const top = pages[pages.length - 1];
+  const main = top?.closest("main");
+  if (!main) return ["no phone page open"];
+  const lifted = [...main.querySelectorAll("[inert]")];
+  lifted.forEach((el) => { el.inert = false; });
+  const r = top.getBoundingClientRect();
+  const found = new Map();
+  for (let x = r.left + 4; x < r.right; x += 16) {
+    for (let y = Math.ceil(r.top); y < r.bottom; y += 1) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || top.contains(hit) || !main.contains(hit) || found.has(hit)) continue;
+      found.set(hit, `${hit.tagName.toLowerCase()}.${(hit.getAttribute("class") ?? "").split(" ").slice(0, 4).join(".")} at ${Math.round(x)},${y}`);
+    }
+  }
+  lifted.forEach((el) => { el.inert = true; });
+  return [...found.values()];
+}
+
+/** What of the layers beneath the top phone page paints through it; `[]` when nothing does. */
+export async function probePhoneUnderlay(page) {
+  await untilAnimationsSettle(page);
+  return page.evaluate(underlayAudit);
+}
+

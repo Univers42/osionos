@@ -63,8 +63,11 @@ export const PhoneShell: React.FC = () => {
     <div className="flex h-full w-full min-w-0 flex-col">
       <PhoneTopBar title={title} canGoBack={canGoBack} onBack={back} onOpenAccount={() => setAccountOpen(true)} />
       <main id="osio-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-hidden outline-none">
+        {/* isolate: the tab views are kept alive under the pages, and a z-indexed box inside one
+            (the Explorer footer divider, the Home FAB) otherwise outranks a page, whose z-index is
+            auto once its slide-in transform ends, and paints through it. */}
         {[...visited].map((id) => (
-          <div key={id} inert={stack.length > 1} className={id === state.tab ? "h-full" : "hidden"}>
+          <div key={id} inert={stack.length > 1} className={id === state.tab ? "isolate h-full" : "hidden"}>
             <PhoneTabView tab={id} />
           </div>
         ))}
