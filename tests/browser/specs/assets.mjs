@@ -81,7 +81,9 @@ async function addPageCover(page) {
   await addCoverButton(page).click();
   await pickCoverTile(page, 0);
   await expect(changeCoverButton(page)).toBeVisible();
-  await expect(page.locator(".osionos-page-cover")).toHaveCount(1);
+  // Scoped to the shown tab: the pane keeps the previous page mounted but hidden
+  // (PaneView TabSlot), and under load its cover is still in the DOM.
+  await expect(page.locator("[data-tab-visible] .osionos-page-cover")).toHaveCount(1);
 }
 
 async function openCoverPicker(page) {
