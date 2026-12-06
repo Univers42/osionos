@@ -76,7 +76,7 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/shared/ui/bots/BotPortrait.tsx"] },
   { site: "Avatars and banners", status: "not-upload", why: "/api/media/avatars: a separate route that enforce leaves public",
     files: ["src/features/collab/ui/CollabAvatar.tsx", "src/features/collab/ui/SummonPrompt.tsx", "src/features/connections/RequestsInbox.tsx",
-      "src/features/settings/people/PeoplePeek.tsx", "src/features/settings/profile/BannerUpload.tsx", "src/widgets/profile-page/ProfileShell.tsx",
+      "src/features/settings/people/PeoplePeek.tsx", "src/features/settings/people/PeopleHovercard.tsx", "src/features/settings/profile/BannerUpload.tsx", "src/widgets/profile-page/ProfileShell.tsx",
       "src/widgets/channel-messages/ui/MessageRow.tsx", "src/widgets/channel-messages/ui/composer/MentionAutocomplete.tsx",
       "src/widgets/contact-dock/ui/DockContactRow.tsx", "src/widgets/messages-view/ui/ConversationList.tsx",
       "src/widgets/messages-view/ui/contact-info/ContactInfoPanel.tsx", "src/widgets/notifications/ui/NotificationsPanel.tsx",
