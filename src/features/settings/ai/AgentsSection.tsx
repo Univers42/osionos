@@ -20,6 +20,10 @@ import {
   type AiAgent,
   type AiCustomAgent,
 } from "@/features/ai/api/aiClient";
+import { useAgentPortraits } from "@/features/ai/model/agentPortraits";
+import { useBotFilesStore } from "@/features/ai/model/botFilesStore";
+import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
+import type { BotKey } from "@/shared/config/bots";
 import { agentFailureMessage, createBodyOf, isVersionConflict, patchBodyOf, type AgentDraft } from "@/features/ai/model/agentForm";
 import { useAgentRequest } from "@/features/chat/model/agentRequest";
 import { chatTab } from "@/widgets/workspace-grid/model/layoutPersist";
@@ -52,15 +56,20 @@ export const AgentsSection: React.FC<{ workspaces: { id: string; name: string }[
   }, []);
 
   useEffect(() => {
-    if (isAiConfigured()) void refresh();
+    if (!isAiConfigured()) return;
+    void refresh();
+    const userId = getCurrentPageAccessContext()?.userId;
+    if (userId) useBotFilesStore.getState().ensure(userId);
   }, [refresh]);
 
-  const submit = async (draft: AgentDraft) => {
+  const submit = async (draft: AgentDraft, portrait: BotKey | null) => {
     setFormError("");
     setBusy("form");
     try {
-      if (editing?.kind === "edit") await updateAgent(editing.agent.id, patchBodyOf(draft, editing.agent.version));
-      else await createAgent(createBodyOf(draft));
+      const saved = editing?.kind === "edit"
+        ? await updateAgent(editing.agent.id, patchBodyOf(draft, editing.agent.version))
+        : await createAgent(createBodyOf(draft));
+      useAgentPortraits.getState().setPortrait(saved.id, portrait);
       setEditing(null);
       await refresh();
     } catch (failure) {
@@ -134,7 +143,7 @@ export const AgentsSection: React.FC<{ workspaces: { id: string; name: string }[
           workspaces={workspaces}
           busy={busy === "form"}
           error={formError}
-          onSubmit={(draft) => void submit(draft)}
+          onSubmit={(draft, portrait) => void submit(draft, portrait)}
           onCancel={() => setEditing(null)}
         />
       ) : canCreate ? (

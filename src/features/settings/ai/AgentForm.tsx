@@ -3,7 +3,9 @@
  *
  * The draft lives here, so a refusal (a version conflict, a 422) never
  * costs the user's text. A viewer has no instructions in the answer: the
- * form shows the agent read-only and says why (C300).
+ * form shows the agent read-only and says why (C300). An agent it can edit
+ * also picks a portrait (a robot of bots.ts, kept on this device) and, once it
+ * has an id, ticks which of the viewer's bot files attach to it (H4).
  */
 
 import React, { useState } from "react";
@@ -21,6 +23,10 @@ import {
   scopeWords,
   type AgentDraft,
 } from "@/features/ai/model/agentForm";
+import { useAgentPortraits } from "@/features/ai/model/agentPortraits";
+import { useBotFilesStore } from "@/features/ai/model/botFilesStore";
+import { BOTS, type BotKey } from "@/shared/config/bots";
+import { AgentBotFiles } from "./AgentBotFiles";
 import { FIELD_LABEL, MCP_BOX, MCP_TEXT_DANGER_SM, MCP_TEXT_DANGER_XS, MCP_TEXT_MUTED_XS, MCP_TITLE } from "./aiPanelClasses";
 import { Button, Dropdown, Input, Textarea } from "@/shared/ui";
 import { Checkbox } from "@osionos/ui/primitives/Checkbox";
@@ -31,7 +37,8 @@ export interface AgentFormProps {
   workspaces: { id: string; name: string }[];
   busy: boolean;
   error: string;
-  onSubmit: (draft: AgentDraft) => void;
+  /** The portrait is kept by the caller once the agent has an id. */
+  onSubmit: (draft: AgentDraft, portrait: BotKey | null) => void;
   onCancel: () => void;
 }
 
@@ -56,6 +63,9 @@ const Choices: React.FC<{
   </fieldset>
 );
 
+const NO_PORTRAIT = "none";
+const PORTRAIT_OPTIONS = [{ value: NO_PORTRAIT, label: "No portrait" }, ...BOTS.map((bot) => ({ value: bot.key, label: bot.name }))];
+
 const Problem: React.FC<{ id: string; text?: string }> = ({ id, text }) =>
   text ? <p id={`${id}-problem`} data-testid={`${id}-problem`} className={`mt-1 ${MCP_TEXT_DANGER_XS}`}>{text}</p> : null;
 
@@ -63,6 +73,8 @@ const Problem: React.FC<{ id: string; text?: string }> = ({ id, text }) =>
 export const AgentForm: React.FC<AgentFormProps> = ({ agent, workspaces, busy, error, onSubmit, onCancel }) => {
   const [draft, setDraft] = useState<AgentDraft>(() => (agent ? draftOf(agent) : { ...EMPTY_AGENT_DRAFT, workspaceId: workspaces[0]?.id ?? "" }));
   const [touched, setTouched] = useState(false);
+  const [portrait, setPortrait] = useState<BotKey | null>(() => (agent ? useAgentPortraits.getState().portraits[agent.id] ?? null : null));
+  const files = useBotFilesStore((state) => state.files);
   const isNew = agent === undefined;
   // A viewer's answer carries no instructions: nothing to edit, nothing to show.
   const readOnly = agent !== undefined && agent.instructions === undefined;
@@ -80,7 +92,7 @@ export const AgentForm: React.FC<AgentFormProps> = ({ agent, workspaces, busy, e
       className={`space-y-3 ${MCP_BOX}`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (ready && !readOnly) onSubmit(draft);
+        if (ready && !readOnly) onSubmit(draft, portrait);
       }}
     >
       <h6 className={MCP_TITLE}>{isNew ? "New agent" : readOnly ? agent.name : `Edit ${agent.name}`}</h6>
@@ -142,6 +154,21 @@ export const AgentForm: React.FC<AgentFormProps> = ({ agent, workspaces, busy, e
       <Choices legend="Tools" choices={AGENT_TOOL_CHOICES} value={draft.tools} readOnly={readOnly} onChange={(next) => set("tools", next)} />
       <Choices legend="Skills" choices={AGENT_SKILL_CHOICES} value={draft.skills} readOnly={readOnly} onChange={(next) => set("skills", next)} />
       <Problem id="agent-skills" text={shown.skills} />
+      {readOnly ? null : (
+        <div>
+          <span className={FIELD_LABEL}>Portrait</span>
+          <Dropdown
+            label="Portrait"
+            value={portrait ?? NO_PORTRAIT}
+            options={PORTRAIT_OPTIONS}
+            onChange={(next) => {
+              setTouched(true);
+              setPortrait(next === NO_PORTRAIT ? null : (next as BotKey));
+            }}
+          />
+        </div>
+      )}
+      {agent ? <AgentBotFiles agentId={agent.id} files={files} readOnly={readOnly} /> : null}
       <p className={MCP_TEXT_MUTED_XS}>
         An agent never picks a model or a connection: it uses yours. Description up to {AGENT_DESCRIPTION_MAX} characters.
       </p>
