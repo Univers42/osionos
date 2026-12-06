@@ -3471,7 +3471,10 @@ async function handleMarketplaceUpdate(appId, request, response, config, fetchIm
 	if (hasOwn(payload, 'title')) patch.title = safeText(payload.title, 200) || 'New app';
 	if (hasOwn(payload, 'icon')) patch.icon = safeText(payload.icon, 80) || null;
 	if (hasOwn(payload, 'properties')) patch.properties = safeJsonArray(payload.properties);
-	const updated = await baasRest(config, fetchImpl, `osionos_pages?id=eq.${id}`, { method: 'PATCH', body: customAppPatch(row, patch), prefer: 'return=representation' });
+	const body = customAppPatch(row, patch);
+	// A custom app whose address changes is made private again (RL23): that write narrows access.
+	const workspaceScope = touchesPageAccess(body) ? { workspaceId: MARKETPLACE_WORKSPACE_ID } : null;
+	const updated = await bumpAccessAfter(baasRest(config, fetchImpl, `osionos_pages?id=eq.${id}`, { method: 'PATCH', body, prefer: 'return=representation' }), workspaceScope);
 	json(response, 200, pageRowToEntry(Array.isArray(updated) ? updated[0] : updated), config);
 	return true;
 }

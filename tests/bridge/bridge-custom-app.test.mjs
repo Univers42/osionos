@@ -4,6 +4,8 @@
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { accessTicketWorkspace, ticketIsCurrent } from '../../scripts/bridge-access-generation.mjs';
+import { MARKETPLACE_WORKSPACE_ID } from '../../scripts/bridge-page-read.mjs';
 import { IDS, createPostgrestMock, harnessConfig, patch, post, send, sessionHeaders, teamWorld, withBridge } from './support/bridge-harness.mjs';
 
 const config = harnessConfig();
@@ -86,6 +88,20 @@ describe('custom app update', () => {
 			assert.equal(result.status, 200, result.text);
 			assert.equal(mock.page(SHARED).visibility, 'private');
 			assert.deepEqual(mock.page(SHARED).collaborators, []);
+		});
+	});
+
+	it('invalidates cached access when the revert narrows it, and only then', async () => {
+		const mock = createPostgrestMock(world());
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const beforeTitle = accessTicketWorkspace(MARKETPLACE_WORKSPACE_ID);
+			const titled = await send(base, `/api/marketplace/apps/${SHARED}`, asA, patch({ title: 'Renamed' }));
+			assert.equal(titled.status, 200, titled.text);
+			assert.equal(ticketIsCurrent(beforeTitle), true, 'a title edit changes no access column');
+			const beforeRevert = accessTicketWorkspace(MARKETPLACE_WORKSPACE_ID);
+			const moved = await send(base, `/api/marketplace/apps/${SHARED}`, asA, patch({ properties: customProps('https://b.example/') }));
+			assert.equal(moved.status, 200, moved.text);
+			assert.equal(ticketIsCurrent(beforeRevert), false, 'the revert to private must drop cached allows');
 		});
 	});
 

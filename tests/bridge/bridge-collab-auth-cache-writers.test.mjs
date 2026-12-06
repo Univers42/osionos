@@ -32,7 +32,6 @@ const WRITERS_FLOOR = 30;
 
 // A writer that changes no column an access verdict reads. `has` pins the entry to one call.
 const EXEMPT = [
-	{ file: 'scripts/bridge-api.mjs', has: 'body: patch, prefer', reason: 'handleMarketplacePatch: PATCHes title, icon and properties only; no access column' },
 	{ file: 'scripts/bridge-api.mjs', has: 'body: refresh, prefer', reason: 'recordNoteRefresh: PATCHes title and properties only; no access column' },
 ];
 
