@@ -35,6 +35,7 @@ export const APP_KEYS = {
   published: "published",
   launchKind: "launchKind",
   launchUrl: "launchUrl",
+  custom: "custom",
 } as const;
 
 export type AppLaunchKind = "embed" | "external" | "panel";
@@ -56,6 +57,8 @@ export interface AppMeta {
   published: boolean;
   launchKind: AppLaunchKind;
   launchUrl: string;
+  /** A user-added Link app (groot ADR 0087 U1): private, never published. */
+  custom: boolean;
 }
 
 /** Read the typed app manifest off a record's loose properties (the only place keys are read). */
@@ -80,5 +83,6 @@ export function readAppMeta(page: PageEntry): AppMeta {
     published: p(APP_KEYS.published) === true,
     launchKind: s(p(APP_KEYS.launchKind), "embed") as AppLaunchKind,
     launchUrl: s(p(APP_KEYS.launchUrl)),
+    custom: p(APP_KEYS.custom) === true,
   };
 }

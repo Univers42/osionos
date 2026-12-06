@@ -25,6 +25,7 @@ import { fixedMessage, logUpstream, publicErrorFrame, publicSentence } from './b
 import { readLinkEdges } from './bridge-graph-edges.mjs';
 import { overviewRequest, mergeGraphs } from './bridge-graph-data.mjs';
 import { pkColumnForEngine, recordNoteId, recordNotePageBody, recordNoteRefresh, recordSubitemNoteBody } from './bridge-records.mjs';
+import { customAppProperties, customAppWrite, isCustomAppProperties } from './bridge-custom-app-rules.mjs';
 import { MARKETPLACE_WORKSPACE_ID, canChangePageSharing, canReadAsNonMember, canReadPageRow, canReadPageRowAsMember, ownerHoldsPage, pageVisibility, sameId, withoutForeignSharingChanges } from './bridge-page-read.mjs';
 import { pageContentText, pagePublishText } from './bridge-page-text.mjs';
 import { liveReadableWorkspaces, privateWorkspaceOf } from './bridge-live-workspaces.mjs';
@@ -3354,6 +3355,8 @@ async function handleMarketplacePublish(request, response, config, fetchImpl, en
 	if (!canChangePageSharing(row, authContext.userId)) {
 		throw Object.assign(new Error('Only the owner can publish this app.'), { status: 403 });
 	}
+	// RL22 (ADR 0087): a custom app has no review queue, so it is never published.
+	if (isCustomAppProperties(row.properties)) throw Object.assign(new Error('Custom apps cannot be published.'), { status: 403 });
 	// L0 asks BEFORE the app goes public: its title and its text are the words
 	// that are checked, and a warning is the author's question (409) — the app
 	// stays private until they answer it.
@@ -3422,12 +3425,20 @@ async function handleMarketplaceCreate(request, response, config, fetchImpl) {
 	const title = safeText(payload.title, 200) || 'New app';
 	const appId = randomUUID();
 	const identifier = `app.${appId.slice(0, 8)}`;
+	let properties = defaultAppProperties(identifier);
+	if (payload.custom === true) {
+		// A custom Link app (ADR 0087 U1): its address is validated here, not only in the sheet (P3).
+		const custom = customAppProperties(payload.launchUrl);
+		if (!custom.ok) throw Object.assign(new Error(custom.message), { status: 400 });
+		const keys = new Set(custom.properties.map((p) => p.key));
+		properties = [...properties.filter((p) => !keys.has(p.key)), ...custom.properties];
+	}
 	await bumpAccessAfter(baasRest(config, fetchImpl, 'osionos_pages', {
 		method: 'POST',
 		body: {
 			id: appId, workspace_id: MARKETPLACE_WORKSPACE_ID, parent_page_id: MARKETPLACE_DATABASE_ID,
 			owner_id: authContext.userId, database_id: MARKETPLACE_DATABASE_ID, title, icon: 'icon:box',
-			surface: 'app', visibility: 'private', collaborators: [], properties: defaultAppProperties(identifier), content: [],
+			surface: 'app', visibility: 'private', collaborators: [], properties, content: [],
 		},
 		prefer: 'return=minimal',
 	}), { workspaceId: MARKETPLACE_WORKSPACE_ID });
@@ -3460,9 +3471,26 @@ async function handleMarketplaceUpdate(appId, request, response, config, fetchIm
 	if (hasOwn(payload, 'title')) patch.title = safeText(payload.title, 200) || 'New app';
 	if (hasOwn(payload, 'icon')) patch.icon = safeText(payload.icon, 80) || null;
 	if (hasOwn(payload, 'properties')) patch.properties = safeJsonArray(payload.properties);
-	const updated = await baasRest(config, fetchImpl, `osionos_pages?id=eq.${id}`, { method: 'PATCH', body: patch, prefer: 'return=representation' });
+	const updated = await baasRest(config, fetchImpl, `osionos_pages?id=eq.${id}`, { method: 'PATCH', body: customAppPatch(row, patch), prefer: 'return=representation' });
 	json(response, 200, pageRowToEntry(Array.isArray(updated) ? updated[0] : updated), config);
 	return true;
+}
+
+/** customAppWrite (ADR 0087 RL22/RL23) as a thrown status, for the two paths that write an app row. */
+function customAppPatch(storedRow, patch) {
+	const result = customAppWrite(storedRow, patch);
+	if (!result.ok) throw Object.assign(new Error(result.message), { status: result.status });
+	return result.patch;
+}
+
+/**
+ * The generic page update reaches marketplace rows too: when it carries a field the custom
+ * app policy rules on, the full row is read (the write context holds auth columns only).
+ */
+async function marketplacePagePayload(existing, payload, config, fetchImpl) {
+	if (!sameId(existing.workspace_id, MARKETPLACE_WORKSPACE_ID)) return payload;
+	if (!['visibility', 'properties', 'collaborators'].some((key) => hasOwn(payload, key))) return payload;
+	return customAppPatch(await fetchPageRow(existing.id, config, fetchImpl), payload);
 }
 
 async function handleMarketplacePatch(url, request, response, config, fetchImpl) {
@@ -4708,7 +4736,8 @@ async function handlePageUpdate(url, request, response, config, fetchImpl) {
 	// Only the owner changes who may read the page; a non-owner's sharing keys are dropped
 	// (listed in `ignored` when they differed) while the rest of the edit is still written.
 	const sharingChecked = withoutForeignSharingChanges(pagePayload, existing, context.token.userId);
-	const { payload, ignored } = await withoutUnreachableParent(withoutInvalidCoverSize(sharingChecked), existing, context.token, config, fetchImpl);
+	const { payload: reachable, ignored } = await withoutUnreachableParent(withoutInvalidCoverSize(sharingChecked), existing, context.token, config, fetchImpl);
+	const payload = await marketplacePagePayload(existing, reachable, config, fetchImpl);
 	if (Object.keys(payload).length === 0 && Object.keys(pagePayload).length > 0) {
 		// Nothing left to write — not even updated_at, so the version did not move and
 		// the caller's baseVersion stays valid (that is why no version is answered here).

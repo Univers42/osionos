@@ -22,6 +22,8 @@ import { isListableApp } from "@/features/marketplace/model/launchPolicy";
 import { MarketplaceAppRow } from "@/features/marketplace/ui/MarketplaceAppRow";
 import { MarketplaceDetailModal } from "@/features/marketplace/ui/MarketplaceDetailModal";
 import { MarketplaceAppEditor } from "@/features/marketplace/ui/MarketplaceAppEditor";
+import { AddAppSheet } from "@/features/marketplace/ui/AddAppSheet";
+import { customAppLink } from "@/features/marketplace/model/customApp";
 import { PanelSectionLabel } from "@/shared/ui";
 
 /** Extensions panel: Drafts / Installed / Recommended, search, "+ Add app", detail overlay + editor. */
@@ -31,9 +33,11 @@ export const MarketplacePanel: React.FC = () => {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<PageEntry | null>(null);
+  const [adding, setAdding] = useState(false);
   useEffect(() => useInstalledApps.getState().load(), []);
 
-  const addApp = async () => {
+  const buildDraft = async () => {
+    setAdding(false);
     const created = await createApp("New app");
     if (created) {
       reload();
@@ -41,8 +45,9 @@ export const MarketplacePanel: React.FC = () => {
     }
   };
 
-  const { drafts, installed, recommended } = useMemo(() => {
+  const { mine, drafts, installed, recommended } = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const own: typeof apps = [];
     const dft: typeof apps = [];
     const inApp: typeof apps = [];
     const rec: typeof apps = [];
@@ -50,11 +55,12 @@ export const MarketplacePanel: React.FC = () => {
       const m = readAppMeta(a);
       if (m.published && !isListableApp(m.identifier, m.launchUrl)) continue;
       if (q && ![a.title, m.company, m.description].some((s) => s.toLowerCase().includes(q))) continue;
-      if (!m.published) dft.push(a);
+      if (m.custom) own.push(a);
+      else if (!m.published) dft.push(a);
       else if (BUILT_IN_APP_IDENTIFIERS.has(m.identifier) || install.isInstalled(m.identifier)) inApp.push(a);
       else rec.push(a);
     }
-    return { drafts: dft, installed: inApp, recommended: rec };
+    return { mine: own, drafts: dft, installed: inApp, recommended: rec };
   }, [apps, query, install]);
 
   const open = (app: PageEntry) => (readAppMeta(app).published ? setSelected(app._id) : setEditing(app));
@@ -73,6 +79,8 @@ export const MarketplacePanel: React.FC = () => {
               installed={isBuiltIn || install.isInstalled(meta.identifier)}
               isDraft={!meta.published}
               isBuiltIn={isBuiltIn}
+              isCustom={meta.custom}
+              link={meta.custom ? customAppLink(app) : undefined}
               onOpen={() => open(app)}
               onInstall={meta.published ? () => install.install(app) : undefined}
               onConfig={() => open(app)}
@@ -92,7 +100,7 @@ export const MarketplacePanel: React.FC = () => {
           aria-label="Search apps in Marketplace"
           className="min-w-0 flex-1 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]"
         />
-        <button type="button" onClick={addApp} aria-label="Add app" title="Add a new app" className="shrink-0 rounded-md border border-[var(--osio-border-default)] p-1.5 text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
+        <button type="button" onClick={() => setAdding(true)} aria-label="Add app" title="Add an app" className="shrink-0 rounded-md border border-[var(--osio-border-default)] p-1.5 text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
           <Plus size={16} />
         </button>
       </div>
@@ -104,6 +112,7 @@ export const MarketplacePanel: React.FC = () => {
           </div>
         ) : (
           <>
+            {section("Your apps", mine)}
             {section("Your drafts", drafts)}
             {section("Installed", installed)}
             {section("Recommended", recommended)}
@@ -111,6 +120,16 @@ export const MarketplacePanel: React.FC = () => {
         )}
       </nav>
       <MarketplaceDetailModal appId={selected} onClose={() => setSelected(null)} />
+      {adding ? (
+        <AddAppSheet
+          onClose={() => setAdding(false)}
+          onAdded={() => {
+            setAdding(false);
+            reload();
+          }}
+          onBuildDraft={() => void buildDraft()}
+        />
+      ) : null}
       {editing ? <MarketplaceAppEditor app={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
     </div>
   );

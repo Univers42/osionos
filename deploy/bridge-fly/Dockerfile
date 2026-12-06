@@ -55,6 +55,7 @@ COPY scripts/bridge-account-passkeys.mjs scripts/bridge-account-identities.mjs s
 COPY scripts/bridge-access-generation.mjs scripts/bridge-collab-auth-cache.mjs scripts/bridge-page-map-cache.mjs ./scripts/
 # H3 backgrounds: the closed union, the workspace settings key, the workspace signing lane.
 COPY scripts/bridge-background-rules.mjs scripts/bridge-workspace-backgrounds.mjs scripts/bridge-media-workspace.mjs ./scripts/
+COPY scripts/bridge-custom-app-rules.mjs ./scripts/
 
 # POST /api/pages/from-markdown (osionos#240) and the editor's markdown import it runs,
 # bundled by scripts/build-bridge-markdown-engine.mjs; bridge-api.mjs imports both at boot.

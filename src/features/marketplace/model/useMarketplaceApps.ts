@@ -17,6 +17,7 @@ import { warningFrom, type ModerationWarning } from "@/shared/moderation/moderat
 import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 
 import { registerMarketplaceTemplates } from "./registerMarketplace";
+import type { CustomAppBody } from "./customApp";
 
 // Register the marketplace templates the moment the feature is loaded (idempotent).
 registerMarketplaceTemplates();
@@ -62,6 +63,18 @@ export function useMarketplaceApps(): { apps: PageEntry[]; loading: boolean; err
 /** Create a new draft app owned by the caller; returns the new record. */
 export async function createApp(title: string): Promise<PageEntry | null> {
   return api.post<PageEntry>("/api/marketplace/apps", { title }, getActivePageJwt() ?? undefined).catch(() => null);
+}
+
+/**
+ * Create a private custom Link app (groot ADR 0087 U1). The bridge re-validates the address
+ * and answers 400 with a readable message, which the sheet shows as it is.
+ */
+export async function createCustomApp(body: CustomAppBody): Promise<{ ok: true; app: PageEntry } | { ok: false; message: string }> {
+  try {
+    return { ok: true, app: await api.post<PageEntry>("/api/marketplace/apps", body, getActivePageJwt() ?? undefined) };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The app could not be added." };
+  }
 }
 
 /** Owner-only update of a draft app's title / icon / properties. */

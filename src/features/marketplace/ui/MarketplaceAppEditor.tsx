@@ -20,6 +20,7 @@ import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 
 import { APP_KEYS, readAppMeta } from "../model/appMeta";
 import { updateApp, publishApp } from "../model/useMarketplaceApps";
+import { normalizeAppAddress } from "../model/customApp";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]";
 const LABEL = "flex flex-col gap-1 text-xs font-medium text-[var(--osio-fg-subtle)]";
@@ -52,11 +53,18 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
     { key: APP_KEYS.categories, label: "Categories", type: "multi_select", value: f.categories.split(",").map((s) => s.trim()).filter(Boolean) },
     { key: APP_KEYS.resources, label: "Resources", type: "multi_select", value: meta.resources },
     { key: APP_KEYS.published, label: "Published", type: "checkbox", value: meta.published },
-    { key: APP_KEYS.launchKind, label: "Launch", type: "text", value: "embed" },
+    { key: APP_KEYS.launchKind, label: "Launch", type: "text", value: meta.custom ? "external" : "embed" },
+    ...(meta.custom ? [{ key: APP_KEYS.custom, label: "Custom", type: "checkbox", value: true } satisfies PagePropertyEntry] : []),
     { key: APP_KEYS.launchUrl, label: "Launch URL", type: "url", value: f.launchUrl },
   ];
 
   const save = async () => {
+    const address = meta.custom ? normalizeAppAddress(f.launchUrl) : null;
+    if (address && !address.ok) {
+      setFailed(address.message);
+      return;
+    }
+    setFailed(null);
     setBusy(true);
     await updateApp(app._id, { title: f.title, icon: f.icon, properties: properties() });
     setBusy(false);
@@ -95,7 +103,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
         <label className={LABEL}>Short description<input name="marketplace-app-field" className={FIELD} value={f.description} onChange={(e) => set("description", e.target.value)} /></label>
         <div className="grid grid-cols-2 gap-3">
           <label className={LABEL}>Website<input name="website" className={FIELD} value={f.website} onChange={(e) => set("website", e.target.value)} placeholder="https://…" /></label>
-          <label className={LABEL}>Launch URL (embed)<input name="launch-url" className={FIELD} value={f.launchUrl} onChange={(e) => set("launchUrl", e.target.value)} placeholder="https://app.example.com" /></label>
+          <label className={LABEL}>{meta.custom ? "Address (opens in a new tab)" : "Launch URL (embed)"}<input name="launch-url" className={FIELD} value={f.launchUrl} onChange={(e) => set("launchUrl", e.target.value)} placeholder="https://app.example.com" /></label>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <label className={LABEL}>Version<input name="version" className={FIELD} value={f.version} onChange={(e) => set("version", e.target.value)} /></label>
@@ -105,11 +113,11 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
           <input name="verified" type="checkbox" checked={f.verified} onChange={(e) => set("verified", e.target.checked)} /> Verified publisher
         </label>
         <div className="mt-1 flex items-center justify-between gap-3">
-          <span className="text-xs text-[var(--osio-fg-subtle)]">{meta.published ? "Published — visible to everyone." : "Draft — only you see it until you publish."}</span>
+          <span className="text-xs text-[var(--osio-fg-subtle)]">{meta.custom ? "Private — only you see it. Custom apps cannot be published." : meta.published ? "Published — visible to everyone." : "Draft — only you see it until you publish."}</span>
           <div className="flex gap-2">
             <Button tone="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
             <Button tone="default" onClick={save} disabled={busy}>Save</Button>
-            {!meta.published ? <Button tone="primary" onClick={() => void publish()} disabled={busy}>Publish</Button> : null}
+            {!meta.published && !meta.custom ? <Button tone="primary" onClick={() => void publish()} disabled={busy}>Publish</Button> : null}
           </div>
         </div>
         {/* The warning is announced, not shouted: the author hears it once. */}

@@ -28,29 +28,43 @@ interface Props {
   onOpen: () => void;
   onInstall?: () => void;
   onConfig?: () => void;
+  /** A custom Link app: the row opens this address in a new tab instead of calling onOpen. */
+  link?: { href: string; displayHost: string } | null;
+  /** A custom app (private by default, RL22): labelled Private. */
+  isCustom?: boolean;
 }
 
 /** One marketplace list row: icon · title (+ Draft / Built in pill) · description · company✓ + install count / Install. */
-export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig }) => {
+export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig, link, isCustom }) => {
   const meta = readAppMeta(app);
+  const description = isCustom ? (link?.displayHost ?? "This address can no longer be opened.") : meta.description;
+  const body = (
+    <>
+      <IconValueView value={app.icon ?? (isCustom ? "icon:link" : undefined)} size={32} className="mt-0.5 shrink-0 rounded-xs" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-sm font-medium text-[var(--osio-fg-default)]">{app.title}</span>
+          {isDraft && !isCustom ? <span className="shrink-0 rounded-xs bg-[var(--osio-block-tint-yellow-bg)] px-1 py-0.5 text-3xs font-semibold uppercase text-[var(--osio-block-tint-yellow-fg)]">Draft</span> : null}
+          {isCustom ? <span className="shrink-0 rounded-xs bg-[var(--osio-bg-subtle)] px-1 py-0.5 text-3xs font-semibold uppercase text-[var(--osio-fg-muted)]">Private</span> : null}
+          {isBuiltIn ? <span className="shrink-0 rounded-xs bg-[var(--osio-bg-subtle)] px-1 py-0.5 text-3xs font-semibold uppercase text-[var(--osio-fg-muted)]">Built in</span> : null}
+        </span>
+        <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{description}</span>
+        <span className="mt-0.5 flex items-center gap-1 text-xs text-[var(--osio-fg-subtle)]">
+          <span className="truncate">{meta.company}</span>
+          {meta.verified ? <IconValueView value="icon:badge-check;color=var(--osio-accent-text)" size={11} className="shrink-0" /> : null}
+          {!installed && meta.downloads ? <span className="shrink-0">· {meta.downloads.toLocaleString("en-US")}</span> : null}
+        </span>
+      </span>
+    </>
+  );
+  const main = "flex min-w-0 flex-1 items-start gap-2 text-left";
   return (
     <div className="group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-[var(--osio-bg-hover)]">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-2 text-left">
-        <IconValueView value={app.icon} size={32} className="mt-0.5 shrink-0 rounded-xs" />
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5">
-            <span className="truncate text-sm font-medium text-[var(--osio-fg-default)]">{app.title}</span>
-            {isDraft ? <span className="shrink-0 rounded-xs bg-[var(--osio-block-tint-yellow-bg)] px-1 py-0.5 text-3xs font-semibold uppercase text-[var(--osio-block-tint-yellow-fg)]">Draft</span> : null}
-            {isBuiltIn ? <span className="shrink-0 rounded-xs bg-[var(--osio-bg-subtle)] px-1 py-0.5 text-3xs font-semibold uppercase text-[var(--osio-fg-muted)]">Built in</span> : null}
-          </span>
-          <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{meta.description}</span>
-          <span className="mt-0.5 flex items-center gap-1 text-xs text-[var(--osio-fg-subtle)]">
-            <span className="truncate">{meta.company}</span>
-            {meta.verified ? <IconValueView value="icon:badge-check;color=var(--osio-accent-text)" size={11} className="shrink-0" /> : null}
-            {!installed && meta.downloads ? <span className="shrink-0">· {meta.downloads.toLocaleString("en-US")}</span> : null}
-          </span>
-        </span>
-      </button>
+      {link ? (
+        <a href={link.href} target="_blank" rel="noopener noreferrer" className={main}>{body}</a>
+      ) : (
+        <button type="button" onClick={onOpen} className={main}>{body}</button>
+      )}
       <span className="flex shrink-0 items-center gap-1 osio-reveal opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">
         {!installed && onInstall ? (
           <Button tone="primary" className="px-2 py-1 text-xs" onClick={onInstall}>
