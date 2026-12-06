@@ -24,7 +24,9 @@ import { giveTheAppABridgeOrigin, seedSession } from "../support/profilePageMock
 const TEAM = { id: "88888888-8888-4888-8888-888888888888", name: "Design", memberCount: 3 };
 const PERSON = { id: "44444444-4444-4444-8444-444444444444", email: "ada@example.test", name: "Ada Design", role: "analyst" };
 
-async function fakeShareBridge(page, { teamRules }) {
+async function fakeShareBridge(page, baseURL, { teamRules }) {
+  // First: Playwright tries the newest route first, and the helper 404s the members read (980c847a6).
+  await giveTheAppABridgeOrigin(page, new URL(baseURL).origin);
   const stored = [];
   // The bridge reads every page with its content version (the column is NOT NULL since
   // the page-version migration), and a sharing PATCH lands on the baseVersion it was read at.
@@ -56,7 +58,6 @@ async function fakeShareBridge(page, { teamRules }) {
 
 async function openShare(page, baseURL) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await giveTheAppABridgeOrigin(page, new URL(baseURL).origin);
   await openFreshPage(page, baseURL);
   await seedSession(page);
   await page.getByRole("button", { name: "Share page" }).click();
@@ -64,7 +65,7 @@ async function openShare(page, baseURL) {
 }
 
 test("the dialog lists the teams above the people, and a picked team becomes a row", async ({ page, baseURL }) => {
-  const stored = await fakeShareBridge(page, { teamRules: true });
+  const stored = await fakeShareBridge(page, baseURL, { teamRules: true });
   const dialog = await openShare(page, baseURL);
 
   await dialog.getByPlaceholder(/Add teams or people/).fill("design");
@@ -82,7 +83,7 @@ test("the dialog lists the teams above the people, and a picked team becomes a r
 });
 
 test("the Teams group stays hidden while the server does not enforce team rules", async ({ page, baseURL }) => {
-  await fakeShareBridge(page, { teamRules: false });
+  await fakeShareBridge(page, baseURL, { teamRules: false });
   const dialog = await openShare(page, baseURL);
 
   await dialog.getByPlaceholder(/Add people by name/).fill("design");
@@ -92,7 +93,7 @@ test("the Teams group stays hidden while the server does not enforce team rules"
 
 
 test("a page collaborator and a team rule survive reopening the same dialog", async ({ page, baseURL }) => {
-  const stored = await fakeShareBridge(page, { teamRules: true });
+  const stored = await fakeShareBridge(page, baseURL, { teamRules: true });
   let dialog = await openShare(page, baseURL);
   await dialog.getByPlaceholder(/Add teams or people/).fill("ada");
   await dialog.getByRole("button", { name: /Ada Design/ }).click();
