@@ -32,7 +32,7 @@ const NewPageButton: React.FC = () => (
     type="button"
     aria-label="New page"
     onClick={() => createPage("Untitled")}
-    className="absolute bottom-20 right-4 z-10 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--osio-accent)] text-[var(--osio-accent-fg)] shadow-osio-e3 focus-visible:ring-2 focus-visible:ring-[var(--osio-fg-default)]"
+    className="absolute bottom-[var(--osio-phone-fab-gap)] right-4 z-10 flex h-[var(--osio-phone-fab-size)] w-[var(--osio-phone-fab-size)] items-center justify-center rounded-full bg-[var(--osio-accent)] text-[var(--osio-accent-fg)] shadow-osio-e3 focus-visible:ring-2 focus-visible:ring-[var(--osio-fg-default)]"
   >
     <Plus size={24} aria-hidden />
   </button>

@@ -41,7 +41,10 @@ export const ContactDock: React.FC = () => {
 
   return (
     <DockShell raised={Boolean(focusedId)}>
-      <DockTabStrip />
+      {/* A phone has room for one dock surface: the open contacts panel hides the chats. */}
+      <div className={collapsed ? 'contents' : 'contents max-md:hidden'}>
+        <DockTabStrip />
+      </div>
       {collapsed ? (
         <button
           type="button"

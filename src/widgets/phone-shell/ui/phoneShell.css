@@ -6,7 +6,7 @@
 }
 
 .phone-tabbar {
-  height: calc(56px + var(--osio-safe-bottom));
+  height: var(--osio-phone-tabbar-h);
   padding-bottom: var(--osio-safe-bottom);
 }
 

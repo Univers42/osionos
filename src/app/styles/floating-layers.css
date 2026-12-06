@@ -1,0 +1,37 @@
+/* One collision boundary and one bottom stack for every floating layer.
+   The kit's placement helpers (packages/osionos-ui viewportPosition.ts:
+   floatingBoundary) read --osio-float-inset-* from <html> and keep every popover,
+   menu and list inside the viewport less this chrome. The properties are
+   registered as <length> so getComputedStyle hands the kit a resolved px value
+   even when the inset is a calc() over env(safe-area-inset-*). */
+@property --osio-float-inset-top {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --osio-float-inset-bottom {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+:root {
+  /* Desktop: the menubar is the only chrome a menu could rise over. */
+  --osio-float-inset-top: var(--osio-topbar-h);
+}
+
+/* Phone: the bottom stack, from the screen edge up — the tab bar, the Home tab's
+   "New page" button, then the contact dock — each one clearing the one below, so
+   no fixed layer covers another. The beta banner (infrastructure/beta/edge.conf)
+   sits on --osio-float-inset-bottom too. */
+@media (max-width: 767.98px) {
+  :root {
+    --osio-phone-tabbar-h: calc(56px + var(--osio-safe-bottom));
+    --osio-phone-fab-size: 56px;
+    --osio-phone-fab-gap: 80px;
+    --osio-dock-inset: calc(var(--osio-phone-tabbar-h) + var(--osio-phone-fab-gap) + var(--osio-phone-fab-size));
+    --osio-float-inset-top: calc(var(--osio-touch-target) + var(--osio-safe-top));
+    --osio-float-inset-bottom: var(--osio-phone-tabbar-h);
+  }
+}

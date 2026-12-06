@@ -146,7 +146,7 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^accent-hue$/, reason: "written by the custom accent picker in Settings" },
   { pattern: /^caret$/, reason: "a personal choice: the caret colour picker in Settings > Appearance" },
   { pattern: /^shadow-rgb$/, reason: "an rgb triplet the shadows mix, not a colour" },
-  { pattern: /^fade-(top|bottom)$/, reason: "internal: set by a scrolling list as it scrolls" },
+  { pattern: /^fade-(top|bottom|start|end)$/, reason: "internal: set by a scrolling list as it scrolls" },
   { pattern: /^pane-zoom$/, reason: "internal: written by the pane zoom control" },
   { pattern: /^bot-[a-z]+$/, reason: "a robot's identity colour: fixed per bot, not a theme setting" },
   { pattern: /^splitter-hit-min$/, reason: "internal: the pane splitter's hit area" },
@@ -161,6 +161,8 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^safe-(top|right|bottom|left)$/, reason: "device constant: the platform's safe-area inset, not an appearance setting" },
   { pattern: /^touch-target$/, reason: "accessibility floor: the minimum coarse-pointer hit area, not an appearance setting" },
   { pattern: /^overlay-from-(opacity|transform|filter)$/, reason: "internal: the start state of the menu and dialog entrance, set by the menus-and-dialogs transition (data-overlay-transition)" },
+  { pattern: /^float-inset-(top|bottom)$/, reason: "internal: the chrome a floating layer must clear, derived from the shell geometry" },
+  { pattern: /^(phone-(tabbar-h|fab-size|fab-gap)|dock-inset)$/, reason: "shell geometry: the phone tab bar and floating buttons the stacking system is built on, not an appearance setting" },
   { pattern: /^layout-(cols|min|gap)$/, reason: "internal: set on a column list by its stored layout style (ADR 0064)" },
 ];
 

@@ -25,6 +25,7 @@
    motion and the shape of the shadows. */
 @import "./tokens.generated.css";
 @import "./shell.css";
+@import "./floating-layers.css";
 @import "./type.css";
 @import "./recipes.css";
 /* The vendored database's colour bridge (database-bridge.generated.css) and its stock
