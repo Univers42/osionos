@@ -36,7 +36,7 @@ const SURFACES = {
   settings: async (page, baseURL) => {
     await openFreshPage(page, baseURL);
     await page.getByRole("tab", { name: "Settings", exact: true }).click();
-    await page.getByRole("button", { name: "Preferences" }).waitFor();
+    await page.getByRole("button", { name: "Appearance", exact: true }).waitFor();
   },
   chat: async (page, baseURL) => {
     await openFreshPage(page, baseURL);
