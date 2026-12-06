@@ -121,3 +121,15 @@ test("N1: the app signer starts off: an upload renders its stored URL at first p
     globalThis.fetch = realFetch;
   }
 });
+
+test("H3 HC19: a workspace:<uuid> authority is sent as workspaceId, not pageId", async () => {
+  const bodies: unknown[] = [];
+  const fetchImpl = (async (_url: string, init: RequestInit) => {
+    bodies.push(JSON.parse(String(init.body)));
+    return new Response(JSON.stringify({ ok: true, signed: {} }), { status: 200, headers: { "content-type": "application/json" } });
+  }) as typeof fetch;
+  const transport = createFetchSignTransport({ apiBase: "https://bridge.example", fetchImpl, token: () => "tok" });
+  const ws = "11111111-1111-4111-8111-111111111111";
+  await transport(["a"], `workspace:${ws}`);
+  assert.deepEqual(bodies, [{ workspaceId: ws, paths: ["a"] }]);
+});

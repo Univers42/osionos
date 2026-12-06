@@ -20,6 +20,15 @@ export interface FetchSignTransportOptions {
   token: () => string | null;
 }
 
+/** The lane's authority: a page id, or `workspace:<uuid>` for a workspace background (H3 HC19). */
+const WORKSPACE_AUTHORITY = "workspace:";
+
+function signBody(paths: string[], authority: string | null) {
+  if (!authority) return { paths };
+  if (authority.startsWith(WORKSPACE_AUTHORITY)) return { workspaceId: authority.slice(WORKSPACE_AUTHORITY.length), paths };
+  return { pageId: authority, paths };
+}
+
 export function createFetchSignTransport({ apiBase, fetchImpl, token }: FetchSignTransportOptions): SignTransport {
   return async (paths, pageId) => {
     if (!apiBase) return { kind: "off" };
@@ -29,7 +38,7 @@ export function createFetchSignTransport({ apiBase, fetchImpl, token }: FetchSig
       const response = await fetchImpl(`${apiBase}/api/media/uploads/sign`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${bearer}` },
-        body: JSON.stringify(pageId ? { pageId, paths } : { paths }),
+        body: JSON.stringify(signBody(paths, pageId)),
       });
       if (response.status === 503) return { kind: "off" };
       if (!response.ok) return FAILED;
