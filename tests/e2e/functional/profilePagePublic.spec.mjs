@@ -60,7 +60,8 @@ test.describe("the profile page shows the saved public profile", () => {
     for (const secret of ["bob-secret@example.com", "secret-phone", "secret-day", "secret-vault"]) {
       expect(html).not.toContain(secret);
     }
-    expect(accountCalls).toEqual([]);
+    // The launcher used to reach the profile reads the viewer's own launcher prefs (2aab77886); Bob's page reads none.
+    expect(accountCalls.filter((url) => !url.endsWith("/api/account/launcher-settings"))).toEqual([]);
   });
 
   test("a reduced card shows only the name; a failed public read leaves the first result", async ({ page, baseURL }) => {
