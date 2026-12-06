@@ -177,7 +177,7 @@ export async function requestJson<T>(
 }
 
 /** A route that answers with no content (204): the body is never read. */
-async function requestNoContent(method: "DELETE", path: string): Promise<void> {
+export async function requestNoContent(method: "DELETE", path: string): Promise<void> {
   const response = await transport(`${aiBaseUrl()}${path}`, {
     method,
     headers: { Accept: "application/json" },
