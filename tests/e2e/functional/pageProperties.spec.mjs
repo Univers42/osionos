@@ -231,7 +231,11 @@ test.describe("page configuration menu", () => {
     // instead of landing on top of the menu.
     const [moreBox, languagesBox] = [await more.boundingBox(), await languages.boundingBox()];
     expect(languagesBox.x + languagesBox.width).toBeLessThanOrEqual(moreBox.x);
-    expect(Math.abs(languagesBox.y - (await translate.boundingBox()).y + 5)).toBeLessThanOrEqual(1);
+    // First row on the Translate row; a list taller than the room below slides up
+    // to the viewport margin (MenuSubmenu), which the Background row above More now causes at 960 px.
+    const rowTop = (await translate.boundingBox()).y - 5;
+    const lowestTop = page.viewportSize().height - languagesBox.height - 8;
+    expect(Math.abs(languagesBox.y - Math.min(rowTop, lowestTop))).toBeLessThanOrEqual(1);
     await languages.getByRole("button", { name: "German", exact: true }).click();
     await expect(translate).toContainText("German");
     await expect(languages.getByRole("button", { name: "German", exact: true }).locator("svg")).toHaveCount(1);
