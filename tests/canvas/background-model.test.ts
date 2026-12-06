@@ -35,7 +35,7 @@ test("an invalid stored value is ignored rather than drawn", () => {
 
 test("solid and gradient fills are palette token var()s only", () => {
   assert.deepEqual(backgroundLayer(teal, { patternTile, imageUrl: null }), {
-    fill: "var(--osio-block-tint-green-bg)", mask: null, maskSize: null, ink: null, alpha: null,
+    fill: "linear-gradient(var(--osio-block-tint-green-bg), var(--osio-block-tint-green-bg))", mask: null, maskSize: null, ink: null, alpha: null,
   });
   const gradient = backgroundLayer({ kind: "gradient", from: "accent", to: "pink" }, { patternTile, imageUrl: null });
   assert.equal(gradient?.fill, "linear-gradient(135deg, var(--osio-a-subtle), var(--osio-block-tint-pink-bg))");
@@ -49,10 +49,10 @@ test("a pattern is a token-coloured mask over an optional token fill", () => {
   assert.equal(backgroundLayer({ kind: "pattern", id: "hero-aztec" }, { patternTile, imageUrl: null }), null);
 });
 
-test("an image is drawn only once its URL is known, covering the host", () => {
+test("an image is drawn only once its URL is known", () => {
   const media: Background = { kind: "media", mediaId: `/api/media/uploads/${"a".repeat(8)}-aaaa-aaaa-aaaa-${"a".repeat(12)}/${"b".repeat(64)}.png` };
   assert.equal(backgroundLayer(media, { patternTile, imageUrl: null }), null);
-  assert.equal(backgroundLayer(media, { patternTile, imageUrl: "blob:x" })?.fill, 'url("blob:x") center / cover no-repeat');
+  assert.equal(backgroundLayer(media, { patternTile, imageUrl: "blob:x" })?.fill, 'url("blob:x")');
 });
 
 test("cssUrl escapes everything that could leave the string", () => {

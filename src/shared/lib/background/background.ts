@@ -60,6 +60,7 @@ export interface LayerInputs {
   /** The signed upload or the Unsplash URL, once known; null draws nothing yet. */
   readonly imageUrl: string | null;
 }
+/** Every value is a CSS image (or a token var() for `ink`), set as a custom property. */
 export interface BackgroundLayer {
   readonly fill: string | null;
   readonly mask: string | null;
@@ -69,22 +70,24 @@ export interface BackgroundLayer {
 }
 
 const flat = (fill: string): BackgroundLayer => ({ fill, mask: null, maskSize: null, ink: null, alpha: null });
+/** A colour as an image layer, so a surface preset's own background-color cannot outrank it. */
+const colourLayer = (colour: string) => `linear-gradient(${colour}, ${colour})`;
 
 /** The declarations a renderer sets for `background`, or null when there is nothing to draw yet. */
 export function backgroundLayer(background: Background, inputs: LayerInputs): BackgroundLayer | null {
   switch (background.kind) {
     case "none": return null;
-    case "solid": return flat(tokenFill(background.token));
+    case "solid": return flat(colourLayer(tokenFill(background.token)));
     case "gradient":
       return flat(`linear-gradient(${background.angle ?? 135}deg, ${tokenFill(background.from)}, ${tokenFill(background.to)})`);
     case "media":
     case "unsplash":
-      return inputs.imageUrl ? flat(`${cssUrl(inputs.imageUrl)} center / cover no-repeat`) : null;
+      return inputs.imageUrl ? flat(cssUrl(inputs.imageUrl)) : null;
     case "pattern": {
       const tile = inputs.patternTile(background.id);
       if (!tile) return null;
       return {
-        fill: background.bg ? tokenFill(background.bg) : null,
+        fill: background.bg ? colourLayer(tokenFill(background.bg)) : null,
         mask: cssUrl(tile.url),
         maskSize: `${tile.width}px ${tile.height}px`,
         ink: tokenInk(background.fg ?? "gray"),
