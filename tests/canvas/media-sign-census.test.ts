@@ -70,6 +70,8 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/features/block-editor/ui/media/useDescribeImage.ts"] },
   { site: "Block background picture (ADR 0069, no caller yet): must use useSignedMediaUrl", status: "pending", issue: "osionos#233 D233-7 (ADR 0069)",
     files: ["src/shared/lib/media/imageSource.ts"] },
+  { site: "Background picker Unsplash results (H3)", status: "not-upload", why: "search thumbnails from images.unsplash.com; a chosen upload is drawn by the background renderer through appMediaSigner",
+    files: ["src/features/backgrounds/ui/PhotoTab.tsx"] },
   { site: "Brand mark", status: "not-upload", why: "/favicon.svg: a static file of the app shell, never a bridge upload",
     files: ["src/shared/ui/brand/BrandMark.tsx"] },
   { site: "Bot portraits", status: "not-upload", why: "/bots/*.webp: static files of the app shell, never a bridge upload",
