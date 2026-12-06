@@ -33,7 +33,7 @@ function route({ parse = () => [], rowFromPayload = (payload) => ({ title: paylo
 	const handle = createFromMarkdownRoute({
 		authorizePageCreate: async () => ({ userId: 'caller' }),
 		rowFromPayload,
-		insertPage: async (_config, _fetch, row) => { calls.insert += 1; return [{ ...row, id: 'new-page' }]; },
+		insertPage: async (_config, _fetch, row) => { calls.insert += 1; return { stored: { ...row, id: 'new-page' }, replayed: false }; },
 		pageVersionOf: () => null,
 		json: (_response, status, body) => calls.replies.push({ status, body }),
 		parse: (markdown) => { calls.parse += 1; return parse(markdown); },

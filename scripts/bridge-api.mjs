@@ -524,8 +524,10 @@ function isBaasFailure(error) {
 }
 
 /** One service-role REST call answered 2xx, its body unread: for the reader that needs the headers too. */
-// `idempotent` marks a POST that only reads (an RPC), so the transport may replay it once after
-// a dead keep-alive socket (scripts/bridge-baas-transport.mjs); never set it on a write.
+// `idempotent` marks a POST the far end may see twice: an RPC that only reads, or a keyed insert
+// whose key conflict the caller resolves (insertPageOnce). The transport replays it once after a
+// dead keep-alive socket or a proxy 502 (scripts/bridge-baas-transport.mjs); never set it on any
+// other write.
 async function baasRestResponse(config, fetchImpl, path, { method = 'GET', body, prefer, idempotent } = {}) {
 	requireBaasConfig(config);
 	const headers = {
@@ -894,8 +896,10 @@ function pageCreateRowFromPayload(payload, authContext) {
 		properties: safeJsonArray(payload.properties),
 		content: validatedPageContent(payload.content),
 	};
-	// Only a create that carries an id gets one; without it the database mints it, as before.
-	if (clientId) row.id = clientId;
+	// Every insert is keyed, so the transport may resend it after a proxy 502 without making a
+	// second page (insertPageOnce). A create without an id gets one here instead of from the
+	// column default; both are v4 UUIDs, so callers see no difference.
+	row.id = clientId ?? randomUUID();
 	// Only attach the cover focal point when the create actually carries one, so a
 	// backend that lags the cover_position migration still accepts ordinary inserts.
 	if (hasOwn(payload, 'coverPosition') && typeof payload.coverPosition === 'number') {
@@ -4488,21 +4492,30 @@ async function handleWorkspaceGet(url, request, response, config, fetchImpl) {
 }
 
 // C156 (P6 builder retries): a create may carry its own page id, so a retry after a lost
-// response replays instead of duplicating. A primary-key conflict answers 200 with the
-// existing page ONLY when it is the caller's own AND sits in the payload's workspace under
-// the payload's parent: the same create, replayed. Any other conflict (someone else's id, or
-// the caller's id elsewhere) answers one identical 409 that names nothing of the row, so the
-// id cannot be used to probe or read another user's page. Workspace access and the parent
-// check still run BEFORE the insert.
-async function replayOrConflict(error, payload, authContext, config, fetchImpl) {
-	const isKeyConflict = error?.upstreamStatus === 409 && String(error.upstreamText).includes('23505');
-	const existing = isKeyConflict ? await fetchPageRow(optionalUuid(payload.id, 'id'), config, fetchImpl) : null;
-	if (!existing) throw error;
-	const parentPageId = optionalUuid(payload.parentPageId, 'parentPageId') ?? null;
-	const isReplay = sameId(existing.owner_id, authContext.userId)
-		&& sameId(existing.workspace_id, payload.workspaceId)
-		&& (existing.parent_page_id == null ? parentPageId === null : sameId(existing.parent_page_id, parentPageId));
-	return isReplay ? existing : null;
+// response replays instead of duplicating. Every insert is keyed (pageCreateRowFromPayload),
+// so the transport's one resend after a proxy 502 is the same kind of replay. A primary-key
+// conflict returns the existing page ONLY when it is the caller's own AND sits in the row's
+// workspace under the row's parent: the same create, replayed. Any other conflict (someone
+// else's id, or the caller's id elsewhere) is `{ conflict: true }`, which callers answer with
+// one identical 409 that names nothing of the row, so the id cannot be used to probe or read
+// another user's page. Workspace access and the parent check still run BEFORE the insert.
+// Caveat: a replay whose page was moved or deleted between the two attempts is a 409 (moved)
+// or a fresh insert (deleted forever), not the original answer.
+const isKeyConflict = (error) => error?.upstreamStatus === 409 && String(error.upstreamText).includes('23505');
+
+const isSameCreate = (existing, row) => sameId(existing.owner_id, row.owner_id)
+	&& sameId(existing.workspace_id, row.workspace_id)
+	&& (existing.parent_page_id == null ? row.parent_page_id == null : sameId(existing.parent_page_id, row.parent_page_id));
+
+async function insertPageOnce(config, fetchImpl, row) {
+	try {
+		const rows = await bumpAccessAfter(baasRest(config, fetchImpl, 'osionos_pages', { method: 'POST', body: row, prefer: 'return=representation', idempotent: true }), { workspaceId: row.workspace_id });
+		return { stored: Array.isArray(rows) ? rows[0] : rows, replayed: false };
+	} catch (error) {
+		const existing = isKeyConflict(error) ? await fetchPageRow(row.id, config, fetchImpl) : null;
+		if (!existing) throw error;
+		return isSameCreate(existing, row) ? { stored: existing, replayed: true } : { conflict: true };
+	}
 }
 
 /** Who may create a page here: workspace `create`, then the parent (one 404 for every refusal). */
@@ -4520,28 +4533,19 @@ async function authorizePageCreate(request, payload, config, fetchImpl) {
 	return authContext;
 }
 
-function insertPageRow(config, fetchImpl, body) {
-	return bumpAccessAfter(baasRest(config, fetchImpl, 'osionos_pages', { method: 'POST', body, prefer: 'return=representation' }), { workspaceId: body.workspace_id });
-}
-
 async function handlePageCreate(request, response, config, fetchImpl) {
 	const payload = await readJson(request, PAGE_JSON_BODY_LIMIT_BYTES);
 	const authContext = await authorizePageCreate(request, payload, config, fetchImpl);
 	const body = pageCreateRowFromPayload(payload, authContext);
-	let rows;
-	try {
-		rows = await insertPageRow(config, fetchImpl, body);
-	} catch (error) {
-		if (!body.id) throw error;
-		const replayed = await replayOrConflict(error, payload, authContext, config, fetchImpl);
-		if (!replayed) {
-			json(response, 409, { error: 'id_conflict' }, config);
-			return true;
-		}
-		json(response, 200, pageRowToEntry(replayed), config);
+	const outcome = await insertPageOnce(config, fetchImpl, body);
+	if (outcome.conflict) {
+		json(response, 409, { error: 'id_conflict' }, config);
 		return true;
 	}
-	json(response, 201, pageRowToEntry(Array.isArray(rows) ? rows[0] : rows), config);
+	// C156: a client resending its own id is told 200 (already there). A bridge-minted id only
+	// meets its own row through the transport's resend of this request, which is the create: 201.
+	const clientReplay = outcome.replayed && typeof payload.id === 'string';
+	json(response, clientReplay ? 200 : 201, pageRowToEntry(outcome.stored), config);
 	return true;
 }
 
@@ -5334,7 +5338,7 @@ async function handleWorkspaceCreate(request, response, config, fetchImpl) {
 }
 
 const handleFromMarkdown = createFromMarkdownRoute({
-	authorizePageCreate, rowFromPayload: pageCreateRowFromPayload, insertPage: insertPageRow, pageVersionOf, json,
+	authorizePageCreate, rowFromPayload: pageCreateRowFromPayload, insertPage: insertPageOnce, pageVersionOf, json,
 });
 
 async function handlePagesPost(url, request, response, config, fetchImpl, env = process.env) {

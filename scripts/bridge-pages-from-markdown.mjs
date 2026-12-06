@@ -73,7 +73,8 @@ function convert(parse, markdown) {
 /**
  * The route. `deps` are bridge-api's: authorizePageCreate (workspace `create`, then the
  * parent), rowFromPayload (pageCreateRowFromPayload: private, the caller's, content
- * validated), insertPage (the edge-capped POST), pageVersionOf and json. `parse` is
+ * validated), insertPage (insertPageOnce: the edge-capped keyed POST, `{ stored }` or
+ * `{ conflict }`), pageVersionOf and json. `parse` is
  * injectable so a test can make it throw.
  */
 export function createFromMarkdownRoute({ authorizePageCreate, rowFromPayload, insertPage, pageVersionOf, json, parse = markdownImportBlocks }) {
@@ -86,8 +87,13 @@ export function createFromMarkdownRoute({ authorizePageCreate, rowFromPayload, i
 		const authContext = await authorizePageCreate(request, payload, config, fetchImpl);
 		const content = convert(parse, markdown);
 		const row = rowFromPayload({ workspaceId: payload.workspaceId, parentPageId: payload.parentPageId, title, content }, authContext);
-		const rows = await insertPage(config, fetchImpl, row);
-		const stored = (Array.isArray(rows) ? rows[0] : rows) ?? {};
+		const outcome = await insertPage(config, fetchImpl, row);
+		// The bridge mints the id, so only a v4 UUID collision with another page lands here.
+		if (outcome.conflict) {
+			json(response, 409, { error: 'id_conflict' }, config);
+			return true;
+		}
+		const stored = outcome.stored ?? {};
 		const version = pageVersionOf(stored);
 		const reply = { id: stored.id, title: stored.title ?? row.title, blockCount: row.content.length };
 		json(response, 201, version === null ? reply : { ...reply, version }, config);

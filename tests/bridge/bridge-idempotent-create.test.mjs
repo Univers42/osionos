@@ -75,15 +75,16 @@ describe('creating a page with a client id', () => {
 		});
 	});
 
-	it('C156 a create without an id is unchanged', async () => {
+	it('C156 a create without an id answers as before, keyed by an id the bridge mints', async () => {
 		const mock = createPostgrestMock(world());
 		await withBridge(config, mock.fetchImpl, async (base) => {
 			const created = await send(base, '/api/pages', asB, create());
 			assert.equal(created.status, 201, created.text);
 			const [insert] = pageInserts(mock);
-			assert.equal(Object.hasOwn(insert.body, 'id'), false);
+			assert.match(insert.body.id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+			assert.equal(created.body._id, insert.body.id);
 			assert.deepEqual(Object.keys(insert.body).sort(), [
-				'collaborators', 'content', 'cover', 'database_id', 'icon', 'owner_id', 'parent_page_id',
+				'collaborators', 'content', 'cover', 'database_id', 'icon', 'id', 'owner_id', 'parent_page_id',
 				'properties', 'sort_order', 'surface', 'title', 'visibility', 'workspace_id',
 			]);
 		});
