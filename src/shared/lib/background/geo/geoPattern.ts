@@ -1,7 +1,7 @@
 /**
  * A GeoPattern-style tile (idea: Jason Long's geo_pattern, MIT — see LICENSE.md here): a seed
  * string picks the shape size and a per-cell opacity, so one style yields a stable tile per seed.
- * Every shape is drawn in #000; the theme colours the tile as a mask, like the Hero Patterns.
+ * Every shape is drawn in black; the theme colours the tile as a mask, like the Hero Patterns.
  *
  * Caveat: tiles are not wrap-corrected the way geo_pattern's are — the edge hexagons and
  * triangles are clipped, so a faint seam shows every tile at high opacity; squares, circles
@@ -26,7 +26,7 @@ function seededRandom(seed: string): () => number {
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
-const shape = (body: string, opacity: number) => body.replace("/>", ` fill="#000" fill-opacity="${round(opacity)}"/>`);
+const shape = (body: string, opacity: number) => body.replace("/>", ` fill="black" fill-opacity="${round(opacity)}"/>`);
 const points = (list: [number, number][]) => list.map(([x, y]) => `${round(x)},${round(y)}`).join(" ");
 
 type Cell = (col: number, row: number, size: number) => string;

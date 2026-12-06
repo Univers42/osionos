@@ -1,4 +1,4 @@
-/** The GeoPattern-style generator (H3): seeded, deterministic, and an inert #000 mask for every style. */
+/** The GeoPattern-style generator (H3): seeded, deterministic, and an inert black mask for every style. */
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,12 +13,12 @@ test("the same seed draws the same tile; another seed draws another", () => {
   }
 });
 
-test("every style is a sized SVG of #000 shapes with no link or script", () => {
+test("every style is a sized SVG of black shapes with no link or script", () => {
   for (const style of GEO_STYLES) {
     const tile = geoPattern(style, "seed");
     assert.ok(tile.width > 0 && tile.height > 0, style);
     assert.match(tile.svg, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" width="\d+(\.\d+)?" height="\d+(\.\d+)?">/, style);
     assert.doesNotMatch(tile.svg, /script|href|url\(/i, style);
-    for (const [, fill] of tile.svg.matchAll(/fill="([^"]*)"/g)) assert.equal(fill, "#000", style);
+    for (const [, fill] of tile.svg.matchAll(/fill="([^"]*)"/g)) assert.equal(fill, "black", style);
   }
 });

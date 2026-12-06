@@ -40,9 +40,9 @@ export function resolveBackground(scope: BackgroundScope, sources: BackgroundSou
 }
 
 export const tokenFill = (token: PaletteToken) =>
-  token === "accent" ? "var(--osio-a-subtle)" : `var(--osio-block-tint-${token}-bg)`;
+  token === "accent" ? "var(--osio-accent-subtle)" : `var(--osio-block-tint-${token}-bg)`;
 export const tokenInk = (token: PaletteToken) =>
-  token === "accent" ? "var(--osio-a-text)" : `var(--osio-block-tint-${token}-fg)`;
+  token === "accent" ? "var(--osio-accent-text)" : `var(--osio-block-tint-${token}-fg)`;
 
 /** A CSS string literal in url(): `"`, `\`, `)` and controls become hex escapes. */
 export function cssUrl(url: string): string {

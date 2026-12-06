@@ -38,7 +38,7 @@ test("solid and gradient fills are palette token var()s only", () => {
     fill: "linear-gradient(var(--osio-block-tint-green-bg), var(--osio-block-tint-green-bg))", mask: null, maskSize: null, ink: null, alpha: null,
   });
   const gradient = backgroundLayer({ kind: "gradient", from: "accent", to: "pink" }, { patternTile, imageUrl: null });
-  assert.equal(gradient?.fill, "linear-gradient(135deg, var(--osio-a-subtle), var(--osio-block-tint-pink-bg))");
+  assert.equal(gradient?.fill, "linear-gradient(135deg, var(--osio-accent-subtle), var(--osio-block-tint-pink-bg))");
 });
 
 test("a pattern is a token-coloured mask over an optional token fill", () => {
