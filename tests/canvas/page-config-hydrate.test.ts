@@ -26,3 +26,10 @@ test("local version snapshots survive a server read", () => {
   const merged = mergeServerPageConfig(local, { smallText: true });
   assert.equal((merged as unknown as { versions: unknown[] }).versions.length, 1);
 });
+
+test("a server background reaches the page, and a null one clears the local copy", () => {
+  const dots = { kind: "pattern" as const, id: "hero-polka-dots" };
+  assert.deepEqual(mergeServerPageConfig(undefined, { background: dots })?.background, dots);
+  const local = resolvePageConfig(undefined, { background: dots });
+  assert.equal(mergeServerPageConfig(local, { background: null })?.background, null);
+});

@@ -14,6 +14,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import type { Block } from '@/entities/block';
+import type { Background } from '@/shared/lib/background/background';
 
 import { api } from '@/shared/api/client';
 import { useUserStore } from '@/features/auth/model/useUserStore';
@@ -107,6 +108,8 @@ export interface PageConfig {
   };
   lastAction?: PageActionEvent;
   cssTokens: PageCssTokens;
+  /** The page's own background (H3); null or absent falls back to the workspace default. */
+  background?: Background | null;
 }
 
 interface PageConfigStore {
