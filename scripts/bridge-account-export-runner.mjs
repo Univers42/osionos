@@ -177,5 +177,8 @@ export function createExportRunner({ pg, env = process.env, fetchImpl = fetch, n
 			if (timer) clearInterval(timer);
 			timer = null;
 		},
+		get running() {
+			return timer !== null;
+		},
 	};
 }

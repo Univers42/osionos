@@ -138,12 +138,14 @@ function methodNotAllowed(method) {
 
 /**
  * The export routes. `runner: false` leaves the worker off (tests drive `tick` themselves);
- * the handler carries the runner as `.runner` so the host can stop it.
+ * so does OSIONOS_ACCOUNT_EXPORT_RUNNER=0, for a second bridge (beta) on the same database
+ * that must not run real users' jobs on unpromoted code. The handler carries the runner as
+ * `.runner` so the host can stop it.
  */
 export function createAccountExportRoutes({ config, pg, kv, verifySession, env = process.env, fetchImpl = fetch, now = Date.now, runner = true }) {
 	const context = { pg, kv, config, env, fetchImpl, now };
 	const worker = createExportRunner({ pg, env, fetchImpl, now });
-	if (runner) worker.start();
+	if (runner && env.OSIONOS_ACCOUNT_EXPORT_RUNNER !== '0') worker.start();
 	async function handleAccountExport(url, request, response) {
 		const match = JOB_PATH.exec(url.pathname);
 		if (url.pathname !== EXPORT_PATH && !match) return false;
