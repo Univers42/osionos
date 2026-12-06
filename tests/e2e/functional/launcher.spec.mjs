@@ -49,6 +49,17 @@ test.describe("launcher overlay", () => {
     await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
   });
 
+  test("LC2: Enter pressed before the list chunk mounts runs the first row once it does", async ({ page, baseURL }) => {
+    await page.route("**/LauncherResults*", async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); await route.fallback(); });
+    await openFreshPage(page, baseURL);
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type(":");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
+    await expect(launcherInput(page)).toHaveValue(":Theme ");
+    await expect(page.getByRole("button", { name: "Back" })).toBeVisible();
+  });
+
   test("LC4: the input stays put with 0, 1 and many results", async ({ page, baseURL }) => {
     // 600 px tall: 60vh is 360 px, so the command list (">") overflows its cap on any build.
     await page.setViewportSize({ width: 1280, height: 600 });

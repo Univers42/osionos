@@ -36,11 +36,12 @@ import { parsePaletteQuery } from "../model/paletteModes";
 import { commandRankIndex } from "../model/rootSearch";
 import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { usePalette } from "../model/usePalette";
+import type { LauncherKey, LauncherKeyHandler } from "../model/launcherKeyBuffer";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
 import { LauncherActionPanel } from "./LauncherActionPanel";
 import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, primaryLabel, type LauncherRowData } from "./LauncherRow";
 
-export type LauncherKeyHandler = (event: React.KeyboardEvent<HTMLInputElement>) => void;
+export type { LauncherKeyHandler };
 
 const LISTBOX_ID = "osio-topbar-results";
 
@@ -172,7 +173,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
     inputRef.current?.focus();
   }
 
-  function onKey(event: React.KeyboardEvent<HTMLInputElement>): void {
+  function onKey(event: LauncherKey): void {
     if (isModChord(event, "k", false)) {
       event.preventDefault();
       if (!touch && activeRow && actionsOf(activeRow, primaryLabel(activeRow) ?? "Open").length > 0) setPanelRow(activeRow);

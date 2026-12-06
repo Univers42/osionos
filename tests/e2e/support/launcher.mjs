@@ -31,8 +31,5 @@ export async function openLauncher(page) {
   // The phone's inline Search-tab input does not grab focus on its own; a user taps it.
   else if (!(await input.evaluate((element) => element === document.activeElement))) await input.click();
   await expect(input).toBeFocused();
-  // The input is eager but the list, which owns Tab/Enter/arrows, is a lazy chunk: a key pressed
-  // before it mounts reaches no handler (LauncherBody.tsx), so a user-ready launcher has its list.
-  await expect(page.locator("#osio-topbar-results")).toBeAttached();
   return input;
 }

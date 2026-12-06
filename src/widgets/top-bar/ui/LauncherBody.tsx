@@ -13,7 +13,8 @@
 // The launcher's input and, below it, the lazily loaded list. Shared by the
 // desktop overlay and the phone Search tab (inline, no overlay). The input is
 // eager so a key typed in the frame ⌘K opens the bar is never lost (LC2); the
-// list registers its key handler here once its chunk has loaded. A pushed view
+// list registers its key handler here once its chunk has loaded; list keys (Tab, Enter,
+// arrows) pressed before that are held and replayed in order (launcherKeyBuffer). A pushed view
 // (L4) covers the list; this owns the stack's keys: Esc pops before it closes,
 // Backspace pops from an empty input (LC6, LC18).
 
@@ -24,11 +25,11 @@ import type { PaletteCommand } from "../model/commands";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
 import { forgetFocus } from "../model/focusReturn";
 import { isFormView, shouldPopOnBackspace, viewTitle } from "../model/launcher/views";
+import { createKeyBuffer, isListKey, type LauncherKeyHandler } from "../model/launcherKeyBuffer";
 import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
 import { usePalette } from "../model/usePalette";
 import type { SettingsTable } from "../model/usePaletteResults";
-import type { LauncherKeyHandler } from "./LauncherResults";
 import type { ViewDone } from "./LauncherViews";
 
 const loadResults = () => import("./LauncherResults");
@@ -72,7 +73,12 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = givenRef ?? ownRef;
   const keyHandler = useRef<LauncherKeyHandler | null>(null);
-  const registerKeys = useCallback((handler: LauncherKeyHandler | null) => { keyHandler.current = handler; }, []);
+  const earlyKeys = useRef(createKeyBuffer());
+  useEffect(() => { const keys = earlyKeys.current; return () => keys.clear(); }, []);
+  const registerKeys = useCallback((handler: LauncherKeyHandler | null) => {
+    keyHandler.current = handler;
+    if (handler && earlyKeys.current.size() > 0) earlyKeys.current.drain(keyHandler, inputRef);
+  }, [inputRef]);
   usePrefetchResults();
 
   // Layout effect: the focus lands before the browser paints the open, and before
@@ -103,23 +109,28 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
     else close();
   };
 
+  const showList = open || !touch;
+  const top = views.at(-1)?.view;
+  const form = top && isFormView(top) ? top : undefined;
+
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
     // ⌘K while open toggles the action panel (L3) and must never re-open the bar: that resets the query (F3).
     if (isModChord(event, "k", false)) { event.preventDefault(); keyHandler.current?.(event); return; }
     if (isModChord(event, "p", true)) { event.preventDefault(); openCommand(); return; }
     if (touch && event.key === "Escape" && views.length === 0) { setOpen(false); inputRef.current?.blur(); return; }
-    keyHandler.current?.(event);
+    if (!keyHandler.current || earlyKeys.current.size() > 0) {
+      // The list chunk has not mounted (or is still replaying): hold the key, in order.
+      if (isListKey(event) && showList && !form) { event.preventDefault(); earlyKeys.current.push(event); }
+      return;
+    }
+    keyHandler.current(event);
   }
 
   const { mode } = parsePaletteQuery(query, { messages: isUnifiedSearchEnabled() });
   const Icon = MODE_ICONS[mode];
   const named = mode !== "search";
   const label = paletteModeLabel(mode);
-  const showList = open || !touch;
-  const top = views.at(-1)?.view;
-  const form = top && isFormView(top) ? top : undefined;
-
   return (
     <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
       <div hidden={form !== undefined} className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>

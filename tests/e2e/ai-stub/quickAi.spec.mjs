@@ -72,6 +72,18 @@ test("Tab asks Binocle in place: one run, posted only on Tab, with no mode; ⌘J
   expect(seen.runs).toHaveLength(1);
 });
 
+test("LC2: Tab pressed before the list chunk mounts still asks Quick AI with the typed text", async ({ page, baseURL }) => {
+  const seen = await stubService(page, "Early answer.");
+  await page.route("**/LauncherResults*", async (route) => { await new Promise((resolve) => setTimeout(resolve, 500)); await route.fallback(); });
+  await openFreshPage(page, baseURL);
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("Say hello early");
+  await page.keyboard.press("Tab");
+  await expect(page.getByTestId("quick-ai-answer")).toContainText("Early answer.");
+  expect(seen.runs).toHaveLength(1);
+  expect(JSON.stringify(seen.runs[0])).toContain("Say hello early");
+});
+
 test("a proposed launcher change shows the exact payload, drops unknown steps, and Discard writes nothing", async ({ page, baseURL }) => {
   const proposal = {
     aliases: [{ alias: "prefs", commandId: "file.settings" }],
