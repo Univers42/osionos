@@ -112,7 +112,8 @@ export async function openProfileFromPalette(page, name) {
   if (isPhoneWidth(page)) await page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name: "Search" }).click();
   const box = await openLauncher(page);
   await box.fill(`user:${name}`);
-  await page.getByRole("option").filter({ hasText: name }).first().click();
+  // The L5 fallback rows (Ask, Create page) echo the typed `user:<name>` and list first; pick the person row.
+  await page.getByRole("option").filter({ hasText: name, hasNotText: "user:" }).first().click();
 }
 
 export async function openProfile(page, baseURL, name) {
