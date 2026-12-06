@@ -15,7 +15,8 @@
  * section, `/api/account/notification-settings` is the `notifications` one and
  * `/api/account/moderation-settings` is the `moderation` one (interaction limits: GET and
  * PATCH only, the bridge turns a duration into an absolute `until` on its own clock, and a
- * PATCH to an interaction replaces its whole entry). Nothing else is exposed — a path under one of them that is not the section answers 404.
+ * PATCH to an interaction replaces its whole entry). `/api/account/launcher-settings` is the
+ * `launcher` one (H5 aliases, quicklinks, workflows; GET and PATCH, shape-checked). Nothing else is exposed — a path under one of them that is not the section answers 404.
  *
  * The write goes through the database's merge function (`osionos_user_settings_merge`),
  * which the caller runs as itself: the merge is one statement, so two writes to one section
@@ -35,12 +36,14 @@
 import { rateLimit } from './bridge-guard.mjs';
 import { bearerToken, readJsonBody, sendJson } from './bridge-social-core.mjs';
 import { MODERATION_SECTION, normaliseModerationPatch } from './bridge-moderation-core.mjs';
+import { LAUNCHER_SECTION, normaliseLauncherPatch } from './bridge-launcher-core.mjs';
 
 const ALL_METHODS = ['GET', 'PATCH', 'PUT'];
 const SECTIONS = new Map([
 	['/api/preferences', { section: 'preferences', prepare: normalisePreferences }],
 	['/api/account/notification-settings', { section: 'notifications' }],
 	['/api/account/moderation-settings', { section: MODERATION_SECTION, methods: ['GET', 'PATCH'], prepare: normaliseModerationPatch }],
+	['/api/account/launcher-settings', { section: LAUNCHER_SECTION, methods: ['GET', 'PATCH'], prepare: normaliseLauncherPatch }],
 ]);
 const SECTION_BODY_LIMIT = 16 * 1024;
 const SETTINGS_LIMIT = 120;
