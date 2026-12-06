@@ -21,7 +21,7 @@ test('every value of the union is accepted as given', () => {
 	for (const value of [
 		{ kind: 'none' },
 		{ kind: 'pattern', id: 'hero-wiggle' },
-		{ kind: 'pattern', id: 'geo-hexagons', fg: 'blue', bg: 'gray', opacity: 0.2 },
+		{ kind: 'pattern', id: 'geo-hexagons', fg: 'blue', bg: 'gray', opacity: 0.14 },
 		{ kind: 'solid', token: 'yellow' },
 		{ kind: 'gradient', from: 'pink', to: 'purple', angle: 135 },
 		{ kind: 'media', mediaId: UPLOAD },
@@ -40,7 +40,7 @@ test('raw URLs, CSS strings and smuggled keys are refused', () => {
 		null, 'url(https://evil.example/x.png)', { kind: 'image', url: 'https://evil.example' },
 		{ kind: 'solid', token: '#ff0000' }, { kind: 'solid', token: 'red;background:url(x)' },
 		{ kind: 'solid', token: 'red', css: 'x' },
-		{ kind: 'pattern', id: 'hero-wiggle', opacity: 0.9 },
+		{ kind: 'pattern', id: 'hero-wiggle', opacity: 0.15 },
 		{ kind: 'pattern', id: 'hero-wiggle', opacity: '0.2' },
 		{ kind: 'gradient', from: 'red', to: 'blue', angle: 400 },
 		{ kind: 'media', mediaId: 'https://evil.example/a.jpg' },

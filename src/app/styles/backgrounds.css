@@ -1,0 +1,101 @@
+/* Backgrounds (groot track H, H3). The applier (shared/lib/background/applyBackgrounds.ts)
+   sets per-scope custom properties on :root through CSSOM, plus data-osio-bg-<scope> naming
+   the kind (fill | pattern | image); nothing here is drawn without that attribute.
+   Hosts: the page scope paints #osio-main behind a transparent page and a reading card;
+   messenger the dock's Messaging panel and chat tabs; sidebar the sidebar card.
+   Fills and images are background-image layers; a pattern is a token-coloured ::before
+   masked by a #000 SVG tile; an image on a chrome surface gets the same veil as the card. */
+
+:root {
+  /* The reading veil: one value so the AA test (tests/canvas/background-contrast.test.ts)
+     reads exactly what the browser draws. */
+  --osio-bgx-veil: color-mix(in srgb, var(--osio-bg-page) 92%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --osio-bgx-veil: var(--osio-bg-page); }
+}
+
+:root[data-osio-bg-page] #osio-main {
+  background-color: var(--osio-bg-page);
+  --bgx-fill: var(--osio-bgx-page-fill, none);
+  --bgx-mask: var(--osio-bgx-page-mask, none);
+  --bgx-mask-size: var(--osio-bgx-page-mask-size, auto);
+  --bgx-ink: var(--osio-bgx-page-ink, transparent);
+  --bgx-alpha: var(--osio-bgx-page-alpha, 0);
+}
+
+:root[data-osio-bg-messenger] :is(section[aria-label="Messaging"], [aria-label^="Chat with "]) {
+  --bgx-fill: var(--osio-bgx-messenger-fill, none);
+  --bgx-mask: var(--osio-bgx-messenger-mask, none);
+  --bgx-mask-size: var(--osio-bgx-messenger-mask-size, auto);
+  --bgx-ink: var(--osio-bgx-messenger-ink, transparent);
+  --bgx-alpha: var(--osio-bgx-messenger-alpha, 0);
+}
+
+:root[data-osio-bg-sidebar] [data-osio-sidebar-card] {
+  --bgx-fill: var(--osio-bgx-sidebar-fill, none);
+  --bgx-mask: var(--osio-bgx-sidebar-mask, none);
+  --bgx-mask-size: var(--osio-bgx-sidebar-mask-size, auto);
+  --bgx-ink: var(--osio-bgx-sidebar-ink, transparent);
+  --bgx-alpha: var(--osio-bgx-sidebar-alpha, 0);
+}
+
+:root[data-osio-bg-page] #osio-main,
+:root[data-osio-bg-messenger] :is(section[aria-label="Messaging"], [aria-label^="Chat with "]),
+:root[data-osio-bg-sidebar] [data-osio-sidebar-card] {
+  position: relative;
+  isolation: isolate;
+  background-image: var(--bgx-fill);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+:root[data-osio-bg-page="pattern"] #osio-main::before,
+:root[data-osio-bg-messenger="pattern"] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::before,
+:root[data-osio-bg-sidebar="pattern"] [data-osio-sidebar-card]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bgx-ink);
+  opacity: var(--bgx-alpha);
+  -webkit-mask-image: var(--bgx-mask);
+  mask-image: var(--bgx-mask);
+  -webkit-mask-size: var(--bgx-mask-size);
+  mask-size: var(--bgx-mask-size);
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+}
+
+/* The page under a background is see-through; its content column is a reading card. */
+:root[data-osio-bg-page] #osio-main .osionos-page {
+  background: transparent;
+}
+
+:root[data-osio-bg-page] #osio-main :is(.osionos-page-header, .osionos-page-properties, .osionos-page-notice, .osionos-page-body, .osionos-wiki-pages-wrap) {
+  background-color: var(--osio-bgx-veil);
+}
+
+:root[data-osio-bg-messenger="image"] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::after,
+:root[data-osio-bg-sidebar="image"] [data-osio-sidebar-card]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--osio-bgx-veil);
+}
+
+/* More contrast or forced colours: no pattern, and the card and veil are opaque. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root[data-osio-bg-page] #osio-main::before,
+  :root[data-osio-bg-messenger] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::before,
+  :root[data-osio-bg-sidebar] [data-osio-sidebar-card]::before {
+    display: none;
+  }
+
+  :root { --osio-bgx-veil: var(--osio-bg-page); }
+}

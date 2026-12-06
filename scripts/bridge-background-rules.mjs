@@ -22,7 +22,8 @@ export const PALETTE_TOKENS = Object.freeze([
 	'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red', 'accent',
 ]);
 export const BACKGROUND_SCOPES = Object.freeze(['workspace', 'messenger', 'sidebar']);
-export const PATTERN_OPACITY = Object.freeze({ min: 0.04, max: 0.3 });
+/** The max keeps body text AA over any tint ink on any tint fill in every palette (tests/canvas/background-contrast.test.ts). */
+export const PATTERN_OPACITY = Object.freeze({ min: 0.04, max: 0.14 });
 
 /** Where an Unsplash photo may be set: only where its credit line is drawn next to it (HC16). */
 const UNSPLASH_SCOPES = new Set(['page', 'workspace']);
