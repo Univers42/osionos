@@ -1,0 +1,809 @@
+{
+	"$comment": "RL6 egress guard truth table (ruling apps-db RL1-RL6). One table for the bridge (tests/bridge/bridge-egress-guard.test.mjs) and osionos-ai (services/osionos-ai/tests/egressGuardTable.test.ts). refused: null = allowed.",
+	"addresses": [
+		{
+			"address": "127.0.0.1",
+			"blocked": true,
+			"why": "loopback v4"
+		},
+		{
+			"address": "127.255.255.255",
+			"blocked": true,
+			"why": "loopback v4"
+		},
+		{
+			"address": "::1",
+			"blocked": true,
+			"why": "loopback v6"
+		},
+		{
+			"address": "0.0.0.0",
+			"blocked": true,
+			"why": "this network 0/8"
+		},
+		{
+			"address": "0.255.255.255",
+			"blocked": true,
+			"why": "this network 0/8"
+		},
+		{
+			"address": "10.0.0.0",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "10.255.255.255",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "172.16.0.0",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "172.31.255.255",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "192.168.0.1",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "192.168.255.255",
+			"blocked": true,
+			"why": "RFC1918"
+		},
+		{
+			"address": "100.64.0.0",
+			"blocked": true,
+			"why": "CGNAT / Tailscale 100.64/10"
+		},
+		{
+			"address": "100.100.100.100",
+			"blocked": true,
+			"why": "CGNAT / Tailscale 100.64/10"
+		},
+		{
+			"address": "100.127.255.255",
+			"blocked": true,
+			"why": "CGNAT / Tailscale 100.64/10"
+		},
+		{
+			"address": "169.254.0.0",
+			"blocked": true,
+			"why": "link-local, cloud metadata"
+		},
+		{
+			"address": "169.254.169.254",
+			"blocked": true,
+			"why": "link-local, cloud metadata"
+		},
+		{
+			"address": "169.254.255.255",
+			"blocked": true,
+			"why": "link-local, cloud metadata"
+		},
+		{
+			"address": "192.0.0.8",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "192.0.2.1",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "192.88.99.1",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "198.18.0.1",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "198.19.255.255",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "198.51.100.1",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "203.0.113.1",
+			"blocked": true,
+			"why": "IETF, 6to4 relay, benchmark, documentation"
+		},
+		{
+			"address": "224.0.0.1",
+			"blocked": true,
+			"why": "multicast, reserved, broadcast"
+		},
+		{
+			"address": "239.255.255.255",
+			"blocked": true,
+			"why": "multicast, reserved, broadcast"
+		},
+		{
+			"address": "240.0.0.1",
+			"blocked": true,
+			"why": "multicast, reserved, broadcast"
+		},
+		{
+			"address": "255.255.255.255",
+			"blocked": true,
+			"why": "multicast, reserved, broadcast"
+		},
+		{
+			"address": "9.255.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "11.0.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "100.63.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "100.128.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "126.255.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "128.0.0.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "169.253.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "169.255.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "172.15.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "172.32.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.0.1.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.0.3.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.88.98.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.88.100.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.167.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "192.169.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "198.17.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "198.20.0.0",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "198.51.101.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "203.0.114.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "223.255.255.255",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "8.8.8.8",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "1.1.1.1",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "93.184.216.34",
+			"blocked": false,
+			"why": "public v4, and the neighbour of every RL2 boundary"
+		},
+		{
+			"address": "::",
+			"blocked": true,
+			"why": "unspecified and IPv4-compatible ::/96"
+		},
+		{
+			"address": "::7f00:1",
+			"blocked": true,
+			"why": "unspecified and IPv4-compatible ::/96"
+		},
+		{
+			"address": "::127.0.0.1",
+			"blocked": true,
+			"why": "unspecified and IPv4-compatible ::/96"
+		},
+		{
+			"address": "::a9fe:a9fe",
+			"blocked": true,
+			"why": "unspecified and IPv4-compatible ::/96"
+		},
+		{
+			"address": "::808:808",
+			"blocked": true,
+			"why": "unspecified and IPv4-compatible ::/96"
+		},
+		{
+			"address": "::ffff:127.0.0.1",
+			"blocked": true,
+			"why": "IPv4-mapped carrying a blocked v4"
+		},
+		{
+			"address": "::ffff:7f00:1",
+			"blocked": true,
+			"why": "IPv4-mapped carrying a blocked v4"
+		},
+		{
+			"address": "::ffff:a9fe:a9fe",
+			"blocked": true,
+			"why": "IPv4-mapped carrying a blocked v4"
+		},
+		{
+			"address": "::ffff:a00:1",
+			"blocked": true,
+			"why": "IPv4-mapped carrying a blocked v4"
+		},
+		{
+			"address": "::ffff:0:7f00:1",
+			"blocked": true,
+			"why": "IPv4-translated ::ffff:0:0:0/96 (outside 2000::/3)"
+		},
+		{
+			"address": "2002:7f00:1::",
+			"blocked": true,
+			"why": "6to4 2002::/16"
+		},
+		{
+			"address": "2002:a9fe:a9fe::",
+			"blocked": true,
+			"why": "6to4 2002::/16"
+		},
+		{
+			"address": "2002:808:808::",
+			"blocked": true,
+			"why": "6to4 2002::/16"
+		},
+		{
+			"address": "2001::1",
+			"blocked": true,
+			"why": "Teredo 2001::/32"
+		},
+		{
+			"address": "2001:0:4136:e378::1",
+			"blocked": true,
+			"why": "Teredo 2001::/32"
+		},
+		{
+			"address": "2001:0:ffff:ffff::1",
+			"blocked": true,
+			"why": "Teredo 2001::/32"
+		},
+		{
+			"address": "2001:db8::1",
+			"blocked": true,
+			"why": "documentation 2001:db8::/32"
+		},
+		{
+			"address": "2001:db8:ffff::1",
+			"blocked": true,
+			"why": "documentation 2001:db8::/32"
+		},
+		{
+			"address": "64:ff9b::a9fe:a9fe",
+			"blocked": true,
+			"why": "NAT64 64:ff9b::/96 and 64:ff9b:1::/48"
+		},
+		{
+			"address": "64:ff9b::7f00:1",
+			"blocked": true,
+			"why": "NAT64 64:ff9b::/96 and 64:ff9b:1::/48"
+		},
+		{
+			"address": "64:ff9b::808:808",
+			"blocked": true,
+			"why": "NAT64 64:ff9b::/96 and 64:ff9b:1::/48"
+		},
+		{
+			"address": "64:ff9b:1::a00:1",
+			"blocked": true,
+			"why": "NAT64 64:ff9b::/96 and 64:ff9b:1::/48"
+		},
+		{
+			"address": "3fff::1",
+			"blocked": true,
+			"why": "documentation 3fff::/20"
+		},
+		{
+			"address": "3fff:fff:ffff::1",
+			"blocked": true,
+			"why": "documentation 3fff::/20"
+		},
+		{
+			"address": "fd00:ec2::254",
+			"blocked": true,
+			"why": "ULA fc00::/7: AWS metadata, Tailscale"
+		},
+		{
+			"address": "fc00::1",
+			"blocked": true,
+			"why": "ULA fc00::/7: AWS metadata, Tailscale"
+		},
+		{
+			"address": "fd7a:115c:a1e0::1",
+			"blocked": true,
+			"why": "ULA fc00::/7: AWS metadata, Tailscale"
+		},
+		{
+			"address": "fe80::1",
+			"blocked": true,
+			"why": "link-local, site-local"
+		},
+		{
+			"address": "fec0::1",
+			"blocked": true,
+			"why": "link-local, site-local"
+		},
+		{
+			"address": "ff02::1",
+			"blocked": true,
+			"why": "multicast, discard, outside 2000::/3"
+		},
+		{
+			"address": "ff0::1",
+			"blocked": true,
+			"why": "multicast, discard, outside 2000::/3"
+		},
+		{
+			"address": "100::1",
+			"blocked": true,
+			"why": "multicast, discard, outside 2000::/3"
+		},
+		{
+			"address": "1fff:ffff::1",
+			"blocked": true,
+			"why": "multicast, discard, outside 2000::/3"
+		},
+		{
+			"address": "4000::1",
+			"blocked": true,
+			"why": "multicast, discard, outside 2000::/3"
+		},
+		{
+			"address": "fe80::1%eth0",
+			"blocked": true,
+			"why": "zone id"
+		},
+		{
+			"address": "2606:4700::1111%1",
+			"blocked": true,
+			"why": "zone id"
+		},
+		{
+			"address": "127.1",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "2130706433",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "0x7f.0.0.1",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "0177.0.0.1",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "not-an-ip",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "",
+			"blocked": true,
+			"why": "not a canonical address: fails closed"
+		},
+		{
+			"address": "2606:4700::1111",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2a00:1450:4001::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2001:4860::8888",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2001:200::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2001:dc8::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2001:db9::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "2003::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "3fff:1000::1",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		},
+		{
+			"address": "::ffff:8.8.8.8",
+			"blocked": false,
+			"why": "public v6, and the neighbour of every v6 boundary"
+		}
+	],
+	"urls": [
+		{
+			"url": "http://127.0.0.1/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "loopback literal"
+		},
+		{
+			"url": "http://2130706433/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "decimal 127.0.0.1"
+		},
+		{
+			"url": "http://0177.0.0.1/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "octal 127.0.0.1"
+		},
+		{
+			"url": "http://0x7f.0.0.1/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "hex 127.0.0.1"
+		},
+		{
+			"url": "http://127.1/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "short 127.0.0.1"
+		},
+		{
+			"url": "http://１２７．０．０．１/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "fullwidth 127.0.0.1"
+		},
+		{
+			"url": "http://[::1]/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "loopback v6 literal"
+		},
+		{
+			"url": "http://[::ffff:127.0.0.1]/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "mapped loopback"
+		},
+		{
+			"url": "http://[::7f00:1]/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "IPv4-compatible loopback"
+		},
+		{
+			"url": "http://169.254.169.254/latest/meta-data/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "metadata literal"
+		},
+		{
+			"url": "http://[fd00:ec2::254]/",
+			"policy": "link",
+			"refused": "private_address",
+			"why": "AWS metadata v6"
+		},
+		{
+			"url": "http://metadata.google.internal/",
+			"policy": "link",
+			"refused": "host",
+			"why": "GCP metadata name"
+		},
+		{
+			"url": "http://[fe80::1%25eth0]/",
+			"policy": "link",
+			"refused": "invalid",
+			"why": "zone id in a URL host"
+		},
+		{
+			"url": "http://a@b@127.0.0.1/",
+			"policy": "link",
+			"refused": "credentials",
+			"why": "userinfo"
+		},
+		{
+			"url": "https://user:pass@example.com/",
+			"policy": "integrate",
+			"refused": "credentials",
+			"why": "userinfo"
+		},
+		{
+			"url": "http://example.com:22/",
+			"policy": "link",
+			"refused": "port",
+			"why": "ssh port"
+		},
+		{
+			"url": "http://example.com:6379/",
+			"policy": "link",
+			"refused": "port",
+			"why": "redis port"
+		},
+		{
+			"url": "http://example.com:8000/",
+			"policy": "link",
+			"refused": "port",
+			"why": "kong port"
+		},
+		{
+			"url": "https://example.com:80/",
+			"policy": "integrate",
+			"refused": "port",
+			"why": "https on 80 is not 443"
+		},
+		{
+			"url": "http://localhost/",
+			"policy": "link",
+			"refused": "host",
+			"why": "localhost"
+		},
+		{
+			"url": "http://localhost./",
+			"policy": "link",
+			"refused": "host",
+			"why": "localhost with the root dot"
+		},
+		{
+			"url": "http://api.localhost/",
+			"policy": "link",
+			"refused": "host",
+			"why": "*.localhost"
+		},
+		{
+			"url": "http://printer.local/",
+			"policy": "link",
+			"refused": "host",
+			"why": "*.local"
+		},
+		{
+			"url": "http://router.home.arpa/",
+			"policy": "link",
+			"refused": "host",
+			"why": "*.home.arpa"
+		},
+		{
+			"url": "http://app.flycast/",
+			"policy": "link",
+			"refused": "host",
+			"why": "*.flycast"
+		},
+		{
+			"url": "http://intranet/",
+			"policy": "link",
+			"refused": "host",
+			"why": "single-label name"
+		},
+		{
+			"url": "ftp://example.com/",
+			"policy": "link",
+			"refused": "scheme",
+			"why": "ftp"
+		},
+		{
+			"url": "file:///etc/passwd",
+			"policy": "link",
+			"refused": "scheme",
+			"why": "file"
+		},
+		{
+			"url": "http://example.com/",
+			"policy": "integrate",
+			"refused": "scheme",
+			"why": "http is Link-only"
+		},
+		{
+			"url": "not a url",
+			"policy": "link",
+			"refused": "invalid",
+			"why": "unparseable"
+		},
+		{
+			"url": "http://example.com/",
+			"policy": "link",
+			"refused": null,
+			"why": "public http on 80"
+		},
+		{
+			"url": "https://example.com:443/",
+			"policy": "link",
+			"refused": null,
+			"why": "public https"
+		},
+		{
+			"url": "https://example.com/",
+			"policy": "integrate",
+			"refused": null,
+			"why": "public https"
+		},
+		{
+			"url": "https://8.8.8.8/",
+			"policy": "integrate",
+			"refused": null,
+			"why": "public literal"
+		},
+		{
+			"url": "https://[2606:4700::1111]/",
+			"policy": "integrate",
+			"refused": null,
+			"why": "public v6 literal"
+		},
+		{
+			"url": "https://аpple.com/",
+			"policy": "integrate",
+			"refused": null,
+			"why": "IDN homograph is checked and shown as punycode",
+			"host": "xn--pple-43d.com"
+		}
+	],
+	"resolvers": [
+		{
+			"answers": [
+				"93.184.216.34"
+			],
+			"refused": false,
+			"why": "public"
+		},
+		{
+			"answers": [
+				"93.184.216.34",
+				"2606:4700::1111"
+			],
+			"refused": false,
+			"why": "public v4+v6"
+		},
+		{
+			"answers": [
+				"93.184.216.34",
+				"10.0.0.1"
+			],
+			"refused": true,
+			"why": "mixed: one private answer refuses the host"
+		},
+		{
+			"answers": [
+				"2606:4700::1111",
+				"::1"
+			],
+			"refused": true,
+			"why": "mixed v6"
+		},
+		{
+			"answers": [
+				"169.254.169.254"
+			],
+			"refused": true,
+			"why": "metadata"
+		},
+		{
+			"answers": [
+				"::ffff:a9fe:a9fe"
+			],
+			"refused": true,
+			"why": "mapped metadata"
+		},
+		{
+			"answers": [],
+			"refused": true,
+			"why": "no answer"
+		}
+	],
+	"redirects": [
+		{
+			"location": "http://[::1]/",
+			"why": "30x to loopback v6"
+		},
+		{
+			"location": "http://169.254.169.254/latest/meta-data/",
+			"why": "30x to the metadata literal"
+		},
+		{
+			"location": "http://127.0.0.1:6379/",
+			"why": "30x to a local redis"
+		},
+		{
+			"location": "http://[::ffff:7f00:1]/",
+			"why": "30x to mapped loopback"
+		}
+	]
+}

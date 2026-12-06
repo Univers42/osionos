@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  :+:       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/21 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/21 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -32,7 +32,8 @@
 import http from 'node:http';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
-import { assertPublicHttpUrl, createGuardedLookup, PRIVATE_ADDRESS_MESSAGE } from './bridge-url-guard.mjs';
+import { EGRESS_POLICY, assertPublicTarget, assertRedirectTarget } from './bridge-egress-guard.mjs';
+import { assertPublicHttpUrl, createGuardedLookup, toHttpError } from './bridge-url-guard.mjs';
 import { httpError } from './bridge-social-core.mjs';
 
 /** The byte cap when the caller names none: a response is never read whole. */
@@ -96,7 +97,8 @@ function nodeTransport(url, { lookup, method = 'GET', headers, body, timeoutMs, 
  * The caller validates the URL up front (`assertPublicHttpUrl`) to get a
  * readable 422; the lookup is what stops the socket. A host that answers
  * public at the check and private at the connect is refused here, with the
- * guard's own error (status 422, `code: 'private_address'`).
+ * guard's own error (status 422, `code: 'private_address'`). The target is
+ * checked again here, because node:http never calls `lookup` for an IP literal.
  */
 export async function guardedRequest(url, {
 	method = 'GET',
@@ -106,15 +108,17 @@ export async function guardedRequest(url, {
 	maxBytes = DEFAULT_MAX_BYTES,
 	resolve = dnsLookup,
 	transport = nodeTransport,
+	policy = EGRESS_POLICY.link,
 } = {}) {
+	const target = assertPublicTarget(url, policy);
 	const lookup = createGuardedLookup(resolve);
-	return transport(new URL(url), { lookup, method, headers, body, timeoutMs, maxBytes });
+	return transport(target, { lookup, method, headers, body, timeoutMs, maxBytes });
 }
 
 /**
  * Fetch a public URL, following redirects by hand: at most `maxRedirects` hops,
  * each `Location` resolved against the current URL and re-validated (scheme,
- * host and blocklist — and the blocklist again at connect time through the
+ * no https→http downgrade, port, host and blocklist — and the blocklist again at connect time through the
  * guarded lookup). More hops than that → 502.
  */
 export async function fetchPublicHtml(rawUrl, {
@@ -139,19 +143,19 @@ export async function fetchPublicHtml(rawUrl, {
 				maxBytes,
 			});
 		} catch (error) {
-			if (error?.code === 'private_address') throw httpError(PRIVATE_ADDRESS_MESSAGE, 422);
-			throw error;
+			throw toHttpError(error);
 		}
 		const location = response?.headers?.location;
 		if (response?.status >= 300 && response?.status < 400 && location) {
 			if (hop === maxRedirects) throw httpError('Too many redirects.', 502);
 			let next;
 			try {
-				next = new URL(location, current);
-			} catch {
-				throw httpError('Could not fetch the link.', 502);
+				next = assertRedirectTarget(current, location, EGRESS_POLICY.link);
+			} catch (error) {
+				if (error?.code === 'invalid') throw httpError('Could not fetch the link.', 502);
+				if (error?.code === 'downgrade') throw httpError('A redirect from https to http is not followed.', 422);
+				throw toHttpError(error);
 			}
-			if (next.protocol !== 'http:' && next.protocol !== 'https:') throw httpError('Only http(s) URLs are allowed.', 422);
 			await assertPublicHttpUrl(next.toString(), { resolve });
 			current = next;
 			continue;

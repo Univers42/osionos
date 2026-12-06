@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/18 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/18 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -26,6 +26,7 @@ import {
 	safeFetch,
 } from '../../scripts/bridge-unfurl-net.mjs';
 import { isBlockedAddress as isBlockedByUrlGuard } from '../../scripts/bridge-url-guard.mjs';
+import { isBlockedAddress as isBlockedShared } from '../../scripts/bridge-egress-guard.mjs';
 import { html, loopbackNet, sendHtml, startServer } from './bridge-unfurl-helpers.mjs';
 
 const status = (code) => (error) => error.status === code;
@@ -46,13 +47,10 @@ describe('address classification', () => {
 	for (const address of blocked) it(`blocks ${address}`, () => assert.equal(isBlockedAddress(address), true));
 	for (const address of allowed) it(`allows ${address}`, () => assert.equal(isBlockedAddress(address), false));
 
-	// The link preview's guard decides too: NAT64 is refused there even with a public
-	// IPv4 inside, so it is refused here, and nothing that guard refuses gets through.
-	it('refuses everything bridge-url-guard refuses', () => {
-		assert.equal(isBlockedAddress('64:ff9b::808:808'), true);
-		for (const address of [...blocked, ...allowed, '64:ff9b::808:808', '100::1', 'fec0::1', '192.88.99.1']) {
-			if (isBlockedByUrlGuard(address)) assert.equal(isBlockedAddress(address), true, address);
-		}
+	// One classifier: the link preview, the webhook and the unfurler call the same function.
+	it('is the shared egress classifier', () => {
+		assert.equal(isBlockedAddress, isBlockedShared);
+		assert.equal(isBlockedByUrlGuard, isBlockedShared);
 	});
 });
 

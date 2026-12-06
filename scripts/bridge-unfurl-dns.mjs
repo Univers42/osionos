@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/19 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/19 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -21,7 +21,7 @@
 import net from 'node:net';
 import { Resolver } from 'node:dns/promises';
 
-import { hostOf, isBlockedAddress } from './bridge-unfurl-addr.mjs';
+import { hostOf, isBlockedAddress } from './bridge-egress-guard.mjs';
 import { unfurlError } from './bridge-unfurl-errors.mjs';
 
 // c-ares' own timeout is not exact (a 2 s setting took 3.0 s in one container run),

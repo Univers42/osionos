@@ -6,14 +6,14 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/18 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/18 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 /**
  * SSRF-safe outbound HTTP for the embed resolver. The chat link preview and the
  * automation webhook use bridge-url-guard + bridge-url-fetch; what that guard
- * refuses is refused here too (bridge-unfurl-addr.mjs).
+ * refuses is refused here too (bridge-egress-guard.mjs).
  *
  * Order of defence, each step independent of the next:
  *   1. parseTargetUrl: scheme, userinfo, length, port allowlist (80/443).
@@ -40,11 +40,10 @@
 
 import http from 'node:http';
 import https from 'node:https';
-import net from 'node:net';
 import { pipeline } from 'node:stream';
 import zlib from 'node:zlib';
 
-import { hostOf, isBlockedAddress } from './bridge-unfurl-addr.mjs';
+import { EGRESS_POLICY, assertPublicTarget, assertRedirectTarget, hostOf, isBlockedAddress } from './bridge-egress-guard.mjs';
 import { createDnsResolver, createPinnedLookup, defaultResolveHost, resolveAddresses } from './bridge-unfurl-dns.mjs';
 import { unfurlError } from './bridge-unfurl-errors.mjs';
 
@@ -59,17 +58,31 @@ const DECODERS = { gzip: zlib.createGunzip, 'x-gzip': zlib.createGunzip, deflate
 const httpAgent = new http.Agent({ keepAlive: false });
 const httpsAgent = new https.Agent({ keepAlive: false });
 
-/** Validate scheme, userinfo, length and port; returns the normalised URL. */
+const UNFURL_CODE = Object.freeze({ credentials: 'credentials', port: 'blocked', host: 'blocked', downgrade: 'blocked' });
+
+/**
+ * Run a shared target check with the unfurl error codes. A blocked literal is left to
+ * resolveAddresses, which judges it with `ctx.isBlocked` (the same classifier unless a
+ * test injects a loopback seam); null tells the caller to parse the URL itself.
+ */
+function sharedCheck(check) {
+	try {
+		return check();
+	} catch (error) {
+		if (error?.code === 'private_address') return null;
+		throw unfurlError(UNFURL_CODE[error?.code] ?? 'invalid');
+	}
+}
+
+function linkPolicy(allowedPorts) {
+	return { ...EGRESS_POLICY.link, ports: [...allowedPorts] };
+}
+
+/** Validate scheme, userinfo, length, port and local names; returns the normalised URL. */
 export function parseTargetUrl(raw, allowedPorts = DEFAULT_PORTS) {
 	if (typeof raw !== 'string' || raw.length === 0 || raw.length > MAX_URL_LENGTH) throw unfurlError('invalid');
-	let url;
-	try { url = new URL(raw.trim()); } catch { throw unfurlError('invalid'); }
-	if (url.protocol !== 'http:' && url.protocol !== 'https:') throw unfurlError('invalid');
-	if (url.username || url.password) throw unfurlError('credentials');
+	const url = sharedCheck(() => assertPublicTarget(raw, linkPolicy(allowedPorts))) ?? new URL(raw.trim());
 	if (url.href.length > MAX_URL_LENGTH) throw unfurlError('invalid');
-	if (!allowedPorts.has(Number(url.port) || (url.protocol === 'https:' ? 443 : 80))) throw unfurlError('blocked');
-	const host = hostOf(url);
-	if (!net.isIP(host) && /(^|\.)(localhost|local|internal|flycast)$/.test(host)) throw unfurlError('blocked');
 	return url;
 }
 
@@ -155,8 +168,7 @@ export async function safeFetch(rawUrl, options, ctx) {
 		}
 		response.destroy();
 		if (hop >= redirects) throw unfurlError('redirects');
-		let next;
-		try { next = new URL(location, url).href; } catch { throw unfurlError('invalid'); }
-		url = parseTargetUrl(next, ctx.allowedPorts);
+		const next = sharedCheck(() => assertRedirectTarget(url, location, linkPolicy(ctx.allowedPorts))) ?? new URL(location, url);
+		url = parseTargetUrl(next.href, ctx.allowedPorts);
 	}
 }

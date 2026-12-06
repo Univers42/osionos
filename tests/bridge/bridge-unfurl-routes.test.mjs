@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/18 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/18 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -98,8 +98,6 @@ describe('unfurl:<userId> bucket', () => {
 });
 
 describe('POST /api/chat/link-preview', () => {
-	// Credentials in the URL are not refused here, unlike /api/embed/resolve: this guard
-	// is also the webhooks', where `https://user:token@host/` is how basic auth is given.
 	it('refuses private targets with 422 through the real default guard', async () => {
 		const post = await serve([createChatHandler({ config, verifySession })]);
 		for (const url of ['http://127.0.0.1/', 'http://169.254.169.254/latest/', 'http://[::ffff:7f00:1]/']) {

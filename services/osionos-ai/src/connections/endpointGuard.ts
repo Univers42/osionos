@@ -1,11 +1,17 @@
-import { isIPv4, isIPv6 } from 'node:net';
+import { isIP } from 'node:net';
 import { promises as dnsPromises } from 'node:dns';
 import type { LookupAddress, LookupOptions } from 'node:dns';
 import { Agent, fetch as undiciFetch } from 'undici';
 import { config } from '../config.ts';
 import { httpError } from '../http.ts';
-import { isBlockedAddress } from './blockedAddress.ts';
+import {
+	EGRESS_POLICY,
+	assertPublicTarget,
+	guardedLookup as sharedGuardedLookup,
+	isBlockedAddress,
+} from '../../../../scripts/bridge-egress-guard.mjs';
 
+// The one classifier of the bridge and this service (RL1): tests/fixtures/egress-guard-table.json.
 export { isBlockedAddress };
 
 /**
@@ -43,14 +49,23 @@ function isDevHost(host: string): boolean {
 
 
 /**
- * The check of a base URL the user brings.
- *
- * It refuses everything but https, a URL with credentials in it, a URL with a
- * fragment, and a literal address that is in a blocked range.
- *
- * The escape hatch of the development hosts lifts two rules at once: the
- * scheme may be http, and the address may be private. It never lifts them
- * apart, so an https URL to a private address stays refused.
+ * The development hatch lifts two rules at once: the scheme may be http, and
+ * the address may be private. It never lifts them apart, so an https URL to a
+ * private literal stays refused.
+ */
+function checkDevEndpoint(url: URL): URL {
+	if (url.username || url.password) throw endpointNotAllowed();
+	if (url.protocol === 'http:') return url;
+	if (url.protocol !== 'https:') throw endpointNotAllowed();
+	const host = hostOf(url);
+	if (isIP(host) !== 0 && isBlockedAddress(host)) throw endpointNotAllowed();
+	return url;
+}
+
+/**
+ * The check of a base URL the user brings: the shared target check (https, no
+ * credentials, no local name, a literal classified now), any port (D5), and no
+ * fragment. A development host goes through the hatch instead.
  */
 export function checkEndpointUrl(raw: string): URL {
 	let url: URL;
@@ -59,17 +74,15 @@ export function checkEndpointUrl(raw: string): URL {
 	} catch {
 		throw endpointNotAllowed();
 	}
-	if (url.username || url.password) throw endpointNotAllowed();
 	if (url.hash) throw endpointNotAllowed();
 	const host = hostOf(url);
 	if (!host) throw endpointNotAllowed();
-	const dev = isDevHost(host);
-	if (url.protocol !== 'https:' && !(url.protocol === 'http:' && dev)) throw endpointNotAllowed();
-	// A literal address is checked here and now: no name, no second chance.
-	if (isIPv4(host) || isIPv6(host)) {
-		if (isBlockedAddress(host) && !(dev && url.protocol === 'http:')) throw endpointNotAllowed();
+	if (isDevHost(host)) return checkDevEndpoint(url);
+	try {
+		return assertPublicTarget(url, { ...EGRESS_POLICY.integrate, ports: null });
+	} catch {
+		throw endpointNotAllowed();
 	}
-	return url;
 }
 
 /** The resolver of the guard: the addresses of a host, all of them. */
@@ -78,43 +91,37 @@ export type Resolver = (hostname: string) => Promise<LookupAddress[]>;
 /** The resolver of the machine. */
 const systemResolver: Resolver = async (hostname) => dnsPromises.lookup(hostname, { all: true });
 
+type LookupCallback = (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+
+/** A development host is trusted: its private addresses are the point. */
+function devLookup(resolver: Resolver, hostname: string, options: LookupOptions, callback: LookupCallback): void {
+	resolver(hostname)
+		.then((addresses) => {
+			if (addresses.length === 0) return callback(new Error('the host has no address'), '', 4);
+			if (options?.all) return callback(null, addresses);
+			return callback(null, addresses[0].address, addresses[0].family);
+		})
+		.catch((error: Error) => callback(error, '', 4));
+}
+
 /**
  * The lookup of the guard: a dns.lookup-shaped function that refuses a host
  * whose addresses include a blocked one.
  *
  * Every address is resolved first, and one blocked address refuses the
  * whole host: a name that answers with a public address and a private one is
- * refused, not half-trusted.
+ * refused, not half-trusted. The checked addresses are the ones dialled.
  */
 export function guardedLookup(resolver: Resolver = systemResolver, { trustDevHosts = true } = {}) {
-	return (
-		hostname: string,
-		options: LookupOptions,
-		callback: (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
-	): void => {
-		resolver(hostname)
-			.then((addresses) => {
-				if (addresses.length === 0) {
-					callback(new Error('the host has no address'), '', 4);
-					return;
-				}
-				// A development host is trusted: its private addresses are the point.
-				const trusted = trustDevHosts && isDevHost(hostname.toLowerCase());
-				const refused = trusted ? undefined : addresses.find((entry) => isBlockedAddress(entry.address));
-				if (refused) {
-					callback(new Error('the address is not allowed'), '', 4);
-					return;
-				}
-				if (options?.all) {
-					callback(null, addresses);
-					return;
-				}
-				const first = addresses[0];
-				callback(null, first.address, first.family);
-			})
-			.catch((error: Error) => {
-				callback(error, '', 4);
-			});
+	const shared = sharedGuardedLookup((hostname: string) => resolver(hostname));
+	return (hostname: string, options: LookupOptions, callback: LookupCallback): void => {
+		if (trustDevHosts && isDevHost(hostname)) return devLookup(resolver, hostname, options, callback);
+		shared(hostname, options ?? {}, (error: (Error & { code?: string }) | null, address?: string | LookupAddress[], family?: number) => {
+			if (error?.code === 'unresolved') return callback(new Error('the host has no address'), '', 4);
+			if (error?.code === 'private_address') return callback(new Error('the address is not allowed'), '', 4);
+			if (error) return callback(error, '', 4);
+			return callback(null, address ?? '', family);
+		});
 	};
 }
 

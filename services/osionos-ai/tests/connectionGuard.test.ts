@@ -149,7 +149,7 @@ describe('osionos-ai envelope and guard', () => {
 		];
 		for (const address of blocked) assert.equal(isBlockedAddress(address), true, `${address} must be blocked`);
 		// Neighbours of the new ranges stay reachable: the ranges are exact.
-		const open = ['192.0.3.1', '198.51.101.1', '203.0.114.1', '2001:4860::8888', '2001:dc8::1', 'ff0::1', '8.8.8.8'];
+		const open = ['192.0.3.1', '198.51.101.1', '203.0.114.1', '2001:4860::8888', '2001:dc8::1', '8.8.8.8'];
 		for (const address of open) assert.equal(isBlockedAddress(address), false, `${address} must stay open`);
 	});
 

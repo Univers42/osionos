@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  :+:       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/10/21 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/10/21 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 12:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -34,9 +34,10 @@
  * tests drive; `deps.verifySession` is the caller's session check.
  */
 
-import { bearerToken, httpError, readJsonBody, safeText, sendJson } from './bridge-social-core.mjs';
+import { bearerToken, readJsonBody, safeText, sendJson } from './bridge-social-core.mjs';
 import { publicSentence } from './bridge-error-sentences.mjs';
-import { assertPublicHttpUrl, PRIVATE_ADDRESS_MESSAGE } from './bridge-url-guard.mjs';
+import { EGRESS_POLICY } from './bridge-egress-guard.mjs';
+import { assertPublicHttpUrl, toHttpError } from './bridge-url-guard.mjs';
 import { guardedRequest } from './bridge-url-fetch.mjs';
 import { takeToken } from './bridge-ratelimit.mjs';
 
@@ -50,8 +51,8 @@ export async function handleAutomationWebhook(deps, request, response, config) {
 	const session = deps.verifySession(bearerToken(request), config);
 	const payload = await readJsonBody(request);
 	await takeToken(`webhook:${session.userId}`, WEBHOOK_BUCKET);
-	const parsed = await assertPublicHttpUrl(safeText(payload.url, 2048), { resolve: deps.resolveHost });
-	if (parsed.protocol !== 'https:') throw httpError('Automation webhooks must use https.', 422);
+	const policy = EGRESS_POLICY.integrate;
+	const parsed = await assertPublicHttpUrl(safeText(payload.url, 2048), { resolve: deps.resolveHost, policy });
 	let status = 0;
 	try {
 		const upstream = await guardedRequest(parsed.href, {
@@ -62,12 +63,13 @@ export async function handleAutomationWebhook(deps, request, response, config) {
 			maxBytes: WEBHOOK_RESPONSE_BYTES,
 			resolve: deps.resolveHost,
 			transport: deps.webhookTransport,
+			policy,
 		});
 		status = upstream.status;
 	} catch (error) {
 		// The guard refused the address at connect time: that is a 422 with the
 		// guard's message, not a webhook that failed to answer.
-		if (error?.code === 'private_address') throw httpError(PRIVATE_ADDRESS_MESSAGE, 422);
+		if (error?.code === 'private_address') throw toHttpError(error, policy);
 		sendJson(response, 502, { ok: false, message: NO_RESPONSE }, config);
 		return;
 	}

@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
 import { z } from 'zod';
-import { isBlockedAddress } from './connections/blockedAddress.ts';
+import { isBlockedAddress } from '../../../scripts/bridge-egress-guard.mjs';
 import { type DataUse, type PlatformModelEntry, dataUseSchema, platformModelSchema } from './platformModels.ts';
 
 export type { DataUse };
