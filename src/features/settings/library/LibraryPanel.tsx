@@ -15,79 +15,86 @@ import { FileText, Image as ImageIcon, Inbox, Trash2, Upload } from 'lucide-reac
 
 import { useUserStore } from '@/features/auth';
 import { useAssetLibraryStore, type AccountAsset } from '@/shared/config/assetLibraryStore';
+import { libraryCounts, libraryEntries, mediaLinkProps, type LibraryEntry } from '@/shared/lib/media/libraryEntries';
+import { MEDIA_KINDS, type MediaKind } from '@/shared/lib/media/mediaKinds';
 import { Button, IconButton } from '@/shared/ui';
 import { ConfirmModal } from '../ui/ConfirmModals';
 import { DataTable, EmptyState, MiniTabs, Section } from '../ui/settingsKit';
-import { assetKindFromFile, formatBytes, readFileAsDataUrl } from '../model/settingsFiles';
+import { formatBytes } from '../model/settingsFiles';
+import { keepInLibrary } from '../model/keepInLibrary';
+import { useLibraryMedia } from './useLibraryMedia';
 
 const EMPTY_ASSETS: AccountAsset[] = [];
+const ALL = 'All';
+
+function EntryPreview({ entry }: Readonly<{ entry: LibraryEntry }>) {
+  if (entry.kind === 'image') return <img src={entry.href} alt="" loading="lazy" className="h-10 w-14 rounded-xs object-cover" />;
+  return <span className="flex h-10 w-14 items-center justify-center rounded-xs bg-[var(--osio-bg-subtle)]"><FileText size={16} /></span>;
+}
 
 export const LibraryPanel = () => {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const activeUserId = useUserStore((s) => s.activeUserId) || 'anonymous';
   const assets = useAssetLibraryStore((s) => s.assetsByUser[activeUserId] ?? EMPTY_ASSETS);
-  const addAsset = useAssetLibraryStore((s) => s.addAsset);
   const removeAsset = useAssetLibraryStore((s) => s.removeAsset);
+  const media = useLibraryMedia(activeUserId);
   const [removing, setRemoving] = React.useState<AccountAsset | null>(null);
-  const imageAssets = assets.filter((asset) => asset.kind === 'cover' || asset.kind === 'image').slice(0, 9);
+  const [tab, setTab] = React.useState(ALL);
+
+  const entries = React.useMemo(() => libraryEntries(media.items, assets), [media.items, assets]);
+  const counts = libraryCounts(entries);
+  const activeKind = MEDIA_KINDS.find((spec) => spec.label === tab)?.kind as MediaKind | undefined;
+  const shown = activeKind ? entries.filter((entry) => entry.kind === activeKind) : entries;
+  const images = entries.filter((entry) => entry.kind === 'image');
+  const tabs = [{ label: ALL, count: counts.all }, ...MEDIA_KINDS.map((spec) => ({ label: spec.label, count: counts[spec.kind] }))];
 
   async function handleLibraryUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const uploads = Array.from(event.target.files ?? []);
     event.target.value = '';
-    for (const file of uploads) {
-      const source = await readFileAsDataUrl(file);
-      addAsset(activeUserId, {
-        kind: assetKindFromFile(file),
-        name: file.name,
-        source,
-        origin: 'upload',
-        mimeType: file.type,
-        size: file.size,
-      });
-    }
+    let sent = false;
+    for (const file of uploads) sent = (await keepInLibrary(activeUserId, file)) === 'bridge' || sent;
+    if (sent) await media.reload();
   }
 
-  const rows = assets.map((asset) => [
-    <div key={asset.id} className="flex min-w-0 items-center gap-3">
-      {asset.source.startsWith('data:image') || asset.source.startsWith('http') ? (
-        <img src={asset.source} alt="" className="h-10 w-14 rounded-xs object-cover" />
-      ) : (
-        <span className="flex h-10 w-14 items-center justify-center rounded-xs bg-[var(--osio-bg-subtle)]"><FileText size={16} /></span>
-      )}
+  const rows = shown.map((entry) => [
+    <div key={entry.id} className="flex min-w-0 items-center gap-3">
+      <EntryPreview entry={entry} />
       <div className="min-w-0">
-        <div className="truncate font-medium">{asset.name}</div>
-        <div className="truncate text-xs text-[var(--osio-fg-muted)]">{asset.mimeType || asset.origin}</div>
+        <a {...mediaLinkProps(entry)} className="block truncate font-medium hover:underline">{entry.name}</a>
+        <div className="truncate text-xs text-[var(--osio-fg-muted)]">{entry.mimeType || entry.local?.origin}</div>
       </div>
     </div>,
-    asset.kind,
-    formatBytes(asset.size),
-    <IconButton key={`${asset.id}-remove`} label="Remove asset" onClick={() => setRemoving(asset)}><Trash2 size={16} /></IconButton>,
+    MEDIA_KINDS.find((spec) => spec.kind === entry.kind)?.label ?? entry.kind,
+    entry.local ? formatBytes(entry.size) : formatBytes(entry.size || undefined),
+    entry.local ? <IconButton key={`${entry.id}-remove`} label="Remove asset" onClick={() => setRemoving(entry.local)}><Trash2 size={16} /></IconButton> : null,
   ]);
 
   return (
     <>
       <Section title="Account imports">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <MiniTabs active="All" tabs={[{ label: 'All', count: assets.length }, { label: 'Images', count: imageAssets.length }, { label: 'Files' }]} />
+          <MiniTabs active={tab} onChange={setTab} tabs={tabs} />
           <div>
             <input name="library-file" ref={fileInputRef} type="file" multiple className="hidden" onChange={handleLibraryUpload} />
             <Button onClick={() => fileInputRef.current?.click()}><Upload size={16} /> Add import</Button>
           </div>
         </div>
-        {assets.length > 0 ? (
+        {media.status === 'error' && <p role="status" className="mt-3 text-xs text-[var(--osio-fg-muted)]">Files kept online could not be listed. Files on this device are shown.</p>}
+        {shown.length > 0 ? (
           <DataTable className="mt-4" headers={['Asset', 'Type', 'Size', '']} rows={rows} />
         ) : (
           <EmptyState className="mt-4" icon={<Inbox size={16} />} title="No imported assets yet" hint="Use Add import to keep files here." />
         )}
+        {media.hasMore && <Button className="mt-3" onClick={() => void media.loadMore()}>Load more</Button>}
       </Section>
       <Section title="Photos">
-        {imageAssets.length > 0 ? (
+        {images.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-3">
-            {imageAssets.map((asset) => (
-              <div key={asset.id} className="overflow-hidden rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)]">
-                <img src={asset.source} alt="" className="h-28 w-full object-cover" />
-                <div className="px-3 py-2 text-xs font-medium text-[var(--osio-fg-default)]">{asset.name}</div>
-              </div>
+            {images.map((entry) => (
+              <a key={entry.id} {...mediaLinkProps(entry)} className="overflow-hidden rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)]">
+                <img src={entry.href} alt="" loading="lazy" className="h-28 w-full object-cover" />
+                <div className="truncate px-3 py-2 text-xs font-medium text-[var(--osio-fg-default)]">{entry.name}</div>
+              </a>
             ))}
           </div>
         ) : (

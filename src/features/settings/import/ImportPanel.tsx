@@ -16,11 +16,11 @@ import { Database, FileText, Inbox, Upload } from 'lucide-react';
 import { useUserStore } from '@/features/auth';
 import { usePageStore } from '@/store/usePageStore';
 import { useImportHistoryStore, type ImportHistoryEntry } from '@/store/settings';
-import { useAssetLibraryStore } from '@/shared/config/assetLibraryStore';
 import { importPageFile } from '@/services/page-actions';
 import { Button, Modal, useToastStore } from '@/shared/ui';
 import { DataTable, EmptyState, FeatureCard, MiniTabs, PanelStatus, Section } from '../ui/settingsKit';
-import { assetKindFromFile, formatBytes, readFileAsDataUrl, stringPayload } from '../model/settingsFiles';
+import { assetKindFromFile, formatBytes, stringPayload } from '../model/settingsFiles';
+import { keepInLibrary } from '../model/keepInLibrary';
 import { runAsync } from '../model/settingsCalls';
 import { useSettingsHydration } from '../model/settingsHydration';
 import { readZipEntries } from './zipEntries';
@@ -46,7 +46,6 @@ export const ImportPanel: React.FC<{ workspaceId?: string; activeUserId: string 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [activeImportTab, setActiveImportTab] = useState('Discover');
   const [modal, setModal] = useState<ActiveSettingsModal | null>(null);
-  const addAsset = useAssetLibraryStore((s) => s.addAsset);
   const addPage = usePageStore((state) => state.addPage);
   const openPage = usePageStore((state) => state.openPage);
   const updatePageContent = usePageStore((state) => state.updatePageContent);
@@ -138,7 +137,7 @@ export const ImportPanel: React.FC<{ workspaceId?: string; activeUserId: string 
         useToastStore.getState().push({ kind: 'error', title: `${file.name} was not imported`, description: `${error} ZIP, Markdown, HTML, JSON and text files become pages; images, audio and video go to your asset library.` });
         continue;
       }
-      addAsset(activeUserId, { kind, name: file.name, source: await readFileAsDataUrl(file), origin: 'upload', mimeType: file.type, size: file.size });
+      await keepInLibrary(activeUserId, file);
       addImportEntry(workspaceId, { ...entry, status: 'completed', error: null });
     }
   }
