@@ -14,6 +14,7 @@
 import React, { useEffect, type MutableRefObject } from "react";
 
 import { useUserStore } from "@/features/auth/model/useUserStore";
+import { useAppBackgrounds } from "@/features/backgrounds/model/useAppBackgrounds";
 import { usePageSync } from "@/store/sync/usePageSync";
 import { useUnreadSync } from "@/store/chat/useUnreadSync";
 import { useNotifyLive } from "@/store/chat/useNotifyLive";
@@ -87,6 +88,7 @@ function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedIn
   useAutomationDispatcher();
   useVariablesSync();
   useDatabaseAutomationBridge();
+  useAppBackgrounds();
   useEffect(() => {
     if (activeUserId) void useFavoritesStore.getState().hydrate();
   }, [activeUserId]);
