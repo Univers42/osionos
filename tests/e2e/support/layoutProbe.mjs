@@ -103,12 +103,11 @@ function audit({ target, trigger, floating, maxGap }) {
   return findings;
 }
 
-/** What is wrong with where `target` sits; `[]` when nothing is. `floating` panels must also
- *  clear the chrome insets; `trigger` (a locator) is the control it must stay attached to. */
-export async function probeLayout(page, target, { trigger, floating = true, maxGap = 8 } = {}) {
-  await expect(target).toBeVisible();
-  // Measure the resting layout: an opening sheet or menu is mid-transform for ~200 ms.
-  await page.evaluate(() =>
+/** Resolves once every finite animation on the page has ended, so a measurement reads the
+ *  resting layout: an opening sheet or menu is mid-transform for ~200 ms, and a phone settings
+ *  detail slides in from translateX(24px). Infinite ones (spinners) are skipped. */
+export function untilAnimationsSettle(page) {
+  return page.evaluate(() =>
     Promise.all(
       document
         .getAnimations()
@@ -116,6 +115,13 @@ export async function probeLayout(page, target, { trigger, floating = true, maxG
         .map((animation) => animation.finished.catch(() => undefined)),
     ),
   );
+}
+
+/** What is wrong with where `target` sits; `[]` when nothing is. `floating` panels must also
+ *  clear the chrome insets; `trigger` (a locator) is the control it must stay attached to. */
+export async function probeLayout(page, target, { trigger, floating = true, maxGap = 8 } = {}) {
+  await expect(target).toBeVisible();
+  await untilAnimationsSettle(page);
   const targetHandle = await target.elementHandle();
   const triggerHandle = trigger ? await trigger.elementHandle() : null;
   return page.evaluate(audit, { target: targetHandle, trigger: triggerHandle, floating, maxGap });
