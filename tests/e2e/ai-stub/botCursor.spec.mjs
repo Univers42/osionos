@@ -7,7 +7,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { seedPages } from "../support/embedSeed.mjs";
 
 test.use({ serviceWorkers: "block" });
@@ -71,7 +71,7 @@ test("the starter's view draws the bot cursor on the block its write made and fl
   await page.addInitScript(watchTimes);
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await explorerRow(page, PAGE_TITLE).click();
-  await expect(page.locator('[data-block-id="b1"]').first()).toBeVisible();
+  await expect(shown(page, '[data-block-id="b1"]').first()).toBeVisible();
   await page.locator('button[title="Split right"]').first().click();
   await page.getByRole("tab", { name: /^Conversations/ }).click();
   await page.locator('[data-sidebar-panel="conversations"]').getByRole("button", { name: TITLE }).first().click();
@@ -83,7 +83,7 @@ test("the starter's view draws the bot cursor on the block its write made and fl
   await expect(cursor).toBeVisible();
   await expect(cursor).toHaveAttribute("data-bot", "analyst");
   await expect(cursor).toContainText("Analyst");
-  await expect(page.locator('[data-block-id="b1"][data-bot-flash="analyst"]')).toHaveCount(1);
+  await expect(shown(page, '[data-block-id="b1"][data-bot-flash="analyst"]')).toHaveCount(1);
   await expect(page.locator(".collab-layer [data-bot], .collab-layer [data-block]")).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("bot-cursor.png") });
 
