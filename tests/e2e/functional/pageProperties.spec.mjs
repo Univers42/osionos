@@ -211,8 +211,11 @@ test.describe("page properties", () => {
 
     await page.setViewportSize({ width: 390, height: 844 });
     const remove = dueRow.getByRole("button", { name: "Remove property" });
+    // The resize re-mounts the page inside the phone shell (b72f773d7); mid-swap the
+    // field has no box, so that reads as "not yet" instead of throwing out of the poll.
     await expect.poll(async () => {
       const [field, button] = [await due.boundingBox(), await remove.boundingBox()];
+      if (!field || !button) return Number.NaN;
       return button.x - (field.x + field.width);
     }).toBeGreaterThan(0);
     expect((await due.boundingBox()).height).toBe(28);
