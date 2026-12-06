@@ -48,7 +48,7 @@ export const LibraryMediaViewer: React.FC<{ url: string; onClose: () => void }> 
   return (
     <Modal open onClose={onClose} title={title} size="md">
       <div data-testid="library-media-viewer" className="space-y-3 p-4">
-        <p aria-hidden className="osio-h4 truncate text-[var(--osio-fg-default)]">{title}</p>
+        <p aria-hidden className="osio-h4 truncate">{title}</p>
         {item ? (
           <>
             <Preview item={item} />

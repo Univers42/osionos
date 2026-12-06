@@ -79,7 +79,7 @@ export const LibraryPanel = () => {
             <Button onClick={() => fileInputRef.current?.click()}><Upload size={16} /> Add import</Button>
           </div>
         </div>
-        {media.status === 'error' && <p role="status" className="mt-3 text-xs text-[var(--osio-fg-muted)]">Files kept online could not be listed. Files on this device are shown.</p>}
+        {media.status === 'error' && <p role="status" className="mt-3 text-xs text-osio-fg-muted">Files kept online could not be listed. Files on this device are shown.</p>}
         {shown.length > 0 ? (
           <DataTable className="mt-4" headers={['Asset', 'Type', 'Size', '']} rows={rows} />
         ) : (
