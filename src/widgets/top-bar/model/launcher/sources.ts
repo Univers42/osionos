@@ -1,0 +1,34 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   sources.ts                                         :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/06 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/06 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// The launcher's command sources, in rank order: the menus first, so no later source can
+// replace a menu row. Each import() specifier is a literal in this file (LC21).
+
+import { menuCommands } from "../commands";
+import { createCommandRegistry } from "./registry";
+
+const registry = createCommandRegistry();
+
+export const registerCommands = registry.register;
+export const commandSources = registry.sources;
+
+registerCommands({ id: "menus", load: menuCommands });
+registerCommands({
+  id: "settings",
+  lazy: true,
+  load: () => import("@/features/settings/model/settingsCommands").then((module) => module.settingsPaletteCommands()),
+});
+registerCommands({
+  id: "page",
+  lazy: true,
+  load: () => import("@/features/page-shells/model/layoutPaletteCommands").then((module) => module.layoutPaletteCommands()),
+});

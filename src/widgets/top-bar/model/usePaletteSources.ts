@@ -1,36 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 
-import { buildCommands, type PaletteCommand } from "./commands";
+import type { PaletteCommand } from "./commands";
+import { collectCommands, loadLazySources, type LoadedSources } from "./launcher/registry";
+import { commandSources } from "./launcher/sources";
 import { withViewCommands } from "./launcher/views";
+import type { MenuContext } from "./menuTypes";
 import { usePalette } from "./usePalette";
 import type { SettingsTable } from "./usePaletteResults";
 
-type PaletteCtx = Parameters<typeof buildCommands>[0];
-
 /**
- * The commands and the ':' settings table a palette searches. Both registries load WITH the
+ * The commands and the ':' settings table a palette searches. The lazy sources load WITH the
  * palette opening, never with the entry chunk; one attempt each, a failure shows as a warning and
- * the other source keeps working.
+ * the other sources keep working.
  */
-export function usePaletteSources(ctx: PaletteCtx): { commands: PaletteCommand[]; inlineSettings: SettingsTable } {
-  const [settingsCommands, setSettingsCommands] = useState<PaletteCommand[] | null>(null);
+export function usePaletteSources(ctx: MenuContext): { commands: PaletteCommand[]; inlineSettings: SettingsTable } {
+  const [loaded, setLoaded] = useState<LoadedSources | null>(null);
   const paletteOpen = usePalette((state) => state.open);
-  const commands = withViewCommands(buildCommands(ctx, settingsCommands ?? []));
+  const commands = withViewCommands(collectCommands(commandSources(), ctx, loaded ?? {}));
 
   useEffect(() => {
-    if (!paletteOpen || settingsCommands !== null) return;
-    void Promise.allSettled([
-      import("@/features/settings/model/settingsCommands").then((module) => module.settingsPaletteCommands()),
-      import("@/features/page-shells/model/layoutPaletteCommands").then((module) => module.layoutPaletteCommands()),
-    ]).then(([settings, pages]) => {
-      if (settings.status === "rejected") console.warn("[top-bar] settings commands failed to load");
-      if (pages.status === "rejected") console.warn("[top-bar] page commands failed to load");
-      setSettingsCommands([
-        ...(settings.status === "fulfilled" ? settings.value : []),
-        ...(pages.status === "fulfilled" ? pages.value : []),
-      ]);
-    });
-  }, [paletteOpen, settingsCommands]);
+    if (!paletteOpen || loaded !== null) return;
+    void loadLazySources(commandSources()).then(setLoaded);
+  }, [paletteOpen, loaded]);
 
   const [inlineSettings, setInlineSettings] = useState<SettingsTable>("loading");
   const settingsRequested = useRef(false);

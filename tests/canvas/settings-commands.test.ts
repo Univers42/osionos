@@ -23,6 +23,9 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import test from "node:test";
 
+import type { PaletteCommand } from "@/widgets/top-bar/model/commands";
+import type { MenuContext } from "@/widgets/top-bar/model/menuTypes";
+
 const CLIENT_STUB = `
 export const API_BASE = "";
 export class ApiError extends Error {}
@@ -56,7 +59,7 @@ const SETTINGS_NAV_STUB = `
 export const calls = [];
 export function openSettings(section = "profile", anchor) { calls.push({ section, anchor }); }
 `;
-// The menus are app data; what this file proves is how buildCommands merges
+// The menus are app data; what this file proves is how the registry merges
 // them with the extra commands, so the menu source is a stub with one label
 // shared by two menus (the case the label de-duplication exists for).
 const MENUS_STUB = `
@@ -105,7 +108,8 @@ const { settingsPaletteCommands } = await import("../../src/features/settings/mo
 const { SETTINGS_SECTIONS } = await import("../../src/features/settings/model/sections.ts");
 const { readSettingsDeepLink, applySettingsDeepLink } = await import("../../src/features/settings/model/settingsDeepLink.ts");
 const { matchCommands } = await import("../../src/widgets/top-bar/model/search.ts");
-const { buildCommands } = await import("../../src/widgets/top-bar/model/commands.ts");
+const { menuCommands } = await import("../../src/widgets/top-bar/model/commands.ts");
+const { collectCommands } = await import("../../src/widgets/top-bar/model/launcher/registry.ts");
 const { useWorkspaceLayout } = await import("../../src/widgets/workspace-grid/model/workspaceLayout.ts");
 const { DEFAULT_AUTOMATIONS } = await import("../../src/features/automations/model/defaultAutomations.ts");
 const { comboSteps } = await import("../../src/features/automations/model/combo.ts");
@@ -177,11 +181,16 @@ test("a query matching nothing lists nothing", () => {
   assert.deepEqual(matchCommands("zzz-not-a-setting", commands), []);
 });
 
-test("buildCommands keeps an extra whose label equals a menu item's label", () => {
+/** The menus, then one loaded lazy source holding `extra`, as the launcher registers them. */
+function mergeWithMenus(ctx: MenuContext, extra: PaletteCommand[]) {
+  return collectCommands([{ id: "menus", load: menuCommands }, { id: "settings", lazy: true, load: async () => extra }], ctx, { settings: extra });
+}
+
+test("the registry keeps an extra whose label equals a menu item's label", () => {
   const extra = [
     { id: "settings.shortcuts.keyboard-shortcuts", label: "Keyboard shortcuts", group: "Settings › Keyboard shortcuts", run: () => {} },
   ];
-  const built = buildCommands({ openSettings: () => {} }, extra);
+  const built = mergeWithMenus({ openSettings: () => {} }, extra);
 
   // The menus list "Keyboard shortcuts" twice: the label de-duplication keeps
   // the first one — and only the first one.
@@ -192,12 +201,12 @@ test("buildCommands keeps an extra whose label equals a menu item's label", () =
   assert.deepEqual(shortcuts.map((command) => command.id), ["help.shortcuts", "settings.shortcuts.keyboard-shortcuts"]);
 });
 
-test("buildCommands drops a repeated extra id", () => {
+test("the registry drops a repeated extra id", () => {
   const extra = [
     { id: "settings.shortcuts.keyboard-shortcuts", label: "Keyboard shortcuts", group: "Settings › Keyboard shortcuts", run: () => {} },
     { id: "settings.shortcuts.keyboard-shortcuts", label: "Keyboard shortcuts", group: "Settings › Keyboard shortcuts", run: () => {} },
   ];
-  const built = buildCommands({ openSettings: () => {} }, extra);
+  const built = mergeWithMenus({ openSettings: () => {} }, extra);
   assert.equal(built.filter((command) => command.id === "settings.shortcuts.keyboard-shortcuts").length, 1);
 });
 

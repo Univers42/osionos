@@ -14,7 +14,7 @@
 // discriminated by `children`, and the layout guards that keep File › Close tab
 // and File › Close pane from ever closing the whole workspace.
 //
-// `buildCommands` is driven by a stubbed `./menus` (the assembled menus pull the
+// `menuCommands` is driven by a stubbed `./menus` (the assembled menus pull the
 // api client and the auth barrel, which read `import.meta.env` at load — the
 // settings-commands test stubs the same graph for the same reason).
 
@@ -54,7 +54,7 @@ registerHooks({
 
 const { isSubmenu, flattenActions } = await import("@/widgets/top-bar/model/menuTypes");
 const { cycleIndex, tabCycleTarget, canCloseTab, canClosePane } = await import("@/widgets/top-bar/model/menus/layoutGuards");
-const { buildCommands } = await import("@/widgets/top-bar/model/commands");
+const { menuCommands } = await import("@/widgets/top-bar/model/commands");
 
 const noop = (): void => undefined;
 const tab = (tabId: string): WorkspaceTab => ({ tabId, pageId: `page-${tabId}`, workspaceId: "w", kind: "page" });
@@ -89,16 +89,16 @@ test("flattenActions keeps a child's own separator when the submenu has none", (
   assert.equal(flat[0].separatorAfter, true);
 });
 
-test("buildCommands flattens a submenu into commands grouped 'File › Preferences'", () => {
-  const commands = buildCommands({ openSettings: noop });
+test("menuCommands flattens a submenu into commands grouped 'File › Preferences'", () => {
+  const commands = menuCommands({ openSettings: noop });
   const settings = commands.find((command) => command.id === "file.settings");
   assert.ok(settings, "the submenu child is a palette command");
   assert.equal(settings.group, "File › Preferences");
   assert.equal(commands.some((command) => command.label === "Preferences"), false, "the submenu row itself is not a command");
 });
 
-test("buildCommands still keeps the first of two rows sharing a label", () => {
-  const shortcuts = buildCommands({ openSettings: noop }).filter((command) => command.label === "Keyboard shortcuts");
+test("menuCommands still keeps the first of two rows sharing a label", () => {
+  const shortcuts = menuCommands({ openSettings: noop }).filter((command) => command.label === "Keyboard shortcuts");
   assert.deepEqual(shortcuts.map((command) => command.id), ["file.shortcuts"]);
 });
 
