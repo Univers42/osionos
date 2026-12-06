@@ -173,7 +173,8 @@ test.describe("page properties", () => {
       await page.keyboard.press("Enter");
       const list = page.getByRole("listbox");
       await expect(list).toBeVisible();
-      await expect.poll(async () => (await list.boundingBox()).x).toBeGreaterThan(0);
+      // The resize re-mounts the page in the phone shell; mid-swap the list has no box yet.
+      await expect.poll(async () => (await list.boundingBox())?.x ?? 0).toBeGreaterThan(0);
       const [listBox, triggerBox] = [await list.boundingBox(), await trigger.boundingBox()];
       expect(Math.abs(listBox.x - triggerBox.x)).toBeLessThanOrEqual(2);
       expect(listBox.x + listBox.width).toBeLessThanOrEqual(390);
