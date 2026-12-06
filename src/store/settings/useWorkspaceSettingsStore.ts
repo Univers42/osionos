@@ -18,6 +18,8 @@ import { storedWorkspaceConfig, useWorkspaceConfigStore, workspaceConfigKey } fr
 import { defaultWorkspaceSettings } from './defaults';
 import { errorMessage, nowIso, pushSettingsError, scheduleSettingsWrite, stableDefault, trySettingsGet, trySettingsPatch } from './settingsStoreUtils';
 import type { WorkspaceSettings } from './types';
+import { BACKGROUND_SCOPES } from '../../../scripts/bridge-background-rules.mjs';
+import { mergeBackgrounds } from '../../../scripts/bridge-workspace-backgrounds.mjs';
 
 // icon: null asks the server to remove the stored icon (a missing key is not sent).
 type WorkspaceSettingsPatch = Omit<Partial<WorkspaceSettings>, 'icon'> & { icon?: string | null };
@@ -43,11 +45,18 @@ function mergeSettings(current: WorkspaceSettings, patch: WorkspaceSettingsPatch
     sidebar: { ...current.sidebar, ...patch.sidebar },
     analytics: { ...current.analytics, ...patch.analytics },
     publicDomains: patch.publicDomains ?? current.publicDomains ?? [],
+    backgrounds: patch.backgrounds === undefined ? current.backgrounds : mergeBackgrounds(current.backgrounds, patch.backgrounds),
     updatedAt: nowIso(),
   };
+  if (merged.backgrounds === undefined) delete merged.backgrounds;
   if (icon === null) delete merged.icon;
   else if (icon !== undefined) merged.icon = icon;
   return merged;
+}
+
+/** Every scope, null where unset: the write is debounced, so a partial body would lose an earlier edit. */
+function wholeBackgrounds(settings: WorkspaceSettings) {
+  return Object.fromEntries(BACKGROUND_SCOPES.map((scope) => [scope, settings.backgrounds?.[scope as keyof typeof settings.backgrounds] ?? null]));
 }
 
 function sidebarSettings(settings: WorkspaceSettings) {
@@ -120,9 +129,10 @@ export const useWorkspaceSettingsStore = create<WorkspaceSettingsStore>()(
         const next = mergeSettings(previous, patch);
         set((state) => ({ data: { ...state.data, [workspaceId]: next }, error: { ...state.error, [workspaceId]: null } }));
         syncWorkspaceConfig(userId, workspaceId, next);
-        const remotePatch = Object.fromEntries(
+        const remotePatch: Record<string, unknown> = Object.fromEntries(
           Object.entries(patch).filter(([key]) => ['name', 'icon', 'landingPageId', 'sidebar', 'analytics'].includes(key)),
         );
+        if (patch.backgrounds !== undefined) remotePatch.backgrounds = wholeBackgrounds(next);
         scheduleSettingsWrite(`${STORE_NAME}:${workspaceId}`, async () => {
           try {
             const remote = await trySettingsPatch<WorkspaceSettings>(`/api/workspaces/${encodeURIComponent(workspaceId)}/settings`, remotePatch);

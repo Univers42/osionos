@@ -10,6 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import type { WorkspaceBackgrounds } from '@/shared/lib/background/background';
+
 export type PreferredMfaMethod = 'totp' | 'recovery';
 
 export interface AccountSettings {
@@ -108,6 +110,7 @@ export interface WorkspaceSettings {
   sidebar: Record<string, unknown>;
   analytics: Record<string, unknown>;
   publicDomains?: PublicDomain[];
+  backgrounds?: WorkspaceBackgrounds;
   createdAt: string;
   updatedAt: string;
   removedAt?: string | null;

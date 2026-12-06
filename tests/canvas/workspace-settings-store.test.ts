@@ -101,3 +101,19 @@ test("the config store writes no api path and persists no token", async () => {
   const persisted = JSON.stringify(useWorkspaceConfigStore.getState().configs) + JSON.stringify(useWorkspaceSettingsStore.getState().data);
   assert.equal(/token/i.test(persisted), false);
 });
+
+// The write is debounced per workspace, so the PATCH carries every scope (null = clear): two quick
+// edits coalesce into the last body, and a partial body would drop the first edit's scope.
+test("backgrounds merge per scope locally and PATCH the whole set", async () => {
+  useSession();
+  const dots = { kind: "pattern", id: "hero-polka-dots" } as const;
+  const calls = await recordCalls(async () => {
+    useWorkspaceSettingsStore.getState().update("u", WS, { backgrounds: { workspace: dots, sidebar: { kind: "solid", token: "blue" } } });
+    useWorkspaceSettingsStore.getState().update("u", WS, { backgrounds: { sidebar: null } });
+    assert.deepEqual(useWorkspaceSettingsStore.getState().data[WS]?.backgrounds, { workspace: dots });
+    await sleep(700);
+  });
+  const patches = calls.filter((call) => call.method === "PATCH");
+  assert.ok(patches.length >= 1);
+  assert.deepEqual(patches.at(-1)?.body, { backgrounds: { workspace: dots, messenger: null, sidebar: null } });
+});
