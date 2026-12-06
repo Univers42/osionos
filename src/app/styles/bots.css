@@ -273,3 +273,16 @@ button.osio-bot-team__item:is(:hover, :focus-visible) [data-bot-mood] {
   0% { opacity: 0.35; }
   100% { opacity: 1; }
 }
+
+/* The 3D stage (widgets/bot-stage): a square the canvas fills; pointer events reach the canvas,
+   which greets on enter. Its size is the caller's --bot-stage-size. */
+.osio-bot-stage {
+  inline-size: var(--bot-stage-size, 7rem);
+  block-size: var(--bot-stage-size, 7rem);
+  flex: none;
+}
+.osio-bot-stage__canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+}

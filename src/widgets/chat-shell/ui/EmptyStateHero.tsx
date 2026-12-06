@@ -18,6 +18,8 @@ import { ConnectorsStrip } from "./ConnectorsStrip";
 import { BrainLens } from "./BrainLens";
 import { AssistantMascot } from "@/features/ai/ui/AssistantMascot";
 import { BotTeam } from "@/shared/ui/bots/BotTeam";
+import { botForAgent } from "@/shared/config/bots";
+import { BotStage } from "@/widgets/bot-stage/ui/BotStage";
 import { greetingFor } from "@/shared/lib/date/greeting";
 import { STARTER_GROUPS, type Starter } from "../model/brainHome";
 import type { AiSelection } from "@/features/ai/model/aiSelection";
@@ -144,14 +146,17 @@ export const EmptyStateHero: React.FC<Props> = ({
       <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-7 px-4 py-10 @[720px]:py-16">
         <div className="flex flex-col items-center gap-3 text-center">
           {onAgentChange && agents.length > 0 ? (
-            <BotTeam
-              lead={<AssistantMascot size={60} followPointer typing={value.length > 0} />}
-              offered={agents.map((agent) => agent.id)}
-              selected={agentId}
-              onSelect={onAgentChange}
-            />
+            <>
+              <BotStage form={botForAgent(agentId) ?? "assistant"} fallback={null} />
+              <BotTeam
+                lead={<AssistantMascot size={60} followPointer typing={value.length > 0} />}
+                offered={agents.map((agent) => agent.id)}
+                selected={agentId}
+                onSelect={onAgentChange}
+              />
+            </>
           ) : (
-            <AssistantMascot size={60} followPointer typing={value.length > 0} />
+            <BotStage form="assistant" fallback={<AssistantMascot size={60} followPointer typing={value.length > 0} />} />
           )}
           <div>
             <p className="text-sm text-[var(--osio-fg-muted)]">{greeting}</p>
