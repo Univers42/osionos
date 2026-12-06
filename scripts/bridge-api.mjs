@@ -1528,22 +1528,38 @@ function parentPageNotFound() {
 }
 
 /**
+ * The reads canNestUnder answers from, all started at once (PC12: every serial BaaS round trip
+ * is ~10 ms live). `hint` is the workspace the parent most likely lives in and `member` the
+ * caller's row there, already being read; its access entry is read speculatively and reused
+ * only when the parent's workspace matches. Unused reads are dropped without an unhandled
+ * rejection; a used one rejects exactly where the serial read did.
+ */
+function nestReads(authContext, parentPageId, config, fetchImpl, hint = null, member = null) {
+	const reads = {
+		hint, member,
+		parent: fetchPageAuthRow(parentPageId, config, fetchImpl),
+		memberIds: memberWorkspaceIds(authContext.userId, config, fetchImpl),
+		entry: hint === null ? null : createPageAccessLoader(authContext, config, fetchImpl).entryFor(hint),
+	};
+	for (const read of [reads.parent, reads.entry]) read?.catch(() => {});
+	return reads;
+}
+
+/**
  * Whether the caller may nest a page under `parentPageId` (C552): it exists, they read
  * it as a member of its workspace, and they may WRITE it — an inherited rule below
  * can_edit refuses, and with no rule the membership's update permission decides.
- * `authContext`: userId + workspaceIds. Both reads run whatever the parent is, so a
+ * `authContext`: userId + workspaceIds; `reads`: nestReads(...). Both reads run whatever the parent is, so a
  * missing parent costs the same calls as an unreadable one.
  */
-async function canNestUnder(authContext, parentPageId, config, fetchImpl) {
-	const [parent, memberIds] = await Promise.all([
-		fetchPageAuthRow(parentPageId, config, fetchImpl),
-		memberWorkspaceIds(authContext.userId, config, fetchImpl),
-	]);
+async function canNestUnder(authContext, reads, config, fetchImpl) {
+	const [parent, memberIds] = await Promise.all([reads.parent, reads.memberIds]);
 	if (!parent || !canReadPageRowAsMember(parent, authContext.userId, [...authContext.workspaceIds, ...memberIds])) return false;
 	const workspaceId = requireUuid(parent.workspace_id, 'workspaceId');
-	const member = await callerWorkspaceMember(authContext, workspaceId, config, fetchImpl);
+	const isHinted = reads.hint !== null && sameId(workspaceId, reads.hint);
+	const member = await (isHinted ? reads.member : callerWorkspaceMember(authContext, workspaceId, config, fetchImpl));
 	if (!member && !ownerHoldsPage(parent, authContext.userId, member)) return false; // C557: an ex-member owner is the non-member case
-	const entry = await createPageAccessLoader(authContext, config, fetchImpl).entryFor(workspaceId);
+	const entry = await (isHinted ? reads.entry : createPageAccessLoader(authContext, config, fetchImpl).entryFor(workspaceId));
 	const ruleLevel = pageRuleLevelFor(entry, parent, authContext.userId);
 	if (ruleLevel !== null) return shareGrantsWrite(ruleLevel);
 	return canWritePageRow(parent, authContext.userId, member, 'update', [], entry.teamIds, entry.attributes);
@@ -1576,7 +1592,7 @@ async function isInSubtreeOf(targetId, pageId, config, fetchImpl) {
 async function withoutUnreachableParent({ payload, ignored }, existing, authContext, config, fetchImpl) {
 	const target = optionalUuid(payload.parentPageId, 'parentPageId');
 	if (!target || sameId(target, existing.parent_page_id)) return { payload, ignored };
-	if (!await canNestUnder(authContext, target, config, fetchImpl)) throw parentPageNotFound();
+	if (!await canNestUnder(authContext, nestReads(authContext, target, config, fetchImpl), config, fetchImpl)) throw parentPageNotFound();
 	if (!await isInSubtreeOf(target, existing.id, config, fetchImpl)) return { payload, ignored };
 	const kept = { ...payload };
 	delete kept.parentPageId;
@@ -4472,9 +4488,15 @@ async function replayOrConflict(error, payload, authContext, config, fetchImpl) 
 /** Who may create a page here: workspace `create`, then the parent (one 404 for every refusal). */
 async function authorizePageCreate(request, payload, config, fetchImpl) {
 	const workspaceId = requireUuid(payload.workspaceId, 'workspaceId');
-	const authContext = await requireWorkspaceAccess(request, workspaceId, 'create', config, fetchImpl);
+	const token = verifyAppSessionToken(bearerToken(request), config);
+	const memberRead = callerWorkspaceMember(token, workspaceId, config, fetchImpl);
+	// The parent's reads start with the membership read, not after it (PC12); the refusals and
+	// their order (403 before a malformed parentPageId's 422) are unchanged.
+	const looksLikeParent = typeof payload.parentPageId === 'string' && UUID_REGEX.test(payload.parentPageId);
+	const reads = looksLikeParent ? nestReads(token, payload.parentPageId, config, fetchImpl, workspaceId, memberRead) : null;
+	const authContext = workspaceAccessContext(token, workspaceId, await memberRead, 'create');
 	const parentPageId = optionalUuid(payload.parentPageId, 'parentPageId');
-	if (parentPageId && !await canNestUnder(authContext, parentPageId, config, fetchImpl)) throw parentPageNotFound();
+	if (parentPageId && !await canNestUnder(authContext, reads ?? nestReads(authContext, parentPageId, config, fetchImpl), config, fetchImpl)) throw parentPageNotFound();
 	return authContext;
 }
 
