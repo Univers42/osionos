@@ -118,7 +118,7 @@ test("clicking a style preset", async ({ page }) => {
   test.setTimeout(300_000);
   await bootApp(page);
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
   const style = page.getByRole("group", { name: "Style" });
   const calm = style.getByRole("radio", { name: /Classic/ });
   const frost = style.getByRole("radio", { name: /Frost/ });
@@ -138,7 +138,7 @@ test("clicking a style preset under neon-tokyo", async ({ page }) => {
     applyCompiledTheme(compileTheme(SHIPPED_THEMES.find((theme) => theme.name === "Neon Tokyo")));
   });
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
   const style = page.getByRole("group", { name: "Style" });
   const calm = style.getByRole("radio", { name: /Classic/ });
   const aurora = style.getByRole("radio", { name: /Aurora/ });

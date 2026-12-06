@@ -35,11 +35,16 @@ function switchTabAndReadAnimations(page) {
   });
 }
 
+// H8: the theme lives in Appearance, the motion rows in Motion.
+async function showSection(page, name) {
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name, exact: true }).click();
+}
+
 async function openMotionSettings(page) {
   if (isPhoneWidth(page)) await openSettingsOnPhone(page);
   else await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   await page.getByRole("region", { name: "Settings", exact: true }).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await showSection(page, "Motion");
   await page.getByTestId("motion-controls").waitFor();
 }
 
@@ -82,8 +87,10 @@ test.describe("motion preferences", () => {
     await page.getByRole("group", { name: "Animation speed" }).getByRole("tab", { name: "Fast" }).click();
     await expect(html(page)).toHaveAttribute("data-motion-speed", "fast");
     for (const theme of ["light", "dark"]) {
+      await showSection(page, "Appearance");
       await page.getByRole("button", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
       await expect(html(page)).toHaveAttribute("data-theme", theme);
+      await showSection(page, "Motion");
       const { violations } = await new AxeBuilder({ page }).include('[data-testid="motion-controls"]').withTags(WCAG_AA).analyze();
       expect(violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
     }
@@ -98,8 +105,10 @@ test.describe("motion preferences", () => {
       await seed(page);
       await openFreshPage(page, baseURL);
       await openMotionSettings(page);
+      await showSection(page, "Appearance");
       await page.getByRole("radiogroup", { name: "Theme" }).getByRole("radio", { name: /Meadow/ }).check({ force: true });
       await expect.poll(() => token(page, "--osio-dur-base")).toBe("320ms");
+      await showSection(page, "Motion");
     }
 
     test("Animation speed overrides Meadow's durations and Default hands them back", async ({ page, baseURL }) => {
@@ -222,8 +231,10 @@ test.describe("motion preferences", () => {
     await page.getByRole("group", { name: "Easing style", exact: true }).getByRole("tab", { name: "Bouncy" }).click();
     await page.getByRole("group", { name: "Button press", exact: true }).getByRole("tab", { name: "Squish" }).click();
     for (const theme of ["light", "dark"]) {
+      await showSection(page, "Appearance");
       await page.getByRole("button", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
       await expect(html(page)).toHaveAttribute("data-theme", theme);
+      await showSection(page, "Motion");
       const { violations } = await new AxeBuilder({ page }).include('[data-testid="motion-controls"]').withTags(WCAG_AA).analyze();
       expect(violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
     }

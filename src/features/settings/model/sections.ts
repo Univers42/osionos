@@ -28,10 +28,10 @@ import {
   Laptop,
   LayoutGrid,
   Mail,
-  Palette,
+  Images,
   Settings,
   Shield,
-  SlidersHorizontal,
+  
   Terminal,
   User,
   UserPlus,
@@ -43,6 +43,7 @@ import {
 import { isAccountDeleteEnabled } from "@/shared/config/featureFlags";
 
 import { AI_SETTINGS_SECTIONS } from "./aiSections";
+import { PREFERENCE_SETTINGS_SECTIONS } from "./preferenceSections";
 import type { SettingsAnchor, SettingsSection } from "./sectionTypes";
 import { BRAND } from "@/shared/config/brand";
 
@@ -67,34 +68,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
       return [...PROFILE_ANCHORS, ...(isAccountDeleteEnabled() ? [DANGER_ANCHOR] : [])];
     },
   },
+  ...PREFERENCE_SETTINGS_SECTIONS,
   {
-    id: "preferences", group: "account", label: "Preferences", title: "Preferences",
-    subtitle: `Choose how you want ${BRAND.name} to look and behave`, icon: SlidersHorizontal,
-    anchors: [
-      { id: "appearance", label: "Theme", keywords: ["appearance", "theme", "dark", "light"] },
-      { id: "style", label: "Style", keywords: ["preset", "classic", "paper", "soft", "frost", "frosted", "aurora", "glass", "surface", "depth", "shadow", "borders"] },
-      { id: "color", label: "Color", keywords: ["accent", "caret", "cursor", "color", "colour", "hue"] },
-      { id: "layout", label: "Layout and text", keywords: ["density", "compact", "corners", "radius", "round", "text size", "font size", "zoom"] },
-      { id: "motion-page", label: "Page and tab transition", keywords: ["motion", "animation", "transition", "fade", "blur", "slide", "scale", "page", "tab"] },
-      { id: "motion-overlay", label: "Menus and dialogs", keywords: ["motion", "animation", "transition", "popover", "menu", "dialog", "zoom", "blur", "fade"] },
-      { id: "backgrounds", label: "Background", keywords: ["background", "wallpaper", "pattern", "photo", "unsplash", "gradient", "messenger", "sidebar"] },
-      { id: "motion-speed", label: "Animation speed", keywords: ["motion", "animation", "speed", "slow", "fast", "duration"] },
-      { id: "motion-easing", label: "Easing style", keywords: ["motion","animation","easing","curve","bounce","bouncy","snappy","smooth","spring"] },
-      { id: "motion-press", label: "Button press", keywords: ["motion","animation","press","click","button","squish","feedback","tap"] },
-      { id: "motion-drag", label: "Tab dragging", keywords: ["motion", "animation", "drag", "tab", "reorder", "slide", "line", "gap"] },
-      { id: "theme-tokens", label: "Theme tokens", keywords: ["tokens", "json", "reference", "variables", "css variables", "keys", "custom theme", "theme format"], description: "Every key a theme JSON accepts, with its current value." },
-      { id: "theme-json", label: "Advanced theme (JSON)", keywords: ["json", "custom theme", "tokens", "css variables", "colors", "spacing", "fonts"] },
-      { id: "input-options", label: "Input options", keywords: ["enter", "newline", "send"] },
-      { id: "accessibility", label: "Accessibility", keywords: ["motion", "animation", "underline", "links", "hovercard", "gif", "paste", "url"] },
-      { id: "appearance-backup", label: "Your appearance", keywords: ["export", "import", "backup", "json", "reset", "share", "copy", "download"] },
-      { id: "about", label: "About", keywords: ["credits", "licence", "license", "attribution", "hero patterns", "geopattern"] },
-      { id: "language-time", label: "Language and time", keywords: ["language", "number", "date", "timezone", "week"] },
-      { id: "desktop-app", label: "Desktop app", keywords: ["startup", "open", "last visited"] },
-      { id: "privacy", label: "Privacy", keywords: ["cookies", "view history", "discoverability"] },
-    ],
-  },
-  {
-    id: "accessibility_voice", group: "account", label: "Accessibility & voice", title: "Accessibility & voice",
+    id: "accessibility_voice", group: "preferences", label: "Accessibility & voice", title: "Accessibility & voice",
     subtitle: "Dictate what you say, and hear an answer read aloud — on your device by default", icon: Volume2,
     anchors: [{ id: "accessibility-voice", label: "Accessibility & voice", keywords: ["voice", "dictation", "speech", "read aloud", "microphone", "text to speech"] }],
   },
@@ -209,9 +185,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     anchors: [{ id: "public-pages", label: "Published pages", keywords: ["publish", "published", "web", "public", "live", "republish", "unpublish", "snapshot", "link"] }],
   },
   {
-    id: "library", group: "features", label: "Emoji & Library", title: "Emoji & Library",
-    subtitle: "Emoji and images you uploaded", icon: Palette,
-    anchors: [{ id: "library", label: "Emoji and library", keywords: ["emoji", "assets", "photos", "uploads", "library"] }],
+    id: "library", group: "features", label: "Uploads", title: "Uploads",
+    subtitle: "Images and files you uploaded", icon: Images,
+    anchors: [{ id: "library", label: "Uploads", keywords: ["emoji", "assets", "photos", "uploads", "library"] }],
   },
   {
     id: "teamspaces", group: "access", label: "Teamspaces", title: "Teamspaces",

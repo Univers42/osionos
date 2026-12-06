@@ -31,7 +31,10 @@ export interface SettingsPanelProps {
 
 export const SETTINGS_PANELS: Record<SettingsSectionId, LazyExoticComponent<ComponentType<SettingsPanelProps>>> = {
   profile: lazy(() => import("@/features/settings/profile/ProfilePanel").then((m) => ({ default: m.ProfilePanel }))),
-  preferences: lazy(() => import("@/features/settings/preferences/PreferencesPanel").then((m) => ({ default: m.PreferencesPanel }))),
+  appearance: lazy(() => import("@/features/settings/preferences/AppearancePanel").then((m) => ({ default: m.AppearancePanel }))),
+  motion: lazy(() => import("@/features/settings/preferences/MotionPanel").then((m) => ({ default: m.MotionPanel }))),
+  editing: lazy(() => import("@/features/settings/preferences/EditingPanel").then((m) => ({ default: m.EditingPanel }))),
+  privacy: lazy(() => import("@/features/settings/preferences/PrivacyPanel").then((m) => ({ default: m.PrivacyPanel }))),
   accessibility_voice: lazy(() => import("@/features/settings/voice/VoiceSettingsPanel").then((m) => ({ default: m.VoiceSettingsPanel }))),
   notifications: lazy(() => import("@/features/settings/notifications/NotificationsPanel").then((m) => ({ default: m.NotificationsPanel }))),
   connections: lazy(() => import("@/features/settings/connections/ConnectionsPanel").then((m) => ({

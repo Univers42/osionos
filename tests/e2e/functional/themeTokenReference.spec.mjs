@@ -24,8 +24,8 @@ async function start(page, baseURL) {
   if (isPhoneWidth(page)) await openSettingsOnPhone(page);
   else await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   await region(page).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
-  await page.getByTestId("motion-controls").waitFor();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+  await page.locator('[data-settings-anchor="theme-tokens"]').waitFor();
 }
 
 const openColors = (page) => section(page).locator('[data-token-group="colors"] summary').click();

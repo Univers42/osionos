@@ -103,7 +103,7 @@ for (const theme of ["light", "dark"]) {
     test("the settings pane has no AA violation", async ({ page, baseURL }) => {
       await openFreshPage(page, baseURL);
       await page.getByRole("tab", { name: "Settings", exact: true }).click();
-      await expect(page.getByRole("button", { name: "Preferences" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Appearance", exact: true })).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 

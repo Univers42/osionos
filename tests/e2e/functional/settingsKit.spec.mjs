@@ -29,7 +29,7 @@ function resolvedToken(page, property, token) {
 test.describe("settings use the kit", () => {
   test("every switch is a named switch; one flips and keeps its state across reopening", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Editing");
 
     const switches = region(page).getByRole("switch");
     expect(await switches.count()).toBeGreaterThan(2);
@@ -45,7 +45,7 @@ test.describe("settings use the kit", () => {
     await expect(enterSwitch).toHaveAttribute("aria-checked", after);
 
     await closeSettings(page);
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Editing");
     await expect(page.getByRole("switch", { name: "Use Enter to add a new line" })).toHaveAttribute("aria-checked", after);
   });
 
@@ -76,7 +76,7 @@ test.describe("settings use the kit", () => {
     const radius = await resolvedToken(page, "border-radius", "--osio-control-radius");
     expect(radius).not.toBe("");
 
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Appearance");
     // The section nav only: a panel's own segmented tabs (appearance) would shift the indices.
     // data-settings-section marks price rows; the nav's CTA is a plain Button, not a section.
     const rows = nav(page).locator("button[data-settings-section]");
@@ -120,7 +120,8 @@ test.describe("settings use the kit", () => {
       // Moderation has a button only per blocked user (Unblock); this spec blocks nobody.
       const nobodyBlocked = sectionId === "moderation" && (await region(page).getByRole("button", { name: "Unblock" }).count()) === 0;
       // Accessibility & voice is two selects and a slider: it has no button at all.
-      const noButtonByDesign = sectionId === "accessibility_voice";
+      // Motion (H8) is segmented tabs only, inside the excluded motion anchor.
+      const noButtonByDesign = sectionId === "accessibility_voice" || sectionId === "motion";
       // The AI workspace sections say so, and offer nothing, when the build has no AI service (this one).
       const aiUnconfigured = AI_GATED_SECTIONS.includes(sectionId) && (await region(page).getByText(/The AI service is not configured (in|on) this build/).count()) > 0;
       if (!(emptyStateInstead || kitOutsourced || nobodyBlocked || noButtonByDesign || aiUnconfigured)) {
@@ -195,7 +196,7 @@ test.describe("settings use the kit", () => {
 
   test("a search with no hit shows the status line", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Appearance");
     await page.getByRole("searchbox", { name: "Search settings" }).fill("zzzz-no-match");
     await expect(page.getByRole("search").getByRole("status")).toContainText('No settings match “zzzz-no-match”');
   });

@@ -11,9 +11,12 @@ const FOCUSABLE = 'button, input, select, textarea, a[href], [tabindex]:not([tab
  * Scrolls to the row anchor (when the axis has one and it is rendered), else the section,
  * then puts focus on its first control so a keyboard user lands there.
  */
-function jumpTo(anchors: readonly string[], appearance: Appearance): void {
+function jumpTo(anchors: readonly string[], appearance: Appearance, elsewhere?: (anchors: readonly string[]) => void): void {
   const target = anchors.map((id) => document.querySelector<HTMLElement>(`[data-settings-anchor="${id}"]`)).find(Boolean);
-  if (!target) return;
+  if (!target) {
+    elsewhere?.(anchors);
+    return;
+  }
   const systemReduced = globalThis.matchMedia?.(REDUCED_QUERY).matches ?? false;
   target.scrollIntoView({ block: 'start', behavior: jumpBehavior(appearance.motion, systemReduced) });
   target.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true });
@@ -29,7 +32,11 @@ const linkClass =
  * "Your changes": one chip per appearance axis that is off its default, each a jump to the
  * row or section that sets it, plus a jump to export, import and reset. Pure render from `appearance`.
  */
-export const AppearanceSummary: React.FC<{ appearance: Appearance }> = ({ appearance }) => {
+export const AppearanceSummary: React.FC<{
+  appearance: Appearance;
+  /** Reaches a row rendered by another settings panel (Motion, Editing). */
+  onElsewhere?: (anchors: readonly string[]) => void;
+}> = ({ appearance, onElsewhere }) => {
   const changed = Object.entries(diffFromDefault(appearance));
   return (
     <div data-testid="appearance-summary" className="space-y-3 rounded-lg border border-[var(--osio-border-default)] bg-[var(--osio-bg-subtle)] p-4">
@@ -48,7 +55,7 @@ export const AppearanceSummary: React.FC<{ appearance: Appearance }> = ({ appear
                   type="button"
                   className={chipClass}
                   aria-label={`${label}: ${shown}, go to setting`}
-                  onClick={() => jumpTo([rowAnchorFor(axis), sectionFor(axis)].filter((id): id is string => id !== null), appearance)}
+                  onClick={() => jumpTo([rowAnchorFor(axis), sectionFor(axis)].filter((id): id is string => id !== null), appearance, onElsewhere)}
                 >
                   {label}: {shown}
                 </button>

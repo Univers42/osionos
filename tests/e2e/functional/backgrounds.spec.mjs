@@ -21,7 +21,7 @@ async function start(page, baseURL) {
 async function openAppearance(page) {
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   await region(page).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
   await region(page).locator('[data-settings-anchor="backgrounds"]').waitFor();
 }
 

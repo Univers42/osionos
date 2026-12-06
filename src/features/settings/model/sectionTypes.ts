@@ -17,7 +17,10 @@ import type { LucideIcon } from "lucide-react";
 
 export type SettingsSectionId =
   | "profile"
-  | "preferences"
+  | "appearance"
+  | "motion"
+  | "editing"
+  | "privacy"
   | "accessibility_voice"
   | "notifications"
   | "connections"
@@ -44,7 +47,7 @@ export type SettingsSectionId =
   | "billing"
   | "plans";
 
-export type SettingsGroupId = "account" | "workspace" | "features" | "access";
+export type SettingsGroupId = "account" | "preferences" | "workspace" | "features" | "access";
 
 export interface SettingsGroup {
   id: SettingsGroupId;
@@ -53,6 +56,7 @@ export interface SettingsGroup {
 
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { id: "account", label: "Account" },
+  { id: "preferences", label: "Preferences" },
   { id: "workspace", label: "Workspace" },
   { id: "features", label: "Features" },
   { id: "access", label: "Access & billing" },

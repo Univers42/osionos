@@ -16,7 +16,7 @@ import { useUserStore } from "@/features/auth";
 import { usePageStore } from "@/store/usePageStore";
 import { captureOpenOrigin, openCreatedPage } from "@/widgets/workspace-grid/model/createdPageOpen";
 import { openSettings } from "@/features/settings/model/settingsNav";
-import { findSection } from "@/features/settings/model/sections";
+import { resolveSettingsTarget } from "@/features/settings/model/settingsRedirects";
 import type { ActionDefinition } from "@/entities/block/model/appActions";
 
 function revokeConfirmText(args: Record<string, unknown>): { title: string; message: string; actionLabel: string } {
@@ -122,8 +122,10 @@ export const APP_ACTIONS: Map<string, ActionDefinition> = new Map<string, Action
 			destructive: false,
 			run: async (args) => {
 				const section = String(args.section ?? "");
-				if (!findSection(section)) return { status: "failed", message: `Unknown settings section: ${section}` };
-				openSettings(section as never);
+				// A home button saved before a section split names the retired id: it still opens.
+				const target = resolveSettingsTarget(section);
+				if (!target) return { status: "failed", message: `Unknown settings section: ${section}` };
+				openSettings(target.section);
 				return { status: "ok" };
 			},
 		},

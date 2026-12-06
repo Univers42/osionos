@@ -61,7 +61,7 @@ async function stubDownload(page, answer) {
 async function openPrivacy(page, baseURL) {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
-  await openSettings(page, "Preferences");
+  await openSettings(page, "Privacy");
 }
 
 test.describe("account export panel", () => {

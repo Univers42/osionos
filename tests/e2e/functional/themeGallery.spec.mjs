@@ -26,7 +26,7 @@ async function start(page, baseURL, { mode = "light", themes } = {}) {
   await openFreshPage(page, baseURL);
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   await region(page).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
   await gallery(page).waitFor();
 }
 

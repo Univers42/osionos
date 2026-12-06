@@ -10,7 +10,14 @@ import { expect, test } from "@playwright/test";
 import { openFreshPage } from "../../browser/core/app.mjs";
 
 const WCAG_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const ANCHORS = ["appearance", "style", "color", "layout", "motion-page", "motion-overlay", "motion-speed", "motion-drag", "accessibility", "appearance-backup", "input-options", "language-time", "desktop-app", "privacy"];
+// Each row anchor, under the section that owns it since Preferences split (H8).
+const ANCHORS = {
+  Appearance: ["appearance", "style", "color", "layout", "appearance-backup"],
+  Motion: ["motion-page", "motion-overlay", "motion-speed", "motion-drag"],
+  Editing: ["accessibility", "input-options", "language-time", "desktop-app"],
+  Privacy: ["privacy"],
+};
+const sectionNav = (page, name) => page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name, exact: true });
 const html = (page) => page.locator("html");
 const storedAppearance = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("osionos:appearance") ?? "null"));
 const region = (page) => page.getByRole("region", { name: "Settings", exact: true });
@@ -31,22 +38,26 @@ async function openSettings(page) {
   await region(page).waitFor();
 }
 
-async function openPreferences(page) {
+async function openAppearance(page) {
   await openSettings(page);
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
-  await page.getByTestId("motion-controls").waitFor();
+  await sectionNav(page, "Appearance").click();
+  await region(page).locator('[data-settings-anchor="appearance"]').waitFor();
 }
 
 async function start(page, baseURL, appearance) {
   await seed(page, appearance);
   await openFreshPage(page, baseURL);
-  await openPreferences(page);
+  await openAppearance(page);
 }
 
 test.describe("appearance settings", () => {
-  test("every section anchor is in the page, and search lands on the right one", async ({ page, baseURL }) => {
+  test("every section anchor is in its section, and search lands on the right one", async ({ page, baseURL }) => {
     await start(page, baseURL);
-    for (const anchor of ANCHORS) await expect(region(page).locator(`[data-settings-anchor="${anchor}"]`), anchor).toHaveCount(1);
+    for (const [section, anchors] of Object.entries(ANCHORS)) {
+      await sectionNav(page, section).click();
+      for (const anchor of anchors) await expect(region(page).locator(`[data-settings-anchor="${anchor}"]`), anchor).toHaveCount(1);
+    }
+    await sectionNav(page, "Appearance").click();
     const search = page.getByRole("searchbox", { name: "Search settings" });
     for (const [query, anchor] of [["frosted", "style"], ["caret", "color"]]) {
       await search.fill(query);
@@ -134,7 +145,7 @@ test.describe("appearance settings", () => {
   }
 
   for (const theme of ["light", "dark"]) {
-    test(`the Preferences page passes axe in ${theme}`, async ({ page, baseURL }) => {
+    test(`the Appearance page passes axe in ${theme}`, async ({ page, baseURL }) => {
       await start(page, baseURL);
       await region(page).getByRole("button", { name: theme === "dark" ? "Dark" : "Light", exact: true }).click();
       await expect(html(page)).toHaveAttribute("data-theme", theme);

@@ -35,7 +35,7 @@ function preferencesSubmenu(ctx: MenuContext): MenuSubmenu {
   return {
     id: "file.preferences", label: "Preferences", children: [
       { id: "file.settings", label: "Settings", run: () => ctx.openSettings() },
-      { id: "file.appearance", label: "Appearance", run: () => ctx.openSettings("preferences") },
+      { id: "file.appearance", label: "Appearance", run: () => ctx.openSettings("appearance") },
       { id: "file.shortcuts", label: "Keyboard shortcuts", run: () => ctx.openSettings("shortcuts") },
       { id: "file.ai", label: "AI", run: () => ctx.openSettings("ai") },
     ],

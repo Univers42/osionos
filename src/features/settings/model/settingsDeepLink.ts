@@ -11,20 +11,17 @@
 /* ************************************************************************** */
 
 // The ?settings=<section>#<anchor> deep link. The section must be a registry
-// id and the anchor must be one of ITS anchors: a link that names anything
-// else opens nothing rather than a wrong panel. Applying the link drops it
+// id, or a retired one that settingsRedirects.ts maps, and the anchor must be
+// one of ITS anchors: a link that names anything else opens nothing rather
+// than a wrong panel. Applying the link drops it
 // from the URL, so a reload does not reopen it on top of the restored layout.
 
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 
-import { findSection, type SettingsSectionId } from "./sections";
+import { resolveSettingsTarget, type SettingsTarget } from "./settingsRedirects";
 import { openSettings } from "./settingsNav";
 
-export interface SettingsDeepLink {
-  section: SettingsSectionId;
-  /** Only set when the anchor belongs to the section. */
-  anchor?: string;
-}
+export type SettingsDeepLink = SettingsTarget;
 
 /** The parts of a URL a settings deep link is read from. */
 export interface SettingsLinkLocation {
@@ -48,12 +45,8 @@ function anchorIdFromHash(hash: string): string {
 export function readSettingsDeepLink(location: SettingsLinkLocation): SettingsDeepLink | null {
   const requested = new URLSearchParams(location.search).get("settings");
   if (!requested) return null;
-  const section = findSection(requested);
-  if (!section) return null;
   const anchor = anchorIdFromHash(location.hash);
-  if (!anchor) return { section: section.id };
-  const owns = section.anchors.some((candidate) => candidate.id === anchor);
-  return owns ? { section: section.id, anchor } : { section: section.id };
+  return resolveSettingsTarget(requested, anchor || undefined);
 }
 
 /** Drop the settings param and the hash, keeping every other param. */

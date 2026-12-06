@@ -240,7 +240,7 @@ test("settings: a theme that pins the mode blocks the row and opens Appearance i
   assert.ok(rows.every((row) => row.subtitle === "Set by your theme"));
   rows.find((row) => row.title === "Theme: Dark")?.run();
   assert.equal(theme.readCurrentThemeMode(), "light");
-  assert.deepEqual(navCalls, [{ section: "preferences", anchor: "appearance" }]);
+  assert.deepEqual(navCalls, [{ section: "appearance", anchor: "appearance" }]);
 });
 
 test("settings: the accent is blocked under a fixed-accent palette, chosen or pinned by a theme", () => {

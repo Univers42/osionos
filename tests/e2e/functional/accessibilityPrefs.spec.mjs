@@ -122,7 +122,7 @@ async function attachPlayableStream(page) {
 async function openPreferences(page) {
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
   await page.getByRole("region", { name: "Settings", exact: true }).waitFor();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Editing", exact: true }).click();
 }
 
 test.describe("accessibility preferences", () => {
@@ -256,12 +256,12 @@ test.describe("accessibility preferences", () => {
     await seed(page);
     await openFreshPage(page, baseURL);
     await openPreferences(page);
-    await page.getByRole("group", { name: "Link underlines" }).waitFor();
 
     await page.getByRole("group", { name: "Link underlines", exact: true }).getByRole("tab", { name: "Always" }).click();
     await expect(html(page)).toHaveAttribute("data-link-underline", "always");
 
     // The theme controls write to the same live appearance, so the choice stays.
+    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
     await page.getByRole("group", { name: "Density", exact: true }).getByRole("tab", { name: "Compact" }).click();
     await expect(html(page)).toHaveAttribute("data-density", "compact");
     await expect(html(page)).toHaveAttribute("data-link-underline", "always");

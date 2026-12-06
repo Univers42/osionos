@@ -28,7 +28,7 @@ test("clicking the Aurora preset", async ({ page }) => {
   test.setTimeout(300_000);
   await bootApp(page);
   await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
-  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences" }).click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
   const style = page.getByRole("group", { name: "Style" });
   const floor = await measureFloor(page);
   const stats = await measureToPaint(page, () => style.getByRole("radio", { name: /Aurora/ }).check({ force: true }), {

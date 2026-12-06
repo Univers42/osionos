@@ -36,7 +36,7 @@ async function openPrivacy(page, baseURL, onPatch) {
     return onPatch(route);
   });
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
-  await openSettings(page, "Preferences");
+  await openSettings(page, "Privacy");
   return { patches, authorizations, toggle: region(page).getByRole("switch", { name: "Record my activity" }) };
 }
 

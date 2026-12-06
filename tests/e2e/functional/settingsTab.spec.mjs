@@ -126,11 +126,11 @@ test.describe("the settings tab", () => {
       expect(navBox.y + navBox.height, `pane ${index}: the nav is above the body`).toBeLessThanOrEqual(bodyBox.y + 1);
     }
 
-    // The Preferences panel's Mode control stays inside its Theme section.
+    // The Appearance panel's Mode control stays inside its Theme section.
     for (let index = 0; index < 2; index += 1) {
       const pane = region(page).nth(index);
-      await pane.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Preferences", exact: true }).click();
-      await expect(pane.locator('[data-settings-panel="preferences"]')).toBeVisible();
+      await pane.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+      await expect(pane.locator('[data-settings-panel="appearance"]')).toBeVisible();
       const fit = await pane.evaluate((root) => {
         const control = root.querySelector('[role="group"][aria-label="Mode"]');
         const section = control?.closest("section");

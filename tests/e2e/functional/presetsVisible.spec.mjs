@@ -33,7 +33,7 @@ for (const mode of ["light", "dark"]) {
     }, mode);
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFreshPage(page, baseURL);
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Appearance");
     const group = page.getByRole("group", { name: "Style" });
     const seen = new Map();
     for (const name of STYLES) {

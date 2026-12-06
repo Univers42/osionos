@@ -94,7 +94,7 @@ test.describe("workspace panels are honest (offline build)", () => {
 
   test("Library: Remove asset asks first", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await openSettings(page, "Emoji & Library");
+    await openSettings(page, "Uploads");
     await region(page).locator('input[type="file"]').setInputFiles({ name: "note.txt", mimeType: "text/plain", buffer: Buffer.from("hello") });
     await expect(region(page).getByText("note.txt")).toBeVisible();
     await region(page).getByRole("button", { name: "Remove asset" }).click();

@@ -31,7 +31,7 @@ test.describe("surface styles", () => {
       localStorage.setItem("osionos:theme-mode", "light");
     });
     await openFreshPage(page, baseURL);
-    await openSettings(page, "Preferences");
+    await openSettings(page, "Appearance");
     const style = page.getByRole("group", { name: "Style" });
     await expect(style.getByRole("radio")).toHaveCount(5);
     await page.evaluate(() => {

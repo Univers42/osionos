@@ -41,11 +41,12 @@ function srcFiles(base = SRC_ROOT): string[] {
   return files;
 }
 
-test("the registry lists exactly the 19 legacy section ids, the 5 AI ones, moderation, developer and machines, all unique", () => {
+test("the registry lists exactly the legacy section ids, the 5 AI ones, moderation, developer and machines, all unique", () => {
   const ids = SETTINGS_SECTIONS.map((section) => section.id);
   assert.equal(new Set(ids).size, ids.length, "a section id appears twice");
   const LEGACY_IDS = [
-    "profile", "preferences", "notifications", "connections", "contacts",
+    // H8: "preferences" split into four; settingsRedirects.ts maps the old id and anchors.
+    "profile", "appearance", "motion", "editing", "privacy", "notifications", "connections", "contacts",
     "mail_calendar", "general", "people", "import", "page_settings",
     "shortcuts", "ai", "mcp", "public_pages", "library",
     "teamspaces", "permissions", "billing", "plans",

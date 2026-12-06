@@ -47,7 +47,7 @@ const THEME_MODES: { value: ThemeMode; label: string }[] = [
   { value: "system", label: "System" },
 ];
 
-const openAppearance = () => openSettings("preferences", "appearance");
+const openAppearance = () => openSettings("appearance", "appearance");
 const setByTheme = (pinned: () => boolean) => (): InlineSettingBlock | null =>
   pinned() ? { reason: "Set by your theme", open: openAppearance } : null;
 
