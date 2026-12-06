@@ -180,7 +180,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           )}
           <Suspense fallback={null}>
             {form
-              ? <LauncherViews view={form} onDone={closeLauncher} />
+              ? <LauncherViews view={form} commands={commands} onDone={closeLauncher} />
               : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} />}
           </Suspense>
         </div>

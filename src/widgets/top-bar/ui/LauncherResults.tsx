@@ -17,18 +17,22 @@
 import React, { useLayoutEffect, useMemo, useState } from "react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { useUserStore } from "@/features/auth";
+import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
 import { useFavoritesStore } from "@/store/favorites/favoritesStore";
 import { usePageStore } from "@/store/usePageStore";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import type { PaletteCommand } from "../model/commands";
-import { forgetFocus } from "../model/focusReturn";
+import { capturedSelection, forgetFocus } from "../model/focusReturn";
 import { actionsOf, withPageActions } from "../model/launcher/actions";
+import { launcherRoster, quickAiFromQuery } from "../model/launcher/botMention";
+import { startQuickAi } from "../model/launcher/quickAiRun";
 import type { LauncherView } from "../model/launcher/views";
 import { topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
 import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
 import { LAUNCHER_PAGE_ACTIONS } from "../model/launcherPageActions";
+import { parsePaletteQuery } from "../model/paletteModes";
 import { commandRankIndex } from "../model/rootSearch";
 import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { usePalette } from "../model/usePalette";
@@ -39,6 +43,22 @@ import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, p
 export type LauncherKeyHandler = (event: React.KeyboardEvent<HTMLInputElement>) => void;
 
 const LISTBOX_ID = "osio-topbar-results";
+
+// Tab asks Quick AI (H5, HC34 — amends PM16/LC20/LC22) from these modes; the '@' of people
+// mode is kept, so "@architect …" picks the bot. Shift+Tab and Tab on an empty query keep
+// the section jumps.
+const QUICK_AI_TEXT: Partial<Record<string, (query: string) => string>> = {
+  search: (query) => query,
+  people: (query) => query,
+  ask: (query) => query.slice(1),
+};
+
+// The input's live value, not this render's `query`: a paste followed at once by Tab
+// reaches this handler before React re-renders, and the stale query asked nothing.
+function liveQuickAiText(value: string): string | undefined {
+  const { mode } = parsePaletteQuery(value, { messages: isUnifiedSearchEnabled() });
+  return QUICK_AI_TEXT[mode]?.(value);
+}
 
 interface LauncherResultsProps {
   commands: PaletteCommand[];
@@ -130,17 +150,18 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
 
   function openView(view: LauncherView): void {
     setPanelRow(null);
-    pushView(view);
+    pushView(view.kind === "quick-ai" ? startQuickAi(view) : view);
   }
 
   /** Runs one of the row's actions, then closes like any chosen row. */
   function finish(row: LauncherRowData, run: () => void): void {
     setPanelRow(null);
-    // The row moves focus itself (a page opens its editor); the pre-open element must not take it back.
-    forgetFocus();
     // Answers and fallbacks are built from the query itself: nothing to rank next time.
     if (row.kind !== "answer" && row.kind !== "fallback") frecency.record(row);
+    // A row may keep the caret (savedFocusRestorer) while it runs; after it, the row owns
+    // focus (a page opens its editor), so the pre-open element must not take it back.
     run();
+    forgetFocus();
     setQuery("");
     if (touch) { setOpen(false); inputRef.current?.blur(); }
     else close();
@@ -155,6 +176,13 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
     if (isModChord(event, "k", false)) {
       event.preventDefault();
       if (!touch && activeRow && actionsOf(activeRow, primaryLabel(activeRow) ?? "Open").length > 0) setPanelRow(activeRow);
+      return;
+    }
+    const quickAiText = event.key === "Tab" && !event.shiftKey ? liveQuickAiText(event.currentTarget.value) : undefined;
+    const quickAi = quickAiText ? quickAiFromQuery(quickAiText, launcherRoster(), capturedSelection()?.pageId ?? null) : null;
+    if (quickAi) {
+      event.preventDefault();
+      openView(quickAi);
       return;
     }
     const next = nextActiveIndex({ key: event.key, shift: event.shiftKey }, active, sections);

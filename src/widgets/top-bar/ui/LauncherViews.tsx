@@ -11,14 +11,16 @@
 /* ************************************************************************** */
 
 // The form views of the launcher's view stack (L4): Rename, Create page, Quick
-// capture and Preview render in the bar in place of the list. Loaded with the
-// list chunk, never in the entry (LC1). Esc and the back button pop (LauncherBody).
+// capture, Preview and Quick AI render in the bar in place of the list. Loaded with
+// the list chunk, Quick AI in its own, never in the entry (LC1). Esc and the back
+// button pop (LauncherBody).
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useUserStore } from "@/features/auth";
 import { renamePageTitle } from "@/features/page-management/model/renamePage";
 import { QuickCaptureForm } from "@/features/quick-capture/ui/QuickCaptureForm";
 import { usePageStore } from "@/store/usePageStore";
+import type { PaletteCommand } from "../model/commands";
 import type { LauncherView } from "../model/launcher/views";
 import { createPage } from "../model/menus/newPageAction";
 import { LauncherPreview } from "./LauncherPreview";
@@ -91,8 +93,11 @@ const QuickCaptureView: React.FC<{ onDone: ViewDone }> = ({ onDone }) => {
   return <QuickCaptureForm onDone={() => onDone(false)} textareaRef={textareaRef} />;
 };
 
-export const LauncherViews: React.FC<{ view: LauncherView; onDone: ViewDone }> = ({ view, onDone }) => {
+const QuickAiView = React.lazy(() => import("./QuickAiView").then((module) => ({ default: module.QuickAiView })));
+
+export const LauncherViews: React.FC<{ view: LauncherView; commands: readonly PaletteCommand[]; onDone: ViewDone }> = ({ view, commands, onDone }) => {
   switch (view.kind) {
+    case "quick-ai": return <QuickAiView view={view} commands={commands} onDone={onDone} />;
     case "rename": return <RenameView pageId={view.pageId} title={view.title} onDone={onDone} />;
     case "create-page": return <CreatePageView onDone={onDone} />;
     case "quick-capture": return <QuickCaptureView onDone={onDone} />;

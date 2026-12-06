@@ -23,7 +23,9 @@ export type LauncherView =
   | { kind: "create-page" }
   | { kind: "quick-capture" }
   /** Read-only first blocks of a page: mounts no editor, writes nothing. */
-  | { kind: "preview"; pageId: string; title: string };
+  | { kind: "preview"; pageId: string; title: string }
+  /** One streamed answer (H5): POSTs once on mount, which only an explicit Tab/Enter reaches (HC34). */
+  | { kind: "quick-ai"; prompt: string; agentId: string | null; botName: string; pageIds: readonly string[]; conversationId?: string };
 
 export interface ViewFrame {
   view: LauncherView;
@@ -38,6 +40,7 @@ export function viewTitle(view: LauncherView): string {
     case "create-page": return "Create page";
     case "quick-capture": return "Quick capture";
     case "preview": return `Preview of ${view.title}`;
+    case "quick-ai": return `Ask ${view.botName}`;
   }
 }
 

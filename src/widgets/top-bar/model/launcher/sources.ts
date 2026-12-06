@@ -39,6 +39,11 @@ registerCommands({
   lazy: true,
   load: () => import("./launcherPrefsStore").then((module) => module.quicklinkCommands()),
 });
+registerCommands({
+  id: "ai-commands",
+  lazy: true,
+  load: () => import("./aiCommandRows").then((module) => module.aiCommandRows()),
+});
 // Last, and yielding by label: the menus already show "Undo", so Run adds only what they lack.
 registerCommands({
   id: "automations",
