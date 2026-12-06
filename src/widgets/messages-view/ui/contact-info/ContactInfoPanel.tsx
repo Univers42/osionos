@@ -19,6 +19,7 @@
  */
 
 import React from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 import { X } from 'lucide-react';
 
 import type { ChatChannel } from '@/shared/chat/channelApi';
@@ -34,7 +35,7 @@ interface ContactInfoPanelProps {
 const Avatar: React.FC<{ name: string; src?: string | null; online?: boolean }> = ({ name, src, online }) => (
   <div className="relative">
     <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-accent)] text-2xl font-bold text-[var(--osio-accent-fg)]">
-      {src ? <img src={src} alt={name} className="h-full w-full object-cover" /> : name.slice(0, 1).toUpperCase()}
+      <ProfilePhoto src={src} alt={name} fallback={name.slice(0, 1).toUpperCase()} />
     </div>
     {typeof online === 'boolean' ? (
       <span

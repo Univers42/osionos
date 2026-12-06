@@ -18,6 +18,7 @@
  */
 
 import React from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 import { createPortal } from 'react-dom';
 
 import { usePageStore } from '@/store/usePageStore';
@@ -54,7 +55,7 @@ export const SummonPrompt: React.FC = () => {
           style={{ outline: `2px solid ${member?.color ?? 'var(--collab-1)'}`, outlineOffset: '1px' }}
           className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-bg-subtle)] text-xs font-medium text-[var(--osio-fg-muted)]"
         >
-          {member?.avatarRef ? <img src={member.avatarRef} alt="" className="h-full w-full object-cover" /> : memberInitials(name)}
+          <ProfilePhoto src={member?.avatarRef} fallback={memberInitials(name)} />
         </span>
         <p className="min-w-0 flex-1 text-sm text-[var(--osio-fg-default)]">
           <span className="font-semibold">{name}</span> wants you to join them here.

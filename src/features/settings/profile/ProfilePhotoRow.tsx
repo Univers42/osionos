@@ -18,7 +18,7 @@
 import React, { useState } from 'react';
 
 import { api, getActivePageJwt } from '@/shared/api/client';
-import { isSafeImageSource } from '@/shared/lib/media/bridgeMediaUrl';
+import { profileImageSrc } from '@/shared/lib/media/bridgeMediaUrl';
 import { Avatar, Button, useToastStore } from '@/shared/ui';
 import { ConfirmModal } from '../ui/ConfirmModals';
 import { ImageAvatarUpload } from './ImageAvatarUpload';
@@ -42,7 +42,7 @@ export const ProfilePhotoRow: React.FC<{ avatarUrl: string | null; name: string;
   return (
     <>
       <SettingRow
-        title={<Avatar name={name} src={isSafeImageSource(avatarUrl) ? avatarUrl : undefined} size="lg" />}
+        title={<Avatar name={name} src={profileImageSrc(avatarUrl)} size="lg" />}
         action={
           <>
             <ImageAvatarUpload onUploaded={onChanged} />

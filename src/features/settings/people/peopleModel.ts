@@ -22,6 +22,7 @@ import type { NotionState, Page } from "@notion-db/object-database";
 import type { SelectOption, ViewConfig } from "@notion-db/contract-types";
 import type { StaticPersona } from "@/features/auth";
 import { optionId } from "@/widgets/database-view/model/workspaceDatabaseMappers";
+import { profileImageSrc } from "@/shared/lib/media/bridgeMediaUrl";
 
 export type PeopleSourceKey = "contacts" | "directory" | "groups" | "guests" | "members";
 
@@ -98,7 +99,7 @@ export function personPage(
   return {
     id,
     databaseId,
-    cover: opts.cover ?? undefined,
+    cover: profileImageSrc(opts.cover),
     icon: opts.icon,
     properties,
     content: [],

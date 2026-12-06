@@ -17,6 +17,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 import { MessageCircle, MoreHorizontal, Search, X } from 'lucide-react';
 
 import { ContactContextMenu } from '@/features/connections/ContactContextMenu';
@@ -64,7 +65,7 @@ const PersonRow: React.FC<{ person: PersonHit; onClose: () => void }> = ({ perso
         className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-[var(--osio-bg-hover)]"
       >
         <span className="relative flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-accent)] text-xs font-semibold text-[var(--osio-accent-fg)]">
-          {person.avatar ? <img src={person.avatar} alt="" className="h-full w-full object-cover" /> : person.name.slice(0, 1).toUpperCase()}
+          <ProfilePhoto src={person.avatar} fallback={person.name.slice(0, 1).toUpperCase()} />
         </span>
         <span
           title={person.online ? 'Online' : 'Offline'}

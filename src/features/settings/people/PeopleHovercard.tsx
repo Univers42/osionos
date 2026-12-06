@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { ProfilePhoto } from "@/shared/ui/atoms/ProfilePhoto";
 import { Button } from "@/shared/ui";
 import { useUserStore } from "@/features/auth";
 import { useHovercardsEnabled } from "@/shared/config/useAppearance";
@@ -94,9 +95,8 @@ export const PeopleHovercard: React.FC<{ person: PersonSummary; children: React.
         <div role="dialog" aria-label={`${person.name}, profile`}
           className="absolute left-0 top-full z-[var(--osio-z-popover)] mt-1 w-72 rounded-lg border border-[var(--osio-overlay-border)] bg-[var(--osio-overlay-bg)] p-3 shadow-[var(--osio-menu-shadow)]">
           <div className="flex items-center gap-3">
-            {person.avatar
-              ? <img src={person.avatar} alt="" className="h-10 w-10 rounded-full object-cover" />
-              : <div aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--osio-bg-subtle)]">{person.name.charAt(0).toUpperCase()}</div>}
+            <ProfilePhoto src={person.avatar} className="h-10 w-10 rounded-full object-cover"
+              fallback={<div aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--osio-bg-subtle)]">{person.name.charAt(0).toUpperCase()}</div>} />
             <div className="min-w-0">
               <div className="truncate text-sm font-semibold text-[var(--osio-fg-default)]">{person.name}</div>
               {person.headline && <div className="truncate text-xs text-[var(--osio-fg-muted)]">{person.headline}</div>}

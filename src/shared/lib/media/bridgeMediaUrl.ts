@@ -29,3 +29,13 @@ export function currentImageOrigins(): ImageOrigins {
 export function isSafeImageSource(url: string | null | undefined): url is string {
   return isProfileImageSource(url, currentImageOrigins());
 }
+
+/**
+ * The one way a person's photo becomes an <img> src: the stored bridge path is pointed at
+ * the bridge, then judged. A relative path left as-is resolved to the app's index.html where
+ * app and bridge are on different origins (beta, 2026-12-06). undefined = draw initials.
+ */
+export function profileImageSrc(url: string | null | undefined): string | undefined {
+  const resolved = bridgeMediaUrl(url ?? null);
+  return isSafeImageSource(resolved) ? resolved : undefined;
+}

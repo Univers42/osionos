@@ -19,7 +19,7 @@ import React from "react";
 
 import { Avatar } from "@/shared/ui";
 
-import { isSafeImageSource } from "@/shared/lib/media/bridgeMediaUrl";
+import { profileImageSrc } from "@/shared/lib/media/bridgeMediaUrl";
 import type { ShownStatus } from "./model/profileStatus";
 
 interface ProfileAvatarProps {
@@ -31,7 +31,7 @@ interface ProfileAvatarProps {
 }
 
 export const ProfileAvatar: React.FC<ProfileAvatarProps> = ({ name, sources, online, status }) => {
-  const src = sources.find((candidate): candidate is string => isSafeImageSource(candidate));
+  const src = sources.map(profileImageSrc).find((candidate) => candidate !== undefined);
   return (
     <div className="relative inline-block rounded-full border-4 border-[var(--osio-bg-page)] bg-[var(--osio-bg-page)]">
       <Avatar name={name} src={src} size="xl" />

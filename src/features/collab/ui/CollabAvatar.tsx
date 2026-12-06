@@ -35,6 +35,7 @@
  */
 
 import React from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 
 import { memberInitials } from '../model/collabPresence';
 import type { PresenceState } from '../model/realtimeTransport.port';
@@ -102,9 +103,7 @@ export const CollabAvatar: React.FC<CollabAvatarProps> = ({ member, onPage, typi
         className={`relative flex h-7 w-7 cursor-pointer items-center justify-center collab-avatar rounded-full before:absolute before:-inset-y-2 before:-inset-x-[5px] before:content-[''] transition-transform duration-(--osio-dur-fast) hover:z-10 motion-safe:hover:scale-110 active:scale-95 outline-offset-1 [outline-width:2px] [outline-color:var(--collab-member)] ${onPage ? '[outline-style:solid]' : '[outline-style:dashed]'}`}
       >
         <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-full border border-[var(--osio-bg-elevated)] bg-[var(--osio-bg-subtle)] text-2xs font-medium text-[var(--osio-fg-muted)]">
-          {member.avatarRef
-            ? <img src={member.avatarRef} alt="" className={`h-full w-full object-cover ${onPage ? '' : 'opacity-55'}`} />
-            : memberInitials(member.displayName)}
+          <ProfilePhoto src={member.avatarRef} className={`h-full w-full object-cover ${onPage ? '' : 'opacity-55'}`} fallback={memberInitials(member.displayName)} />
         </span>
       </button>
       <StatusDot color={member.color} filled={onPage} />

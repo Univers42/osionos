@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import React, { useState } from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 
 import { renderInlineToReact } from '@osionos/markdown-engine/react';
 import type { ChatMessage } from '@/shared/chat/messageApi';
@@ -124,9 +125,7 @@ const MessageRowImpl: React.FC<MessageRowProps> = ({ message, isAuthor, canInter
         <div className="mt-0.5 shrink-0"><AssistantAvatar size={36} /></div>
       ) : (
         <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-accent)] text-xs font-semibold text-[var(--osio-accent-fg)]">
-          {message.authorAvatar
-              ? <img src={message.authorAvatar} alt="" className="h-full w-full object-cover" />
-              : message.authorName.slice(0, 1).toUpperCase()}
+          <ProfilePhoto src={message.authorAvatar} fallback={message.authorName.slice(0, 1).toUpperCase()} />
         </div>
       )}
       <div className="min-w-0 flex-1">

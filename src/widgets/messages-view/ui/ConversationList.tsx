@@ -17,6 +17,7 @@
  */
 
 import React from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 
 import { Badge } from '@/shared/ui';
 import type { Conversation } from '../model/useConversations';
@@ -47,9 +48,7 @@ const ConversationRow: React.FC<RowProps> = ({ convo, selected, onSelect }) => {
         }`}
       >
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-accent)] text-sm font-semibold text-[var(--osio-accent-fg)]">
-          {channel.avatar
-            ? <img src={channel.avatar} alt={channel.name} className="h-full w-full object-cover" />
-            : channel.name.slice(0, 1).toUpperCase()}
+          <ProfilePhoto src={channel.avatar} alt={channel.name} fallback={channel.name.slice(0, 1).toUpperCase()} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-[var(--osio-fg-default)]">{channel.name}</span>

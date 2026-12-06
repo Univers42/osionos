@@ -13,6 +13,7 @@
 /** One conversation/contact row: avatar + presence dot + unread Badge. */
 
 import React from 'react';
+import { ProfilePhoto } from '@/shared/ui/atoms/ProfilePhoto';
 
 import { Badge } from '@/shared/ui';
 
@@ -43,7 +44,7 @@ export const DockContactRow: React.FC<DockContactRowProps> = ({
   >
     <span className="relative shrink-0">
       <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[var(--osio-bg-subtle)] text-xs font-medium text-[var(--osio-fg-muted)]">
-        {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : initials(name)}
+        <ProfilePhoto src={avatar} fallback={initials(name)} />
       </span>
       <span
         aria-hidden="true"
