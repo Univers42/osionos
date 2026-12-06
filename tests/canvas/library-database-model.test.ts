@@ -28,7 +28,7 @@ const page = (id: string, extra: Partial<PageEntry> = {}): PageEntry =>
   ({ _id: id, title: id, workspaceId: "ws", updatedAt: "2026-10-01T00:00:00.000Z", ...extra }) as PageEntry;
 
 const sources = (overrides: Partial<LibrarySources> = {}): LibrarySources => ({
-  pages: [], recents: [], favoriteIds: [], databases: [], skills: [], agents: [], commands: [],
+  pages: [], recents: [], favoriteIds: [], databases: [], skills: [], agents: [], commands: [], media: [],
   ownerNames: new Map(), userId: "me", privateWorkspaceIds: new Set(["mine"]), ...overrides,
 });
 
@@ -142,9 +142,10 @@ test("every view filters on a property and option the schema has; the Agents tab
   assert.deepEqual(Object.values(views).map((view) => view.name), [
     "All files", "Recents", "Favorites", "Shared", "Private", "User scope", "Workspace scope",
     "Templates", "Docs", "Rules", "Hooks", "Skills", "Agents", "Commands",
+    "Media", "Wikis", "Apps", "Code", "Folders",
   ]);
   assert.equal(libraryViews(false)["v-library-agents"], undefined);
-  assert.equal(Object.keys(libraryViews(false)).length, 13);
+  assert.equal(Object.keys(libraryViews(false)).length, 18);
   for (const view of Object.values(views)) {
     assert.equal(view.settings.tableStyle, "minimal");
     for (const rule of view.filters) {

@@ -82,6 +82,7 @@ function sources(workspaceId: string, access: PageAccessContext, remote: Library
     skills: remote.skills,
     agents: remote.agents ?? [],
     commands: remote.commands,
+    media: remote.media,
     ownerNames: ownerNames(workspaceId),
     userId: access.userId,
     privateWorkspaceIds: new Set(access.privateWorkspaceIds),

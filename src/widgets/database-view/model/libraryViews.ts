@@ -54,6 +54,11 @@ const VIEW_SEEDS: Array<[string, ViewSeed]> = [
   categoryView("skills", "Skills", "Skill"),
   categoryView("agents", "Agents", "Agent"),
   categoryView("commands", "Commands", "Command"),
+  categoryView("media", "Media", "Media"),
+  categoryView("wikis", "Wikis", "Wiki"),
+  categoryView("apps", "Apps", "App"),
+  categoryView("code", "Code", "Code"),
+  categoryView("folders", "Folders", "Folder"),
 ];
 
 export const LIBRARY_DEFAULT_VIEW = VIEW_SEEDS[0][0];

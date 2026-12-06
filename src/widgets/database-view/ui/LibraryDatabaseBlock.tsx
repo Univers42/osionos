@@ -12,12 +12,14 @@
 import React from "react";
 import type { ObjectDatabaseAdapter, ObjectDatabaseProps, ObjectDatabaseSubItemsController } from "@notion-db/object-database";
 import { databaseShellClass } from "../model/databaseShellClass";
-import { LIBRARY_DB_ID } from "../model/libraryDatabaseModel";
+import { LIBRARY_DB_ID, mediaRowUrl } from "../model/libraryDatabaseModel";
 import { LIBRARY_DEFAULT_VIEW } from "../model/libraryViews";
 import { getLibraryDatabaseAdapter } from "../model/libraryDatabaseState";
 import { libraryItemRef } from "../model/libraryItemDetail";
 import { createLibrarySubItemsController, openLibraryItem } from "../model/libraryItems";
 import { LibraryItemDialog } from "./LibraryItemDialog";
+
+const LibraryMediaViewer = React.lazy(() => import("./LibraryMediaViewer"));
 
 interface LibraryDatabaseBlockProps {
   initialViewId?: string;
@@ -43,6 +45,8 @@ export const LibraryDatabaseBlock: React.FC<LibraryDatabaseBlockProps> = ({ init
   const subItems = React.useMemo(() => createLibrarySubItemsController(), []);
   const renderPage = React.useCallback<NonNullable<ObjectDatabaseProps["renderPage"]>>(
     (pageId, _state, onClose) => {
+      const mediaUrl = mediaRowUrl(pageId);
+      if (mediaUrl) return <React.Suspense fallback={null}><LibraryMediaViewer url={mediaUrl} onClose={onClose} /></React.Suspense>;
       const itemRef = libraryItemRef(pageId);
       return itemRef ? <LibraryItemDialog itemRef={itemRef} onClose={onClose} /> : <LibraryItemOpen itemId={pageId} onClose={onClose} />;
     },

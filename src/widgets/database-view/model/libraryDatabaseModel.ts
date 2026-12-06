@@ -26,6 +26,7 @@ import type { Page } from "@notion-db/object-database";
 import type { ActivePage, PageEntry } from "@/entities/page";
 import type { Workspace } from "@/entities/user";
 import { isWorkspaceOwner } from "@/features/settings/model/workspaceOwnership";
+import { mediaKindSpec, type MediaKind } from "@/shared/lib/media/mediaKinds";
 import { canReadPage, normalizeRole, type PageAccessContext } from "@/shared/lib/auth/pageAccess";
 import { UNKNOWN_TIME } from "./readOnlyPersist";
 
@@ -46,7 +47,7 @@ export const LIB = {
 // Appended, never reordered: an option's colour is its index.
 export const LIBRARY_CATEGORIES = [
   "Page", "Folder", "Template", "Database", "Skill", "Agent", "Wiki", "App", "Code", "Home",
-  "Command", "Rule", "Hook", "Doc",
+  "Command", "Rule", "Hook", "Doc", "Media",
 ] as const;
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 
@@ -76,11 +77,21 @@ const options = (values: readonly string[]): SelectOption[] =>
 export const SKILL_ROW_PREFIX = "skill:";
 export const AGENT_ROW_PREFIX = "agent:";
 export const COMMAND_ROW_PREFIX = "command:";
+export const MEDIA_ROW_PREFIX = "media:";
+const MEDIA_PATH = "/api/media/uploads/";
+
+/** The bridge path a Media row stands for; null for any other row. */
+export function mediaRowUrl(rowId: string): string | null {
+  const url = rowId.startsWith(MEDIA_ROW_PREFIX) ? rowId.slice(MEDIA_ROW_PREFIX.length) : "";
+  return url.startsWith(MEDIA_PATH) && url.length > MEDIA_PATH.length ? url : null;
+}
 
 export interface LibrarySkill { id: string; name: string; updatedAt?: string }
 export interface LibraryDatabase { id: string; name: string; createdAt: number }
 export interface LibraryAgent { id: string; name: string; scope: "user" | "workspace" | "builtin" }
 export interface LibraryCommand { name: string }
+/** One of the viewer's uploads (GET /api/media); `url` is its unsigned bridge path. */
+export interface LibraryMedia { url: string; name: string; kind: MediaKind; createdAt: string | null }
 
 export interface LibrarySources {
   /** The active workspace's pages and the viewer's private workspace pages. */
@@ -91,6 +102,7 @@ export interface LibrarySources {
   skills: readonly LibrarySkill[];
   agents: readonly LibraryAgent[];
   commands: readonly LibraryCommand[];
+  media: readonly LibraryMedia[];
   ownerNames: ReadonlyMap<string, string>;
   userId: string;
   privateWorkspaceIds: ReadonlySet<string>;
@@ -183,7 +195,7 @@ function itemRecord(row: ItemRow): Page {
 const AGENT_SCOPE = { user: "User", workspace: "Workspace", builtin: "Built-in" } as const;
 const AGENT_ACCESS = { user: "Private", workspace: "Shared", builtin: undefined } as const;
 
-/** Rows for the items that are not pages: databases, skills, agents, commands. */
+/** Rows for the items that are not pages: databases, skills, agents, commands, uploads. */
 function itemRecords(sources: LibrarySources): Page[] {
   const rows: ItemRow[] = [
     ...sources.databases.map((database): ItemRow => ({
@@ -201,6 +213,11 @@ function itemRecords(sources: LibrarySources): Page[] {
     ...sources.commands.map((command): ItemRow => ({
       id: `${COMMAND_ROW_PREFIX}${command.name}`, icon: "⌨️", at: null, name: `/${command.name}`,
       category: "Command", scope: "Built-in",
+    })),
+    // The list is the session owner's own (HC4), so every upload is User and Private.
+    ...sources.media.map((media): ItemRow => ({
+      id: `${MEDIA_ROW_PREFIX}${media.url}`, icon: mediaKindSpec(media.kind).icon, at: media.createdAt, name: media.name,
+      category: "Media", scope: "User", access: "Private",
     })),
   ];
   return rows.map(itemRecord);
@@ -241,7 +258,7 @@ export function librarySchema(canManage: boolean): DatabaseSchema {
     id: LIBRARY_DB_ID,
     name: "Workspace files",
     icon: "🗂️",
-    description: "Every page, folder, template, database, skill, agent and command you can reach from this workspace.",
+    description: "Every page, folder, template, database, skill, agent, command and upload you can reach from this workspace.",
     titlePropertyId: LIB.name,
     locked: !canManage,
     locksManagedByHost: true,
