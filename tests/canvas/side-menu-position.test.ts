@@ -14,11 +14,11 @@ const trigger = (top: number) => ({ top, bottom: top + 40, left: 4, right: 44 })
 const menu = { width: 220, height: 300 };
 
 test("the menu opens to the trigger's right, top edges aligned, growing from the top-left", () => {
-  assert.deepEqual(clampTriggerSideMenuPosition(trigger(100), menu), { top: 100, left: 50, origin: "left top" });
+  assert.deepEqual(clampTriggerSideMenuPosition(trigger(100), menu), { top: 100, left: 50, origin: "left top", maxHeight: 688 });
 });
 
 test("near the bottom it aligns bottom edges and grows from the bottom-left", () => {
-  assert.deepEqual(clampTriggerSideMenuPosition(trigger(700), menu), { top: 440, left: 50, origin: "left bottom" });
+  assert.deepEqual(clampTriggerSideMenuPosition(trigger(700), menu), { top: 440, left: 50, origin: "left bottom", maxHeight: 728 });
 });
 
 test("a menu taller than the room above the trigger's bottom stays inside the margin", () => {

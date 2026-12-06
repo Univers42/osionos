@@ -71,7 +71,7 @@ export const PopoverMenu: React.FC<Props> = ({ anchorRef, open, onClose, label, 
 
   return (
     <Popover anchorRef={anchorRef} open={open} align={align} side={side} animateExit={animateExit} onClose={onClose}>
-      <Menu ref={menuRef} aria-label={label} onKeyDown={onKeyDown} className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain border-0 p-0 shadow-none">
+      <Menu ref={menuRef} aria-label={label} onKeyDown={onKeyDown} className="max-h-[var(--osio-popover-max-h,calc(100dvh-1.5rem))] overflow-y-auto overscroll-contain border-0 p-0 shadow-none">
         {children}
       </Menu>
     </Popover>

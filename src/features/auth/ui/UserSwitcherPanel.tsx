@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { Check, MoreHorizontal, Plus, Settings, Users } from 'lucide-react';
 import { Button, IconButton, useToastStore } from '@/shared/ui';
 import { IconValueView } from '@osionos/ui/atoms/IconValueView';
+import { clampTriggerAlignedMenuPosition } from '@osionos/ui/hooks/viewportPosition';
 import { useWorkspaceConfigStore, workspaceConfigKey } from '@/shared/config/workspaceConfigStore';
 import { useUserStore } from '@/features/auth';
 import { useWorkspaceInvitesStore } from '@/store/settings';
@@ -51,7 +52,7 @@ export const UserSwitcherPanel: React.FC<Props> = ({ onClose, anchorElement }) =
   const selectedWorkspace = useUserStore(s => s.activeWorkspace());
   const [authOpen, setAuthOpen] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
-  const [position, setPosition] = useState({ top: 48, left: 8 });
+  const [position, setPosition] = useState({ top: 48, left: 8, maxHeight: 0 });
   const mine = useWorkspaceInvitesStore((state) => state.mine);
   const mineLoading = useWorkspaceInvitesStore((state) => state.mineLoading);
   const mineError = useWorkspaceInvitesStore((state) => state.mineError);
@@ -78,15 +79,13 @@ export const UserSwitcherPanel: React.FC<Props> = ({ onClose, anchorElement }) =
   useEffect(() => {
     function updatePosition() {
       if (!anchorElement) return;
+      // The kit clamp keeps the menu on its trigger and inside the chrome-aware boundary;
+      // its own clamp only capped `top`, so a tall menu ran 9px past the viewport bottom.
       const rect = anchorElement.getBoundingClientRect();
-      const width = 300;
-      const margin = 8;
-      const next = {
-        top: Math.min(rect.bottom + 4, globalThis.innerHeight - margin),
-        left: Math.min(Math.max(rect.left, margin), globalThis.innerWidth - width - margin),
-      };
+      const height = ref.current?.scrollHeight ?? 0;
+      const next = clampTriggerAlignedMenuPosition(rect, { width: 300, height }, { align: 'start', gap: 4 });
       setPosition((current) => {
-        if (current.top === next.top && current.left === next.left) return current;
+        if (current.top === next.top && current.left === next.left && current.maxHeight === next.maxHeight) return current;
         return next;
       });
     }
@@ -163,6 +162,7 @@ export const UserSwitcherPanel: React.FC<Props> = ({ onClose, anchorElement }) =
     position: 'fixed',
     top: position.top,
     left: position.left,
+    maxHeight: position.maxHeight || undefined,
   };
 
   const panel = (
@@ -173,7 +173,7 @@ export const UserSwitcherPanel: React.FC<Props> = ({ onClose, anchorElement }) =
         data-testid="workspace-menu"
         className={[
           'osio-surface-overlay z-[var(--osio-z-popover)] w-[300px]',
-          'max-h-[calc(100vh-80px)] overflow-y-auto overflow-x-hidden',
+          'overflow-y-auto overflow-x-hidden',
         ].join(' ')}
       >
       <header className="rounded-[var(--osio-radius-control)] bg-[var(--osio-bg-subtle)] p-3">

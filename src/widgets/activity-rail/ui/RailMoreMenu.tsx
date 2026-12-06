@@ -69,7 +69,7 @@ export const RailMoreMenu: React.FC<Props> = ({ groups, apps, isActive, badgeOf,
   );
 
   return (
-    <div ref={anchorRef}>
+    <div ref={anchorRef} className="w-fit">
       <RailIcon
         label="More"
         Icon={MoreHorizontal}
