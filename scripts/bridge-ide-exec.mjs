@@ -163,7 +163,8 @@ export function createIdeExecUpgradeHandler({ config, verifySession, env = proce
     }
 
     // Throttle open-churn, then bound simultaneous streams per user.
-    try { takeToken(`ide-exec:${userId}`, { capacity: 8, refillPerSec: 0.5 }); }
+    let sharedTake;
+    try { sharedTake = takeToken(`ide-exec:${userId}`, { capacity: 8, refillPerSec: 0.5 }); }
     catch { rejectUpgrade(socket, 429, 'Too Many Requests'); return true; }
     if ((activeExecByUser.get(userId) ?? 0) >= MAX_CONCURRENT_EXEC) { rejectUpgrade(socket, 429, 'Too Many Streams'); return true; }
 
@@ -172,6 +173,8 @@ export function createIdeExecUpgradeHandler({ config, verifySession, env = proce
     // exec is created emitted 'error' with no listener, and the unhandled ECONNRESET took the
     // bridge down with every terminal shell it held (devil C2, 2026-10-14).
     socket.on('error', () => socket.destroy());
+    // Caveat: the cross-bridge window answers after the 101 (this handler is sync), so its refusal is a 4029 close.
+    sharedTake.catch(() => socket.end(closeFrame(4029, 'rate limited')));
     armTokenExpiry(socket, tokenExp);
 
     let spec;

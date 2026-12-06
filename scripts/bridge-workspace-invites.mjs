@@ -113,7 +113,7 @@ async function invitePerson(deps, session, request, workspaceId, response, confi
   const role = inviteRole(payload.role);
   const email = inviteEmail(payload.email);
   if (role.name === 'admin' && actorRole !== 'owner') throw httpError('Only the workspace owner may invite an admin.', 403);
-  takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
+  await takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
 
   // Fail closed: a lookup that cannot be answered is not "no such account".
   const { account } = await findAccountByEmail({ config, fetchImpl: deps.fetchImpl }, email).catch(() => {
@@ -144,7 +144,7 @@ export async function createInviteForUser({ deps, session, workspaceId, userId, 
   }
   const mapped = inviteRole(role);
   if (mapped.name === 'admin' && actorRole !== 'owner') throw httpError('Only the workspace owner may invite an admin.', 403);
-  takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
+  await takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
   // The invite row keeps the account's email for display; the userId already proves the
   // account exists, so a directory failure here is an outage (502), never "no account".
   const account = await readGotrueUser({ config, fetchImpl: deps.fetchImpl }, userId).catch(() => {
@@ -173,7 +173,7 @@ async function liveInviteOrThrow(deps, session, workspaceId, inviteId, config) {
 /** POST /api/workspaces/:id/invites/:inviteId/resend — a new token and expiry. */
 async function resendInvite(deps, session, workspaceId, inviteId, response, config) {
   const live = await liveInviteOrThrow(deps, session, workspaceId, inviteId, config);
-  takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
+  await takeToken(`workspace-invite:${session.userId}`, INVITE_BUCKET);
   if (inviteRequiresConnection(deps.env)) {
     const status = await connectionStatus(config, deps.fetchImpl, session.userId, live.invited_user_id);
     if (status === 'blocked') throw coded(404, 'invite_not_found', 'Invite not found.');

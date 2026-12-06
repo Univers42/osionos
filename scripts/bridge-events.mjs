@@ -156,7 +156,7 @@ export function createEventsHandler({ config, verifySession, fetchImpl = fetch, 
 			const session = verifySession(bearerToken(request), requestConfig);
 			// The bucket is charged BEFORE any read: the beacon must not be free,
 			// and a burst is the one thing this route must not be.
-			takeToken(`beacon:${session.userId}`, RATE);
+			await takeToken(`beacon:${session.userId}`, RATE);
 			if (method !== 'POST') {
 				return sendJson(response, 405, { ok: false, message: `Method ${method} is not supported here.` }, requestConfig);
 			}

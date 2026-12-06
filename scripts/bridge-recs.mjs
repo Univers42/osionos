@@ -253,7 +253,7 @@ export function createRecsHandler({ config, verifySession, fetchImpl = fetch, en
 			if (notInterested) {
 				// Its own bucket, charged BEFORE any read: a refusal is rarer
 				// than a slate, and it must not spend the slate's budget.
-				takeToken(`recs-ni:${session.userId}`, NOT_INTERESTED_RATE);
+				await takeToken(`recs-ni:${session.userId}`, NOT_INTERESTED_RATE);
 				if (method !== 'POST') {
 					return sendJson(response, 405, { ok: false, message: `Method ${method} is not supported here.` }, requestConfig);
 				}
@@ -262,7 +262,7 @@ export function createRecsHandler({ config, verifySession, fetchImpl = fetch, en
 			// The limit is charged BEFORE any read: a caller must not be able to
 			// read the recommender for free, and a burst is the one thing this
 			// route must not be.
-			takeToken(`recs:${session.userId}`, RATE);
+			await takeToken(`recs:${session.userId}`, RATE);
 			if (method !== 'GET') {
 				return sendJson(response, 405, { ok: false, message: `Method ${method} is not supported here.` }, requestConfig);
 			}

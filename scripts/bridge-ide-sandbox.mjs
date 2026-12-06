@@ -98,13 +98,15 @@ const limitFromEnv = (raw, fallback) => (/^\d{1,4}$/.test(String(raw ?? '').trim
 
 /** Box-create limits per hour: per user (6) then global (30), both `takeToken` buckets kept for the
  *  hour. The user's bucket is charged first so a refused user never spends the shared budget.
- *  Caveat: in-memory, so a bridge restart refills both. */
-function takeCreateSlots(env, userId) {
-  const bucket = (key, perHour) => takeToken(key, { capacity: perHour, refillPerSec: perHour / 3600, retainMs: HOUR_MS });
+ *  Caveat: shared across bridges through Redis; with Redis down a box start is refused (503),
+ *  because each process falling back to its own bucket would multiply what the host pays. */
+async function takeCreateSlots(env, userId) {
+  const bucket = (key, perHour) => takeToken(key, { capacity: perHour, refillPerSec: perHour / 3600, retainMs: HOUR_MS, whenStoreDown: 'refuse' });
   try {
-    bucket(`ide-create:${userId}`, limitFromEnv(env.OSIONOS_IDE_CREATES_PER_USER_HOUR, 6));
-    bucket('ide-create:*', limitFromEnv(env.OSIONOS_IDE_CREATES_GLOBAL_HOUR, 30));
+    await bucket(`ide-create:${userId}`, limitFromEnv(env.OSIONOS_IDE_CREATES_PER_USER_HOUR, 6));
+    await bucket('ide-create:*', limitFromEnv(env.OSIONOS_IDE_CREATES_GLOBAL_HOUR, 30));
   } catch (error) {
+    if (error?.status !== 429) throw error;
     throw Object.assign(new Error('Too many sandboxes started recently; retry later.'), { status: 429, code: CREATE_RATE, retryAfterSec: error.retryAfterSec });
   }
 }
@@ -124,7 +126,7 @@ function startWithinCap(env, names, docker, passive) {
     if (running.length - others.length >= maxRunningBoxes(env)) {
       throw Object.assign(new Error(BUSY_MESSAGE), { status: 429, code: SANDBOX_BUSY, retryAfterSec: BUSY_RETRY_SEC });
     }
-    takeCreateSlots(env, names.userId);
+    await takeCreateSlots(env, names.userId);
     for (const other of others) {
       disposeSessionsFor(`${names.userId}|${boxName(other)}`);
       await docker.stop(boxName(other));
@@ -272,7 +274,7 @@ export function createIdeSandboxHandler({ config, verifySession, env = process.e
     }
 
     try {
-      takeToken(`ide-session:${identity.userId}`, { capacity: 20, refillPerSec: 0.2 });
+      await takeToken(`ide-session:${identity.userId}`, { capacity: 20, refillPerSec: 0.2 });
     } catch (error) {
       jsonReply(response, error?.status ?? 429, { ok: false, message: 'Too many sandbox requests.' }, requestConfig);
       return true;

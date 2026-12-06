@@ -57,8 +57,8 @@ const isSuccess = (status) => status >= 200 && status < 300;
 const UNFURL_BUCKET = { capacity: 20, refillPerSec: 0.5 };
 
 /** Charge one outbound lookup to the user; throws 429 when their bucket is empty. */
-export function admitUnfurl(userId) {
-	takeToken(`unfurl:${userId}`, UNFURL_BUCKET);
+export async function admitUnfurl(userId) {
+	await takeToken(`unfurl:${userId}`, UNFURL_BUCKET);
 }
 
 function decodeBody(body, contentType) {

@@ -133,6 +133,11 @@ class MemoryKv {
 		return next;
 	}
 
+	incrWindow(key, windowMs) {
+		const count = this.incrWithTtl(key, windowMs);
+		return { count, ttlMs: Math.max(1, this.counters.get(key).expiresAt - Date.now()) };
+	}
+
 	sweep() {
 		const now = Date.now();
 		for (const map of [this.values, this.counters]) {
@@ -232,6 +237,7 @@ export function createKv({ redisUrl = '', required = false, commandTimeoutMs = 1
 		},
 		getDel: (key) => route(key, (client, full) => client.getDel(full), (store, full) => store.getDel(full)),
 		incrWithTtl: (key, ttlMs) => withTtl(key, ttlMs, (client, full, ttl) => client.incrWithTtl(full, ttl), (store, full, ttl) => store.incrWithTtl(full, ttl)),
+		incrWindow: (key, windowMs) => withTtl(key, windowMs, (client, full, ttl) => client.incrWindow(full, ttl), (store, full, ttl) => store.incrWindow(full, ttl)),
 		close: () => {
 			mem.close();
 			redis?.close();

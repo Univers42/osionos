@@ -24,7 +24,7 @@ async function isCover(deps, key, config) {
 }
 
 export async function deleteMedia(deps, session, key, response, config) {
-	takeToken(`media-delete:${session.userId}`, DELETE_RATE);
+	await takeToken(`media-delete:${session.userId}`, DELETE_RATE);
 	const owned = await storageList(session.userId, key, deps.fetchImpl, deps.env);
 	if (!owned.some((object) => object?.key === key)) throw httpError('Media not found.', 404);
 	if (await isCover(deps, key, config)) throw httpError('This media is a page cover. Change the cover first, then remove it.', 409);

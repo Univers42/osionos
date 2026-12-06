@@ -134,7 +134,7 @@ function pageSize(url) {
 
 /** GET /api/media?limit=&cursor= — the session's owner only; no parameter names another. */
 export async function listMedia(deps, session, url, response, config) {
-	takeToken(`media-list:${session.userId}`, LIST_RATE);
+	await takeToken(`media-list:${session.userId}`, LIST_RATE);
 	const limit = pageSize(url);
 	const cursor = decodeCursor(url.searchParams.get('cursor'));
 	const [objects, index] = await Promise.all([

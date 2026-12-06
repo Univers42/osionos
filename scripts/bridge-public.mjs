@@ -85,7 +85,7 @@ async function publicRead(deps, request, token, response, config) {
 	// entries: rotating X-Forwarded-For must not buy a fresh bucket. The handler's
 	// own config is the fallback so a per-request config cannot silently drop it.
 	const ipHeader = config.clientIpHeader ?? deps.config.clientIpHeader;
-	takeToken(`pub:${clientAddress(request, { ipHeader }) ?? 'anon'}`, { capacity: 30, refillPerSec: 0.5 }); // throws 429
+	await takeToken(`pub:${clientAddress(request, { ipHeader }) ?? 'anon'}`, { capacity: 30, refillPerSec: 0.5 }); // throws 429
 	const rows = await rest(config, deps.fetchImpl, `osionos_published_pages?token=eq.${token}&select=title,icon,content,published_at`);
 	const page = Array.isArray(rows) && rows[0];
 	if (!page) return sendJson(response, 404, { ok: false, message: 'This page is not published.' }, config, NO_STORE_HEADERS);

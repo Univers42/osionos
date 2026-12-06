@@ -128,7 +128,7 @@ export async function acceptInviteRow(deps, session, invite, config) {
 /** POST /api/invites/accept {token} — the signed-in invitee joins with the invite's role. */
 export async function acceptInvite(deps, request, response, config) {
   const session = requireSession(deps, request, config, 'Sign in to accept this invite.');
-  takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
+  await takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
   const token = (await readJsonBody(request)).token;
   // A malformed token is the same 404 as an unknown one: nothing to tell them apart by.
   const invite = typeof token === 'string' && TOKEN_SHAPE.test(token) ? await findInviteByToken(config, deps.fetchImpl, token) : null;
@@ -138,7 +138,7 @@ export async function acceptInvite(deps, request, response, config) {
 
 /** POST /api/invites/:id/accept — the same accept, addressed to the caller by id. */
 export async function acceptInviteById(deps, session, inviteId, response, config) {
-  takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
+  await takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
   const invite = await findInviteForUser(config, deps.fetchImpl, inviteId, session.userId);
   if (!invite) throw inviteNotFound();
   return sendJson(response, 200, await acceptInviteRow(deps, session, invite, config), config);

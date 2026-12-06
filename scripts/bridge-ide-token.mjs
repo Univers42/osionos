@@ -63,7 +63,7 @@ export function createIdeTokenHandler({ config, verifySession, env = process.env
 			const session = verifySession(bearerToken(request), requestConfig);
 			// Ponytail: 10 per burst, then one per 5 s, covers a client re-minting every ~13 min for a
 			// handful of workspaces. A tab storm with many workspaces gets 429 and retries.
-			takeToken(`ide-token:${session.userId}`, { capacity: 10, refillPerSec: 0.2 });
+			await takeToken(`ide-token:${session.userId}`, { capacity: 10, refillPerSec: 0.2 });
 			const body = await readJsonBody(request, BODY_LIMIT_BYTES);
 			const scope = body?.scope;
 			if (scope !== undefined && scope !== 'node') throw Object.assign(new Error('scope must be "node" or absent.'), { status: 400 });

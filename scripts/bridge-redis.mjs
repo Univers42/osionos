@@ -251,6 +251,22 @@ export class RedisKv {
 		return count;
 	}
 
+	// One fixed-window hit: INCR, PEXPIRE NX and PTTL inside MULTI/EXEC so another
+	// process can never see the counter without its expiry. The five writes leave in one
+	// tick, so no other caller's command lands between MULTI and EXEC on this socket.
+	async incrWindow(key, windowMs) {
+		const replies = await Promise.all([
+			this.#command(['MULTI']),
+			this.#command(['INCR', key]),
+			this.#command(['PEXPIRE', key, String(windowMs), 'NX']),
+			this.#command(['PTTL', key]),
+			this.#command(['EXEC']),
+		]);
+		const exec = replies[4];
+		if (!Array.isArray(exec) || exec.length !== 3 || !exec.every(Number.isInteger)) throw new Error('redis window transaction failed');
+		return { count: exec[0], ttlMs: exec[2] > 0 ? exec[2] : windowMs };
+	}
+
 	close() {
 		this.closed = true;
 		if (this.reconnectTimer) {

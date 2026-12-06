@@ -146,7 +146,7 @@ export async function postAiAnswer(deps, session, request, channelId, response, 
 	const { channel } = await chat.requireChannelAccess(config, deps.fetchImpl, session.userId, channelId);
 	// A dm, voice or video channel never carries an answer (C452).
 	if (channel.kind !== 'text') throw refusal(404, 'not_found', 'Answer not found.');
-	takeToken(`msg:${session.userId}`, { capacity: 20, refillPerSec: 5 });
+	await takeToken(`msg:${session.userId}`, { capacity: 20, refillPerSec: 5 });
 	const run = await readRun(config, deps.fetchImpl, runId);
 	const refused = runRefusal(run, session.userId, channel.id, Date.now());
 	if (refused) throw refused;

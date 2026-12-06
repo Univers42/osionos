@@ -133,9 +133,9 @@ async function storeRequest(deps, session, workspaceId, pageId, note) {
 	}
 }
 
-function sendCreate(response, session, workspaceId, pageId, note, deps, config) {
-	takeToken(`access-request:${session.userId}`, REQUEST_BUCKET);
-	takeToken(`access-request:${session.userId}:${workspaceId}`, WORKSPACE_BUCKET);
+async function sendCreate(response, session, workspaceId, pageId, note, deps, config) {
+	await takeToken(`access-request:${session.userId}`, REQUEST_BUCKET);
+	await takeToken(`access-request:${session.userId}:${workspaceId}`, WORKSPACE_BUCKET);
 	sendJson(response, 202, { ok: true }, config);
 	deps.schedule(() => storeRequest(deps, session, workspaceId, pageId, note));
 	return true;

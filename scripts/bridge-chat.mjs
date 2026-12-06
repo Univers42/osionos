@@ -357,7 +357,7 @@ async function resolveMentions(deps, config, channelId, content, selfId) {
 
 async function postMessage(deps, session, request, channelId, response, config) {
 	const { channel } = await requireChannelAccess(config, deps.fetchImpl, session.userId, channelId);
-	takeToken(`msg:${session.userId}`, { capacity: 20, refillPerSec: 5 });
+	await takeToken(`msg:${session.userId}`, { capacity: 20, refillPerSec: 5 });
 	const payload = await readJsonBody(request, 64 * 1024);
 	const content = safeText(payload.content, 8000);
 	const drafts = Array.isArray(payload.attachments) ? payload.attachments : [];
@@ -527,7 +527,7 @@ async function setReaction(deps, session, request, url, messageId, add, response
 	const message = Array.isArray(rows) ? rows[0] : null;
 	if (!message || message.deleted_at) throw httpError('Message not found.', 404);
 	const { channel } = await requireChannelAccess(config, deps.fetchImpl, session.userId, message.channel_id);
-	takeToken(`react:${session.userId}`, { capacity: 30, refillPerSec: 10 });
+	await takeToken(`react:${session.userId}`, { capacity: 30, refillPerSec: 10 });
 	const payload = add || !url.searchParams.get('emoji') ? await readJsonBody(request) : {};
 	const emoji = safeText(payload.emoji ?? url.searchParams.get('emoji'), 32);
 	if (!emoji) throw httpError('emoji is required.', 422);

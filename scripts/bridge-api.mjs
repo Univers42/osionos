@@ -54,7 +54,7 @@ import { UUID_REGEX, safeCompareText, safeText, signAppSessionToken, verifyAppSe
 // Re-exported so every existing caller (bridge-chat, bridge-rtc, db-isolation-suite, the tests)
 // keeps importing the token helpers from here, as before the move.
 export { signAppSessionToken, verifyAppSessionToken } from './bridge-session-token.mjs';
-import { takeToken } from './bridge-ratelimit.mjs';
+import { bindRateLimitStore, takeToken } from './bridge-ratelimit.mjs';
 import { createFromMarkdownRoute } from './bridge-pages-from-markdown.mjs';
 import { countingFetch } from './bridge-server-timing.mjs';
 import { createAgentHandler } from './bridge-agent.mjs';
@@ -2577,13 +2577,13 @@ const PIXABAY_UPSTREAM_LIMIT = { capacity: 90, refillPerSec: 1.5 };
 /**
  * Admits a media request: a signed-in user, within their rate limit. These
  * routes spend provider keys the bridge holds, so an anonymous caller gets 401.
- * Ponytail: the bucket is per bridge process — N instances allow N times the
- * rate — and it limits one user, not the provider key; a spent key shows up as
- * the provider's own refusal (see searchCoverPhotos for what photos do then).
+ * Ponytail: the bucket is shared across bridges through Redis (each process
+ * keeps its own while Redis is down), and it limits one user, not the provider
+ * key; a spent key shows up as the provider's own refusal (see searchCoverPhotos for what photos do then).
  */
-function admitMediaRequest(request, config, bucket, limit) {
+async function admitMediaRequest(request, config, bucket, limit) {
 	const { userId } = verifyAppSessionToken(bearerToken(request), config);
-	takeToken(`${bucket}:${userId}`, limit);
+	await takeToken(`${bucket}:${userId}`, limit);
 }
 
 const PIXABAY_MIN_PER_PAGE = 3;
@@ -2661,7 +2661,7 @@ async function searchCoverVideos(options = {}, config = configFromEnv(), fetchIm
 	if (hit && Date.now() - hit.at < COVER_VIDEO_TTL_MS) return hit.payload;
 
 	// Only a cache miss reaches Pixabay, so only a miss spends the shared allowance.
-	takeToken('media-upstream:pixabay', PIXABAY_UPSTREAM_LIMIT);
+	await takeToken('media-upstream:pixabay', PIXABAY_UPSTREAM_LIMIT);
 	const payload = await searchPixabayVideos(options, config, fetchImpl);
 	if (coverVideoCache.size > 200) coverVideoCache.clear();
 	coverVideoCache.set(key, { at: Date.now(), payload });
@@ -5352,7 +5352,7 @@ async function handleBridgeGet(url, request, response, config, fetchImpl) {
 		return true;
 	}
 	if (url.pathname === '/api/media/pixabay/videos') {
-		admitMediaRequest(request, config, 'media-search', MEDIA_SEARCH_LIMIT);
+		await admitMediaRequest(request, config, 'media-search', MEDIA_SEARCH_LIMIT);
 		json(response, 200, await searchCoverVideos({
 			query: url.searchParams.get('query') ?? url.searchParams.get('q') ?? undefined,
 			perPage: url.searchParams.get('perPage') ?? undefined,
@@ -5361,7 +5361,7 @@ async function handleBridgeGet(url, request, response, config, fetchImpl) {
 		return true;
 	}
 	if (url.pathname !== '/api/media/unsplash/search') return false;
-	admitMediaRequest(request, config, 'media-search', MEDIA_SEARCH_LIMIT);
+	await admitMediaRequest(request, config, 'media-search', MEDIA_SEARCH_LIMIT);
 	json(response, 200, await searchCoverPhotos({
 		query: url.searchParams.get('query') ?? url.searchParams.get('q') ?? undefined,
 		perPage: url.searchParams.get('perPage') ?? url.searchParams.get('per_page') ?? undefined,
@@ -5561,7 +5561,7 @@ async function handleBridgePost(url, request, response, config, kv, pg, fetchImp
 		return true;
 	}
 	if (url.pathname === '/api/media/unsplash/download') {
-		admitMediaRequest(request, config, 'media-download', MEDIA_DOWNLOAD_LIMIT);
+		await admitMediaRequest(request, config, 'media-download', MEDIA_DOWNLOAD_LIMIT);
 		const body = await readJson(request, MEDIA_DOWNLOAD_BODY_LIMIT_BYTES);
 		json(response, 200, await trackUnsplashDownload(body?.downloadLocation, config, fetchImpl), config);
 		return true;
@@ -5662,6 +5662,8 @@ export function createBridgeServer(options = {}) {
 	const kvRequired = baseConfig.redisUrl !== '';
 	const kv = options.kv ?? createKv({ redisUrl: baseConfig.redisUrl, required: kvRequired, logger: options.kvLog });
 	const config = { ...baseConfig, sessionCutoffs, sessionRecords, sessionRevocations, kvRequired, kv };
+	// takeToken is module-level; binding the kv shares its buckets with every bridge on this Redis.
+	const unbindRateLimit = kvRequired ? bindRateLimitStore(kv) : null;
 	const meter = createRequestMeter({ enabled: options.perf ?? process.env.OSIONOS_BRIDGE_PERF === '1', baasUrl: config.baasUrl, log: options.perfLog });
 	// Opt-in: proven only on the Funnel link path. Injected fetches (tests) never get one.
 	const transport = !options.fetchImpl && process.env.OSIONOS_BAAS_KEEPALIVE === '1'
@@ -5791,7 +5793,7 @@ export function createBridgeServer(options = {}) {
 		// `moderationRetract: false` keeps the background reads out of tests that count calls.
 		if (options.moderationRetract !== false) retractPoller = startModerationRetractPoller({ config, fetchImpl, env });
 	});
-	server.on('close', () => { cutoffPoller?.stop(); revocationPoller?.stop(); retractPoller?.stop(); activityTimer?.stop(); if (!options.kv) kv.close(); });
+	server.on('close', () => { cutoffPoller?.stop(); revocationPoller?.stop(); retractPoller?.stop(); activityTimer?.stop(); unbindRateLimit?.(); if (!options.kv) kv.close(); });
 	Object.assign(server, { activityEmitter, sessionCutoffs, sessionRevocations, sessionRecords, kv, kvRequired });
 	return server;
 }

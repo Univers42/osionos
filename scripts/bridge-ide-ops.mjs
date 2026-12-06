@@ -64,7 +64,7 @@ async function runInOrder(ctx, specs) {
 async function resolveSandbox(request, payload, env, config, verifySession, bucket = { id: 'ide-ops', capacity: 60, refillPerSec: 1 }) {
   const session = verifySession(bearerToken(request), config);
   const identity = requireSandboxIdentity(session, payload?.workspaceId, env);
-  takeToken(`${bucket.id}:${identity.userId}`, { capacity: bucket.capacity, refillPerSec: bucket.refillPerSec });
+  await takeToken(`${bucket.id}:${identity.userId}`, { capacity: bucket.capacity, refillPerSec: bucket.refillPerSec });
   const names = sandboxNames(identity);
   const docker = createDockerClient(env);
   const info = await docker.inspect(names.containerName);

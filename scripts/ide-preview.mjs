@@ -106,7 +106,7 @@ async function mintPreviewLink(request, requestConfig, { verifySession, env }) {
   if (!Number.isFinite(session?.exp)) throw Object.assign(new Error('Preview needs an IDE token.'), { status: 401 });
   const port = payload?.port;
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Object.assign(new Error('port must be an integer between 1 and 65535.'), { status: 400 });
-  takeToken(`ide-preview-mint:${userId}`, { capacity: 20, refillPerSec: 0.5 });
+  await takeToken(`ide-preview-mint:${userId}`, { capacity: 20, refillPerSec: 0.5 });
   const base = parseExactOrigin(env.OSIONOS_IDE_PUBLIC_URL, PREVIEW_NOT_CONFIGURED);
   const { cap } = signPreviewCap({ userId, workspaceId, port, secret: ideTokenSecret(env), parentExp: session.exp });
   return { ok: true, url: `${base}/p/${cap}/` };
@@ -122,7 +122,7 @@ async function servePreview(url, request, response, { env, upstream }) {
     const { userId, workspaceId, port } = verifyPreviewCap(match[1], { secret: ideTokenSecret(env) });
     // Re-checked on every request: removing a subject from the allowlist ends its links at once.
     requireSandboxIdentity({ userId, workspaceIds: [workspaceId] }, workspaceId, env);
-    takeToken(`ide-preview:${userId}`, { capacity: 120, refillPerSec: 40 });
+    await takeToken(`ide-preview:${userId}`, { capacity: 120, refillPerSec: 40 });
     const answer = await withInflightSlot(userId, () => upstream(
       deriveNames(userId, workspaceId), port,
       { method, path: `${match[2] ?? '/'}${url.search}`, headers: { accept: String(request.headers.accept ?? '*/*') } },

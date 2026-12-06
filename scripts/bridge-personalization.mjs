@@ -178,7 +178,7 @@ export function createPersonalizationHandler({ config, verifySession, fetchImpl 
 			// The limit is charged before ANY read: a caller must not be able to
 			// read the log for free, and a burst of reads is the one thing the
 			// export route must not be.
-			takeToken(`personalization:${session.userId}`, RATE);
+			await takeToken(`personalization:${session.userId}`, RATE);
 			if (isActivity) {
 				if (method === 'GET') {
 					// One token, two reads, in parallel: the log itself and the

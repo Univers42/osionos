@@ -65,7 +65,7 @@ export async function listMyInvites(deps, session, response, config) {
 
 /** POST /api/invites/resolve {token} — {id} only for the account the invite names. */
 export async function resolveInvite(deps, session, request, response, config) {
-  takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
+  await takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
   const token = (await readJsonBody(request)).token;
   const invite = typeof token === 'string' && TOKEN_SHAPE.test(token)
     ? await findInviteByToken(config, deps.fetchImpl, token)
@@ -81,7 +81,7 @@ export async function resolveInvite(deps, session, request, response, config) {
 
 /** POST /api/invites/:id/decline — revoke and stamp declined in one LIVE-filtered PATCH. */
 export async function declineMyInvite(deps, session, inviteId, response, config) {
-  takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
+  await takeToken(`invite-accept:${session.userId}`, ACCEPT_BUCKET);
   if (!(await declineInvite(config, deps.fetchImpl, inviteId, session.userId))) throw inviteNotFound();
   return sendJson(response, 200, { ok: true }, config);
 }

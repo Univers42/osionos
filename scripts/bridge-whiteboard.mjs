@@ -256,7 +256,7 @@ function createRoutes(store) {
 	}
 
 	async function replace(ctx, slug) {
-		takeToken(`whiteboard-put:${ctx.userId}`, BUCKETS.put);
+		await takeToken(`whiteboard-put:${ctx.userId}`, BUCKETS.put);
 		const rev = expectedRev(ctx.request);
 		const { scene, title } = parseScene(await readRawBody(ctx.request, MAX_SCENE_BYTES));
 		const row = await requireBoard(store, ctx.userId, slug);
@@ -331,7 +331,7 @@ async function issueToken(request, response, config, verifySession) {
 	try {
 		if ((request.method || 'GET').toUpperCase() !== 'POST') return sendJson(response, 405, { ok: false, message: 'Method not supported here.' }, config);
 		const session = verifySession(bearerToken(request), config);
-		takeToken(`whiteboard-token:${session.userId}`, BUCKETS.token);
+		await takeToken(`whiteboard-token:${session.userId}`, BUCKETS.token);
 		const { token, exp } = signWhiteboardToken(session, config);
 		return sendJson(response, 200, { ok: true, token, exp }, config);
 	} catch (error) {
@@ -357,7 +357,7 @@ export function createWhiteboardHandler({ config, verifySession, fetchImpl = fet
 		const cors = corsHeaders(request, origin);
 		try {
 			const { userId } = verifyWhiteboardToken(bearerToken(request), requestConfig);
-			takeToken(`whiteboard:${userId}`, BUCKETS.any);
+			await takeToken(`whiteboard:${userId}`, BUCKETS.any);
 			return await route(routes, { url, request, response, cors, userId });
 		} catch (error) {
 			if (response.headersSent) throw error;

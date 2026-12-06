@@ -21,16 +21,16 @@ export const MARKDOWN_MAX_BYTES = 64 * 1024;
 export const BODY_MAX_BYTES = 512 * 1024;
 // UTF-16 units, the unit safeText slices by: a title the store would truncate is refused.
 export const TITLE_MAX_UNITS = 200;
-// Caveat: per bridge process and per user, sessions and PATs alike; N bridge processes
-// allow N times the rate, and a restart refills every bucket.
+// Caveat: per user, sessions and PATs alike; shared across bridges through Redis, but
+// with Redis down each process falls back to its own bucket (bridge-ratelimit.mjs).
 export const FROM_MARKDOWN_LIMIT = { capacity: 20, refillPerSec: 1 / 3 };
 
 const badRequest = (message) => httpError(message, 400);
 
 /** The 429 as errorJson answers it: takeToken's retryAfterSec becomes the Retry-After header. */
-function spendToken(userId) {
+async function spendToken(userId) {
 	try {
-		takeToken(`pages-from-markdown:${userId}`, FROM_MARKDOWN_LIMIT);
+		await takeToken(`pages-from-markdown:${userId}`, FROM_MARKDOWN_LIMIT);
 	} catch (error) {
 		if (Number.isFinite(error?.retryAfterSec)) error.retryAfterSeconds = error.retryAfterSec;
 		throw error;
@@ -80,7 +80,7 @@ export function createFromMarkdownRoute({ authorizePageCreate, rowFromPayload, i
 	return async function handleFromMarkdown(url, request, response, config, fetchImpl) {
 		if (url.pathname !== FROM_MARKDOWN_PATH) return false;
 		const { userId } = verifyAppSessionToken(bearerToken(request), config);
-		spendToken(userId);
+		await spendToken(userId);
 		const payload = await readPayload(request);
 		const { markdown, title } = requireFields(payload);
 		const authContext = await authorizePageCreate(request, payload, config, fetchImpl);

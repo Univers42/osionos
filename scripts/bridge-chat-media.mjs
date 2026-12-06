@@ -108,7 +108,7 @@ export function attachmentEntry(row) {
 export async function handleUpload(deps, session, url, request, response, config, requireChannelAccess) {
 	const channelId = safeText(url.searchParams.get('channelId'), 80);
 	await requireChannelAccess(config, deps.fetchImpl, session.userId, channelId);
-	takeToken(`upload:${session.userId}`, { capacity: 5, refillPerSec: 0.5 });
+	await takeToken(`upload:${session.userId}`, { capacity: 5, refillPerSec: 0.5 });
 	const buf = await readRawBody(request);
 	if (buf.length === 0) throw httpError('Upload body is empty.', 422);
 	const contentType = safeText(request.headers['content-type'], 160) || 'application/octet-stream';

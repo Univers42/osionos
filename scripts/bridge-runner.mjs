@@ -125,7 +125,7 @@ export function createRunnerHandler({ config, verifySession, fetchImpl = fetch, 
     // then passed through to the runner's /format (which owns the formatter set).
     if (isFormat) {
       try {
-        takeToken(`fmt:${session.userId}`, { capacity: 20, refillPerSec: 1 });
+        await takeToken(`fmt:${session.userId}`, { capacity: 20, refillPerSec: 1 });
       } catch (error) {
         jsonReply(response, error?.status ?? 429, { ok: false, message: 'Too many format requests.' }, requestConfig);
         return true;
@@ -156,9 +156,12 @@ export function createRunnerHandler({ config, verifySession, fetchImpl = fetch, 
 
     // Rate limit (throws 429) + per-user and global concurrency caps.
     try {
-      takeToken(`run:${session.userId}`, { capacity: 6, refillPerSec: 0.15 });
+      // Runs cost CPU the host pays for: with Redis down this refuses (503) rather than let
+      // every bridge fall back to its own bucket.
+      await takeToken(`run:${session.userId}`, { capacity: 6, refillPerSec: 0.15, whenStoreDown: 'refuse' });
     } catch (error) {
-      jsonReply(response, error?.status ?? 429, { ok: false, message: 'Too many runs — slow down.' }, requestConfig);
+      const message = error?.status === 503 ? 'Runner rate limit unavailable; retry shortly.' : 'Too many runs — slow down.';
+      jsonReply(response, error?.status ?? 429, { ok: false, message }, requestConfig);
       return true;
     }
     const perUser = inflightByUser.get(session.userId) || 0;

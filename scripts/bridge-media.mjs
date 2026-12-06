@@ -142,7 +142,7 @@ async function pageOwnersFor(deps, row, uploads, me, config) {
  */
 async function signPaths(deps, session, request, response, config) {
 	if (deps.keys.length === 0) throw httpError('Signed media links are not configured on this bridge.', 503);
-	takeToken(`media-sign:${session.userId}`, SIGN_RATE);
+	await takeToken(`media-sign:${session.userId}`, SIGN_RATE);
 	const body = await readJsonBody(request);
 	const paths = Array.isArray(body?.paths) ? body.paths.filter((value) => typeof value === 'string') : [];
 	if (paths.length > MAX_SIGN_PATHS) throw httpError(`At most ${MAX_SIGN_PATHS} paths per request.`, 413);
@@ -161,7 +161,7 @@ async function signPaths(deps, session, request, response, config) {
 }
 
 async function upload(deps, session, url, request, response, config) {
-	takeToken(`media-upload:${session.userId}`, { capacity: 5, refillPerSec: 0.5 });
+	await takeToken(`media-upload:${session.userId}`, { capacity: 5, refillPerSec: 0.5 });
 	const buf = await readRawBody(request);
 	if (buf.length === 0) throw httpError('Upload body is empty.', 422);
 	const contentType = safeText(request.headers['content-type'], 160) || 'application/octet-stream';

@@ -89,7 +89,7 @@ export async function respServer(handle, { probe = true } = {}) {
 					commands.push(command);
 					connectionIds.push(connectionId);
 				}
-				const reply = probed ? probeReply(command) : handle(command, commands.length - 1);
+				const reply = probed ? probeReply(command) : handle(command, commands.length - 1, connectionId);
 				if (!reply) continue;
 				if (reply.drop) {
 					socket.destroy();
@@ -165,19 +165,33 @@ export async function singleWriteServer(payload) {
 	};
 }
 
-/** A tiny in-memory Redis for the commands the kv store sends. */
-export function storeHandler() {
+/**
+ * A tiny in-memory Redis for the commands the kv store sends: expiry on the injected
+ * clock (PEXPIRE [NX], PTTL) and MULTI/EXEC queued per connection, as Redis does.
+ */
+export function storeHandler({ now = Date.now } = {}) {
 	const store = new Map();
-	return ([name, key, ...rest]) => {
+	const expiresAt = new Map();
+	const queues = new Map();
+	const live = (key) => {
+		if (expiresAt.has(key) && expiresAt.get(key) <= now()) {
+			store.delete(key);
+			expiresAt.delete(key);
+		}
+		return store.has(key);
+	};
+	const run = ([name, key, ...rest]) => {
+		if (key !== undefined) live(key);
 		if (name === 'SET') {
 			if (rest.includes('NX') && store.has(key)) return { data: bulk(null) };
 			store.set(key, rest[0]);
+			expiresAt.delete(key);
 			return { data: simple('OK') };
 		}
 		if (name === 'GET') return { data: bulk(store.get(key) ?? null) };
 		if (name === 'MGET') {
 			const keys = [key, ...rest];
-			return { data: `*${keys.length}\r\n${keys.map((each) => bulk(store.get(each) ?? null)).join('')}` };
+			return { data: `*${keys.length}\r\n${keys.map((each) => bulk(live(each) ? store.get(each) : null)).join('')}` };
 		}
 		if (name === 'GETDEL') {
 			const value = store.get(key) ?? null;
@@ -190,8 +204,33 @@ export function storeHandler() {
 			store.set(key, String(next));
 			return { data: integer(next) };
 		}
-		if (name === 'PEXPIRE') return { data: integer(store.has(key) ? 1 : 0) };
+		if (name === 'PEXPIRE') {
+			if (!store.has(key) || (rest.includes('NX') && expiresAt.has(key))) return { data: integer(0) };
+			expiresAt.set(key, now() + Number(rest[0]));
+			return { data: integer(1) };
+		}
+		if (name === 'PTTL') {
+			if (!store.has(key)) return { data: integer(-2) };
+			return { data: integer(expiresAt.has(key) ? expiresAt.get(key) - now() : -1) };
+		}
 		return { data: '-ERR unknown command\r\n' };
+	};
+	return (command, _index, connection = 0) => {
+		const queued = queues.get(connection);
+		if (command[0] === 'MULTI') {
+			queues.set(connection, []);
+			return { data: simple('OK') };
+		}
+		if (command[0] === 'EXEC' && queued) {
+			queues.delete(connection);
+			const replies = queued.map((each) => run(each).data);
+			return { data: `*${replies.length}\r\n${replies.join('')}` };
+		}
+		if (queued) {
+			queued.push(command);
+			return { data: simple('QUEUED') };
+		}
+		return run(command);
 	};
 }
 

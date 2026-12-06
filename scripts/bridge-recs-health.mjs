@@ -84,7 +84,7 @@ export function createRecsHealthHandler({ config, verifySession, fetchImpl = fet
 			// C91: the claim first (no row is read without it), then the row.
 			await requireAdmin(deps, requestConfig, session);
 			// The limit is charged before the read: a burst must not be free.
-			takeToken(`recshealth:${session.userId}`, RATE);
+			await takeToken(`recshealth:${session.userId}`, RATE);
 			if (method !== 'GET') {
 				return sendJson(response, 405, { ok: false, code: 'method_not_allowed', message: `Method ${method} is not supported here.` }, requestConfig);
 			}

@@ -49,7 +49,7 @@ const WEBHOOK_RESPONSE_BYTES = 4 * 1024;
 export async function handleAutomationWebhook(deps, request, response, config) {
 	const session = deps.verifySession(bearerToken(request), config);
 	const payload = await readJsonBody(request);
-	takeToken(`webhook:${session.userId}`, WEBHOOK_BUCKET);
+	await takeToken(`webhook:${session.userId}`, WEBHOOK_BUCKET);
 	const parsed = await assertPublicHttpUrl(safeText(payload.url, 2048), { resolve: deps.resolveHost });
 	if (parsed.protocol !== 'https:') throw httpError('Automation webhooks must use https.', 422);
 	let status = 0;

@@ -197,7 +197,7 @@ export function createModerationConsoleHandler({ config, verifySession, fetchImp
 			// database at all), then the row: the database decides, every call.
 			await requireAdmin(deps, requestConfig, session);
 			// The limit is charged before ANY read: a burst must not be free.
-			takeToken(`modconsole:${session.userId}`, RATE);
+			await takeToken(`modconsole:${session.userId}`, RATE);
 			const { stateEnabled } = moderationSettings(deps.env);
 			if (method !== expected) {
 				return sendJson(response, 405, { ok: false, code: 'method_not_allowed', message: `Method ${method} is not supported here.` }, requestConfig);

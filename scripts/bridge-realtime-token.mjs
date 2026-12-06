@@ -87,7 +87,7 @@ async function resolveTopic(deps, session, body, config) {
 }
 
 async function issueToken(deps, session, request, response, config) {
-	takeToken(`realtime-token:${session.userId}`, TOKEN_BUCKET);
+	await takeToken(`realtime-token:${session.userId}`, TOKEN_BUCKET);
 	const body = await readJsonBody(request);
 	const topic = await resolveTopic(deps, session, body, config);
 	const { token, expiresAt } = mintRealtimeToken({

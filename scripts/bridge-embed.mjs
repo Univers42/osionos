@@ -37,7 +37,7 @@ export function createEmbedHandler({ config, verifySession, unfurler = defaultUn
 			if ((request.method || 'GET').toUpperCase() !== 'POST') throw httpError('Method not allowed.', 405);
 			const session = verifySession(bearerToken(request), requestConfig);
 			const payload = await readJsonBody(request);
-			admitUnfurl(session.userId);
+			await admitUnfurl(session.userId);
 			const embed = await unfurler.resolve(typeof payload?.url === 'string' ? payload.url : '');
 			return sendJson(response, 200, { ok: true, embed }, requestConfig);
 		} catch (error) {

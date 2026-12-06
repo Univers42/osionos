@@ -199,7 +199,7 @@ function duplicateBody(row) {
 async function createReport(deps, session, request, response, config) {
 	// The rate limit is charged before ANY read: a spammer must not be able to probe
 	// the subject graph for free.
-	takeToken(`report:${session.userId}`, REPORT_RATE);
+	await takeToken(`report:${session.userId}`, REPORT_RATE);
 	const payload = await readJsonBody(request);
 	const subjectKind = safeText(payload.subjectKind, 32) || 'user';
 	if (!REPORT_SUBJECT_KINDS.includes(subjectKind)) throw httpError('Unknown report subject.', 422);

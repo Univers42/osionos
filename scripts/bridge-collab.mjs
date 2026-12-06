@@ -416,7 +416,7 @@ async function mintCollabRealtimeToken(deps, session, workspaceId, response, con
  * space all answer the SAME 404, so the route never confirms that a page exists.
  */
 async function mintPageRealtimeToken(deps, session, workspaceId, pageId, response, config) {
-	takeToken(`collabpage-token:${session.userId}`, PAGE_TOKEN_BUCKET);
+	await takeToken(`collabpage-token:${session.userId}`, PAGE_TOKEN_BUCKET);
 	await requireSpaceMembership(config, deps.fetchImpl, session.userId, workspaceId);
 	const level = normalizedLevel(await deps.pageLevelFor?.(session.userId, pageId, workspaceId));
 	if (level === 'none') throw httpError('Page not found.', 404);
@@ -514,7 +514,7 @@ async function publishPageScopedEvent(deps, session, request, body, payload, wor
 		for (const pageId of routePageIds) {
 			if (normalizedLevel(await deps.pageLevelFor?.(target, pageId, workspaceId)) === 'none') throw httpError('Page not found.', 404);
 		}
-		takeToken(`collab-direct:${session.userId}:${target}`, DIRECT_BUCKET);
+		await takeToken(`collab-direct:${session.userId}:${target}`, DIRECT_BUCKET);
 		const reqPayload = { ...payload, cid, from: session.userId };
 		if (payload.actor !== undefined) reqPayload.actor = normalizePublishedActor(session.userId, payload.actor);
 		await publishToUser(deps, config, target, { event: 'collab.req', payload: reqPayload });
@@ -526,7 +526,7 @@ async function publishPageScopedEvent(deps, session, request, body, payload, wor
 	const to = String(payload.to ?? '');
 	if (UUID_REGEX.test(to)) await deps.requireMember();
 	if (!UUID_REGEX.test(to) || !await isSpaceMember(config, deps.fetchImpl, to, workspaceId)) throw httpError('User not found.', 404);
-	takeToken(`collab-direct:${session.userId}:${to}`, DIRECT_BUCKET);
+	await takeToken(`collab-direct:${session.userId}:${to}`, DIRECT_BUCKET);
 	await publishToUser(deps, config, to, { event: 'collab.res', payload: { cid, from: session.userId, res } });
 }
 
@@ -557,7 +557,7 @@ async function publishCollabEvent(handlerDeps, session, request, workspaceId, re
 	}
 	if (body.event === 'collab.req') payload.from = session.userId;
 	if (deps.env?.COLLAB_PAGE_TOPICS === '1') {
-		takeToken(`collab-events:${session.userId}`, EVENT_BUCKET);
+		await takeToken(`collab-events:${session.userId}`, EVENT_BUCKET);
 		await publishPageScopedEvent(deps, session, request, body, payload, workspaceId, config);
 		return sendJson(response, 200, { ok: true }, config);
 	}
