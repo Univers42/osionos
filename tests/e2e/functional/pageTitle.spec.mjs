@@ -35,11 +35,12 @@ test.describe("page title", () => {
     const wide = (await title.boundingBox()).height;
 
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect.poll(async () => (await title.boundingBox()).height).toBeGreaterThan(wide);
+    // Across the phone breakpoint the title can briefly have no box (null seen at :43, pass 2); poll on.
+    await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(wide);
     expect(await clipped(title)).toBe(0);
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect.poll(async () => (await title.boundingBox()).height).toBeLessThanOrEqual(wide + 1);
+    await expect.poll(async () => (await title.boundingBox())?.height).toBeLessThanOrEqual(wide + 1);
     expect(await clipped(title)).toBe(0);
   });
 
@@ -61,7 +62,7 @@ test.describe("page title", () => {
     await page.getByTestId("page-menu-appearance").click();
     await page.getByRole("button", { name: /Small text/ }).click();
     await page.locator(".osionos-page--small-text").waitFor({ state: "detached" });
-    await expect.poll(async () => (await title.boundingBox()).height).toBeGreaterThan(small);
+    await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(small);
     expect(await clipped(title)).toBe(0);
   });
 
