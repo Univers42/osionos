@@ -17,7 +17,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { pickSuggestions, type SuggestionPage } from "../../src/widgets/top-bar/model/launcherSuggestions.ts";
-import { nextActiveIndex, sectionsOf } from "../../src/widgets/top-bar/model/launcherNav.ts";
+import { isModChord, nextActiveIndex, sectionsOf } from "../../src/widgets/top-bar/model/launcherNav.ts";
 
 const pages: Record<string, SuggestionPage> = {
   a: { workspaceId: "w1", title: "Alpha" },
@@ -87,4 +87,15 @@ test("nav: Tab goes to the next section's first row, Shift+Tab to the previous, 
 test("nav: an empty list has no active row and other keys are not handled", () => {
   assert.equal(nextActiveIndex({ key: "ArrowDown", shift: false }, 0, []), -1);
   assert.equal(nextActiveIndex({ key: "a", shift: false }, 0, sectionsOf(["P"])), null);
+});
+
+test("isModChord: ⌘ or Ctrl with the key, the exact Shift state and no Alt", () => {
+  const press = (over: Partial<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string }>) =>
+    ({ metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, key: "k", ...over });
+  assert.equal(isModChord(press({ metaKey: true }), "k", false), true);
+  assert.equal(isModChord(press({ ctrlKey: true, key: "K" }), "k", false), true);
+  assert.equal(isModChord(press({ ctrlKey: true, shiftKey: true, key: "P" }), "p", true), true);
+  assert.equal(isModChord(press({}), "k", false), false);
+  assert.equal(isModChord(press({ metaKey: true, shiftKey: true }), "k", false), false);
+  assert.equal(isModChord(press({ metaKey: true, altKey: true }), "k", false), false);
 });

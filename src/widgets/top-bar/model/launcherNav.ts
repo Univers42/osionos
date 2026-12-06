@@ -11,7 +11,8 @@
 /* ************************************************************************** */
 
 // Where a key moves the launcher's active row. Rows are grouped into sections
-// (contiguous runs of one label); Tab jumps between their first rows.
+// (contiguous runs of one label); Tab jumps between their first rows. Also the
+// chord test every launcher key handler shares.
 
 export interface LauncherSection {
   label: string;
@@ -28,6 +29,15 @@ export function sectionsOf(labels: readonly string[]): LauncherSection[] {
     else sections.push({ label, start: index, end: index + 1 });
   });
   return sections;
+}
+
+/** ⌘ (or Ctrl) with `key`, exactly the given Shift state, and no Alt. */
+export function isModChord(
+  event: { metaKey: boolean; ctrlKey: boolean; altKey: boolean; shiftKey: boolean; key: string },
+  key: string,
+  shift: boolean,
+): boolean {
+  return (event.metaKey || event.ctrlKey) && !event.altKey && event.shiftKey === shift && event.key.toLowerCase() === key;
 }
 
 const wrap = (index: number, count: number) => (index + count) % count;

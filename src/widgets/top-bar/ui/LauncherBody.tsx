@@ -20,6 +20,7 @@ import { AtSign, CircleQuestionMark, Hash, Search, SlidersHorizontal, Sparkles, 
 import { cx } from "@osionos/ui/shared/classNames";
 import type { PaletteCommand } from "../model/commands";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
+import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
 import { usePalette } from "../model/usePalette";
 import type { SettingsTable } from "../model/usePaletteResults";
@@ -56,10 +57,6 @@ function usePrefetchResults(): void {
     const handle = window.requestIdleCallback(() => void loadResults(), { timeout: 4000 });
     return () => window.cancelIdleCallback(handle);
   }, []);
-}
-
-function isModChord(event: React.KeyboardEvent, key: string, shift: boolean): boolean {
-  return (event.metaKey || event.ctrlKey) && !event.altKey && event.shiftKey === shift && event.key.toLowerCase() === key;
 }
 
 export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, inputRef: givenRef, touch = false }) => {
