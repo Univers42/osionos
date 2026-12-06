@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { Modal } from "@osionos/ui/primitives/Modal";
 import { useUserStore } from "@/features/auth";
+import { Button } from "@/shared/ui";
 import { Section, SettingRow } from "@/features/settings/ui/settingsKit";
 import type { Background, WorkspaceBackgroundScope } from "@/shared/lib/background/background";
 import { useWorkspaceSettingsStore } from "@/store/settings/useWorkspaceSettingsStore";
@@ -36,9 +37,9 @@ export function BackgroundSettings() {
           title={title}
           description={`${description} Now: ${backgroundLabel(backgrounds?.[scope] ?? null)}.`}
           action={(
-            <button type="button" data-testid={`background-setting-${scope}`} disabled={!workspaceId} onClick={() => setOpen(scope)} className="rounded-[var(--osio-radius-xs)] border border-[var(--osio-border-default)] px-3 py-1 text-sm hover:bg-[var(--osio-bg-hover)] disabled:opacity-50">
+            <Button data-testid={`background-setting-${scope}`} disabled={!workspaceId} onClick={() => setOpen(scope)}>
               Change
-            </button>
+            </Button>
           )}
         />
       ))}
