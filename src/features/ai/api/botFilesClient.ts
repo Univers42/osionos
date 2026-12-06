@@ -9,6 +9,7 @@
 import { AiError } from "./aiContract";
 import { requestJson, requestNoContent } from "./aiClient";
 import { botFileKind, type BotFileDraft, type BotFileKind } from "@/features/ai/model/botFileKinds";
+import { errorWords } from "@/widgets/chat-shell/ui/errorWords";
 
 export interface BotFile extends BotFileDraft {
   id: string;
@@ -61,3 +62,25 @@ export async function updateBotFile(id: string, draft: BotFileDraft, agentId: st
 }
 
 export const archiveBotFile = (id: string): Promise<void> => requestNoContent("DELETE", `${ITEMS}/${encodeURIComponent(id)}`);
+
+const REFUSALS: Record<string, string> = {
+  context_exists: "That bot already has a file of this kind and name. Open it from the Library instead.",
+  context_limit: "You reached the number of files allowed. Archive one first.",
+  agent_not_found: "That bot is not one you can attach a file to.",
+  invalid_slug: "The name is not allowed: use lowercase letters, digits and dashes.",
+  invalid_description: "The description is too long or spans several lines.",
+  style_too_long: "A style is at most 1200 characters.",
+  rule_too_long: "A rule is at most 1200 characters.",
+  permissions_invalid: 'Permissions are JSON: {"tool_or_prefix*": "allow, ask or deny"}.',
+  command_reserved: "That command name belongs to a built-in command. Pick another.",
+  command_template: "A command uses $ARGUMENTS at most once.",
+  skill_builtin: "That skill name belongs to a built-in skill. Pick another.",
+  rate_limited: "Too many changes in a minute. Wait a moment and try again.",
+  not_found: "This file no longer exists, or you can no longer see it.",
+};
+
+/** What a failed bot-file call says, in a sentence. */
+export function botFileFailure(error: unknown): string {
+  if (error instanceof AiError) return REFUSALS[error.code] ?? errorWords(error.code);
+  return errorWords("network_error");
+}

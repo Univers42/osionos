@@ -45,3 +45,8 @@ export function libraryBotOptions(agents: readonly LibraryAgent[], files: readon
   }
   return out;
 }
+
+/** The bots a file can attach to: the built-ins and the viewer's own agents, never a workspace one. */
+export function botChoices(agents: readonly LibraryAgent[]): { id: string; name: string }[] {
+  return agents.filter((agent) => agent.scope !== "workspace").map(({ id, name }) => ({ id, name }));
+}
