@@ -100,6 +100,16 @@ async function readableRow(deps, request, pageId, config) {
 	}
 }
 
+/** The workspace `workspaceId` as a member sees it (its backgrounds as content), or null. */
+async function readableWorkspace(deps, session, workspaceId, config) {
+	if (!deps.readWorkspace || typeof workspaceId !== 'string' || workspaceId === '') return null;
+	try {
+		return await deps.readWorkspace(session.userId, workspaceId, config);
+	} catch {
+		return null;
+	}
+}
+
 /** The uploads path and its owner (lower-case) that `input` names, or null. */
 function uploadOf(input) {
 	try {
@@ -138,7 +148,9 @@ async function signPaths(deps, session, request, response, config) {
 	if (paths.length > MAX_SIGN_PATHS) throw httpError(`At most ${MAX_SIGN_PATHS} paths per request.`, 413);
 	const me = String(session.userId).toLowerCase();
 	const uploads = paths.map((input) => ({ input, ...uploadOf(input) })).filter((upload) => upload.pathname);
-	const row = await readableRow(deps, request, body?.pageId, config);
+	const row = body?.workspaceId === undefined
+		? await readableRow(deps, request, body?.pageId, config)
+		: await readableWorkspace(deps, session, body.workspaceId, config);
 	const inPage = await pageOwnersFor(deps, row, uploads, me, config);
 	const now = Math.floor(Date.now() / 1000);
 	const signed = {};
@@ -196,12 +208,12 @@ async function serveObject(deps, ownerId, key, request, response, config) {
 	return true;
 }
 
-export function createMediaHandler({ config, verifySession, fetchImpl = fetch, readPage = null }) {
+export function createMediaHandler({ config, verifySession, fetchImpl = fetch, readPage = null, readWorkspace = null }) {
 	const env = process.env;
 	const keys = mediaKeysFromEnv(env);
 	const enforce = env.MEDIA_URL_ENFORCE === 'true';
 	if (enforce && keys.length === 0) throw new Error('MEDIA_URL_ENFORCE=true needs MEDIA_URL_SECRET: without it no media link could be opened.');
-	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, reads: createBareReadLog() };
+	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, readWorkspace, reads: createBareReadLog() };
 	Object.assign(deps, createMediaIndex(deps));
 	return async function handleMediaRoute(url, request, response, requestConfig = config) {
 		const pathname = url.pathname;

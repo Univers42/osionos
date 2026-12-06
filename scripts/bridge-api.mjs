@@ -68,6 +68,7 @@ import { createChatHandler } from './bridge-chat.mjs';
 import { createNotifyHandler } from './bridge-notify.mjs';
 import { createPushHandler } from './bridge-push.mjs';
 import { createMediaHandler } from './bridge-media.mjs';
+import { readMemberWorkspace } from './bridge-media-workspace.mjs';
 import { createTasksHandler } from './bridge-tasks.mjs';
 import { createCommentsHandler } from './bridge-comments.mjs';
 import { createPublicHandler } from './bridge-public.mjs';
@@ -5692,6 +5693,7 @@ export function createBridgeServer(options = {}) {
 			verifySession: verifyAppSessionToken,
 			fetchImpl,
 			readPage: async (request, pageId, requestConfig) => (await readablePageAccess(request, pageId, 'read', requestConfig, fetchImpl)).row,
+			readWorkspace: (userId, workspaceId, requestConfig) => readMemberWorkspace(userId, workspaceId, requestConfig, fetchImpl),
 		}),
 		embed: createEmbedHandler({ config, verifySession: verifyAppSessionToken }),
 			tasks: createTasksHandler({ config, verifySession: verifyAppSessionToken, fetchImpl }),
