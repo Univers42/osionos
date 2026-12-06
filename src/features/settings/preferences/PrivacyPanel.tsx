@@ -4,12 +4,12 @@
 import React, { useState } from 'react';
 
 import { Button, Modal, Toggle } from '@/shared/ui';
-import { ConfirmModal } from '../ui/ConfirmModals';
 import { PanelStatus, Section, SettingRow } from '../ui/settingsKit';
 import { runAsync } from '../model/settingsCalls';
 import { AccountExportSection } from '../ui/AccountExportSection';
 import { RecommendationPrivacy } from '../ui/RecommendationPrivacy';
 import { ActivityTracking } from '../ui/ActivityTracking';
+import { resetPreferencesWithUndo } from './resetPreferencesWithUndo';
 import { usePreferences } from './usePreferences';
 
 function cookieModeLabel(mode: string | undefined) {
@@ -18,11 +18,10 @@ function cookieModeLabel(mode: string | undefined) {
   return 'Customize';
 }
 
-type SettingsModalName = 'cookies' | 'reset-preferences';
 
 export const PrivacyPanel: React.FC<{ activeUserId: string }> = ({ activeUserId }) => {
-  const { userId, preferences, update, reset, hydration } = usePreferences(activeUserId);
-  const [modal, setModal] = useState<SettingsModalName | null>(null);
+  const { userId, preferences, update, hydration } = usePreferences(activeUserId);
+  const [modal, setModal] = useState<'cookies' | null>(null);
   const privacy = preferences?.privacy as { viewHistory?: boolean; profileDiscoverability?: boolean } | undefined;
   const cookies = preferences?.cookies as { mode?: string } | undefined;
   const cookieButtonLabel = cookieModeLabel(cookies?.mode);
@@ -33,18 +32,20 @@ export const PrivacyPanel: React.FC<{ activeUserId: string }> = ({ activeUserId 
         <SettingRow title="Cookie settings" description="See the Cookie Notice for more information" action={<Button onClick={() => setModal('cookies')}>{cookieButtonLabel}</Button>} />
         <SettingRow title="Show my view history" description="People with edit or full access can see when you’ve viewed a page." action={<Toggle checked={privacy?.viewHistory ?? true} onChange={(checked) => update({ privacy: { ...preferences?.privacy, viewHistory: checked } })} label="Show my view history" />} />
         <SettingRow title="Profile discoverability" description="Users who know your email will see your profile when inviting you." action={<Toggle checked={privacy?.profileDiscoverability ?? true} onChange={(checked) => update({ privacy: { ...preferences?.privacy, profileDiscoverability: checked } })} label="Profile discoverability" />} />
-        <Button className="mt-3" onClick={() => setModal('reset-preferences')}>Reset to defaults</Button>
+        <Button className="mt-3" onClick={() => runAsync(resetPreferencesWithUndo(userId))}>Reset to defaults</Button>
         <RecommendationPrivacy />
         <ActivityTracking />
         <AccountExportSection />
       </Section>
 
       {modal === 'cookies' && <CookieSettingsModal mode={cookies?.mode ?? 'customize'} onSave={(mode) => { update({ cookies: { ...preferences?.cookies, mode } }); setModal(null); }} onClose={() => setModal(null)} />}
-      {modal === 'reset-preferences' && <ConfirmModal title="Reset preferences" message="This restores language, input, privacy, and desktop preferences to their defaults." actionLabel="Reset" onConfirm={() => { runAsync(reset(userId)); setModal(null); }} onClose={() => setModal(null)} />}
     </PanelStatus>
   );
 };
 
+// Cookies stay a modal with an explicit Save, the one exception to instant apply: consent is a
+// deliberate act on the whole choice, and the three toggles derive one mode, so applying each
+// toggle as it moves would grant consent on a stray click before the person finished choosing.
 const CookieSettingsModal: React.FC<{ mode: string; onSave: (mode: string) => void; onClose: () => void }> = ({ mode, onSave, onClose }) => {
   const [analytics, setAnalytics] = useState(mode === 'all' || mode === 'customize');
   const [personalization, setPersonalization] = useState(mode === 'all');

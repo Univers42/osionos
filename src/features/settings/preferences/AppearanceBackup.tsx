@@ -17,7 +17,7 @@ import { resolveTheme, useThemeLibrary } from '@/features/theme/model/useThemeLi
 import type { ThemeDoc } from '@/shared/config/themeDoc';
 import { stableStringify } from '@/store/sync/mergePageContent.tree';
 import type { ThemeSelection } from '@/features/theme/model/useThemeSelection';
-import { ConfirmModal } from '../ui/ConfirmModals';
+import { offerUndo } from '@/shared/lib/undo/undoToast';
 import { Section, SettingRow } from '../ui/settingsKit';
 
 const sameDoc = (first: ThemeDoc, second: ThemeDoc) => stableStringify(first) === stableStringify(second);
@@ -51,7 +51,6 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
   const [error, setError] = useState('');
   const [importing, setImporting] = useState(false);
   const [text, setText] = useState('');
-  const [confirming, setConfirming] = useState(false);
 
   const activeTheme = useThemeLibrary((state) => state.activeTheme);
   const differing =
@@ -91,9 +90,13 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
   };
 
   const reset = () => {
+    const saved = exported();
     resetLook();
-    setConfirming(false);
     report('Appearance reset');
+    offerUndo('Appearance reset', () => {
+      apply(saved);
+      report('Appearance restored');
+    });
   };
 
   return (
@@ -143,17 +146,8 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
       <SettingRow
         title="Reset appearance"
         description="Put every appearance setting back to its default. Your pages are not changed."
-        action={<Button onClick={() => setConfirming(true)}>Reset appearance</Button>}
+        action={<Button onClick={reset}>Reset appearance</Button>}
       />
-      {confirming ? (
-        <ConfirmModal
-          title="Reset appearance"
-          message="This restores style, colors, layout, motion and accessibility display settings, the color theme and light/dark mode to their defaults. Your pages are not changed."
-          actionLabel="Reset"
-          onConfirm={reset}
-          onClose={() => setConfirming(false)}
-        />
-      ) : null}
     </Section>
   );
 };

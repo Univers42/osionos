@@ -110,11 +110,11 @@ test.describe("appearance settings", () => {
     await expect(alert).toHaveCount(0);
   });
 
-  test("Reset appearance restores every default after a confirmation", async ({ page, baseURL }) => {
+  test("Reset appearance restores every default at once, with no confirm", async ({ page, baseURL }) => {
     await start(page, baseURL, { surface: "glass", density: "compact", caretShape: "block", motionSpeed: "fast" });
     await expect(html(page)).toHaveAttribute("data-surface", "glass");
     await region(page).getByRole("button", { name: "Reset appearance" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reset", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(html(page)).not.toHaveAttribute("data-surface", /.*/);
     const stored = await storedAppearance(page);
     expect(stored.surface).toBe("solid");
@@ -124,6 +124,17 @@ test.describe("appearance settings", () => {
     const axes = await page.evaluate(() => Object.keys(document.documentElement.dataset).filter((key) => key !== "theme" && key !== "palette"));
     expect(axes).toEqual([]);
     await expect(region(page).locator('[data-settings-anchor="appearance-backup"]').getByText("Everything is at its default.")).toBeVisible();
+  });
+
+  test("Undo after Reset appearance brings every setting back", async ({ page, baseURL }) => {
+    await start(page, baseURL, { surface: "glass", density: "compact", caretShape: "block", motionSpeed: "fast" });
+    await region(page).getByRole("button", { name: "Reset appearance" }).click();
+    await expect(html(page)).not.toHaveAttribute("data-surface", /.*/);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(html(page)).toHaveAttribute("data-surface", "glass");
+    const stored = await storedAppearance(page);
+    expect([stored.density, stored.caretShape, stored.motionSpeed]).toEqual(["compact", "block", "fast"]);
+    await expect(backupStatus(page)).toHaveText("Appearance restored");
   });
 
   for (const [transition, fromOpacity] of [["blur", "0"], ["none", "1"]]) {

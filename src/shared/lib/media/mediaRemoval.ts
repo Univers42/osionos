@@ -9,8 +9,9 @@
 
 import { API_BASE, getActivePageJwt } from '@/shared/api/client';
 import { useToastStore } from '@osionos/ui/primitives/useToastStore';
+import { offerUndo, UNDO_WINDOW_MS } from '@/shared/lib/undo/undoToast';
 
-export const UNDO_WINDOW_MS = 6000;
+export { UNDO_WINDOW_MS };
 
 /** Deletes the caller's upload at bridge-relative `url`; throws the bridge's message when refused. */
 export async function deleteMedia(url: string, fetchImpl: typeof fetch = fetch): Promise<void> {
@@ -43,6 +44,6 @@ export function removeMediaWithUndo(item: { url: string; name: string }, hooks: 
     clearTimeout(timer);
     hooks.restore();
   };
-  toasts.push({ kind: 'info', title: `Removed ${item.name}`, durationMs: UNDO_WINDOW_MS, action: { label: 'Undo', onClick: undo } });
+  offerUndo(`Removed ${item.name}`, undo);
   return undo;
 }
