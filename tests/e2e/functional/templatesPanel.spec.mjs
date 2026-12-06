@@ -44,7 +44,9 @@ async function checkRovingPreview(page) {
   await page.keyboard.press("ArrowDown");
   await expect(options.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");
-  const preview = panel(page).locator("[data-template-preview]");
+  // The More menu now opens on its anchor, so the pointer rests on the first card and its
+  // hover preview shows too; the roving preview under test is the focused card's.
+  const preview = panel(page).locator('[data-template-preview="tpl:sprint-board"]');
   await expect(preview).toBeVisible();
   // The template renders its own title twice (heading + view tab), so the box's
   // whole text is the assertion, not an exact-text element match.
