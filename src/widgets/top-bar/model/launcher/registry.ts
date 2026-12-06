@@ -27,6 +27,8 @@ interface EagerSource {
 interface LazySource {
   id: string;
   lazy: true;
+  /** Drop a row whose label an earlier source already shows: a second "Undo" is noise. */
+  yieldsToLabels?: true;
   load: () => Promise<PaletteCommand[]>;
 }
 
@@ -99,12 +101,16 @@ function isShown(command: PaletteCommand): boolean {
  */
 export function collectCommands(sources: readonly CommandSource[], ctx: MenuContext, loaded: LoadedSources): PaletteCommand[] {
   const seenIds = new Set<string>();
+  const seenLabels = new Set<string>();
   const commands: PaletteCommand[] = [];
   for (const source of sources) {
+    const yields = isLazy(source) && source.yieldsToLabels === true;
     for (const command of isLazy(source) ? loaded[source.id] ?? [] : eagerCommands(source, ctx)) {
-      if (seenIds.has(command.id)) continue;
+      if (seenIds.has(command.id) || (yields && seenLabels.has(command.label))) continue;
       seenIds.add(command.id);
-      if (isShown(command)) commands.push(command);
+      if (!isShown(command)) continue;
+      seenLabels.add(command.label);
+      commands.push(command);
     }
   }
   return commands;

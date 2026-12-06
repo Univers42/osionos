@@ -59,7 +59,27 @@ export function forgetFocus(): void {
 export function restoreFocus(): void {
   const target = saved;
   saved = null;
-  if (!target?.element.isConnected) return;
+  if (target) refocus(target);
+}
+
+/** A restore that outlives forgetFocus: a launcher row that runs an editor command needs the caret back first. */
+export function savedFocusRestorer(): () => void {
+  const target = saved;
+  return () => { if (target) refocus(target); };
+}
+
+/** The editor text selected when the launcher opened, and the page it sits in (H5 `{selection}`). */
+export function capturedSelection(): { text: string; pageId: string | null } | null {
+  const range = saved?.range;
+  const text = range?.toString().trim();
+  if (!range || !text) return null;
+  const start = range.startContainer;
+  const host = start instanceof Element ? start : start.parentElement;
+  return { text, pageId: host?.closest("[data-page-id]")?.getAttribute("data-page-id") ?? null };
+}
+
+function refocus(target: SavedFocus): void {
+  if (!target.element.isConnected) return;
   target.element.focus({ preventScroll: true });
   const { element, selection, range } = target;
   if (selection && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {

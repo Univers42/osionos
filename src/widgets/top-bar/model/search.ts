@@ -106,6 +106,19 @@ export function commandRow(command: PaletteCommand): PaletteResult {
   };
 }
 
+/** "<alias> <text>" (H5): the command run with the text, or the view built from it. */
+export function invocationRow(command: PaletteCommand, args: string): PaletteResult {
+  const view = command.viewWith?.(args);
+  return {
+    id: `invoke.${command.id}`,
+    title: `${command.label}: ${args}`,
+    subtitle: command.group,
+    kind: "command",
+    ...(view && { view }),
+    run: () => command.runWith?.(args),
+  };
+}
+
 /** Filter the flattened command registry for '>' command mode. A label match
  *  outranks a keyword match — a keyword is a hint, the label is the name — and
  *  a command matching both is listed once, in the label group.

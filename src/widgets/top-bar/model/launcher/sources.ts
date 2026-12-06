@@ -34,3 +34,18 @@ registerCommands({
   load: () => import("@/features/page-shells/model/layoutPaletteCommands").then((module) => module.layoutPaletteCommands()),
 });
 registerCommands({ id: "ask", load: askBotCommands });
+registerCommands({
+  id: "quicklinks",
+  lazy: true,
+  load: () => import("./launcherPrefsStore").then((module) => module.quicklinkCommands()),
+});
+// Last, and yielding by label: the menus already show "Undo", so Run adds only what they lack.
+registerCommands({
+  id: "automations",
+  lazy: true,
+  yieldsToLabels: true,
+  load: () => import("./automationRows").then((module) => module.automationRows()),
+});
+
+/** The account's aliases and quicklink keywords; loaded with the lazy sources on each open. */
+export const loadLauncherAliases = () => import("./launcherPrefsStore").then((module) => module.launcherAliases());

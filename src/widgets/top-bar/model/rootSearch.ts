@@ -33,6 +33,8 @@ export function commandRankIndex(commands: readonly PaletteCommand[]): RankIndex
     id: command.id,
     title: command.label,
     keywords: command.keywords,
+    aliases: command.aliases,
+    destructive: command.destructive,
     toRow: () => commandRow(command),
   })));
 }

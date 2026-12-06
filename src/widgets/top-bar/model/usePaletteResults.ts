@@ -23,11 +23,12 @@ import { usePageStore } from "@/store/usePageStore";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { openAssistant } from "./agentMenu";
 import { withFallbacks, type FallbackActions } from "./launcher/fallbacks";
+import { aliasInvocation } from "./launcher/launcherPrefs";
 import { createPage } from "./menus/newPageAction";
 import type { PaletteCommand } from "./commands";
 import { askRows, helpRows, paletteModeHint, parsePaletteQuery, type PaletteMode, type PaletteScope } from "./paletteModes";
 import { rootSearchRows } from "./rootSearch";
-import { matchCommands, searchMessagesPalette, searchPagesRemote, withoutArchived, type PaletteResult } from "./search";
+import { invocationRow, matchCommands, searchMessagesPalette, searchPagesRemote, withoutArchived, type PaletteResult } from "./search";
 import { searchPeoplePalette } from "./searchPeople";
 import { matchSettings, type InlineSetting } from "./settingRows";
 
@@ -143,7 +144,9 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
         frecency: input.frecency,
       });
       const pagesSettled = input.pages !== null;
-      return { rows: withFallbacks({ term, rows, pagesSettled, scope, actions: FALLBACK_ACTIONS }), waiting: !pagesSettled };
+      const invoked = aliasInvocation(term, commands);
+      const ranked = invoked ? [invocationRow(invoked.command, invoked.args), ...rows] : rows;
+      return { rows: withFallbacks({ term, rows: ranked, pagesSettled, scope, actions: FALLBACK_ACTIONS }), waiting: !pagesSettled };
     }
     case "command": return { rows: matchCommands(term, commands) };
     case "setting": return settingRows(term, input.settings);

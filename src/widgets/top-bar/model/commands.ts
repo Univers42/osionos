@@ -25,6 +25,14 @@ export interface PaletteCommand {
   view?: LauncherView;
   /** Shown only while this holds; a predicate that throws hides the command (LC21). */
   when?: () => boolean;
+  /** Exact words that rank this command first (rank.ts); per-account ones join in launcherPrefs.ts. */
+  aliases?: string[];
+  /** Hidden from root search and never an alias target (rulings LC15, HC39). */
+  destructive?: boolean;
+  /** "<alias> <text>" runs this with the text (H5); absent = the command takes no argument. */
+  runWith?: (args: string) => void;
+  /** "<alias> <text>" opens this view built from the text (H5 AI commands); wins over `runWith`. */
+  viewWith?: (args: string) => LauncherView;
   run: () => void;
 }
 
