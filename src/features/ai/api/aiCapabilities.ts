@@ -14,9 +14,9 @@
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-export type AiCapability = "accessTokens" | "mcpServers" | "customAgents" | "web" | "threadAnswers";
+export type AiCapability = "accessTokens" | "mcpServers" | "customAgents" | "web" | "threadAnswers" | "userContext";
 
-export const AI_CAPABILITY_NAMES: readonly AiCapability[] = ["accessTokens", "mcpServers", "customAgents", "web", "threadAnswers"];
+export const AI_CAPABILITY_NAMES: readonly AiCapability[] = ["accessTokens", "mcpServers", "customAgents", "web", "threadAnswers", "userContext"];
 
 const GATED: readonly { capability: AiCapability; pattern: RegExp; methods?: readonly string[] }[] = [
   { capability: "accessTokens", pattern: /^\/access-tokens(\/[^/]+)?$/ },
@@ -27,6 +27,8 @@ const GATED: readonly { capability: AiCapability; pattern: RegExp; methods?: rea
   { capability: "customAgents", pattern: /^\/agents$/, methods: ["POST"] },
   { capability: "web", pattern: /^\/workspaces\/[^/]+\/web\/settings$/ },
   { capability: "threadAnswers", pattern: /^\/thread-runs$/ },
+  // Commands and hooks share these routes under their own flags; the Library reads them only with bot files on.
+  { capability: "userContext", pattern: /^\/context\/items(\/[^/]+)?$/ },
 ];
 
 /** The switch behind a request to the service, or null when its path is always served. */

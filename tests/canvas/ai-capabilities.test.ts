@@ -19,6 +19,8 @@ test("each flag-gated path names the switch that adds it to the service's route 
   assert.equal(aiCapabilityFor("POST", `${BASE}/agents`), "customAgents");
   assert.equal(aiCapabilityFor("PUT", `${BASE}/workspaces/w1/web/settings`), "web");
   assert.equal(aiCapabilityFor("POST", `${BASE}/thread-runs`), "threadAnswers");
+  assert.equal(aiCapabilityFor("GET", `${BASE}/context/items`), "userContext");
+  assert.equal(aiCapabilityFor("PUT", `${BASE}/context/items/i1`), "userContext");
 });
 
 test("an ungated path has no switch: the agents list, providers, skills, usage", () => {
