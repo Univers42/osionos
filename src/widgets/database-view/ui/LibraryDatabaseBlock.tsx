@@ -17,9 +17,11 @@ import { LIBRARY_DEFAULT_VIEW } from "../model/libraryViews";
 import { getLibraryDatabaseAdapter } from "../model/libraryDatabaseState";
 import { libraryItemRef } from "../model/libraryItemDetail";
 import { createLibrarySubItemsController, openLibraryItem } from "../model/libraryItems";
+import { botFileIdOfRow } from "../model/libraryBotFileRows";
 import { LibraryItemDialog } from "./LibraryItemDialog";
 
 const LibraryMediaViewer = React.lazy(() => import("./LibraryMediaViewer"));
+const BotFileDialog = React.lazy(() => import("./BotFileDialog"));
 
 interface LibraryDatabaseBlockProps {
   initialViewId?: string;
@@ -47,6 +49,8 @@ export const LibraryDatabaseBlock: React.FC<LibraryDatabaseBlockProps> = ({ init
     (pageId, _state, onClose) => {
       const mediaUrl = mediaRowUrl(pageId);
       if (mediaUrl) return <React.Suspense fallback={null}><LibraryMediaViewer url={mediaUrl} onClose={onClose} /></React.Suspense>;
+      const fileId = botFileIdOfRow(pageId);
+      if (fileId) return <React.Suspense fallback={null}><BotFileDialog target={{ fileId }} onClose={onClose} /></React.Suspense>;
       const itemRef = libraryItemRef(pageId);
       return itemRef ? <LibraryItemDialog itemRef={itemRef} onClose={onClose} /> : <LibraryItemOpen itemId={pageId} onClose={onClose} />;
     },

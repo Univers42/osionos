@@ -12,17 +12,21 @@
 // table, so its views (files, recents, favorites, access, scope and one per
 // category), filters, sorts and search are the database's own. "New" makes a
 // page, or a Doc, Rule or Hook: a page the Library files under that kind. The
-// heading paints before the database chunk loads.
+// heading paints before the database chunk loads. While agents are on, "New" also
+// makes a bot file (H4) of each kind; the bot it attaches to is picked in its editor.
 
 import React, { Suspense, useRef, useState } from "react";
-import { BookOpen, ChevronDown, FileText, Scale, Webhook } from "lucide-react";
+import { BookOpen, Bot, ChevronDown, FileText, Scale, Webhook } from "lucide-react";
+import { BOT_FILE_KINDS, type BotFileKind } from "@/features/ai/model/botFileKinds";
 import { Menu, MenuItem, Popover } from "@/shared/ui";
 import { LIBRARY_DB_ID, LIBRARY_KIND_NOTES, type LibraryKind } from "@/widgets/database-view/model/libraryDatabaseModel";
+import { libraryBotChoices } from "@/widgets/database-view/model/libraryDatabaseState";
 import { createLibraryPage } from "@/widgets/database-view/model/libraryItems";
 
 const DatabaseBlock = React.lazy(() =>
   import("@/widgets/database-view/ui/DatabaseBlock").then((m) => ({ default: m.DatabaseBlock })),
 );
+const BotFileDialog = React.lazy(() => import("@/widgets/database-view/ui/BotFileDialog"));
 
 const NEW_ITEMS: ReadonlyArray<{ label: string; note: string; kind?: LibraryKind; Icon: typeof FileText }> = [
   { label: "Page", note: "A blank page", Icon: FileText },
@@ -34,7 +38,9 @@ const NEW_ITEMS: ReadonlyArray<{ label: string; note: string; kind?: LibraryKind
 const NewMenu: React.FC = () => {
   const anchorRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [botKind, setBotKind] = useState<BotFileKind | null>(null);
   const close = () => setOpen(false);
+  const botFilesOn = open && libraryBotChoices() !== null;
   return (
     <>
       <button
@@ -56,8 +62,19 @@ const NewMenu: React.FC = () => {
               <span className="block whitespace-normal text-xs text-[var(--osio-fg-muted)]">{note}</span>
             </MenuItem>
           ))}
+          {botFilesOn && BOT_FILE_KINDS.map(({ kind, label }) => (
+            <MenuItem key={kind} icon={<Bot size={16} aria-hidden="true" />} onClick={() => { close(); setBotKind(kind); }}>
+              <span className="block">Bot {label.toLowerCase()}</span>
+              <span className="block whitespace-normal text-xs text-[var(--osio-fg-muted)]">For one bot, or all of them</span>
+            </MenuItem>
+          ))}
         </Menu>
       </Popover>
+      {botKind && (
+        <Suspense fallback={null}>
+          <BotFileDialog target={{ kind: botKind }} onClose={() => setBotKind(null)} />
+        </Suspense>
+      )}
     </>
   );
 };

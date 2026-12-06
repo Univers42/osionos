@@ -42,7 +42,7 @@ import {
   canCurateLibrary, LIBRARY_DB_ID, libraryRecords, librarySchema, readableLibraryPages, type LibrarySources,
 } from "./libraryDatabaseModel";
 import { libraryRemote, type LibraryRemote } from "./libraryRemoteSources";
-import { libraryBotOptions } from "./libraryBotFileRows";
+import { botChoices, libraryBotOptions } from "./libraryBotFileRows";
 import { useBotFilesStore } from "@/features/ai/model/botFilesStore";
 import { libraryServerViews, saveLibraryViews } from "./libraryServerViews";
 import { curatedLibraryViews, libraryViews, mergeLibraryViews } from "./libraryViews";
@@ -161,6 +161,12 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
 
   canCurate(): boolean { return viewer(this.reload)?.canCurate ?? false; }
 
+  botChoices(): { id: string; name: string }[] | null {
+    const current = viewer(this.reload);
+    const agents = current && libraryRemote(current.access.userId, current.workspaceId, this.reload).agents;
+    return agents ? botChoices(agents) : null;
+  }
+
   private state(): NotionState {
     const current = viewer(this.reload);
     if (!current) return EMPTY_STATE();
@@ -186,6 +192,12 @@ let cachedAdapter: LibraryDatabaseAdapter | null = null;
 export function libraryViewerCanCurate(): boolean {
   cachedAdapter ??= new LibraryDatabaseAdapter();
   return cachedAdapter.canCurate();
+}
+
+/** The bots a new bot file can attach to; null while agents are off (no bot files then). */
+export function libraryBotChoices(): { id: string; name: string }[] | null {
+  cachedAdapter ??= new LibraryDatabaseAdapter();
+  return cachedAdapter.botChoices();
 }
 
 /** Cached singleton: every item the viewer can reach from the active workspace, as one database. */
