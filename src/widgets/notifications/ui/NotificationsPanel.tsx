@@ -41,11 +41,13 @@ const InviteRow: React.FC<{ edge: ContactEdge; onAccept: () => void; onDecline: 
       )}
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm text-[var(--osio-fg-default)]">
+      <span className="block truncate text-sm text-[var(--osio-fg-default)]" title={`${edge.peer.name} wants to connect`}>
         <strong className="font-semibold">{edge.peer.name}</strong> wants to connect
       </span>
       {edge.introMessage ? (
-        <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{edge.introMessage}</span>
+        <span className="block truncate text-xs text-[var(--osio-fg-muted)]" title={edge.introMessage}>
+          {edge.introMessage}
+        </span>
       ) : null}
     </span>
     <span className="flex shrink-0 items-center gap-1.5">
@@ -77,7 +79,7 @@ export const NotificationsPanel: React.FC = () => {
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+    <section aria-label="Notifications" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <PushToggleRow />
       {invites.length > 0 ? (
         <ul className="flex flex-col">
@@ -99,6 +101,6 @@ export const NotificationsPanel: React.FC = () => {
           <p className="text-xs text-[var(--osio-fg-subtle)]">Mentions, replies, comments and invitations show up here.</p>
         </div>
       ) : null}
-    </div>
+    </section>
   );
 };

@@ -34,7 +34,9 @@ const InboxRow: React.FC<{ item: NotificationItem }> = ({ item }) => (
           {formatRelativeTime(item.createdAt)}
         </time>
       </span>
-      <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{notificationSentence(item)}</span>
+      <span className="block truncate text-xs text-[var(--osio-fg-muted)]" title={notificationSentence(item)}>
+        {notificationSentence(item)}
+      </span>
     </span>
     {item.readAt ? null : (
       <IconButton label="Mark as read" size="xs" onClick={() => void markNotificationRead(item.id)}>

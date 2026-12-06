@@ -68,6 +68,7 @@ export const DockChatTab: React.FC<DockChatTabProps> = ({
         <button
           type="button"
           onClick={onFocus}
+          title={tab.title}
           className="min-w-0 flex-1 truncate py-[var(--osio-space-2)] text-left text-sm font-semibold text-[var(--osio-fg-default)]"
         >
           {tab.title}

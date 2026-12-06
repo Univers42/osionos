@@ -97,7 +97,7 @@ export const SharePeoplePicker: React.FC<SharePeoplePickerProps> = ({ people, te
               className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm transition-colors duration-(--osio-dur-fast) hover:bg-[var(--osio-bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
               onClick={() => { onPickTeam?.(team); setQuery(''); }}
             >
-              <span className="block min-w-0 truncate font-medium text-[var(--osio-fg-default)]">{team.name}</span>
+              <span className="block min-w-0 truncate font-medium text-[var(--osio-fg-default)]" title={team.name}>{team.name}</span>
               <span className="shrink-0 text-xs text-[var(--osio-fg-muted)]">{team.memberCount} {team.memberCount === 1 ? 'member' : 'members'}</span>
             </button>
           ))}
@@ -112,8 +112,8 @@ export const SharePeoplePicker: React.FC<SharePeoplePickerProps> = ({ people, te
               onClick={() => { onPick(person); setQuery(''); }}
             >
               <span className="min-w-0">
-                <span className="block truncate font-medium text-[var(--osio-fg-default)]">{person.name}</span>
-                <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{person.email}</span>
+                <span className="block truncate font-medium text-[var(--osio-fg-default)]" title={person.name}>{person.name}</span>
+                <span className="block truncate text-xs text-[var(--osio-fg-muted)]" title={person.email}>{person.email}</span>
               </span>
               <span className="shrink-0 rounded-full bg-[var(--osio-bg-subtle)] px-1.5 py-0.5 text-3xs uppercase tracking-wide text-[var(--osio-fg-muted)]">
                 {person.role}

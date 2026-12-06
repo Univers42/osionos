@@ -58,8 +58,8 @@ export const ShareRow: React.FC<ShareRowProps> = ({ entry, levels, busy = false,
         {identity.icon}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium text-[var(--osio-fg-default)]">{identity.title}</div>
-        <div className="truncate text-xs text-[var(--osio-fg-muted)]">{identity.subtitle}</div>
+        <div className="truncate text-sm font-medium text-[var(--osio-fg-default)]" title={identity.title}>{identity.title}</div>
+        <div className="truncate text-xs text-[var(--osio-fg-muted)]" title={identity.subtitle}>{identity.subtitle}</div>
       </div>
       <ShareLevelSelect value={entry.level} levels={levels} disabled={busy} onChange={onLevel} />
       <button

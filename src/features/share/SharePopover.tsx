@@ -261,7 +261,7 @@ export const SharePopover: React.FC<SharePopoverProps> = ({ resource, onClose, c
 
       <div data-testid="share-footer" className="mt-2 flex items-center justify-between border-t border-[var(--osio-border-default)] px-2 pt-2">
         {model.error
-          ? <span className="truncate text-xs text-[var(--osio-danger)]">{model.error}</span>
+          ? <span role="alert" className="min-w-0 text-xs text-[var(--osio-danger)]">{model.error}</span>
           : <span className="text-xs text-[var(--osio-fg-subtle)]">{model.isLive ? 'Levels persist as engine policies.' : 'Only the page owner can change access.'}</span>}
         <button
           type="button"

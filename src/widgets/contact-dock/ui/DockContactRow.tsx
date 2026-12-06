@@ -52,7 +52,7 @@ export const DockContactRow: React.FC<DockContactRowProps> = ({
         }`}
       />
     </span>
-    <span className="min-w-0 flex-1 truncate text-sm text-[var(--osio-fg-default)]">{name}</span>
+    <span title={name} className="min-w-0 flex-1 truncate text-sm text-[var(--osio-fg-default)]">{name}</span>
     {unread > 0 && (
       <Badge tone="accent" className="ml-auto">
         {unread > 99 ? '99+' : unread}
