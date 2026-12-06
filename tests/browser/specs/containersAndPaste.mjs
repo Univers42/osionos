@@ -25,6 +25,7 @@ import {
   getCodeTextarea,
   getCodeTextareas,
   getEditors,
+  LIVE,
   openBlockContextMenuForEditor,
   openFreshPage,
   openSlashMenuFromEditor,
@@ -45,7 +46,7 @@ const AUTH_ENVIRONMENT_FULL_MARKDOWN = readFileSync(
 
 function toggleChevron(page) {
   return page
-    .locator("[data-block-id]")
+    .locator(`[data-block-id]${LIVE}`)
     .first()
     .locator('button:not([data-testid="block-drag-handle"])')
     .first();

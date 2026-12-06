@@ -25,9 +25,14 @@ import { expect, test } from "@playwright/test";
 
 import {
   activateFirstEditor,
+  LIVE,
   openFreshPage,
   slashCommandEntry,
 } from "../../browser/core/app.mjs";
+
+// The Home tab the app opens on stays mounted (inert) behind the fresh page, and its
+// dashboard has a column layout of its own, so every page-wide column query skips it.
+const COLUMNS = `[data-block-type="column_list"]${LIVE}`;
 
 const TINY_PNG =
   "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAYAAADED76LAAAAF0lEQVR4nGNgYGD4z0AswKz4PxMDdQAAJfkD/aTv6c8AAAAASUVORK5CYII=";
@@ -56,7 +61,7 @@ test("empty Enters inside a column stay in the column", async ({ page, baseURL }
   await page.keyboard.type("/2 columns");
   await pickSlashEntry(page, "2 columns");
   const colEditors = page.locator(
-    '[data-block-type="column_list"] [role="textbox"][aria-multiline="true"]',
+    `${COLUMNS} [role="textbox"][aria-multiline="true"]`,
   );
   await colEditors.first().waitFor();
   await colEditors.first().click();
@@ -73,10 +78,10 @@ test("empty Enters inside a column stay in the column", async ({ page, baseURL }
     expect(home.inEditor, `enter#${i + 1} lost the caret`).toBe(true);
     expect(home.insideColumn, `enter#${i + 1} escaped the column`).toBe(true);
   }
-  await expect(page.locator('[data-block-type="column_list"]').first()).toBeVisible();
+  await expect(page.locator(COLUMNS).first()).toBeVisible();
   await page.keyboard.type("still in column");
   await expect(
-    page.locator('[data-block-type="column_list"]').first().getByText("still in column"),
+    page.locator(COLUMNS).first().getByText("still in column"),
   ).toBeVisible();
 });
 
@@ -104,13 +109,13 @@ test("each column has an append zone that adds a block to THAT column", async ({
   await editor.click();
   await page.keyboard.type("/2 columns");
   await pickSlashEntry(page, "2 columns");
-  const zones = page.getByTestId("column-append-zone");
+  const zones = page.locator(`[data-testid="column-append-zone"]${LIVE}`);
   await zones.first().waitFor();
   expect(await zones.count()).toBe(2);
   // Type something in column 2 so its trailing block is non-empty, then use
   // ITS zone: a new paragraph must land inside column 2, focused.
   const colEditors = page.locator(
-    '[data-block-type="column_list"] [role="textbox"][aria-multiline="true"]',
+    `${COLUMNS} [role="textbox"][aria-multiline="true"]`,
   );
   await colEditors.nth(1).click();
   await page.keyboard.type("right content");
@@ -120,7 +125,7 @@ test("each column has an append zone that adds a block to THAT column", async ({
   await page.keyboard.type("added below");
   await page.waitForTimeout(150);
   const columnTexts = await page
-    .locator('[data-block-type="column_list"] [data-block-type="column"], [data-block-type="column_list"]')
+    .locator(`${COLUMNS} [data-block-type="column"], ${COLUMNS}`)
     .first()
     .textContent();
   expect(columnTexts).toContain("added below");
@@ -169,7 +174,7 @@ test("double-click in a column's gap inserts inside THAT column", async ({ page,
   await page.keyboard.type("/2 columns");
   await pickSlashEntry(page, "2 columns");
   const colEditors = page.locator(
-    '[data-block-type="column_list"] [role="textbox"][aria-multiline="true"]',
+    `${COLUMNS} [role="textbox"][aria-multiline="true"]`,
   );
   await colEditors.first().click();
   await page.keyboard.type("top line");
@@ -190,7 +195,7 @@ test("double-click in a column's gap inserts inside THAT column", async ({ page,
 
   const home = await caretHome(page);
   expect(home.insideColumn, "insert must land inside the column").toBe(true);
-  const colText = await page.locator('[data-block-type="column_list"]').first().textContent();
+  const colText = await page.locator(COLUMNS).first().textContent();
   expect(colText).toContain("mid");
 });
 

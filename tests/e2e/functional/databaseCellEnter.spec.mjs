@@ -17,6 +17,7 @@
 
 import { test, expect } from "@playwright/test";
 
+import { LIVE } from "../../browser/core/app.mjs";
 import { addPropertyOfType, insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 /** The grid container that owns DOM focus while a cell is selected. */
@@ -30,15 +31,15 @@ function cellIn(block, headers, name, row = 0) {
 }
 
 async function focusState(page) {
-  return page.evaluate(() => {
-    const block = document.querySelector(".osionos-database-block--inline");
+  return page.evaluate((live) => {
+    const block = document.querySelector(`.osionos-database-block--inline${live}`);
     const active = document.activeElement;
     return {
       inDatabase: Boolean(active && block?.contains(active)),
       editing: block ? block.querySelectorAll("tbody input, tbody textarea").length : -1,
       selected: block?.querySelector("[aria-activedescendant]")?.getAttribute("aria-activedescendant") ?? null,
     };
-  });
+  }, LIVE);
 }
 
 async function expectSelectedNotEditing(page, selectedId) {

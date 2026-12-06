@@ -14,6 +14,7 @@ import { test, expect } from "@playwright/test";
 
 import {
   activateFirstEditor,
+  LIVE,
   openFreshPage,
   waitForRenderStability,
 } from "../../browser/core/app.mjs";
@@ -59,10 +60,12 @@ async function setCaretAtOffset(page, blockId, offset) {
 }
 
 async function blockIds(page) {
-  return page.evaluate(() =>
-    Array.from(document.querySelectorAll("[data-block-id]")).map((el) =>
-      el.getAttribute("data-block-id"),
-    ),
+  return page.evaluate(
+    (live) =>
+      Array.from(document.querySelectorAll(`[data-block-id]${live}`)).map((el) =>
+        el.getAttribute("data-block-id"),
+      ),
+    LIVE,
   );
 }
 

@@ -16,6 +16,7 @@ import {
   activateFirstEditor,
   explorerRow,
   getCodeTextarea,
+  LIVE,
   openFreshPage,
   openSlashMenuFromEditor,
   waitForRenderStability,
@@ -384,7 +385,7 @@ export const codeBlockScenarios = [
       await openFreshPage(page, appUrl);
       await insertCodeBlock(page, "mermaid");
       await expect(page.locator('button[title="Show source"]')).toBeVisible();
-      await expect(page.locator(".cursor-ns-resize")).toHaveCount(1);
+      await expect(page.locator(`.cursor-ns-resize${LIVE}`)).toHaveCount(1);
     },
   ),
 
@@ -397,7 +398,7 @@ export const codeBlockScenarios = [
       await insertCodeBlock(page, "mermaid");
       await waitForRenderStability(page);
 
-      const handle = page.locator(".cursor-ns-resize");
+      const handle = page.locator(`.cursor-ns-resize${LIVE}`);
       const box = await handle.boundingBox();
       const cx = box.x + box.width / 2;
       const cy = box.y + box.height / 2;
@@ -430,7 +431,7 @@ export const codeBlockScenarios = [
       await waitForRenderStability(page);
       await page.locator('button[title="Show preview"]').click();
       await waitForRenderStability(page);
-      await expect(page.locator(".cursor-ns-resize")).toHaveCount(1);
+      await expect(page.locator(`.cursor-ns-resize${LIVE}`)).toHaveCount(1);
     },
   ),
 
@@ -621,7 +622,7 @@ export const codeBlockScenarios = [
       const before = await getWrapperBg();
       expect(before, "mermaid wrapper must be opaque (fix not applied)").not.toBe("rgba(0, 0, 0, 0)");
 
-      const handle = page.locator(".cursor-ns-resize");
+      const handle = page.locator(`.cursor-ns-resize${LIVE}`);
       const hBox = await handle.boundingBox();
       // Hover over the content area (above the handle, inside the mermaid block body)
       await page.mouse.move(hBox.x + hBox.width / 2, hBox.y - 40);
@@ -755,7 +756,7 @@ export const codeBlockScenarios = [
 
       const before = await getOuterHeight();
 
-      const handle = page.locator(".cursor-ns-resize");
+      const handle = page.locator(`.cursor-ns-resize${LIVE}`);
       const hBox = await handle.boundingBox();
       const cx = hBox.x + hBox.width / 2;
       const cy = hBox.y + hBox.height / 2;
