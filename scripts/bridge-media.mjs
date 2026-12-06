@@ -59,12 +59,16 @@ const MAX_SIGN_PATHS = 200;
 // cards in one burst gets a 429 for the rest; their images render bare while enforce is off.
 const SIGN_RATE = { capacity: 120, refillPerSec: 2 };
 
-/** Who is reading: a valid signature, the owner's session, or nobody named (bare). */
+/**
+ * Who is reading: a valid signature, the owner's session, or nobody named (bare, or 'invalid-sig'
+ * when a bad signature came with it). With enforce off a bad signature (a rollback, a key rotation)
+ * proves nothing either way, so it reads exactly like no signature (ruling 7 RG6): a 403 there
+ * guarded nothing the bare URL did not already open, and broke every signed link.
+ */
 function readerOf(deps, url, request, ownerId, requestConfig) {
-	if (url.searchParams.has('sig')) {
-		if (verifyMediaSignature(deps.keys, url.pathname, url.searchParams)) return 'signed';
-		throw httpError('This media link has expired or is not valid.', 403);
-	}
+	const hasSig = url.searchParams.has('sig');
+	if (hasSig && verifyMediaSignature(deps.keys, url.pathname, url.searchParams)) return 'signed';
+	if (hasSig && deps.enforce) throw httpError('This media link has expired or is not valid.', 403);
 	const header = String(request.headers.authorization ?? '');
 	const token = /^bearer\s+/i.test(header) ? header.replace(/^bearer\s+/i, '').trim() : '';
 	if (token) {
@@ -75,7 +79,7 @@ function readerOf(deps, url, request, ownerId, requestConfig) {
 		}
 	}
 	if (deps.enforce) throw httpError('This media needs a signed link or its owner\'s session.', 403);
-	return 'bare';
+	return hasSig ? 'invalid-sig' : 'bare';
 }
 
 /**
@@ -208,12 +212,12 @@ async function serveObject(deps, ownerId, key, request, response, config) {
 	return true;
 }
 
-export function createMediaHandler({ config, verifySession, fetchImpl = fetch, readPage = null, readWorkspace = null }) {
+export function createMediaHandler({ config, verifySession, fetchImpl = fetch, readPage = null, readWorkspace = null, reads = null }) {
 	const env = process.env;
 	const keys = mediaKeysFromEnv(env);
 	const enforce = env.MEDIA_URL_ENFORCE === 'true';
 	if (enforce && keys.length === 0) throw new Error('MEDIA_URL_ENFORCE=true needs MEDIA_URL_SECRET: without it no media link could be opened.');
-	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, readWorkspace, reads: createBareReadLog() };
+	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, readWorkspace, reads: reads ?? createBareReadLog() };
 	Object.assign(deps, createMediaIndex(deps));
 	return async function handleMediaRoute(url, request, response, requestConfig = config) {
 		const pathname = url.pathname;

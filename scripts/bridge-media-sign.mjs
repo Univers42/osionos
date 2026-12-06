@@ -92,17 +92,23 @@ export function stripMediaSignatures(value) {
 
 /**
  * Counts bare (unsigned, sessionless) reads and logs one line a minute while there are any, so the
- * switch to MEDIA_URL_ENFORCE can wait until nothing unknown still reads them.
+ * switch to MEDIA_URL_ENFORCE can wait until nothing unknown still reads them. An 'invalid-sig'
+ * read is a bare read that also carried a bad signature; the line says how many, since each one
+ * would turn into a 403 under enforce.
  */
 export function createBareReadLog(logger = console, intervalMs = 60_000) {
-	const counts = { bare: 0, signed: 0, session: 0 };
+	const counts = { bare: 0, invalidSig: 0, signed: 0, session: 0 };
 	const timer = setInterval(() => {
 		if (counts.bare === 0) return;
-		logger.info(`[osionos-bridge] media: ${counts.bare} bare read(s), ${counts.signed} signed, ${counts.session} by the owner's session in the last minute`);
-		counts.bare = 0;
-		counts.signed = 0;
-		counts.session = 0;
+		logger.info(`[osionos-bridge] media: ${counts.bare} bare read(s) (${counts.invalidSig} with an invalid signature), ${counts.signed} signed, ${counts.session} by the owner's session in the last minute`);
+		for (const kind of Object.keys(counts)) counts[kind] = 0;
 	}, intervalMs);
 	timer.unref?.();
-	return { count: (kind) => { counts[kind] += 1; }, stop: () => clearInterval(timer) };
+	const count = (kind) => {
+		if (kind === 'invalid-sig') {
+			counts.invalidSig += 1;
+			counts.bare += 1;
+		} else counts[kind] += 1;
+	};
+	return { count, stop: () => clearInterval(timer) };
 }
