@@ -49,7 +49,7 @@ describe('GET /api/workspaces/:id/settings', () => {
 			const mock = backend({ seed });
 			const result = await withBridge(config, mock.fetchImpl, (base) => send(base, path, headers));
 			assert.equal(result.status, 200, `${label}: ${result.text}`);
-			assert.deepEqual(Object.keys(result.body).sort(), ['analytics', 'icon', 'landingPageId', 'name', 'sidebar', 'visibility'].sort());
+			assert.deepEqual(Object.keys(result.body).sort(), ['analytics', 'backgrounds', 'icon', 'landingPageId', 'name', 'sidebar', 'visibility'].sort());
 			assert.equal(result.body.name, 'Team');
 			assert.equal(result.body.icon, '🚀');
 			assert.deepEqual(result.body.sidebar, { newSidebar: false, showApps: true });
@@ -135,7 +135,7 @@ describe('PATCH /api/workspaces/:id/settings', () => {
 		const mock = backend({ seed: world({ settings: {} }) });
 		const result = await withBridge(config, mock.fetchImpl, (base) => send(base, path, asOwner, patch({ sidebar: { newSidebar: false } })));
 		assert.equal(result.status, 200, result.text);
-		assert.deepEqual(Object.keys(result.body).sort(), ['analytics', 'icon', 'landingPageId', 'name', 'sidebar', 'visibility'].sort());
+		assert.deepEqual(Object.keys(result.body).sort(), ['analytics', 'backgrounds', 'icon', 'landingPageId', 'name', 'sidebar', 'visibility'].sort());
 		assert.deepEqual(result.body.sidebar, { newSidebar: false, showApps: true });
 	});
 

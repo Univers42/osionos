@@ -20,8 +20,9 @@ import {
 } from './bridge-social-core.mjs';
 import { bumpAccessAfter } from './bridge-access-generation.mjs';
 import { writeWorkspaceSettings } from './bridge-workspace-settings-write.mjs';
+import { mergeBackgrounds, parseBackgroundsPatch, servedBackgrounds } from './bridge-workspace-backgrounds.mjs';
 
-const ALLOWED_KEYS = new Set(['name', 'icon', 'landingPageId', 'sidebar', 'analytics']);
+const ALLOWED_KEYS = new Set(['name', 'icon', 'landingPageId', 'sidebar', 'analytics', 'backgrounds']);
 const SIDEBAR_KEYS = new Set(['newSidebar', 'showApps']);
 const ANALYTICS_KEYS = new Set(['pageViews']);
 const DEFAULT_ICON = '\ud83c\udf0f';
@@ -62,7 +63,7 @@ function normalizeSettings(settings, name, visibility) {
 	const analytics = {
 		pageViews: typeof analyticsRaw.pageViews === 'boolean' ? analyticsRaw.pageViews : true,
 	};
-	return { name, icon, landingPageId, sidebar, analytics, visibility };
+	return { name, icon, landingPageId, sidebar, analytics, visibility, backgrounds: servedBackgrounds(source.backgrounds) };
 }
 
 async function handleGet(deps, session, workspaceId, response) {
@@ -124,6 +125,11 @@ async function validateBody(payload) {
 			patch.analytics = sub;
 		} else throw fail(422, 'invalid_field', 'analytics must be an object or null.');
 	}
+	if (Object.hasOwn(payload, 'backgrounds')) {
+		const checked = parseBackgroundsPatch(payload.backgrounds);
+		if (!checked.ok) throw fail(422, 'invalid_field', checked.error);
+		patch.backgrounds = checked.value;
+	}
 	return patch;
 }
 
@@ -149,6 +155,10 @@ async function handlePatch(deps, session, workspaceId, request, response) {
 		if (Object.hasOwn(patch, 'analytics')) {
 			if (patch.analytics === null) delete nextSettings.analytics;
 			else nextSettings.analytics = { ...(isObject(currentSettings.analytics) ? currentSettings.analytics : {}), ...patch.analytics };
+		}
+		if (Object.hasOwn(patch, 'backgrounds')) {
+			const merged = mergeBackgrounds(currentSettings.backgrounds, patch.backgrounds);
+			if (merged === undefined) delete nextSettings.backgrounds; else nextSettings.backgrounds = merged;
 		}
 		return nextSettings;
 	};

@@ -53,6 +53,8 @@ COPY scripts/bridge-account-passkeys.mjs scripts/bridge-account-identities.mjs s
 # bump. Off unless COLLAB_AUTH_CACHE=1 / PAGE_MAP_CACHE=1, but bridge-api.mjs imports them at
 # boot, so they must be in the image.
 COPY scripts/bridge-access-generation.mjs scripts/bridge-collab-auth-cache.mjs scripts/bridge-page-map-cache.mjs ./scripts/
+# H3 backgrounds: the closed union, the workspace settings key.
+COPY scripts/bridge-background-rules.mjs scripts/bridge-workspace-backgrounds.mjs ./scripts/
 
 # POST /api/pages/from-markdown (osionos#240) and the editor's markdown import it runs,
 # bundled by scripts/build-bridge-markdown-engine.mjs; bridge-api.mjs imports both at boot.
