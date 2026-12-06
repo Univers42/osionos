@@ -167,6 +167,7 @@ test.describe("phone panels at 390", () => {
     expect(hidden.map((c) => c.name)).toEqual([]);
   });
 
+  // Flaky at 390 px in CI run 47641056384 (`Error: Settings`), not reproducible 5x on 86b999e79; suspect the Preferences split (13e6ca42a) racing the sheet's Settings row.
   test("Settings and Share stay inside the screen", async ({ page }) => {
     await page.getByRole("button", { name: "Account and settings" }).click();
     const sheet = page.getByRole("dialog", { name: "Account and settings" });
