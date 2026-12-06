@@ -6,6 +6,7 @@ import { useLayoutModes } from '@/entities/block/ui/layoutModes';
 import { runPageAction } from '@/entities/page/model/runPageAction';
 import { usePageDebugStore } from '@/shared/debug/pageDebugStore';
 import type { ReturnTypeOfUsePageActions } from './actionTypes';
+import { PageBackgroundPanel } from '@/features/backgrounds/ui/PageBackgroundPanel';
 import { AppearanceSubmenu } from './AppearanceSubmenu';
 import { AnalyticsPanel, VersionsPanel } from './DetailPanels';
 import { MoreGroup } from './MoreGroup';
@@ -137,6 +138,7 @@ export const PageMenu: React.FC<PageMenuProps> = ({
                 onOpenChange={submenuToggle(section.id)}
               >
                 {section.id === 'appearance' && <AppearanceSubmenu items={section.submenu.items} />}
+                {section.id === 'background' && <PageBackgroundPanel pageId={actions.page?._id} />}
                 {section.id === 'more' && (
                   <MoreGroup
                     items={section.submenu.items}

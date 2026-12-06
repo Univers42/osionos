@@ -8,6 +8,7 @@ import {
   Copy,
   Download,
   History,
+  ImageIcon,
   Import,
   Languages,
   LayoutDashboard,
@@ -150,6 +151,12 @@ export function buildPageMenuSections(context: PageMenuContext): PageMenuSection
       id: 'appearance',
       items: [submenuRow('appearance', 'Appearance & layout', <Palette size={16} />)],
       submenu: { label: 'Appearance & layout', icon: <Palette size={16} />, testId: 'page-menu-appearance', items: [...fonts, ...appearance] },
+    },
+    {
+      id: 'background',
+      continues: true,
+      items: [submenuRow('background', 'Background', <ImageIcon size={16} />)],
+      submenu: { label: 'Background', icon: <ImageIcon size={16} />, testId: 'page-menu-background', items: [] },
     },
     { id: 'ai', continues: true, items: [
       { id: 'use-with-ai', label: 'Use with AI', icon: <Sparkles size={16} />, run: run(() => context.onUseAI()) },
