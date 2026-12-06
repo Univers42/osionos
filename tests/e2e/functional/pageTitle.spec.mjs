@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { clearAndTypePageTitle, openFreshPage, pageTitleEditor, shown } from "../../browser/core/app.mjs";
+import { clearAndTypePageTitle, getEditors, openFreshPage, pageTitleEditor, shown } from "../../browser/core/app.mjs";
 import { launcherTrigger } from "../support/launcher.mjs";
 
 const LONG_TITLE = "A long page title that keeps going well past the first line of a phone screen";
@@ -101,6 +101,18 @@ test.describe("page title", () => {
     await page.keyboard.press("Enter");
     await expect(title).not.toBeFocused();
     await expect(title).toHaveValue("First line\nsecond line");
+  });
+
+  // A key typed right after Enter reaches the body in order: on an empty page the body is
+  // created by the handoff itself, and the first key used to land before the caret was placed
+  // (launcherViews "Preview": body "q preview body lineZ").
+  test("keys typed straight after Enter in the title land in the body, in order", async ({ page, baseURL }) => {
+    await openFreshPage(page, baseURL);
+    await clearAndTypePageTitle(page, "Zq handoff");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Zq handoff body line");
+    await expect(pageTitleEditor(page)).toHaveValue("Zq handoff");
+    await expect(getEditors(page).first()).toHaveText("Zq handoff body line");
   });
 
   test("clicking into the title paints no focus box, and a regular input keeps its ring", async ({ page, baseURL }) => {

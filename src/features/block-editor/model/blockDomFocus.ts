@@ -216,6 +216,12 @@ export function refocusBlockIfLost(
 }
 
 /**
+ * Outside a kept tab: a pane keeps its recent tabs mounted under an inert wrapper, so a
+ * document-wide query can find the hidden Home page's block first and focus nothing.
+ */
+const LIVE_TAB = ":not([inert] *)";
+
+/**
  * Focus `blockId` and place the caret, as soon as the block is in the DOM.
  *
  * The first attempt is a microtask: a key handler that wrote the store before calling this
@@ -283,7 +289,7 @@ export function focusEditableBlock(
 export function focusFirstEditableBlock(
   placement: CaretPlacement = "start",
 ): boolean {
-  const firstRenderedBlock = document.querySelector<HTMLElement>("[data-block-id]");
+  const firstRenderedBlock = document.querySelector<HTMLElement>(`[data-block-id]${LIVE_TAB}`);
   const blockId = firstRenderedBlock?.dataset.blockId;
 
   if (!blockId) {
@@ -307,7 +313,7 @@ export function focusPageEditorStart(
   }
 
   const emptyEditorTrigger = document.querySelector<HTMLElement>(
-    "[data-page-editor-empty-trigger]",
+    `[data-page-editor-empty-trigger]${LIVE_TAB}`,
   );
 
   if (!emptyEditorTrigger) {
@@ -316,7 +322,11 @@ export function focusPageEditorStart(
 
   emptyEditorTrigger.click();
 
+  // The new block can take focus itself before the first frame: placing the caret "at the
+  // start" then lands behind keys typed since, and they end up in front of the first one
+  // (body "handoff body lineZq " under load, 2026-12-06).
   const retryFocus = () => {
+    if (document.activeElement?.matches(`[role="textbox"][aria-multiline="true"]${LIVE_TAB}`)) return;
     if (focusFirstEditableBlock(placement)) {
       return;
     }
