@@ -13,7 +13,7 @@ const USER_ALLOWED = '11111111-1111-4111-8111-111111111111';
 process.env.OSIONOS_AI_MODES = 'on';
 process.env.OSIONOS_AI_MODES_USERS = USER_ALLOWED;
 
-const { startHarness, USER_A, WORKSPACE_A, WORKSPACE_B } = await import('./harness.ts');
+const { startHarness, memberTokenFor, USER_A, USER_B, WORKSPACE_A, WORKSPACE_B } = await import('./harness.ts');
 const { app, mock, bridge, call, postRun, tokenFor, createConversation } = await startHarness();
 const { effectiveMode } = await import('../src/modes/effectiveMode.ts');
 const { makeRunCredential } = await import('../src/modes/credential.ts');
@@ -81,6 +81,22 @@ describe('auto writes in a run', () => {
 		]);
 		assert.equal(bridge.calls.length, 2);
 		for (const c of bridge.calls) assert.equal(c.authorization, `Bearer ${token}`);
+	});
+
+	it('the block id of an applied write rides the starter\'s run stream only (bots BT12-BT13)', async () => {
+		const target = await page();
+		const id = await createConversation();
+		await patchMode(id, { mode: 'auto' });
+		script([add(target, 'one')]);
+		const events = await run(id);
+		const applied = events.find((e) => e.event === 'write.applied')?.data as { blockId?: string } | undefined;
+		const made = (await app.db.query('select result from public.ai_approvals where conversation_id = $1', [id])).rows[0];
+		assert.equal(applied?.blockId, made.result.blocks[0].id);
+		// A workspace peer cannot open the run's stream, and nothing went to the bridge but the write.
+		const runId = (events.find((e) => e.event === 'run.started')?.data as { runId: string }).runId;
+		const peer = memberTokenFor(USER_B, WORKSPACE_A, [WORKSPACE_A]);
+		assert.equal((await call(`/api/ai/runs/${runId}/events`, { token: peer })).status, 404);
+		assert.ok(bridge.calls.every((c) => c.path.includes(target)), JSON.stringify(bridge.calls.map((c) => c.path)));
 	});
 
 	it('narrowing to manual between steps cards the second write; widening changes nothing (AM10)', async () => {

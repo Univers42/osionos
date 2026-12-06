@@ -65,7 +65,9 @@ async function sendWrite(g: AutoGate, row: ApprovalRow): Promise<Applied> {
 function appliedEvent(row: ApprovalRow, decidedBy: DecidedBy, done: Extract<Applied, { status: 'executed' }>): WriteApplied {
 	const result = done.result;
 	const target = 'createdPageId' in result ? (result.createdPageId ?? '') : result.pageId;
+	const blockId = result.tool === 'add_blocks' ? result.blocks[0]?.id : undefined;
 	return {
+		...(blockId ? { blockId } : {}),
 		approvalId: row.id,
 		tool: row.tool,
 		target,

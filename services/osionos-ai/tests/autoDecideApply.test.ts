@@ -21,6 +21,10 @@ describe('autoDecide', () => {
 		assert.equal(outcome.event.decidedBy, 'auto:auto');
 		assert.equal(outcome.event.target, target);
 		assert.equal(outcome.event.undoable, true);
+		// Bots BT13: the starter's view moves the bot cursor to the first block the write made.
+		const made = (await app.db.query('select result from public.ai_approvals where id = $1', [r.id])).rows[0];
+		assert.equal(typeof outcome.event.blockId, 'string');
+		assert.equal(outcome.event.blockId, made.result.blocks[0].id);
 		const stored = (await app.db.query('select status, decided_by from public.ai_approvals where id = $1', [r.id])).rows[0];
 		assert.deepEqual(stored, { status: 'executed', decided_by: 'auto:auto' });
 		assert.equal(bridge.calls.length, 1);

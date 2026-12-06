@@ -75,6 +75,8 @@ export interface WriteApplied {
 	summary: string;
 	decidedBy: DecidedBy;
 	undoable: boolean;
+	/** add_blocks: the first block the write made, where the starter's view puts the bot cursor (bots BT13). */
+	blockId?: string;
 }
 
 /** The hooks of the write tools: the tool hooks, and what an auto-applied write tells the run. */
