@@ -42,6 +42,8 @@ async function openById(page, id) {
 }
 
 const wikiPages = (page) => page.getByTestId("wiki-pages");
+// The workspace keeps the previous tab mounted but hidden; only the shown one is under test.
+const shown = (page) => page.locator("[data-tab-visible]");
 
 test.describe("wiki pages", () => {
   test("a wiki shows its emoji, even one the icon library does not list", async ({ page, baseURL }) => {
@@ -56,7 +58,7 @@ test.describe("wiki pages", () => {
     }, title);
     await waitForRenderStability(page);
 
-    await expect(page.getByTestId("page-icon-toggle-picker")).toHaveText("📕");
+    await expect(shown(page).getByTestId("page-icon-toggle-picker")).toHaveText("📕");
     // The explorer row shows the wiki's own icon, not the default book.
     // The row is named by its title alone (aria-label); the icon is its visible text.
     const row = page.getByRole("treeitem", { name: title, exact: true });
@@ -94,16 +96,16 @@ test.describe("wiki pages", () => {
     await page.keyboard.type("Wiki home text");
     await page.keyboard.press("Enter");
     await page.keyboard.type("A second block");
-    await expect(page.locator(".osionos-page-body").getByText("A second block")).toBeVisible();
+    await expect(shown(page).locator(".osionos-page-body").getByText("A second block")).toBeVisible();
 
-    await page.locator(".osionos-page-header").hover();
+    await shown(page).locator(".osionos-page-header").hover();
     await page.getByRole("button", { name: /Add icon/i }).click();
-    await expect(page.getByTestId("page-icon-toggle-picker")).not.toBeEmpty();
+    await expect(shown(page).getByTestId("page-icon-toggle-picker")).not.toBeEmpty();
 
-    await page.locator(".osionos-page-header").hover();
+    await shown(page).locator(".osionos-page-header").hover();
     await page.getByRole("button", { name: /Add cover/i }).click();
     await page.getByTestId("cover-picker-item").first().click();
-    await expect(page.locator(".osionos-page-cover")).toHaveCount(1);
+    await expect(shown(page).locator(".osionos-page-cover")).toHaveCount(1);
   });
 
   test("the page ··· menu turns a page into a wiki and back", async ({ page, baseURL }) => {

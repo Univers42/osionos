@@ -21,7 +21,8 @@ const TITLE_BAR = "[data-osio-editor-titlebar]";
 
 async function openPage(page, baseURL) {
   await openFreshPage(page, baseURL);
-  await page.locator(".osionos-page").first().waitFor({ state: "visible", timeout: 20_000 });
+  // The previous tab stays mounted but hidden, so wait on the shown page, not the first.
+  await page.locator("[data-tab-visible] .osionos-page").waitFor({ state: "visible", timeout: 20_000 });
 }
 
 test("one title bar per pane, none inside the page", async ({ page, baseURL }) => {
