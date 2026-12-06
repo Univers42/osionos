@@ -203,7 +203,8 @@ for (const theme of ["light", "dark"]) {
       await openFreshPage(page, baseURL);
       const editor = await activateFirstEditor(page);
       await editor.type("Test paragraph for block drag handle inspection.");
-      const block = page.locator('[data-testid="draggable-block"]').first();
+      // The typed block: .first() could be a hidden block on the kept Home tab.
+      const block = editor.locator('xpath=ancestor::*[@data-testid="draggable-block"][1]');
       await block.hover();
       const handle = block.locator('> [data-testid="block-drag-handle"]');
       await expect(handle).toBeAttached();
