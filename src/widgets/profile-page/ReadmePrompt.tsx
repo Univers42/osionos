@@ -27,7 +27,7 @@ export const ReadmePrompt: React.FC = () => {
         type="button"
         disabled={busy}
         onClick={() => void customize(gone)}
-        className="text-sm text-[var(--osio-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)] disabled:opacity-60"
+        className="text-sm text-[var(--osio-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)] disabled:opacity-60"
       >
         Write your README
       </button>

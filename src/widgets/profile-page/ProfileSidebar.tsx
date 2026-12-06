@@ -46,7 +46,7 @@ const FactRow: React.FC<{ fact: SidebarFact }> = ({ fact }) => {
     <li className="flex min-w-0 items-center gap-2">
       <Icon size={16} aria-hidden className="shrink-0" />
       {fact.href ? (
-        <a href={fact.href} title={fact.href} target="_blank" rel="noopener noreferrer me" className="min-w-0 truncate text-[var(--osio-accent)] hover:underline">
+        <a href={fact.href} title={fact.href} target="_blank" rel="noopener noreferrer me" className="min-w-0 truncate text-[var(--osio-accent-text)] hover:underline">
           {fact.label}
         </a>
       ) : (
@@ -71,7 +71,7 @@ const Prompts: React.FC<{ model: SidebarModel; onAdd: (field: PromptField) => vo
         <button
           type="button"
           onClick={() => onAdd(prompt.field)}
-          className="text-sm text-[var(--osio-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)]"
+          className="text-sm text-[var(--osio-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)]"
         >
           {prompt.label}
         </button>
