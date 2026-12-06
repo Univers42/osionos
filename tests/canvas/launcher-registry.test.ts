@@ -78,8 +78,8 @@ test("LC23: the registry yields the exact command ids the old pipeline did", asy
   ]);
 });
 
-test("the launcher registers the menus, then settings, then page commands", () => {
-  assert.deepEqual(commandSources().map((source) => source.id), ["menus", "settings", "page"]);
+test("the launcher registers the menus, then settings, page and Ask commands", () => {
+  assert.deepEqual(commandSources().map((source) => source.id), ["menus", "settings", "page", "ask"]);
 });
 
 test("a lazy source not loaded yet contributes nothing", () => {

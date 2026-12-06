@@ -14,6 +14,7 @@
 // replace a menu row. Each import() specifier is a literal in this file (LC21).
 
 import { menuCommands } from "../commands";
+import { askBotCommands } from "./askCommands";
 import { createCommandRegistry } from "./registry";
 
 const registry = createCommandRegistry();
@@ -32,3 +33,4 @@ registerCommands({
   lazy: true,
   load: () => import("@/features/page-shells/model/layoutPaletteCommands").then((module) => module.layoutPaletteCommands()),
 });
+registerCommands({ id: "ask", load: askBotCommands });
