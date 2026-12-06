@@ -113,6 +113,26 @@ for (const viewport of DESKTOP) {
       });
       expect(columns[0]).toBe(columns[1]);
     });
+
+    // ADR 0012: the field grows in place, so the dropdown hangs from the field, not the screen centre.
+    test("the launcher dropdown grows out of the top-bar field and stays in the viewport", async ({ page }) => {
+      const field = await page.getByTestId("launcher-trigger").boundingBox();
+      await openLauncher(page);
+      const box = await page.locator(".osio-launcher-panel").evaluate((el) => {
+        el.getAnimations().forEach((a) => a.finish());
+        const r = el.getBoundingClientRect();
+        const menubar = document.querySelector('[aria-label="Application menu"]')?.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, menubarRight: menubar?.right ?? 0 };
+      });
+      expect(box.left).toBeLessThanOrEqual(field.x + 1);
+      expect(box.right).toBeGreaterThanOrEqual(field.x + field.width - 1);
+      expect(box.top).toBeLessThanOrEqual(field.y + 1);
+      expect(box.left).toBeGreaterThanOrEqual(box.menubarRight);
+      expect(box.right).toBeLessThanOrEqual(viewport.width);
+      expect(box.bottom).toBeLessThanOrEqual(viewport.height);
+      const clamped = Math.abs(box.left - box.menubarRight - 8) < 1 || Math.abs(box.right - (viewport.width - 8)) < 1;
+      if (!clamped) expect((box.left + box.right) / 2).toBeCloseTo(field.x + field.width / 2, 0);
+    });
   });
 }
 

@@ -1,7 +1,8 @@
-/* The launcher overlay (widgets/top-bar Launcher): opens with the snappy spring,
-   scale 0.98 → 1 plus a fade. It unmounts on close, so the close is instant —
-   no exit animation to outlast. Under reduced motion it fades only: the global
-   reset in global.css would cut the whole entrance to 0.01 ms, so these
+/* The launcher overlay (widgets/top-bar Launcher). On desktop it is anchored over
+   the top-bar field ([data-anchored], ADR 0012) and launcherMotion.ts grows it with a
+   clip-path; the keyframes below are the fallback when the field is not measurable
+   (snappy spring, scale 0.98 → 1 plus a fade). Under reduced motion the fallback fades
+   only: the global reset in global.css would cut the entrance to 0.01 ms, so these
    selectors out-rank it (one class more) and keep a short opacity fade. */
 @keyframes osio-launcher-in {
   from {
@@ -80,4 +81,30 @@
 :root[data-motion="reduce"] .osio-launcher-view-in {
   animation-name: osio-launcher-fade !important;
   animation-duration: 120ms !important;
+}
+
+/* In place (ADR 0012): the panel is pinned over the top-bar field and grown out of it by
+   launcherMotion's clip-path, so there is no scrim, no centring padding and no scale-in. The
+   overlay stays as the transparent outside-click target. */
+[data-modal-overlay][data-launcher-anchored] {
+  padding: 0;
+  background: transparent;
+  animation: none;
+}
+
+.osio-launcher-panel[data-anchored] {
+  position: fixed;
+  top: var(--launcher-y);
+  left: var(--launcher-x);
+  width: var(--launcher-w);
+  max-width: none;
+  animation: none;
+}
+
+/* The closing motion's stand-in: no content, never hit or read. Its chrome is copied
+   from the live panel (launcherMotion.ts), so every surface mode matches. */
+.osio-launcher-shell {
+  position: fixed;
+  z-index: var(--osio-z-modal);
+  pointer-events: none;
 }

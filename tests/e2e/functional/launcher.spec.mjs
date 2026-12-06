@@ -10,8 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The L1 launcher (launcher ruling LC2, LC4, LC5, LC6, LC8, LC10): a centred overlay on
-// the kit Modal whose input exists before its list chunk does. The a11y half of LC5
+// The L1 launcher (launcher ruling LC2, LC4, LC5, LC6, LC8, LC10): the top-bar field grown in
+// place (ADR 0012) on the kit Modal whose input exists before its list chunk does. The a11y half of LC5
 // (axe, light and dark) lives in a11yAudit.spec.mjs; the zen chord (LC3) in its own specs.
 
 import { expect, test } from "@playwright/test";
@@ -21,7 +21,6 @@ import { launcherInput, launcherTrigger, openLauncher } from "../support/launche
 
 const dialog = (page) => page.getByRole("dialog", { name: "Search" });
 const options = (page) => page.getByRole("listbox", { name: "Results" }).getByRole("option");
-const panel = (page) => page.locator(".osio-launcher-panel");
 
 /** A fresh page whose body holds "hello" with the caret after "hel". */
 async function editorWithCaret(page, baseURL) {
@@ -121,15 +120,29 @@ test.describe("launcher overlay", () => {
     await expect(dialog(page)).toBeHidden();
   });
 
-  test("LC10: the open is a spring scale; reduced motion makes it a fade", async ({ page, baseURL }) => {
-    const animation = () => panel(page).evaluate((node) => getComputedStyle(node).animationName);
+  test("LC10: the field grows in place and shrinks back; reduced motion makes it a crossfade", async ({ page, baseURL }) => {
+    const props = (selector) => page.evaluate((sel) => document.querySelector(sel)?.getAnimations()
+      .flatMap((a) => a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))) ?? [], selector);
+    const shell = page.locator(".osio-launcher-shell");
     await openFreshPage(page, baseURL);
     await openLauncher(page);
-    expect(await animation()).toBe("osio-launcher-in");
+    expect(await props(".osio-launcher-panel")).toContain("clipPath");
+    // Slowed 20x so the close is still running when the reopen interrupts it (CI is Chromium-only).
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
     await page.keyboard.press("Escape");
+    await expect(shell).toHaveAttribute("aria-hidden", "true");
+    expect(await shell.evaluate((node) => node.inert)).toBe(true);
+    await openLauncher(page);
+    await expect(shell).toHaveCount(0);
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    await page.keyboard.press("Escape");
+    await expect(shell).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openLauncher(page);
-    expect(await animation()).toBe("osio-launcher-fade");
+    expect(await props(".osio-launcher-panel")).not.toContain("clipPath");
+    expect(await props("[data-launcher-list]")).toContain("opacity");
   });
 });
 

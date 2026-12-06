@@ -10,8 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher as a user reaches it (LC1): on desktop the top-bar field is a trigger that opens a
-// centred dialog holding the search input; on a phone the Search tab shows the input inline.
+// The launcher as a user reaches it (LC1): on desktop the top-bar field is a trigger that grows in
+// place into a dialog holding the search input (ADR 0012); on a phone the Search tab shows the input inline.
 // Specs that used to fill the always-visible top-bar input open the launcher first.
 
 import { expect } from "@playwright/test";

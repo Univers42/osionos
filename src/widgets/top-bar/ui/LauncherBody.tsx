@@ -135,7 +135,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
     <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
       <div hidden={form !== undefined} className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
         <Icon
-          size={touch ? 16 : 20}
+          size={16}
           aria-hidden
           className={cx("pointer-events-none absolute left-4 shrink-0", named ? "text-[var(--osio-accent-text)]" : "text-[var(--osio-fg-subtle)]")}
         />
@@ -160,7 +160,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           className={cx(
             touch
               ? "h-11 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] pl-10 text-base"
-              : "h-14 bg-transparent pl-12 text-lg",
+              : "h-10 bg-transparent pl-10 text-base",
             "w-full text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none",
             touch && "focus-visible:ring-2 focus-visible:ring-[var(--osio-accent)]",
             named ? "pr-28" : "pr-4",
@@ -180,7 +180,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
       {/* Speaks each push and pop of a view (LC18). */}
       <span className="sr-only" aria-live="polite">{open ? announcement : ""}</span>
       {showList && (
-        <div key={views.length} className={cx("flex min-h-0 flex-col", top && "osio-launcher-view-in")}>
+        <div key={views.length} data-launcher-list className={cx("flex min-h-0 flex-col", top && "osio-launcher-view-in")}>
           {top && (
             <div className="flex items-center gap-1 border-b border-[var(--osio-border-default)] px-2 py-1.5 text-sm text-[var(--osio-fg-muted)]">
               <button type="button" aria-label="Back" onMouseDown={(event) => event.preventDefault()} onClick={() => popView()} className="rounded-md p-1 hover:bg-[var(--osio-bg-hover)]">
