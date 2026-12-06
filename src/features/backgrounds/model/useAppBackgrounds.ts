@@ -37,7 +37,8 @@ export function useAppBackgrounds(): UnsplashCredit | null {
   const workspaceId = useUserStore((s) => s.activeWorkspace()?._id ?? "");
   const pageId = usePageStore((s) => s.activePage?.id ?? "");
   const workspace = useWorkspaceSettingsStore((s) => (workspaceId ? s.data[workspaceId]?.backgrounds : undefined));
-  const page = usePageConfigStore((s) => (userId && pageId ? s.configs[pageConfigKey(userId, pageId)]?.background : undefined));
+  // Page configs are keyed like usePageActions writes them: "anonymous" stands in for no user.
+  const page = usePageConfigStore((s) => (pageId ? s.configs[pageConfigKey(userId || "anonymous", pageId)]?.background : undefined));
   const [tiles, setTiles] = useState<TileLookup | null>(null);
 
   useEffect(() => {
