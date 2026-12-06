@@ -5,7 +5,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { seedSession } from "../support/bridgeSession.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 
@@ -43,7 +43,7 @@ test("an unreachable mount shows its failure in the block and logs nothing", asy
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
   await explorerRow(page, "Mount seed").click();
 
-  const block = page.locator('[data-block-type="database_inline"]');
+  const block = shown(page, '[data-block-type="database_inline"]');
   const retry = block.getByRole("button", { name: "Retry" });
   await expect(retry).toBeVisible({ timeout: 20_000 });
   await expect(block.getByText(DOWN).first()).toBeVisible();

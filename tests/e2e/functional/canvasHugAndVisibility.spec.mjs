@@ -23,6 +23,7 @@ import {
   openSlashMenuFromEditor,
   slashCommandEntry,
   openPageMenuPanel,
+  shown,
 } from "../../browser/core/app.mjs";
 import { setupCanvasFlag } from "../../browser/core/layout.mjs";
 
@@ -42,7 +43,7 @@ async function addLayoutCell(page, expectedCount = 1) {
   } else {
     await page.locator(".osionos-layout-toolbar").getByRole("button", { name: /Add cell/i }).click();
   }
-  const cells = page.locator(".osionos-layout-cell");
+  const cells = shown(page, ".osionos-layout-cell");
   await expect(cells).toHaveCount(expectedCount);
   return cells.nth(expectedCount - 1);
 }
@@ -61,7 +62,7 @@ async function selectCell(cell) {
 
 async function openCellInspector(page) {
   await page.getByRole("button", { name: "More options" }).click();
-  const inspector = page.locator(".osionos-layout-cell-inspector");
+  const inspector = shown(page, ".osionos-layout-cell-inspector");
   await expect(inspector).toBeVisible();
   return inspector;
 }
@@ -161,7 +162,7 @@ test.describe("canvas hug height, dashboard and visibility", () => {
       flushScheduledPagesCachePersist();
     });
     await page.reload({ waitUntil: "domcontentloaded" });
-    const reloaded = page.locator(".osionos-layout-cell").first();
+    const reloaded = shown(page, ".osionos-layout-cell").first();
     await expect(reloaded).toBeVisible();
     await expect(reloaded).toHaveAttribute("data-layout-sizing", "fixed");
     expect(Math.abs(await cellHeight(reloaded) - pinned)).toBeLessThanOrEqual(2);
@@ -183,12 +184,12 @@ test.describe("canvas hug height, dashboard and visibility", () => {
 
   test("a blank page can be turned into a dashboard", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(0);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(0);
 
     await (await openPageMenuPanel(page, "more")).getByRole("button", { name: "Turn into dashboard" }).click();
 
     await expect(page.locator('.osionos-layout-block[data-layout-mode="full_page"]')).toBeVisible();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(13);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(13);
   });
 
   test("a cell's visibility formula follows the page's own property", async ({ page, baseURL }) => {
@@ -213,13 +214,13 @@ test.describe("canvas hug height, dashboard and visibility", () => {
     await setStatus(page, "done");
     await expect(page.locator(`[data-layout-cell-id="${firstId}"]`)).toHaveCount(0);
     await expect(page.locator(`[data-layout-cell-id="${secondId}"]`)).toBeVisible();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(1);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(1);
 
     // The hidden cell is not deleted: the page still carries it with its
     // formula, so the inspector can reach it and bring it back.
     await expect.poll(() => savedFormula(page, firstId)).toBe('prop("status") == "active"');
     await page.locator(".osionos-layout-toolbar").getByRole("button", { name: "Inspector" }).click();
-    const panel = page.locator(".osionos-layout-cell-inspector");
+    const panel = shown(page, ".osionos-layout-cell-inspector");
     await expect(panel).toBeVisible();
     await panel.getByLabel("Visibility formula").fill("");
     await panel.getByLabel("Visibility formula").press("Enter");
@@ -240,20 +241,20 @@ test.describe("canvas hug height, dashboard and visibility", () => {
       const cell = page.locator(`[data-layout-cell-id="${id}"]`);
       await selectCell(cell);
       // The panel may still be open from the previous cell: "More options" toggles it.
-      const open = page.locator(".osionos-layout-cell-inspector");
+      const open = shown(page, ".osionos-layout-cell-inspector");
       const inspector = (await open.isVisible()) ? open : await openCellInspector(page);
       const field = inspector.getByLabel("Visibility formula");
       await field.fill('prop("status") == "active"');
       await field.press("Enter");
     }
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(0);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(0);
 
     const list = page.getByLabel("Hidden cells", { exact: true });
     await expect(list.getByRole("button")).toHaveCount(2);
 
     // The second hidden cell is reachable through its own entry.
     await list.getByRole("button").nth(1).click();
-    const panel = page.locator(".osionos-layout-cell-inspector");
+    const panel = shown(page, ".osionos-layout-cell-inspector");
     await expect(panel).toBeVisible();
     await panel.getByLabel("Visibility formula").fill("");
     await panel.getByLabel("Visibility formula").press("Enter");
@@ -273,6 +274,6 @@ test.describe("canvas hug height, dashboard and visibility", () => {
     await inspector.getByRole("button", { name: "Check" }).click();
 
     await expect(inspector.getByRole("status")).toContainText("Unexpected token");
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(1);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(1);
   });
 });

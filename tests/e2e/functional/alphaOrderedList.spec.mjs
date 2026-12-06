@@ -17,12 +17,12 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const settle = (page) =>
   page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
-const markers = (page) => page.locator('[data-block-type="numbered_list"] [data-list-marker]').allTextContents();
+const markers = (page) => shown(page, '[data-block-type="numbered_list"] [data-list-marker]').allTextContents();
 
 async function startList(page, baseURL, trigger) {
   await openFreshPage(page, baseURL);
@@ -38,7 +38,7 @@ async function afterOneUndo(page, trigger) {
   await page.keyboard.press("ControlOrMeta+z");
   await settle(page);
   const listItems = (await markers(page)).length;
-  const paragraphs = await page.locator('[data-block-type="paragraph"] [contenteditable]').allTextContents();
+  const paragraphs = await shown(page, '[data-block-type="paragraph"] [contenteditable]').allTextContents();
   return { listItems, paragraphs: paragraphs.map((text) => text.replace(trigger, "<trigger>")) };
 }
 

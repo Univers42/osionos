@@ -17,7 +17,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { getEditors, openFreshPage } from "../../browser/core/app.mjs";
+import { getEditors, openFreshPage, shown } from "../../browser/core/app.mjs";
 import { computed, tokenValue } from "../support/styleguideHelpers.mjs";
 
 const REMOTE_ID = "fcf48b5b-2fed-41d6-9c5d-0075988728d1";
@@ -75,7 +75,7 @@ test.describe("a saved page whose body is not on this device", () => {
     expect(await computed(description, "color")).toBe(await tokenValue(page, "color", "--osio-fg-muted"));
     expect(await computed(description, "font-size")).toBe(await tokenValue(page, "font-size", "--osio-font-size-sm"));
 
-    const column = await page.locator(".osionos-page-header").first().evaluate((element) => {
+    const column = await shown(page, ".osionos-page-header").first().evaluate((element) => {
       const box = element.getBoundingClientRect();
       return box.left + box.width / 2;
     });

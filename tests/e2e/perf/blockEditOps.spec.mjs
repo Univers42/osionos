@@ -19,6 +19,7 @@ import { expect, test } from "@playwright/test";
 
 import { PERF_USE, bootApp, measureFloor, measureToPaint, writeReport } from "./perfHarness.mjs";
 import { aggregateProfile, formatTop, profileDuring } from "./perfProfile.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
@@ -30,7 +31,7 @@ const RUNS = 25;
 // virtualised, so a DOM count would only see the visible window.
 async function openPageWithBlocks(page, count) {
   const pageId = await page.evaluate((n) => globalThis.__perfOpenBlockPage(n), count);
-  const last = page.locator(`[data-block-id="${pageId}-b${count - 1}"] [role="textbox"]`);
+  const last = shown(page, `[data-block-id="${pageId}-b${count - 1}"] [role="textbox"]`);
   await expect(async () => {
     await page.evaluate(() => {
       const scroller = document.querySelector("[data-block-id]")?.closest(".osionos-page");
@@ -66,7 +67,7 @@ async function profiledCase(page, caseName, action, { floor, ...options }) {
 // A handle click selects the block and opens its menu; Escape would return focus to the
 // text and clear the selection, so the menu is left open and the key goes to the document.
 async function selectBlock(page, blockId) {
-  const block = page.locator(`[data-draggable-block-id="${blockId}"]`);
+  const block = shown(page, `[data-draggable-block-id="${blockId}"]`);
   await block.hover();
   await block.getByRole("button", { name: /Drag to reorder block/i }).first().click();
   await expect(block).toHaveAttribute("data-selected", "true");
@@ -88,7 +89,7 @@ for (const blocks of [40, 150]) {
     const pageId = await openPageWithBlocks(page, blocks);
     await page.keyboard.type("x".repeat(RUNS + 3));
     await profiledCase(page, `backspaceChar.blocks${blocks}`, () => page.keyboard.press("Backspace"), { floor });
-    const last = page.locator(`[data-block-id="${pageId}-b${blocks - 1}"] [role="textbox"]`);
+    const last = shown(page, `[data-block-id="${pageId}-b${blocks - 1}"] [role="textbox"]`);
     await expect(last).toHaveText(`Block ${blocks - 1} with some text`);
   });
 

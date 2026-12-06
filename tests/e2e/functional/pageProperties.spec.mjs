@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage, openPageMenuPanel, waitForRenderStability } from "../../browser/core/app.mjs";
+import { openFreshPage, openPageMenuPanel, waitForRenderStability, shown } from "../../browser/core/app.mjs";
 
 const PROPERTIES = [
   { key: "stage", label: "Stage", type: "select", value: "", options: ["Todo", "Doing", "Done"] },
@@ -51,7 +51,7 @@ test.describe("page properties", () => {
   test("no property is edited through a native select", async ({ page, baseURL }) => {
     await openWithProperties(page, baseURL);
     await expect(page.locator("select")).toHaveCount(0);
-    await expect(page.locator(".osionos-page-properties select")).toHaveCount(0);
+    await expect(shown(page, ".osionos-page-properties select")).toHaveCount(0);
     await expect(properties(page).locator("select")).toHaveCount(0);
   });
 

@@ -19,6 +19,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { readCellGrid, setupCanvasFlag } from "../../browser/core/layout.mjs";
 
@@ -38,7 +39,7 @@ async function addLayoutCell(page, expectedCount = 1) {
   } else {
     await page.locator(".osionos-layout-toolbar").getByRole("button", { name: /Add cell/i }).click();
   }
-  const cells = page.locator(".osionos-layout-cell");
+  const cells = shown(page, ".osionos-layout-cell");
   await expect(cells).toHaveCount(expectedCount);
   return cells.nth(expectedCount - 1);
 }
@@ -119,17 +120,17 @@ test.describe("layout editor (canvas v2)", () => {
     await expect.poll(async () => (await readCellGrid(cell)).colStart).toBe(before.colStart);
 
     await page.keyboard.press("Control+d");
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(2);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(2);
 
     await page.keyboard.press("Delete");
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(1);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(1);
   });
 
   test("marquee selects multiple cells and moves them as one undo step", async ({ page, baseURL }) => {
     await createInlineLayout(page, baseURL);
     await addLayoutCell(page, 1);
     await addLayoutCell(page, 2);
-    const cells = page.locator(".osionos-layout-cell");
+    const cells = shown(page, ".osionos-layout-cell");
     const stage = page.locator(".osio-canvas-v2-stage");
     const stageBox = await stage.boundingBox();
     const firstBox = await cells.nth(0).boundingBox();
@@ -179,7 +180,7 @@ test.describe("layout editor (canvas v2)", () => {
     const cell = await addLayoutCell(page, 1);
     await cell.hover();
     await cell.getByRole("button", { name: "Cell menu" }).click();
-    const menu = page.locator(".osionos-layout-cell-menu");
+    const menu = shown(page, ".osionos-layout-cell-menu");
     await expect(menu).toBeVisible();
 
     await page.getByRole("textbox", { name: "Page title" }).click();
@@ -214,7 +215,7 @@ test.describe("layout editor (canvas v2)", () => {
     // toolbar; the cell inspector itself is an on-demand panel behind its
     // "More options" button, not shown automatically on selection like legacy.
     await page.getByRole("button", { name: "More options" }).click();
-    const inspector = page.locator(".osionos-layout-cell-inspector");
+    const inspector = shown(page, ".osionos-layout-cell-inspector");
     await expect(inspector).toBeVisible();
     await expect(inspector.locator(".osionos-layout-control-row", { hasText: "Column span" }).locator("input")).toHaveAttribute("max", "24");
   });
@@ -224,14 +225,14 @@ test.describe("layout editor (canvas v2)", () => {
     const toolbar = page.locator(".osionos-layout-toolbar");
     await toolbar.getByRole("button", { name: /Templates/i }).click();
     await page.getByRole("menuitem", { name: /Kanban/i }).click();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(4);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(4);
 
     await toolbar.getByRole("button", { name: /Templates/i }).click();
     await page.getByRole("menuitem", { name: /Tracker/i }).click();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(4);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(4);
 
     await toolbar.getByRole("button", { name: /Templates/i }).click();
     await page.getByRole("menuitem", { name: /Two-column notes/i }).click();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(2);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(2);
   });
 });

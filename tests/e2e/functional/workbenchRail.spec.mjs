@@ -13,7 +13,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
+import { openFreshPage, shown } from "../../browser/core/app.mjs";
 import { railItem } from "../support/rail.mjs";
 
 const PANELS = ["Source Control", "Run", "Problems"];
@@ -32,7 +32,7 @@ async function open(page, baseURL, { persistedPanel }) {
     { persistedPanel },
   );
   await openFreshPage(page, baseURL);
-  await page.locator(".osionos-page").first().waitFor({ state: "visible", timeout: 20_000 });
+  await shown(page, ".osionos-page").first().waitFor({ state: "visible", timeout: 20_000 });
 }
 
 function collectErrors(page) {

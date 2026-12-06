@@ -16,6 +16,7 @@ import {
   activateFirstEditor,
   openFreshPage,
   waitForRenderStability,
+  shown,
 } from "../../browser/core/app.mjs";
 
 // Regression for the "caret stuck in its own block on long pages" bug. Once a
@@ -53,7 +54,7 @@ test.describe("caret navigation on a virtualized (long) page", () => {
     expect(rendered).toBeLessThan(64);
 
     // Land a real caret on a rendered block, then walk down through many blocks.
-    await page.locator("[data-block-id] [contenteditable]").nth(5).click();
+    await shown(page, "[data-block-id] [contenteditable]").nth(5).click();
     await waitForRenderStability(page);
 
     const readCaret = () =>

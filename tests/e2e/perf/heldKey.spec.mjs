@@ -20,6 +20,7 @@ import { expect, test } from "@playwright/test";
 
 import { PERF_USE, bootApp, summarize, writeReport } from "./perfHarness.mjs";
 import { aggregateProfile, formatTop, profileDuring } from "./perfProfile.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
@@ -135,7 +136,7 @@ async function heldCase(page, browserName, caseName, name) {
 
 async function caretAtEndOfLastBlock(page, count, text) {
   const pageId = await page.evaluate(({ n, text }) => globalThis.__perfOpenBlockPage(n, text), { n: count, text });
-  const last = page.locator(`[data-block-id="${pageId}-b${count - 1}"] [role="textbox"]`);
+  const last = shown(page, `[data-block-id="${pageId}-b${count - 1}"] [role="textbox"]`);
   await last.click();
   await page.keyboard.press("End");
   return pageId;

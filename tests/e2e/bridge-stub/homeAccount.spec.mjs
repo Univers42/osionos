@@ -16,6 +16,7 @@
 import { test, expect } from "@playwright/test";
 
 import { stubSysViews } from "../support/sysViewsBridge.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 const at = (hour) => `2026-10-22T${String(hour).padStart(2, "0")}:00:00.000Z`;
 const SOURCES = [
@@ -72,7 +73,7 @@ test.describe("home account", () => {
   test("New page on Home opens a new page", async ({ page, baseURL }) => {
     await stubSysViews(page, { sources: SOURCES });
     await openHome(page, baseURL);
-    await page.locator('[data-draggable-block-id$="home-actions-block-button-new-page"]')
+    await shown(page, '[data-draggable-block-id$="home-actions-block-button-new-page"]')
       .getByRole("button", { name: "New page", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "Page title" })).toBeVisible({ timeout: 15_000 });
   });
@@ -80,7 +81,7 @@ test.describe("home account", () => {
   test("a renamed Home tile is saved under its dashboard and survives a reload", async ({ page, baseURL }) => {
     const bridge = await stubSysViews(page, { sources: SOURCES });
     await openHome(page, baseURL);
-    const tasks = page.locator('.osionos-database-block[data-database-id="sys:my-tasks"]');
+    const tasks = shown(page, '.osionos-database-block[data-database-id="sys:my-tasks"]');
     await tasks.getByRole("button", { name: "Edit layout" }).click();
     await tasks.locator('[aria-label="Widget actions"]').first().click();
     await page.getByRole("button", { name: "Rename widget" }).click();
@@ -109,7 +110,7 @@ test.describe("home account screenshots", () => {
         await expect(kpi(page, "Requests")).toHaveText("1");
         // Home scrolls inside its pane, so each shot is one viewport: the top, then the people section.
         await page.screenshot({ path: `target/screens/home-account-${theme}-${width}.png` });
-        await page.locator('[data-block-type="heading_2"]', { hasText: "Your people" }).first().scrollIntoViewIfNeeded();
+        await shown(page, '[data-block-type="heading_2"]', { hasText: "Your people" }).first().scrollIntoViewIfNeeded();
         await page.screenshot({ path: `target/screens/home-account-${theme}-${width}-people.png` });
       });
     }

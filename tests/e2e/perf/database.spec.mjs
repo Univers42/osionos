@@ -22,7 +22,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { runInteraction } from "./interactionRun.mjs";
 import { PERF_USE, bootApp, measureFloor } from "./perfHarness.mjs";
 
@@ -75,7 +75,7 @@ async function bootWithRows(page) {
   await expect(page.locator('[role="gridcell"]').first()).toBeVisible({ timeout: 30_000 });
   // The Tasks page holds the database as a block, so the block's own toolbar
   // carries the tools (the engine's .odb-topbar is not rendered there).
-  return { floor, bar: page.locator(".osionos-database-block", { has: page.getByRole("grid") }).first() };
+  return { floor, bar: shown(page, ".osionos-database-block", { has: page.getByRole("grid") }).first() };
 }
 
 const caseFor = (name, target) => ({ spec: SPEC, name, target, budget: BUDGET[name] });

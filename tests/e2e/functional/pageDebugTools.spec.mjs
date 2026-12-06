@@ -16,11 +16,11 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 test("debug tools toggle overlays on and off from the page ··· menu", async ({ page, baseURL }) => {
   await openFreshPage(page, baseURL);
-  const pageRoot = page.locator(".osionos-page").first();
+  const pageRoot = shown(page, ".osionos-page").first();
 
   await page.getByRole("button", { name: "Open page configuration" }).click();
   await page.getByTestId("page-menu-tools").click();

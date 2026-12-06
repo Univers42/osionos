@@ -27,6 +27,7 @@ import {
   openSlashMenuFromEditor,
   pressEnter,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { liveInlineDatabase } from "../support/databaseHelpers.mjs";
 
@@ -67,13 +68,13 @@ async function pageWithLineAndDatabase(page, appUrl, title, line) {
 // CRM's text lives in nested cells; its root handle focuses the page editor
 // that owns the apply snapshot instead of a cell's separate text history.
 async function undoTemplateApply(page, line) {
-  const handle = page.locator('main [data-testid="block-drag-handle"]').first();
+  const handle = shown(page, 'main [data-testid="block-drag-handle"]').first();
   await handle.click();
   await page.keyboard.press("Escape");
   await handle.focus();
   await expect(handle).toBeFocused();
   await page.keyboard.press("Control+z");
-  await expect(page.locator(".osionos-page-body").getByText(line)).toBeVisible();
+  await expect(shown(page, ".osionos-page-body").getByText(line)).toBeVisible();
   await expect(crmHeading(page)).toHaveCount(0);
 }
 

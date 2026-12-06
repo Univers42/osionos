@@ -20,6 +20,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   waitForRenderStability,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -787,7 +788,7 @@ export const codeBlockScenarios = [
       // selector always double-counts one block. Every other spec in this suite
       // (e.g. automationShortcuts.mjs, inlineToolbar.mjs) already scopes to
       // `article[data-block-type=...]` for exactly this reason.
-      await expect(page.locator('article[data-block-type="code"]')).toHaveCount(1);
+      await expect(shown(page, 'article[data-block-type="code"]')).toHaveCount(1);
       await getCodeTextarea(page).waitFor({ state: "visible", timeout: 10_000 });
     },
   ),
@@ -801,7 +802,7 @@ export const codeBlockScenarios = [
       await editor.click();
       await page.keyboard.type("```bash");
       await page.keyboard.press("Enter");
-      await expect(page.locator('article[data-block-type="code"]')).toHaveCount(1);
+      await expect(shown(page, 'article[data-block-type="code"]')).toHaveCount(1);
       await getCodeTextarea(page).waitFor({ state: "visible", timeout: 10_000 });
       await expect(page.getByRole("button", { name: "bash", exact: true })).toBeVisible();
     },

@@ -27,6 +27,7 @@ import {
   getCodeTextarea,
   openFreshPage,
   waitForRenderStability,
+  shown,
 } from "../../browser/core/app.mjs";
 
 const ZOOMS = [125, 80];
@@ -224,7 +225,7 @@ test("a long, virtualized page keeps its blocks in place when zoomed", async ({ 
     if (line < 66) await page.keyboard.press("Enter");
   }
   await waitForRenderStability(page);
-  expect(await page.locator("[data-block-id]").count()).toBeLessThan(66);
+  expect(await shown(page, "[data-block-id]").count()).toBeLessThan(66);
   const scroller = page.locator(".osionos-page").filter({ visible: true }).first();
   await scroller.evaluate((element) => { element.scrollTop = 0; });
   await waitForRenderStability(page);

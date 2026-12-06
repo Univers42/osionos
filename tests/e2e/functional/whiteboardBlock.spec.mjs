@@ -12,6 +12,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   selectSlashMenuEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { mockHydrawn, mockInstalled } from "../support/whiteboardMocks.mjs";
 
@@ -30,7 +31,7 @@ test.describe("built-in whiteboard", () => {
       await openSlashMenuFromEditor(editor, `${cmd} Sprint plan`);
       await selectSlashMenuEntry(page, "Create board");
 
-      const block = page.locator('[data-block-type="whiteboard"]');
+      const block = shown(page, '[data-block-type="whiteboard"]');
       await expect(block.locator("iframe")).toHaveAttribute("src", BOARD("Sprint plan"));
       await expect(block.getByText("Sprint plan")).toBeVisible();
       expect(framed.filter((path) => path === "/new")).toEqual([]);
@@ -45,7 +46,7 @@ test.describe("built-in whiteboard", () => {
     await openSlashMenuFromEditor(editor, "/whiteboard Q3/Q4 plan");
     await selectSlashMenuEntry(page, "Create board");
 
-    await expect(page.locator('[data-block-type="whiteboard"] iframe')).toHaveAttribute("src", BOARD("Q3/Q4 plan"));
+    await expect(shown(page, '[data-block-type="whiteboard"] iframe')).toHaveAttribute("src", BOARD("Q3/Q4 plan"));
     expect(framed.filter((path) => path === "/new")).toEqual([]);
   });
 
@@ -56,10 +57,10 @@ test.describe("built-in whiteboard", () => {
     await openSlashMenuFromEditor(editor, "/whiteboard");
     await selectSlashMenuEntry(page, "Whiteboard");
 
-    const inline = page.locator('[data-block-type="whiteboard"] iframe');
+    const inline = shown(page, '[data-block-type="whiteboard"] iframe');
     await expect(inline).toHaveAttribute("src", BOARD("Untitled"));
     const src = await inline.getAttribute("src");
-    await page.locator('[data-block-type="whiteboard"]').getByRole("button", { name: /Open full/ }).click();
+    await shown(page, '[data-block-type="whiteboard"]').getByRole("button", { name: /Open full/ }).click();
     // The page tab goes inactive (kept mounted but inert), so only the board tab's own frame is live.
     await expect(page.locator(`[data-block-type="whiteboard"]${LIVE}`)).toHaveCount(0);
     await expect(page.locator(`iframe[src="${src}"]${LIVE}`)).toBeVisible();

@@ -24,6 +24,7 @@ import {
   selectSlashMenuEntry,
   slashCommandEntry,
   slashMenu,
+  shown,
 } from "../../browser/core/app.mjs";
 import { isCanvasV2Run, readCellGrid, setupCanvasFlag } from "../../browser/core/layout.mjs";
 
@@ -44,7 +45,7 @@ async function createInlineLayout(page, appUrl) {
 async function addLayoutCell(page) {
   const emptyState = page.locator(".osionos-layout-empty-state").first();
   await emptyState.getByRole("button", { name: /\+ Cell/i }).click();
-  const cell = page.locator(".osionos-layout-cell").first();
+  const cell = shown(page, ".osionos-layout-cell").first();
   await expect(cell).toBeVisible();
   return cell;
 }
@@ -133,11 +134,11 @@ test.describe("layout editor", () => {
     // now belong to the `/layout` "Layout full page" command, covered by the
     // "full-page layout command" test below.
     await expect(page.getByRole("textbox", { name: "Page title" })).toHaveText("Workspace command center");
-    await expect(page.locator('[data-block-type="heading_2"]', { hasText: "Your tasks" }).first()).toBeVisible();
-    await expect(page.locator('[data-block-type="heading_1"]').first()).toBeVisible();
-    await expect(page.locator('[data-block-type="heading_2"]', { hasText: "Recently visited" }).first()).toBeVisible();
-    await expect(page.locator('.osionos-database-block[data-database-view-id="v-home-recents-gallery"]')).toBeVisible();
-    await expect(page.locator('[role="textbox"][aria-multiline="true"]').first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="heading_2"]', { hasText: "Your tasks" }).first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="heading_1"]').first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="heading_2"]', { hasText: "Recently visited" }).first()).toBeVisible();
+    await expect(shown(page, '.osionos-database-block[data-database-view-id="v-home-recents-gallery"]')).toBeVisible();
+    await expect(shown(page, '[role="textbox"][aria-multiline="true"]').first()).toBeVisible();
   });
 
   test("slash commands inside a layout cell use the real block editor surface", async ({ page, baseURL }) => {
@@ -190,7 +191,7 @@ test.describe("layout editor", () => {
     // entry, not the rendered/clickable label.
     await selectLayoutCommand(page, "Database - Inline");
 
-    await expect(page.locator('.osionos-database-block[data-database-view-id$="-table"]')).toBeVisible();
+    await expect(shown(page, '.osionos-database-block[data-database-view-id$="-table"]')).toBeVisible();
   });
 
   test("dragging one cell handle onto another swaps their grid positions", async ({ page, baseURL }) => {
@@ -198,7 +199,7 @@ test.describe("layout editor", () => {
     await createInlineLayout(page, baseURL);
     const emptyState = page.locator(".osionos-layout-empty-state").first();
     await emptyState.getByRole("button", { name: /Use dashboard/i }).click();
-    const cells = page.locator(".osionos-layout-cell");
+    const cells = shown(page, ".osionos-layout-cell");
     await expect(cells).toHaveCount(13);
 
     // Cell 0 is the hero, spanning all 12 columns from column 1 like cell 1 below it, so a
@@ -228,7 +229,7 @@ test.describe("layout editor", () => {
     await createInlineLayout(page, baseURL);
     const cell = await addLayoutCell(page);
     await cell.click();
-    await page.locator(".osionos-layout-cell-inspector").getByRole("button", { name: /^auto$/ }).click();
+    await shown(page, ".osionos-layout-cell-inspector").getByRole("button", { name: /^auto$/ }).click();
     const before = await cell.locator(".osionos-layout-size-badge").textContent();
     const handle = cell.locator(".osionos-layout-resize-hit--bottom");
     const box = await handle.boundingBox();
@@ -251,7 +252,7 @@ test.describe("layout editor", () => {
     await createInlineLayout(page, baseURL);
     const cell = await addLayoutCell(page);
     await cell.click();
-    await page.locator(".osionos-layout-cell-inspector").getByRole("button", { name: /^auto$/ }).click();
+    await shown(page, ".osionos-layout-cell-inspector").getByRole("button", { name: /^auto$/ }).click();
     await cell.locator(".osionos-layout-cell-editor").evaluate((node) => {
       const tallContent = document.createElement("div");
       tallContent.dataset.testTallAutoContent = "true";
@@ -365,7 +366,7 @@ test.describe("layout editor", () => {
     test.skip(isCanvasV2Run, "Canvas V2 resolves collisions by pushing the occupant down (covered in layoutEditorV2.spec.mjs)");
     await createInlineLayout(page, baseURL);
     await page.locator(".osionos-layout-empty-state").first().getByRole("button", { name: /Use dashboard/i }).click();
-    const cells = page.locator(".osionos-layout-cell");
+    const cells = shown(page, ".osionos-layout-cell");
     await expect(cells).toHaveCount(13);
     // Cells 1 and 2 sit side by side; cell 0 is the full-width hero above them.
     const firstCell = cells.nth(1);
@@ -403,7 +404,7 @@ test.describe("layout editor", () => {
     const blockRectBefore = await layoutBlock.evaluate(rectOf);
     await cell.click();
 
-    const inspector = page.locator(".osionos-layout-cell-inspector");
+    const inspector = shown(page, ".osionos-layout-cell-inspector");
     await expect(inspector).toBeVisible();
     // The inspector is `position: absolute; left: 0` inside `.osionos-layout-shell`
     // (`position: relative`) — its containing block is the OWNING LAYOUT BLOCK,
@@ -438,9 +439,9 @@ test.describe("layout editor", () => {
     await selectLayoutCommand(page, "Layout full page");
 
     await expect(page.getByRole("textbox", { name: "Page title" })).toHaveText("Layout dashboard");
-    await expect(page.locator(".osionos-page--layout-canvas")).toBeVisible();
+    await expect(shown(page, ".osionos-page--layout-canvas")).toBeVisible();
     await expect(page.locator('.osionos-layout-block[data-layout-mode="full_page"]')).toBeVisible();
-    await expect(page.locator(".osionos-layout-cell")).toHaveCount(13);
+    await expect(shown(page, ".osionos-layout-cell")).toHaveCount(13);
 
     await expect.poll(() => page.evaluate(() => {
       // Pages cache is split per-workspace under `osio:pages:<workspaceId>`

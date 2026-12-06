@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
 
 import { PERF_USE, bootApp, writeReport } from "./perfHarness.mjs";
 import { aggregateProfile, formatTop, profileDuring } from "./perfProfile.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
@@ -17,7 +18,7 @@ for (const blockCount of [50, 600]) {
     await bootApp(page);
     const seed = await page.evaluate((count) => globalThis.__perfSeed(count), blockCount);
     const target = `${seed.typedBlockId.replace(/-0$/, "")}-7`;
-    const editor = page.locator(`[data-block-id="${target}"] [contenteditable="true"]`);
+    const editor = shown(page, `[data-block-id="${target}"] [contenteditable="true"]`);
     await editor.scrollIntoViewIfNeeded();
     await editor.click();
     await page.keyboard.press("End");

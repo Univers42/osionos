@@ -23,6 +23,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 
 async function insertInlineDatabase(page) {
@@ -106,7 +107,7 @@ test.describe("database-inline-header", () => {
   test("the full-page title renames on a single click", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.locator('button[title="Open database"]').click();
-    const fullPage = page.locator(".osionos-database-block--full").first();
+    const fullPage = shown(page, ".osionos-database-block--full").first();
     await fullPage.waitFor({ timeout: 15_000 });
     await fullPage.getByRole("heading", { name: "Untitled Database" }).getByRole("button").click();
     const input = fullPage.getByRole("textbox", { name: "Database name" });
@@ -385,7 +386,7 @@ test.describe("database-inline-header", () => {
 
     // The origin surface: full-page database tab with the full chrome
     // (editable h1 title + view tabs).
-    const fullPage = page.locator(".osionos-database-block--full").first();
+    const fullPage = shown(page, ".osionos-database-block--full").first();
     await fullPage.waitFor({ timeout: 15_000 });
     await expect(fullPage.getByRole("heading", { name: "Untitled Database" })).toBeVisible();
     await expect(fullPage.locator('[aria-label="Add view"]')).toBeVisible();

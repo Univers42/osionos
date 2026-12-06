@@ -12,6 +12,7 @@
 import { expect, test } from "@playwright/test";
 
 import { cachedHomeUpdatedAt, settledHomeUpdatedAt } from "../support/homeCache.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 const PICKER_TITLE = "What do you do?";
 const INTENT_TITLE = "What is this space for?";
@@ -27,7 +28,7 @@ function railHome(page) {
 async function openHome(page) {
   await railHome(page).click();
   await page.getByRole("menuitem", { name: "Dashboard" }).click();
-  await expect(page.locator('[data-draggable-block-id]').first()).toBeVisible({ timeout: 30_000 });
+  await expect(shown(page, '[data-draggable-block-id]').first()).toBeVisible({ timeout: 30_000 });
 }
 
 async function openProfile(page) {
@@ -62,7 +63,7 @@ test.describe("profession templates", () => {
     await expect(page.getByText("Happy teaching", { exact: true })).toBeVisible({ timeout: 30_000 });
 
     // A user edit survives a reload, and the Home is not re-seeded.
-    const greeting = page.locator('[data-draggable-block-id$="block-greeting"]').first();
+    const greeting = shown(page, '[data-draggable-block-id$="block-greeting"]').first();
     await greeting.click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");

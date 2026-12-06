@@ -17,7 +17,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { LIVE } from "../../browser/core/app.mjs";
+import { LIVE, shown } from "../../browser/core/app.mjs";
 import { addPropertyOfType, insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 /** The grid container that owns DOM focus while a cell is selected. */
@@ -84,7 +84,7 @@ test.describe("database-cell-enter", () => {
 
     await expect(name).toContainText("Alpha");
     await expectSelectedNotEditing(page, selectedId);
-    const paragraphs = page.locator('[data-block-type="paragraph"]');
+    const paragraphs = shown(page, '[data-block-type="paragraph"]');
     const before = await paragraphs.allTextContents();
     await page.keyboard.type("x");
     expect(await paragraphs.allTextContents()).toEqual(before);

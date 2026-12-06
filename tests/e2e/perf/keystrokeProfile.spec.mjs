@@ -19,7 +19,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 
-import { createNewWorkspacePage } from "../../browser/core/app.mjs";
+import { createNewWorkspacePage, shown } from "../../browser/core/app.mjs";
 import { PERF_USE, REPORT_DIR, bootApp, measureToPaint, writeReport } from "./perfHarness.mjs";
 import { aggregateProfile, formatTop, profileDuring } from "./perfProfile.mjs";
 
@@ -33,7 +33,7 @@ const PROFILE_RUNS = 40;
 async function openEditor(page) {
   await bootApp(page);
   await createNewWorkspacePage(page);
-  const editor = page.locator('[role="textbox"][aria-multiline="true"]').first();
+  const editor = shown(page, '[role="textbox"][aria-multiline="true"]').first();
   const empty = page.getByRole("button", { name: /Click here to start writing/i });
   if (await empty.count()) await empty.click();
   await editor.waitFor();

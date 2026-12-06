@@ -4,7 +4,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, pasteText } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, pasteText, shown } from "../../browser/core/app.mjs";
 import { mockInstalled } from "../support/whiteboardMocks.mjs";
 
 const SCENE = JSON.stringify({
@@ -19,7 +19,7 @@ async function openPageWithDrawBlock(page, baseURL) {
   await openFreshPage(page, baseURL);
   const editor = await activateFirstEditor(page);
   await pasteText(editor, MARKDOWN);
-  return page.locator('[data-block-type="draw"]');
+  return shown(page, '[data-block-type="draw"]');
 }
 
 test.describe("legacy draw block", () => {

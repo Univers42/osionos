@@ -21,6 +21,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 
 test("slash /header creates a glass header-canvas page over a video cover", async ({ page, baseURL }) => {
@@ -30,18 +31,18 @@ test("slash /header creates a glass header-canvas page over a video cover", asyn
   await slashCommandEntry(page, "Profile header").click();
 
   // The preset opens the created page: header-band mode = cover + header-role canvas.
-  await expect(page.locator(".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
+  await expect(shown(page, ".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
 
   // Video cover attached (offline env: the element exists; the asset itself is remote).
   await expect(page.locator('[data-testid="page-cover-video"]')).toHaveCount(1);
 
   // Glass cells float over the backdrop.
-  const glassCells = page.locator(".osionos-layout-cell--glass");
+  const glassCells = shown(page, ".osionos-layout-cell--glass");
   await expect(glassCells.first()).toBeVisible();
   expect(await glassCells.count()).toBeGreaterThanOrEqual(4);
 
   // Live database views are mounted inside the header cells.
-  await expect(page.locator(".osionos-layout-cell--glass .osionos-database-block").first()).toBeAttached({ timeout: 15_000 });
+  await expect(shown(page, ".osionos-layout-cell--glass .osionos-database-block").first()).toBeAttached({ timeout: 15_000 });
 });
 
 test("Customize header adds a band, keeps the page, and toggles focus", async ({ page, baseURL }) => {
@@ -53,18 +54,18 @@ test("Customize header adds a band, keeps the page, and toggles focus", async ({
   await page.getByRole("button", { name: /^Customize header$/ }).click();
 
   // Band mode: cover video backdrop + glass hero cells, page content intact below.
-  await expect(page.locator(".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
+  await expect(shown(page, ".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-testid="page-cover-video"]')).toHaveCount(1);
-  expect(await page.locator(".osionos-layout-cell--glass").count()).toBeGreaterThanOrEqual(4);
+  expect(await shown(page, ".osionos-layout-cell--glass").count()).toBeGreaterThanOrEqual(4);
   await expect(page.getByText("Body text stays put")).toBeVisible();
 
   // Focus toggle: inserting opens edit mode ("Done editing header"), clicking returns to normal sight.
   const doneButton = page.getByRole("button", { name: /Done editing header/ });
   await expect(doneButton).toBeVisible();
   // The page auto-scrolls during insert; surface the toolbar from under the sticky breadcrumbs bar.
-  await page.locator(".osionos-page").first().evaluate((el) => el.scrollTo(0, 0));
+  await shown(page, ".osionos-page").first().evaluate((el) => el.scrollTo(0, 0));
   await doneButton.click();
   await expect(page.getByRole("button", { name: /^Customize header$/ })).toBeVisible();
-  await expect(page.locator(".osionos-page--header-band")).toBeVisible();
+  await expect(shown(page, ".osionos-page--header-band")).toBeVisible();
   await expect(page.getByText("Body text stays put")).toBeVisible();
 });

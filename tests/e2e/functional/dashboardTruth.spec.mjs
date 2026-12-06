@@ -17,6 +17,7 @@
 import { test, expect } from "@playwright/test";
 
 import { openSeededView } from "../support/seededViews.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.describe("dashboard-truth", () => {
   test("the Featured tile counts the checked products", async ({ page }) => {
@@ -33,7 +34,7 @@ test.describe("dashboard-truth", () => {
   // "Untitled" chips): it describes this account now, so it lists none of them.
   test("the Home header names no demo data sources", async ({ page }) => {
     await page.goto("/", { waitUntil: "domcontentloaded" });
-    await expect(page.locator('[data-block-type="heading_2"]', { hasText: "Your tasks" }).first()).toBeVisible({ timeout: 20_000 });
+    await expect(shown(page, '[data-block-type="heading_2"]', { hasText: "Your tasks" }).first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText("Data sources", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Featured /view", { exact: true })).toHaveCount(0);
   });

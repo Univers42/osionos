@@ -20,7 +20,7 @@
 
 import { expect } from "@playwright/test";
 
-import { activateFirstEditor, explorerRow, slashCommandEntry } from "../../browser/core/app.mjs";
+import { activateFirstEditor, explorerRow, slashCommandEntry, shown } from "../../browser/core/app.mjs";
 import { bootApp } from "../perf/perfHarness.mjs";
 import { addPropertyOfType } from "./databaseHelpers.mjs";
 import { seedSession } from "./bridgeSession.mjs";
@@ -123,10 +123,10 @@ export const SURFACES = [
     run: async ({ page, baseURL }) => {
       await openPageNamed(page, baseURL, "Sweep rich");
       await expect(page.locator("svg[aria-roledescription]").first()).toBeVisible({ timeout: 60_000 });
-      await expect(page.locator('.osionos-page img[src^="data:image/png"]').first()).toBeVisible();
+      await expect(shown(page, '.osionos-page img[src^="data:image/png"]').first()).toBeVisible();
       // The frame is only mounted once its box is near the viewport.
-      await page.locator('[data-block-type="embed"]').first().scrollIntoViewIfNeeded({ timeout: 30_000 });
-      const frame = page.locator('[data-block-type="embed"] iframe').first();
+      await shown(page, '[data-block-type="embed"]').first().scrollIntoViewIfNeeded({ timeout: 30_000 });
+      const frame = shown(page, '[data-block-type="embed"] iframe').first();
       await expect(frame).toBeAttached({ timeout: 30_000 });
     },
   },

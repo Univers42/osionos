@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { ensureClipboardAccess, explorerRow } from "../../browser/core/app.mjs";
+import { ensureClipboardAccess, explorerRow, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
 
@@ -49,7 +49,7 @@ test("a pasted screenshot lands as the uploaded URL, not base64", async ({ page,
   await explorerRow(page, "Paste host").click();
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
 
-  const editor = page.locator('.osionos-page [data-block-id="p1"] [contenteditable]').first();
+  const editor = shown(page, '.osionos-page [data-block-id="p1"] [contenteditable]').first();
   await editor.click();
   await page.keyboard.press("End");
   await ensureClipboardAccess(page);

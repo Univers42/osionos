@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { frameableSnapshot, seedPage } from "../support/embedSeed.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 const REDIRECTOR = "https://embed-redirect.test/r";
 const CONSUME_PATH = "/api/auth/bridge/consume";
@@ -28,7 +29,7 @@ test("a frame redirected to the app's own origin reaches it but consumes nothing
     route.fulfill({ status: 302, headers: { location: `${baseURL}/#bridge_token=probe` } }),
   );
   await seedPage(page, baseURL, [{ id: "e1", type: "embed", content: REDIRECTOR, embed: frameableSnapshot(REDIRECTOR) }]);
-  const frame = page.locator('[data-block-type="embed"] iframe');
+  const frame = shown(page, '[data-block-type="embed"] iframe');
   await expect(frame).toHaveAttribute("src", REDIRECTOR);
   await expect.poll(() => page.frames().some((entry) => entry !== page.mainFrame() && entry.url().startsWith(baseURL))).toBe(true);
   const appFrame = page.frames().find((entry) => entry !== page.mainFrame() && entry.url().startsWith(baseURL));

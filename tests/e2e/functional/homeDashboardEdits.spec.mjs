@@ -18,6 +18,7 @@
 import { expect, test } from "@playwright/test";
 
 import { cachedHomeUpdatedAt, settledHomeUpdatedAt } from "../support/homeCache.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 /** The rail's Home button: it opens the home-surface menu. */
 function railHome(page) {
@@ -26,7 +27,7 @@ function railHome(page) {
 
 /** One seeded Home block, by the id the seed gives it. */
 function homeBlock(page, idSuffix) {
-  return page.locator(`[data-draggable-block-id$="${idSuffix}"]`);
+  return shown(page, `[data-draggable-block-id$="${idSuffix}"]`);
 }
 
 async function openHome(page) {

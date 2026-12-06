@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
+import { openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const WORD = "Pneumonoultramicroscopicsilicovolcanoconiosis".repeat(3);
 const URL = `https://example.com/${"very-long-path-segment-".repeat(6)}end`;
@@ -49,7 +49,7 @@ async function seedNarrowColumn(page) {
     ];
     store.updatePageContent(store.activePage.id, [{ id: "narrow-row", type: "column_list", content: "", children }]);
   }, NARROW_BLOCKS);
-  await page.locator(`[data-draggable-block-id="narrow-${NARROW_BLOCKS.length - 1}"]`).waitFor();
+  await shown(page, `[data-draggable-block-id="narrow-${NARROW_BLOCKS.length - 1}"]`).waitFor();
 }
 
 /** Each block of the narrow column with text drawn past its own left or right edge. Text

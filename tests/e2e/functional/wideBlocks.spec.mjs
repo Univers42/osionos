@@ -10,7 +10,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
+import { openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const COLUMN_COUNT = 12;
 
@@ -40,8 +40,8 @@ async function seedWideTables(page) {
       ]);
     });
   }, COLUMN_COUNT);
-  await page.locator('[data-block-id="wide-12"] table[data-table-grid]').waitFor();
-  await page.locator('[data-block-id="wide-2"] table[data-table-grid]').waitFor();
+  await shown(page, '[data-block-id="wide-12"] table[data-table-grid]').waitFor();
+  await shown(page, '[data-block-id="wide-2"] table[data-table-grid]').waitFor();
 }
 
 const measure = (page) => page.evaluate(() => {

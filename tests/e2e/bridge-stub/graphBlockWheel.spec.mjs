@@ -17,7 +17,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
 
@@ -28,7 +28,7 @@ const BLOCKS = [
 ];
 
 const pageScrollTop = (page) =>
-  page.locator('.osionos-page [data-block-id="d0"]').first().evaluate((el) => {
+  shown(page, '.osionos-page [data-block-id="d0"]').first().evaluate((el) => {
     let node = el.parentElement;
     while (node && node.scrollHeight <= node.clientHeight) node = node.parentElement;
     return node ? node.scrollTop : document.scrollingElement.scrollTop;
@@ -49,7 +49,7 @@ test.beforeEach(async ({ page, baseURL }) => {
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await explorerRow(page, "Graph host").click();
   // The stub has no graph pack: a canvas that zooms on every wheel stands in for the studio's.
-  const view = page.locator('.osionos-page article[data-draggable-block-id="gv"] [data-testid="graph-studio-view"]');
+  const view = shown(page, '.osionos-page article[data-draggable-block-id="gv"] [data-testid="graph-studio-view"]');
   await expect(view).toHaveCount(1);
   await view.evaluate((root) => {
     const canvas = document.createElement("canvas");

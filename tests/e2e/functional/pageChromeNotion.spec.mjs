@@ -5,7 +5,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { clearAndTypePageTitle, openFreshPage, pageTitleEditor } from "../../browser/core/app.mjs";
+import { clearAndTypePageTitle, openFreshPage, pageTitleEditor, shown } from "../../browser/core/app.mjs";
 
 async function openPageMenu(page) {
   await page.getByRole("button", { name: "Open page configuration" }).click();
@@ -49,7 +49,7 @@ test.describe("Notion-style page chrome", () => {
     const tools = page.getByTestId("page-menu-tools-panel");
     await expect(more).toHaveCount(0);
     await tools.getByTestId("debug-tool-outlines").click();
-    await expect(page.locator(".osionos-page").first()).toHaveAttribute("data-debug-outlines", "");
+    await expect(shown(page, ".osionos-page").first()).toHaveAttribute("data-debug-outlines", "");
     await expect(menu.getByTestId("page-menu-tools")).toContainText("1 on");
     await tools.getByTestId("debug-tool-outlines").click();
   });
@@ -63,7 +63,7 @@ test.describe("Notion-style page chrome", () => {
     await expect(submenu).toBeVisible();
 
     await submenu.getByRole("button", { name: /^Ag\s*Serif$/ }).click();
-    const root = page.locator(".osionos-page").first();
+    const root = shown(page, ".osionos-page").first();
     await expect(root).toHaveClass(/osionos-page--font-serif/);
 
     const fullWidth = submenu.getByRole("button", { name: "Full width", exact: true });

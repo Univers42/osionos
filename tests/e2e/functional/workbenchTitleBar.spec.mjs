@@ -34,10 +34,12 @@ test("one title bar per pane, none inside the page", async ({ page, baseURL }) =
   await expect(bars.first().getByRole("button", { name: "Open page configuration" })).toBeVisible();
   await expect(page.getByRole("region", { name: /^Title bar:/ }).first()).toBeVisible();
 
+  // all-tabs: no page anywhere, kept tabs included, carries the title-bar chrome.
   await expect(page.locator(".osionos-page").getByRole("navigation", { name: "Page breadcrumbs" })).toHaveCount(0);
   // Exactly one bar per pane overall: the page did not keep a second copy.
   await expect(page.getByRole("navigation", { name: "Page breadcrumbs" })).toHaveCount(
     await page.locator("[data-osio-pane]").count(),
   );
+  // all-tabs: no page anywhere, kept tabs included, carries the title-bar chrome.
   await expect(page.locator(".osionos-page").getByRole("button", { name: "Open page configuration" })).toHaveCount(0);
 });

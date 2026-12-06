@@ -8,6 +8,7 @@
 import { expect, test } from "@playwright/test";
 
 import { PERF_USE, bootApp, measureFloor, measureToPaint, writeReport } from "./perfHarness.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
@@ -59,7 +60,7 @@ test("opening the page menu in glass", async ({ page }) => {
   test.setTimeout(300_000);
   await bootApp(page);
   const seed = await page.evaluate(() => globalThis.__perfSeed(60));
-  const editor = page.locator(`[data-block-id="${seed.typedBlockId.replace(/-0$/, "")}-7"] [contenteditable="true"]`);
+  const editor = shown(page, `[data-block-id="${seed.typedBlockId.replace(/-0$/, "")}-7"] [contenteditable="true"]`);
   await editor.scrollIntoViewIfNeeded();
   await editor.click();
   await setSurface(page, "glass");

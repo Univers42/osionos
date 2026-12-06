@@ -23,6 +23,7 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { setupCanvasFlag } from "../../browser/core/layout.mjs";
 
@@ -64,7 +65,7 @@ async function buildSwappedTwoCellLayout(page, baseURL) {
   // marker paragraph first and open the slash menu on a FRESH block below it.
   await page.keyboard.type("above the layout");
   await page.keyboard.press("Enter");
-  const editors = page.locator('[role="textbox"][aria-multiline="true"]');
+  const editors = shown(page, '[role="textbox"][aria-multiline="true"]');
   await expect(editors).toHaveCount(2);
   await page.keyboard.type("/layout");
   const entry = slashCommandEntry(page, "Layout inline").last();
@@ -78,7 +79,7 @@ async function buildSwappedTwoCellLayout(page, baseURL) {
   // inverts the model order [A, B] without a fragile post-swap.
   await page.locator(".osionos-layout-empty-state").first()
     .getByRole("button", { name: /\+ Cell/i }).click();
-  const cells = page.locator(".osionos-layout-cell");
+  const cells = shown(page, ".osionos-layout-cell");
   await expect(cells).toHaveCount(1);
   const cellAEditors = cells.first().locator('[role="textbox"][aria-multiline="true"]');
   await cellAEditors.first().click();

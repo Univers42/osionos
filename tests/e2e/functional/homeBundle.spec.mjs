@@ -19,6 +19,7 @@
 
 import { expect, test } from "@playwright/test";
 import { openPageOnPhone } from "../support/phoneNav.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 const DEFERRED = /(DatabaseBlock|WorkspaceDatabaseBlock|knownDatabaseState|emojiPickerData)[.-]/;
 const DATABASE = /\/DatabaseBlock[.-]/;
@@ -46,7 +47,7 @@ test("the phone home requests no database, database state or emoji data", async 
 test("a database block scrolled into view still loads and renders", async ({ page, baseURL }) => {
   const requested = await openHome(page, baseURL);
   await openPageOnPhone(page, "Cell containment fixture");
-  const block = page.locator('article[data-block-type="database_inline"]').first();
+  const block = shown(page, 'article[data-block-type="database_inline"]').first();
   await block.scrollIntoViewIfNeeded();
   await expect.poll(() => requested.some((url) => DATABASE.test(url))).toBe(true);
   await expect(block.locator('[aria-hidden="true"][style*="min-height"]')).toHaveCount(0);

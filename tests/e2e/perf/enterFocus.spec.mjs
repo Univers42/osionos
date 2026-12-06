@@ -20,7 +20,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { createNewWorkspacePage } from "../../browser/core/app.mjs";
+import { createNewWorkspacePage, shown } from "../../browser/core/app.mjs";
 import { PERF_USE, summarize, writeReport } from "./perfHarness.mjs";
 
 test.use(PERF_USE);
@@ -40,7 +40,7 @@ async function openEditor(page) {
   await createNewWorkspacePage(page);
   const empty = page.getByRole("button", { name: /Click here to start writing/i });
   if (await empty.count()) await empty.click();
-  const editor = page.locator('[role="textbox"][aria-multiline="true"]').first();
+  const editor = shown(page, '[role="textbox"][aria-multiline="true"]').first();
   await editor.waitFor();
   await editor.click();
   return editor;

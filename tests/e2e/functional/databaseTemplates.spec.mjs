@@ -24,6 +24,7 @@ import {
   slashCommandEntry,
   slashMenu,
   waitForRenderStability,
+  shown,
 } from "../../browser/core/app.mjs";
 
 /** The database as a HOME variant (?home=database). Used for the chrome assertions. */
@@ -52,7 +53,7 @@ async function openTemplatesDropdown(page) {
 
 /** A body-block editor on the open page surface (never the page title). */
 async function pageSurfaceEditor(page) {
-  const surface = page.locator(".osionos-page").first();
+  const surface = shown(page, ".osionos-page").first();
   const start = surface.getByRole("button", { name: /Click here to start writing/i });
   if (await start.count()) await start.first().click();
   const editor = surface
@@ -76,7 +77,7 @@ async function insertPlaceholder(page) {
   await page.keyboard.type("placeholder");
   await expect(slashCommandEntry(page, "Placeholder")).toBeVisible();
   await page.keyboard.press("Enter"); // select the highlighted (only) entry
-  const block = page.locator(".osionos-page [data-placeholder-block]").first();
+  const block = shown(page, ".osionos-page [data-placeholder-block]").first();
   await expect(block).toBeVisible();
   return block;
 }
@@ -124,7 +125,7 @@ test.describe("database-templates", () => {
     const promptEditor = ph.locator('[role="textbox"]').first();
     await clickToFocus(promptEditor);
     await page.keyboard.type("Project name");
-    await page.locator(".osionos-page").first().click({ position: { x: 5, y: 5 } }); // blur → preview
+    await shown(page, ".osionos-page").first().click({ position: { x: 5, y: 5 } }); // blur → preview
     await waitForRenderStability(page);
 
     // Back to the database tab → instantiate from the template's dropdown row.

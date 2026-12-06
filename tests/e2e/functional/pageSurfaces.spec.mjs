@@ -10,7 +10,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { clearAndTypePageTitle, openFreshPage } from "../../browser/core/app.mjs";
+import { clearAndTypePageTitle, openFreshPage, shown } from "../../browser/core/app.mjs";
 import { computed, tokenValue } from "../support/styleguideHelpers.mjs";
 
 const BANNER_TEXT = "The file version of this page changed too.";
@@ -58,7 +58,7 @@ test.describe("the page-file conflict banner", () => {
     expect(await contrast(page, await computed(banner, "color"), await computed(banner, "background-color"))).toBeGreaterThanOrEqual(4.5);
 
     // Aligned with the column the title and the body share, not full-bleed.
-    const column = await page.locator(".osionos-page-body").evaluate((element) => {
+    const column = await shown(page, ".osionos-page-body").evaluate((element) => {
       const box = element.getBoundingClientRect();
       const style = getComputedStyle(element);
       return { left: box.left + parseFloat(style.paddingLeft), right: box.right - parseFloat(style.paddingRight) };

@@ -9,7 +9,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
+import { openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const svg = (color) => Buffer.from(
   `<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20"><rect width="60" height="20" fill="${color}"/></svg>`,
@@ -33,7 +33,7 @@ async function seedBadgesAndImageBlock(page) {
       { id: "image-block", type: "image", content: "", asset: dataImage("black") },
     ],
   });
-  await page.locator('[data-block-id="badge-row"] img').first().waitFor();
+  await shown(page, '[data-block-id="badge-row"] img').first().waitFor();
 }
 
 const measure = (page) => page.evaluate(() => {

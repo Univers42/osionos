@@ -12,7 +12,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage, activateFirstEditor, waitForRenderStability } from "../../browser/core/app.mjs";
+import { openFreshPage, activateFirstEditor, waitForRenderStability, shown } from "../../browser/core/app.mjs";
 
 async function seedStatusProperty(page, value = "") {
   await page.evaluate(async (value) => {
@@ -53,7 +53,7 @@ test.describe("visibleWhen on any block", () => {
     await page.keyboard.type("Hello");
     await waitForRenderStability(page);
 
-    const block = page.locator("[data-block-id]").first();
+    const block = shown(page, "[data-block-id]").first();
     await block.click({ button: "right" });
     await page.getByText("Show when…", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Show when" });
@@ -85,7 +85,7 @@ test.describe("visibleWhen on any block", () => {
     await page.locator('button[title="Split right"]').first().click();
     await waitForRenderStability(page);
 
-    const rightBlock = page.locator("[data-block-id]").last();
+    const rightBlock = shown(page, "[data-block-id]").last();
     await rightBlock.click({ button: "right" });
     await page.getByText("Show when…", { exact: true }).last().click();
     const popovers = page.getByRole("dialog", { name: "Show when" });
@@ -103,7 +103,7 @@ test.describe("visibleWhen on any block", () => {
     await page.keyboard.type("Hello");
     await waitForRenderStability(page);
 
-    const block = page.locator("[data-block-id]").first();
+    const block = shown(page, "[data-block-id]").first();
     await block.click({ button: "right" });
     await page.getByText("Show when…", { exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Show when" });

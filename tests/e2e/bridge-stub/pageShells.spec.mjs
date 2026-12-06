@@ -9,7 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow, slashCommandEntry } from "../../browser/core/app.mjs";
+import { explorerRow, slashCommandEntry, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
 
@@ -70,7 +70,7 @@ test("the starter waits for the server's copy, then a shell lands in one undo st
   await expect(starter(page)).toBeVisible();
   expect(posts).toHaveLength(0);
   await starter(page).getByRole("button", { name: /Landing page/ }).click();
-  const body = page.locator(".osionos-page-body");
+  const body = shown(page, ".osionos-page-body");
   await expect(body.getByText("Say what you do in one line")).toBeVisible();
   await expect(starter(page)).toHaveCount(0);
   await page.keyboard.press("Control+z");
@@ -84,7 +84,7 @@ const FILLED = [{ id: "srv", type: "paragraph", content: "From the server" }];
 test("a newer server copy with blocks replaces the empty local body, and no starter shows", async ({ page, baseURL }) => {
   await bridge(page, { content: FILLED, updatedAt: "2026-11-19T00:00:00.000Z" });
   await openHost(page, baseURL);
-  await expect(page.locator(".osionos-page-body").getByText("From the server")).toBeVisible();
+  await expect(shown(page, ".osionos-page-body").getByText("From the server")).toBeVisible();
   await expect(starter(page)).toHaveCount(0);
 });
 
@@ -109,12 +109,12 @@ test("Save section stores a container as a template listed under My sections", a
   ] };
   const posts = await bridge(page, { content: [container, { id: "tail", type: "paragraph", content: "" }] });
   await openHost(page, baseURL, [container, { id: "tail", type: "paragraph", content: "" }]);
-  await page.locator('.osionos-page [data-block-id="cl"]').first().click({ button: "right", position: { x: 4, y: 4 } });
+  await shown(page, '.osionos-page [data-block-id="cl"]').first().click({ button: "right", position: { x: 4, y: 4 } });
   await page.getByRole("menuitem", { name: "Save section" }).or(page.getByRole("button", { name: "Save section" })).first().click();
   await expect.poll(() => posts.length).toBe(1);
   expect(posts[0]).toMatchObject({ title: "Our offer", isTemplate: true, properties: [{ key: "osio-template-kind", value: "section" }] });
   expect(posts[0].content).toHaveLength(1);
-  await page.locator('.osionos-page [data-block-id="tail"] [contenteditable="true"]').first().click();
+  await shown(page, '.osionos-page [data-block-id="tail"] [contenteditable="true"]').first().click();
   // The unfiltered menu shows group labels; a filtered one lists matches only.
   await page.keyboard.type("/");
   await expect(page.getByTestId("slash-command-menu").locator(".osio-menu-label", { hasText: "My sections" })).toBeVisible();

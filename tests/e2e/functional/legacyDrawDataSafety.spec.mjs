@@ -15,6 +15,7 @@ import {
   openFreshPage,
   pageTitleEditor,
   pasteText,
+  shown,
 } from "../../browser/core/app.mjs";
 
 const DRAW_HEIGHT = 437;
@@ -33,7 +34,7 @@ const SCENE = JSON.stringify(
 // A line of the scene no ordinary page text contains; found in an editable surface, the scene leaked.
 const SCENE_PROBE = '"type": "osidraw"';
 
-const drawBlock = (page) => page.locator('article[data-block-type="draw"]');
+const drawBlock = (page) => shown(page, 'article[data-block-type="draw"]');
 const notice = (page) => drawBlock(page).getByRole("group", { name: "Retired drawing" });
 
 /** The stored `draw` blocks of the page titled `title`, read from every `osio:pages:*` cache. */

@@ -35,6 +35,7 @@ import {
   pressTab,
   setCaretInsideText,
   slashMenu,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -82,7 +83,7 @@ const AUTH_ENVIRONMENT_OPENING_MARKDOWN = [
 ].join("\n");
 
 async function getRenderedBlockTypes(page) {
-  return page.locator("[data-block-id]").evaluateAll((nodes) =>
+  return shown(page, "[data-block-id]").evaluateAll((nodes) =>
     nodes.map((node) => node.dataset.blockType),
   );
 }
@@ -387,7 +388,7 @@ export const containerAndPasteScenarios = [
       const editor = await activateFirstEditor(page);
       await pasteText(editor, AUTH_ENVIRONMENT_OPENING_MARKDOWN);
 
-      await expect(page.locator("[data-block-id]")).toHaveCount(9);
+      await expect(shown(page, "[data-block-id]")).toHaveCount(9);
       expect(await getRenderedBlockTypes(page)).toEqual([
         "heading_1",
         "paragraph",
@@ -417,7 +418,7 @@ export const containerAndPasteScenarios = [
       await pasteText(editor, AUTH_ENVIRONMENT_FULL_MARKDOWN);
 
       const blockTypes = await getRenderedBlockTypes(page);
-      await expect(page.locator("[data-block-id]")).toHaveCount(51);
+      await expect(shown(page, "[data-block-id]")).toHaveCount(51);
       expect(blockTypes.filter((type) => type === "code")).toHaveLength(5);
       expect(blockTypes.filter((type) => type === "numbered_list")).toHaveLength(7);
       expect(blockTypes.filter((type) => type === "bulleted_list")).toHaveLength(14);
@@ -430,10 +431,10 @@ export const containerAndPasteScenarios = [
         "PUBLIC_AUTH_GATEWAY_URL=/api/auth",
       ].join("\n"));
 
-      await expect(page.locator('[data-block-type="numbered_list"] [role="textbox"]').first()).toHaveText(
+      await expect(shown(page, '[data-block-type="numbered_list"] [role="textbox"]').first()).toHaveText(
         "Create a Cloudflare Turnstile widget for the production hostname.",
       );
-      await expect(page.locator('[data-block-type="bulleted_list"] [role="textbox"]').first()).toHaveText(
+      await expect(shown(page, '[data-block-type="bulleted_list"] [role="textbox"]').first()).toHaveText(
         "verifies Cloudflare Turnstile server-side before registration, login, and recovery",
       );
       await expect(page.getByText("Local runtime", { exact: true })).toBeVisible();
@@ -504,7 +505,7 @@ export const containerAndPasteScenarios = [
 
       await pasteTextAtCurrentCaret(page, "## Inserted heading\n\nInserted paragraph");
 
-      await expect(page.locator("[data-block-id]")).toHaveCount(4);
+      await expect(shown(page, "[data-block-id]")).toHaveCount(4);
       expect(await getRenderedBlockTypes(page)).toEqual([
         "paragraph",
         "heading_2",

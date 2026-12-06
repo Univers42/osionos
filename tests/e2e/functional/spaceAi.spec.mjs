@@ -21,7 +21,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, slashCommandEntry } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, slashCommandEntry, shown } from "../../browser/core/app.mjs";
 
 /** The AI prompt of the editor. */
 function aiPanel(page) {
@@ -121,7 +121,7 @@ test.describe("Space elsewhere is unchanged", () => {
 
     await page.keyboard.type("#");
     await page.keyboard.press("Space");
-    await expect(page.locator('[data-block-type="heading_1"]').first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="heading_1"]').first()).toBeVisible();
     await expect(aiPanel(page)).toHaveCount(0);
   });
 });

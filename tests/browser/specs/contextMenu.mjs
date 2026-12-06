@@ -28,6 +28,7 @@ import {
   pressEnter,
   pressTab,
   visibleBlockTexts,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -424,7 +425,7 @@ export const contextMenuScenarios = [
       await contextSubMenuItem(page, "Red text").click();
       await expect(page.locator("[data-submenu-panel]")).toHaveCount(0);
       await expect(page.locator("[role='menuitem']")).toHaveCount(0);
-      const blockColor = await page.locator("[data-block-id]").first().evaluate((el) => el.style.color);
+      const blockColor = await shown(page, "[data-block-id]").first().evaluate((el) => el.style.color);
       expect(blockColor).not.toBe("");
     },
   ),

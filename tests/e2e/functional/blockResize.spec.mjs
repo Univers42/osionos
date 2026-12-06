@@ -5,7 +5,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { frameableSnapshot, seedPage } from "../support/embedSeed.mjs";
 import { mockHydrawn } from "../support/whiteboardMocks.mjs";
 
@@ -43,7 +43,7 @@ test.afterEach(() => {
 
 // The Home tab stays mounted (hidden, or shown by the phone layout) and its dashboard carries database
 // blocks of its own, first in DOM order: only the seeded block's own article, and its visible copy, counts.
-const blockOf = (page, { id, type }) => page.locator(`article[data-draggable-block-id="${id}"][data-block-type="${type}"]`);
+const blockOf = (page, { id, type }) => shown(page, `article[data-draggable-block-id="${id}"][data-block-type="${type}"]`);
 const frameOf = (page, block) => blockOf(page, block).locator("[data-block-resize-frame]").filter({ visible: true }).first();
 const gripOf = (frame, edge) => frame.locator(`:scope > [data-resize-edge="${edge}"]`);
 // The text column a width is a share of: the content box of the frame's band's parent.
@@ -52,7 +52,7 @@ const columnOf = (frame) => frame.evaluate((node) => {
   const style = getComputedStyle(column);
   return { width: column.clientWidth - Number.parseFloat(style.paddingLeft) - Number.parseFloat(style.paddingRight) };
 });
-const paneOf = (page) => page.locator(".osionos-page").first().evaluate((node) => node.getBoundingClientRect().toJSON());
+const paneOf = (page) => shown(page, ".osionos-page").first().evaluate((node) => node.getBoundingClientRect().toJSON());
 
 /** The share of every edge's length (25/50/75 %) where the hit target is that edge's grip. */
 async function edgeHits(frame) {

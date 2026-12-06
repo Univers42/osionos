@@ -4,7 +4,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const typing = { delay: 25 };
 
@@ -37,7 +37,7 @@ test("the closing backtick ends inline code in a callout", async ({ page, baseUR
   await openEmptyBlock(page, baseURL);
   await page.keyboard.type("/callout", typing);
   await page.keyboard.press("Enter");
-  const block = page.locator('[role="textbox"][aria-multiline="true"]').first();
+  const block = shown(page, '[role="textbox"][aria-multiline="true"]').first();
   await block.click();
   await page.keyboard.type("`code`  after", typing);
   await expect(block.locator("code")).toHaveText("code");

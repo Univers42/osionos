@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { clearAndTypePageTitle, openFreshPage, pageTitleEditor } from "../../browser/core/app.mjs";
+import { clearAndTypePageTitle, openFreshPage, pageTitleEditor, shown } from "../../browser/core/app.mjs";
 import { launcherTrigger } from "../support/launcher.mjs";
 
 const LONG_TITLE = "A long page title that keeps going well past the first line of a phone screen";
@@ -52,7 +52,7 @@ test.describe("page title", () => {
     await page.getByRole("button", { name: "Open page configuration" }).click();
     await page.getByTestId("page-menu-appearance").click();
     await page.getByRole("button", { name: /Small text/ }).click();
-    await page.locator(".osionos-page--small-text").waitFor();
+    await shown(page, ".osionos-page--small-text").waitFor();
     await clearAndTypePageTitle(page, LONG_TITLE.repeat(2));
     const title = pageTitleEditor(page);
     expect(await clipped(title)).toBe(0);
@@ -61,7 +61,7 @@ test.describe("page title", () => {
     await page.getByRole("button", { name: "Open page configuration" }).click();
     await page.getByTestId("page-menu-appearance").click();
     await page.getByRole("button", { name: /Small text/ }).click();
-    await page.locator(".osionos-page--small-text").waitFor({ state: "detached" });
+    await shown(page, ".osionos-page--small-text").waitFor({ state: "detached" });
     await expect.poll(async () => (await title.boundingBox())?.height).toBeGreaterThan(small);
     expect(await clipped(title)).toBe(0);
   });
@@ -75,7 +75,7 @@ test.describe("page title", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const title = pageTitleEditor(page);
     await title.hover();
-    const controls = page.locator(".osionos-page-toolbar-btn");
+    const controls = shown(page, ".osionos-page-toolbar-btn");
     expect(await controls.count()).toBeGreaterThan(2);
     await expect(controls.first()).toBeVisible();
     const titleBox = await title.boundingBox();

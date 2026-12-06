@@ -3,7 +3,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
+import { openFreshPage, shown } from "../../browser/core/app.mjs";
 import { openSettings, region } from "../support/settingsHelpers.mjs";
 import { buildZip } from "../../../src/features/page-export/model/zipWriter.ts";
 
@@ -42,7 +42,7 @@ test("relative .md links in an imported zip become page mentions", async ({ page
   // In the page itself the link reads as the target page, not as the old link text.
   await page.keyboard.press("Escape");
   await page.getByText("README", { exact: true }).first().click();
-  const body = page.locator('[contenteditable="true"]').filter({ hasText: "Read the" }).first();
+  const body = shown(page, '[contenteditable="true"]').filter({ hasText: "Read the" }).first();
   await expect(body).toContainText("setup");
   await expect(body).not.toContainText("setup guide");
   if (process.env.EVIDENCE_DIR) await page.screenshot({ path: `${process.env.EVIDENCE_DIR}/import-zip-links.png` });

@@ -18,7 +18,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, openSlashMenuFromEditor, slashCommandEntry } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, openSlashMenuFromEditor, slashCommandEntry, shown } from "../../browser/core/app.mjs";
 import { insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 async function openSettings(page, block) {
@@ -100,7 +100,7 @@ test.describe("database-settings-popover", () => {
     const entry = slashCommandEntry(page, "Layout full page").last();
     await entry.waitFor();
     await entry.evaluate((node) => node.click());
-    const block = page.locator(".osionos-layout-cell .osionos-database-block").first();
+    const block = shown(page, ".osionos-layout-cell .osionos-database-block").first();
     await block.waitFor({ timeout: 20_000 });
     await openSettings(page, block);
     expectPinnedOnScreen(await measure(page));

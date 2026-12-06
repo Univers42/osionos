@@ -19,7 +19,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { seedSession } from "../support/bridgeSession.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 
@@ -125,7 +125,7 @@ test("a board drawn in the page is saved through the bridge and survives a reloa
 
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await explorerRow(page, PAGE.title).click();
-  const block = page.locator('[data-block-type="whiteboard"]');
+  const block = shown(page, '[data-block-type="whiteboard"]');
   await expect(block.getByTestId("whiteboard-inprocess")).toBeVisible({ timeout: 20_000 });
   await expect(block.locator("iframe")).toHaveCount(0);
   // Opening the block creates nothing: the row comes with the first save (#319).

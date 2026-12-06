@@ -29,6 +29,7 @@ import {
   toolbarButton,
   wrapperCount,
   expectToolbar,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -631,7 +632,7 @@ export const inlineToolbarScenarios = [
       await selectText(editor, "alpha");
       await toolbarButton(page, "Turn into").click();
       await page.getByRole("menuitem", { name: "Heading 1" }).click();
-      await expect(page.locator('article[data-block-type="heading_1"]')).toBeVisible();
+      await expect(shown(page, 'article[data-block-type="heading_1"]')).toBeVisible();
     },
   ),
   defineScenario(
@@ -649,9 +650,9 @@ export const inlineToolbarScenarios = [
       ).toBeVisible();
       await menu.getByRole("menuitem", { name: "Heading 1", exact: true }).hover();
       await expect(page.getByTestId("block-type-preview")).toBeVisible();
-      await expect(page.locator('[data-block-type-preview="heading_1"]')).toBeVisible();
+      await expect(shown(page, '[data-block-type-preview="heading_1"]')).toBeVisible();
       await menu.getByRole("menuitem", { name: "Heading 1", exact: true }).click();
-      await expect(page.locator('article[data-block-type="heading_1"]')).toBeVisible();
+      await expect(shown(page, 'article[data-block-type="heading_1"]')).toBeVisible();
     },
   ),
   defineScenario(

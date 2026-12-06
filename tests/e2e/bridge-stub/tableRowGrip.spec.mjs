@@ -17,11 +17,12 @@ import { expect, test } from "@playwright/test";
 
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { seedPage } from "../support/embedSeed.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test("a table row's drag grip never covers its first cell's text", async ({ page, baseURL }) => {
   await stubBridge(page, () => undefined);
   await seedPage(page, baseURL, [{ id: "tasks", type: "database_inline", content: "", databaseId: "db-tasks", viewId: "v-tasks-table" }]);
-  const row = page.locator(".osionos-page tr[data-page-id]").first();
+  const row = shown(page, ".osionos-page tr[data-page-id]").first();
   await row.hover();
   const grip = row.getByRole("button", { name: "Drag to reorder record" });
   await expect(grip).toBeVisible();
@@ -35,7 +36,7 @@ test("a table row's drag grip never covers its first cell's text", async ({ page
 test("a table row's drag grip satisfies WCAG 2.2 target size (24x24px)", async ({ page, baseURL }) => {
   await stubBridge(page, () => undefined);
   await seedPage(page, baseURL, [{ id: "tasks", type: "database_inline", content: "", databaseId: "db-tasks", viewId: "v-tasks-table" }]);
-  const row = page.locator(".osionos-page tr[data-page-id]").first();
+  const row = shown(page, ".osionos-page tr[data-page-id]").first();
   await row.hover();
   const grip = row.getByRole("button", { name: "Drag to reorder record" });
   await expect(grip).toBeVisible();

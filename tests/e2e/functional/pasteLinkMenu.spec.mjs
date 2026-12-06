@@ -9,6 +9,7 @@ import {
   contextSubMenuItem,
   openFreshPage,
   pasteTextAtCurrentCaret,
+  shown,
 } from "../../browser/core/app.mjs";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1"]);
@@ -88,12 +89,12 @@ test.describe("paste link menu", () => {
     await page.keyboard.press("Enter");
     await expect(linkBlock(page)).toHaveCount(1);
     for (const [target, type] of [["Bookmark", "bookmark"], ["Embed", "embed"]]) {
-      await page.locator("[data-block-type]").filter({ has: linkBlock(page) }).first()
+      await shown(page, "[data-block-type]").filter({ has: linkBlock(page) }).first()
         .click({ button: "right", position: { x: 2, y: 2 } });
       await contextMenuItem(page, "Turn into").hover();
       await contextSubMenuItem(page, target).click();
       await expect(linkBlock(page)).toHaveCount(1);
-      await expect(page.locator(`[data-block-type="${type}"]`).first()).toBeAttached();
+      await expect(shown(page, `[data-block-type="${type}"]`).first()).toBeAttached();
     }
     await expect(linkBlock(page).getByRole("button", { name: /^Play (.+ )?on youtube$/i })).toBeVisible();
   });

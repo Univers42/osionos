@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { seedPage } from "../support/embedSeed.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
@@ -48,7 +48,7 @@ test("handles and line markers centre on the first text line", async ({ page, ba
   await explorerRow(page, "Align host").click();
 
   for (const { id } of BLOCKS) {
-    const block = page.locator(`.osionos-page [data-block-id="${id}"]`).first();
+    const block = shown(page, `.osionos-page [data-block-id="${id}"]`).first();
     await block.hover();
     const offsets = await block.evaluate((el) => {
       const editable = el.querySelector("[contenteditable]");
@@ -88,7 +88,7 @@ test("media and database handles sit on the top row of what they move", async ({
   // The hidden Home tab stays mounted with database titles of its own, often first in DOM order: wait on
   // the seeded database's own title.
   await page.locator('.osionos-page article[data-draggable-block-id="m-db"] [data-database-title]').filter({ visible: true }).first().waitFor();
-  await page.locator('.osionos-page article[data-draggable-block-id="m-img"] img').evaluate((img) => img.decode());
+  await shown(page, '.osionos-page article[data-draggable-block-id="m-img"] img').evaluate((img) => img.decode());
 
   for (const { id } of MEDIA) {
     // Visible only: the kept Home tab (PaneView, content-visibility: hidden) can list the same blocks first.

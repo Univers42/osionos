@@ -22,6 +22,7 @@ import {
   activateFirstEditor,
   openFreshPage,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 
 async function pickSlashEntry(page, label) {
@@ -70,7 +71,7 @@ async function buildColumnsWithDivider(page, baseURL) {
   await page.keyboard.type("/divider");
   await pickSlashEntry(page, "Divider");
   await expect(
-    page.locator('[data-block-type="column_list"] [data-block-type="divider"]').first(),
+    shown(page, '[data-block-type="column_list"] [data-block-type="divider"]').first(),
   ).toBeVisible();
 
   // Column 2 text.

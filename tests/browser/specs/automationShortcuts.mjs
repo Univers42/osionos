@@ -4,7 +4,7 @@
 
 import { expect } from "@playwright/test";
 
-import { createParagraphs, getEditors, openFreshPage, visibleBlockTexts } from "../core/app.mjs";
+import { createParagraphs, getEditors, openFreshPage, visibleBlockTexts, shown } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
 /** Turn a feature flag on before the app boots (localStorage is read on init). */
@@ -94,7 +94,7 @@ export const automationShortcutsScenarios = [
       await getEditors(page).first().click();
       await page.keyboard.press("Control+Alt+3");
       // The transformed block wrapper (article[data-testid=draggable-block]) is now a heading_3.
-      await expect(page.locator('article[data-block-type="heading_3"]')).toBeVisible();
+      await expect(shown(page, 'article[data-block-type="heading_3"]')).toBeVisible();
     },
   ),
   defineScenario(
@@ -107,9 +107,9 @@ export const automationShortcutsScenarios = [
       await createParagraphs(page, ["undo target"]);
       await getEditors(page).first().click();
       await page.keyboard.press("Control+Alt+3");
-      await expect(page.locator('article[data-block-type="heading_3"]')).toBeVisible();
+      await expect(shown(page, 'article[data-block-type="heading_3"]')).toBeVisible();
       await page.keyboard.press("Control+z");
-      await expect(page.locator('article[data-block-type="heading_3"]')).toHaveCount(0);
+      await expect(shown(page, 'article[data-block-type="heading_3"]')).toHaveCount(0);
     },
   ),
   defineScenario(

@@ -12,7 +12,7 @@
 
 import { test, expect } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { notify, program, button, seed } from "../support/buttonProgramSeed.mjs";
 
 // Answers the page PATCH with `status`, recording each request body.
@@ -31,7 +31,7 @@ test.describe("button program", () => {
   test("the block is a button, not an editable paragraph", async ({ page, baseURL }) => {
     await seed(page, baseURL, [button({ buttonProgram: program([]) })]);
     await expect(page.getByRole("button", { name: "Run it", exact: true })).toBeVisible();
-    await expect(page.locator('[contenteditable="true"]').filter({ hasText: "Run it" })).toHaveCount(0);
+    await expect(shown(page, '[contenteditable="true"]').filter({ hasText: "Run it" })).toHaveCount(0);
   });
 
 

@@ -12,6 +12,7 @@ import {
   openSlashMenuFromEditor,
   selectSlashMenuEntry,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { frameableSnapshot, seedPage } from "../support/embedSeed.mjs";
 
@@ -172,8 +173,8 @@ test.describe("embed and bookmark blocks", () => {
     await expect(linkBlock(page)).toHaveCount(2);
     await page.reload({ waitUntil: "domcontentloaded" });
     await explorerRow(page, "Embed seed").click();
-    await expect(page.locator('[data-block-type="embed"] iframe')).toHaveAttribute("src", "https://example.com/app");
-    await expect(page.locator('[data-block-type="bookmark"]').getByText("example.org").first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="embed"] iframe')).toHaveAttribute("src", "https://example.com/app");
+    await expect(shown(page, '[data-block-type="bookmark"]').getByText("example.org").first()).toBeVisible();
   });
 
   test("C14: hostile block JSON never reaches an iframe, link or image", async ({ page, baseURL }) => {
@@ -189,7 +190,7 @@ test.describe("embed and bookmark blocks", () => {
       hostile("h5", "https://user:pass@example.com/", { src: "https://user:pass@example.com/", kind: "video" }),
       hostile("h6", "http://127.0.0.1:3004/", { src: "http://127.0.0.1:3004/", kind: "video" }),
     ]);
-    await expect(page.locator('[data-block-type="embed"]').first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="embed"]').first()).toBeVisible();
     const offenders = await page.evaluate(() => {
       const bad = [];
       for (const frame of document.querySelectorAll('[data-block-type="embed"] iframe')) {
@@ -223,7 +224,7 @@ test.describe("embed and bookmark blocks", () => {
       wellFormed("w4", "https://example.com/d", { favicon: "data:text/html,x", kind: "link", player: null }),
       { id: "m1", type: "paragraph", content: '[google.com](https://google.com@evil.example/ "osio:mention") [ok](https://example.org/ "osio:mention")' },
     ]);
-    await expect(page.locator('[data-block-type="embed"]').first()).toBeVisible();
+    await expect(shown(page, '[data-block-type="embed"]').first()).toBeVisible();
     const offenders = await page.evaluate((origin) => {
       const bad = [];
       for (const frame of document.querySelectorAll("iframe")) {
@@ -284,9 +285,9 @@ test.describe("embed and bookmark blocks", () => {
       { id: "f1", type: "file", content: "Report", asset: "https://docs.example.net/sample.pdf" },
       { id: "e1", type: "embed", content: "https://docs.example.net/sample.pdf" },
     ]);
-    await expect(page.locator('article[data-block-type="embed"]')).toBeVisible();
+    await expect(shown(page, 'article[data-block-type="embed"]')).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
-    await expect(page.locator('article[data-block-type="embed"] a[href="https://docs.example.net/sample.pdf"]').first()).toBeVisible();
-    await expect(page.locator('article[data-block-type="file"] a[href="https://docs.example.net/sample.pdf"]').first()).toBeVisible();
+    await expect(shown(page, 'article[data-block-type="embed"] a[href="https://docs.example.net/sample.pdf"]').first()).toBeVisible();
+    await expect(shown(page, 'article[data-block-type="file"] a[href="https://docs.example.net/sample.pdf"]').first()).toBeVisible();
   });
 });

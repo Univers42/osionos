@@ -17,18 +17,18 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
 
 const BLOCKS = Array.from({ length: 40 }, (_, index) => ({ id: `d${index}`, type: "paragraph", content: `Line ${index}` }));
 
 const blockOrder = (page) =>
-  page.locator('.osionos-page:has([data-block-id="d1"])').locator("article[data-draggable-block-id]").evaluateAll((articles) =>
+  shown(page, '.osionos-page:has([data-block-id="d1"])').locator("article[data-draggable-block-id]").evaluateAll((articles) =>
     articles.map((article) => article.dataset.draggableBlockId));
 
 const pageScrollTop = (page) =>
-  page.locator('.osionos-page [data-block-id="d0"]').first().evaluate((el) => {
+  shown(page, '.osionos-page [data-block-id="d0"]').first().evaluate((el) => {
     let node = el.parentElement;
     while (node && node.scrollHeight <= node.clientHeight) node = node.parentElement;
     return node ? node.scrollTop : document.scrollingElement.scrollTop;
@@ -48,11 +48,11 @@ test.beforeEach(async ({ page, baseURL }) => {
   }, { ws: WS, blocks: BLOCKS });
   await page.goto(baseURL, { waitUntil: "domcontentloaded" });
   await explorerRow(page, "Drag host").click();
-  await expect(page.locator('.osionos-page [data-block-id="d39"]')).toHaveCount(1);
+  await expect(shown(page, '.osionos-page [data-block-id="d39"]')).toHaveCount(1);
 });
 
 test("the wheel scrolls the page while a block is carried, and the drop lands below", async ({ page }) => {
-  const first = page.locator('.osionos-page article[data-draggable-block-id="d0"]');
+  const first = shown(page, '.osionos-page article[data-draggable-block-id="d0"]');
   await first.hover();
   const handle = first.locator('> [data-testid="block-drag-handle"]');
   const box = await handle.boundingBox();
@@ -68,7 +68,7 @@ test("the wheel scrolls the page while a block is carried, and the drop lands be
   const targetId = await page.evaluate((x) =>
     document.elementFromPoint(x, 300).closest("article[data-draggable-block-id]").dataset.draggableBlockId, box.x + 60);
   expect(Number(targetId.slice(1))).toBeGreaterThan(10);
-  const targetBox = await page.locator(`.osionos-page article[data-draggable-block-id="${targetId}"]`).first().boundingBox();
+  const targetBox = await shown(page, `.osionos-page article[data-draggable-block-id="${targetId}"]`).first().boundingBox();
   await page.mouse.move(targetBox.x + 40, targetBox.y + 3, { steps: 4 });
   await expect(page.getByTestId("block-drop-indicator")).toHaveCount(1);
   await page.mouse.up();
@@ -81,7 +81,7 @@ test("the wheel scrolls the page while a block is carried, and the drop lands be
 });
 
 test("a press without movement still opens the block menu", async ({ page }) => {
-  const first = page.locator('.osionos-page article[data-draggable-block-id="d0"]');
+  const first = shown(page, '.osionos-page article[data-draggable-block-id="d0"]');
   await first.hover();
   await first.locator('> [data-testid="block-drag-handle"]').click();
   await expect(page.getByTestId("block-context-menu")).toBeVisible();
@@ -89,12 +89,12 @@ test("a press without movement still opens the block menu", async ({ page }) => 
 });
 
 test("Escape cancels a carried block", async ({ page }) => {
-  const first = page.locator('.osionos-page article[data-draggable-block-id="d0"]');
+  const first = shown(page, '.osionos-page article[data-draggable-block-id="d0"]');
   await first.hover();
   const box = await first.locator('> [data-testid="block-drag-handle"]').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  const target = await page.locator('.osionos-page article[data-draggable-block-id="d5"]').boundingBox();
+  const target = await shown(page, '.osionos-page article[data-draggable-block-id="d5"]').boundingBox();
   await page.mouse.move(target.x + 40, target.y + 3, { steps: 4 });
   await page.keyboard.press("Escape");
   await page.mouse.up();
@@ -103,7 +103,7 @@ test("Escape cancels a carried block", async ({ page }) => {
 });
 
 test("holding a carried block at the bottom edge scrolls the page", async ({ page }) => {
-  const first = page.locator('.osionos-page article[data-draggable-block-id="d0"]');
+  const first = shown(page, '.osionos-page article[data-draggable-block-id="d0"]');
   await first.hover();
   const box = await first.locator('> [data-testid="block-drag-handle"]').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

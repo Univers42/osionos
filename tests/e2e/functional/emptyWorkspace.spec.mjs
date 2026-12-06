@@ -15,7 +15,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { closeAllTabs, openFreshPage, waitForRenderStability } from "../../browser/core/app.mjs";
+import { closeAllTabs, openFreshPage, waitForRenderStability, shown } from "../../browser/core/app.mjs";
 
 const emptyWorkspace = (page) => page.getByTestId("empty-workspace");
 const tabs = (page) => page.locator("[data-tab-id]");
@@ -38,12 +38,12 @@ test.describe("empty workspace", () => {
     await closeAllTabs(page);
 
     await emptyWorkspace(page).getByRole("button", { name: /New page/ }).click();
-    await expect(page.locator(".osionos-page")).toBeVisible();
+    await expect(shown(page, ".osionos-page")).toBeVisible();
     await expect(tabs(page)).toHaveCount(1);
 
     await closeAllTabs(page);
     await page.keyboard.press("Control+Alt+n");
-    await expect(page.locator(".osionos-page")).toBeVisible();
+    await expect(shown(page, ".osionos-page")).toBeVisible();
 
     await closeAllTabs(page);
     await emptyWorkspace(page).getByRole("button", { name: "Open Home" }).click();
@@ -87,13 +87,13 @@ test.describe("empty workspace", () => {
     await openFreshPage(page, baseURL);
     await closeAllTabs(page);
     await emptyWorkspace(page).getByRole("button", { name: /New page/ }).click();
-    await expect(page.locator(".osionos-page")).toBeVisible();
+    await expect(shown(page, ".osionos-page")).toBeVisible();
     await closeAllTabs(page);
 
     const recent = emptyWorkspace(page).getByRole("region", { name: "Recent" });
     await expect(recent.getByRole("button")).not.toHaveCount(0);
     await recent.getByRole("button").first().click();
     await expect(tabs(page)).toHaveCount(1);
-    await expect(page.locator(".osionos-page")).toBeVisible();
+    await expect(shown(page, ".osionos-page")).toBeVisible();
   });
 });

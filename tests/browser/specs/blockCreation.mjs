@@ -22,6 +22,7 @@ import {
   selectSlashMenuEntry,
   slashCommandEntry,
   slashMenu,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -66,7 +67,7 @@ export const blockCreationScenarios = [
       await page.keyboard.press("Enter");
       await expect(blockLocatorForEditor(editor)).toHaveAttribute("data-block-type", "quote");
       await expect(editor).toHaveText("");
-      await expect(page.locator('[role="textbox"][aria-multiline="true"]')).toHaveCount(1);
+      await expect(shown(page, '[role="textbox"][aria-multiline="true"]')).toHaveCount(1);
     },
   ),
   defineScenario(

@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { test, expect } from "@playwright/test";
+import { shown } from "../../browser/core/app.mjs";
 
 /**
  * Viewport presets matching the ft_transcendence evaluation requirement:
@@ -225,7 +226,7 @@ test.describe("responsive — mobile (375×812)", () => {
 		await waitForAppShell(page);
 
 		// The CSS has @media (max-width: 768px) { .osionos-page-title { font-size: 30px } }
-		const pageTitle = page.locator(".osionos-page-title").first();
+		const pageTitle = shown(page, ".osionos-page-title").first();
 		if (await pageTitle.count() > 0) {
 			const fontSize = await pageTitle.evaluate((el) =>
 				parseFloat(getComputedStyle(el).fontSize)

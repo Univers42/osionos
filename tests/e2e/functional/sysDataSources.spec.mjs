@@ -22,12 +22,13 @@ import {
   openFreshPage,
   openSlashMenuFromEditor,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 import { giveTheAppABridgeOrigin, stubRestOfTheBridge } from "../support/bridgeSession.mjs";
 import { seedPage } from "../support/embedSeed.mjs";
 
 const BRIDGED = !!process.env.PLAYWRIGHT_API_URL;
-const block = (page, databaseId) => page.locator(`.osionos-database-block[data-database-id="${databaseId}"]`);
+const block = (page, databaseId) => shown(page, `.osionos-database-block[data-database-id="${databaseId}"]`);
 
 async function insertMyPages(page) {
   await openFreshPage(page, "/");
@@ -62,7 +63,12 @@ test.describe("sys data sources", () => {
 
   test("a sys: id that is not a shipped source falls through to today's behaviour", async ({ page }) => {
     await seedPage(page, "/", [{ id: "sys-unknown", type: "database_inline", content: "", databaseId: "sys:nope", viewId: "nope-default" }]);
-    await expect(page.locator('.osionos-database-block[data-database-id="sys:nope"]')).toHaveCount(0);
+    // Unknown ids render the ordinary empty database (DatabaseBlock.tsx): not the sys read, which
+    // offline says "Connect…" and is read-only. A toHaveCount(0) here only ever passed before render.
+    const fallen = block(page, "sys:nope");
+    await expect(fallen).toBeVisible({ timeout: 15_000 });
+    await expect(fallen.getByRole("alert")).toHaveCount(0);
+    await expect(fallen.getByRole("button", { name: "New", exact: true }).first()).toBeVisible();
   });
 
   test("no sys: key reaches the known-database store", async ({ page }) => {

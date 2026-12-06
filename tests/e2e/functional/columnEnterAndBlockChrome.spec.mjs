@@ -28,6 +28,7 @@ import {
   LIVE,
   openFreshPage,
   slashCommandEntry,
+  shown,
 } from "../../browser/core/app.mjs";
 
 // The Home tab the app opens on stays mounted (inert) behind the fresh page, and its
@@ -93,14 +94,14 @@ test("clicking below the last block appends once, then focuses", async ({ page, 
   await page.waitForTimeout(200);
   const zone = page.getByTestId("editor-append-zone");
   await expect(zone).toBeVisible();
-  const before = await page.locator(".osionos-page [data-block-id]").count();
+  const before = await shown(page, ".osionos-page [data-block-id]").count();
   await zone.click({ position: { x: 200, y: 80 } });
   await page.waitForTimeout(250);
-  expect(await page.locator(".osionos-page [data-block-id]").count()).toBe(before + 1);
+  expect(await shown(page, ".osionos-page [data-block-id]").count()).toBe(before + 1);
   expect((await caretHome(page)).inEditor).toBe(true);
   await zone.click({ position: { x: 200, y: 80 } });
   await page.waitForTimeout(250);
-  expect(await page.locator(".osionos-page [data-block-id]").count()).toBe(before + 1);
+  expect(await shown(page, ".osionos-page [data-block-id]").count()).toBe(before + 1);
 });
 
 test("each column has an append zone that adds a block to THAT column", async ({ page, baseURL }) => {
@@ -144,8 +145,8 @@ test("double-click in the gap between two blocks inserts between them", async ({
   await page.keyboard.type("second");
   await page.waitForTimeout(250);
 
-  const first = page.locator('article[data-block-type="paragraph"]').filter({ hasText: "first" }).first();
-  const second = page.locator('article[data-block-type="paragraph"]').filter({ hasText: "second" }).first();
+  const first = shown(page, 'article[data-block-type="paragraph"]').filter({ hasText: "first" }).first();
+  const second = shown(page, 'article[data-block-type="paragraph"]').filter({ hasText: "second" }).first();
   const r1 = await first.boundingBox();
   const r2 = await second.boundingBox();
   const gapY = (r1.y + r1.height + r2.y) / 2; // the boundary between the two
@@ -184,8 +185,8 @@ test("double-click in a column's gap inserts inside THAT column", async ({ page,
   await page.keyboard.type("bottom line");
   await page.waitForTimeout(250);
 
-  const top = page.locator('article[data-block-type="paragraph"]').filter({ hasText: "top line" }).first();
-  const bottom = page.locator('article[data-block-type="paragraph"]').filter({ hasText: "bottom line" }).first();
+  const top = shown(page, 'article[data-block-type="paragraph"]').filter({ hasText: "top line" }).first();
+  const bottom = shown(page, 'article[data-block-type="paragraph"]').filter({ hasText: "bottom line" }).first();
   const r1 = await top.boundingBox();
   const r2 = await bottom.boundingBox();
   await page.mouse.dblclick(r1.x + r1.width / 2, (r1.y + r1.height + r2.y) / 2);
@@ -214,7 +215,7 @@ test("google-images viewer URL is unwrapped to the real image", async ({ page, b
   await dialogInput.fill(wrapped);
   await page.getByRole("button", { name: /embed image/i }).click();
   await page.waitForTimeout(500);
-  const img = page.locator('[data-block-type="image"] img');
+  const img = shown(page, '[data-block-type="image"] img');
   await expect(img.first()).toBeVisible();
   expect(await img.first().getAttribute("src")).toBe(TINY_PNG);
 });
@@ -234,7 +235,7 @@ test("filled image keeps its drag handle at the top-left corner", async ({ page,
   await page.getByRole("button", { name: /embed image/i }).click();
   await page.waitForTimeout(500);
 
-  const img = page.locator('[data-block-type="image"] img');
+  const img = shown(page, '[data-block-type="image"] img');
   await expect(img.first()).toBeVisible();
   const article = page
     .locator("article[data-draggable-block-id]")
@@ -272,7 +273,7 @@ test("Backspace at a heading's start strips the type, then merges upward", async
   await page.keyboard.type("## Section");
   await page.waitForTimeout(350);
 
-  const headings = page.locator('article[data-block-type^="heading"]');
+  const headings = shown(page, 'article[data-block-type^="heading"]');
   await expect(headings.first(), "'## ' should have made a heading").toBeVisible();
 
   // Caret to the very start of the heading, then Backspace: type is stripped,
@@ -282,7 +283,7 @@ test("Backspace at a heading's start strips the type, then merges upward", async
   await page.keyboard.press("Backspace");
   await page.waitForTimeout(300);
   expect(await headings.count(), "the heading type must be stripped").toBe(0);
-  const textNow = await page.locator(".osionos-page").first().textContent();
+  const textNow = await shown(page, ".osionos-page").first().textContent();
   expect(textNow).toContain("Section");
 
   // A second Backspace at start merges the paragraph into the block above.
@@ -303,7 +304,7 @@ test("Enter at a block's start pushes the whole element down, caret stays put", 
   await editor.click();
   await page.keyboard.type("## My heading");
   await page.waitForTimeout(350);
-  await expect(page.locator('article[data-block-type^="heading"]').first()).toBeVisible();
+  await expect(shown(page, 'article[data-block-type^="heading"]').first()).toBeVisible();
 
   await page.keyboard.press("Home");
   await page.waitForTimeout(120);

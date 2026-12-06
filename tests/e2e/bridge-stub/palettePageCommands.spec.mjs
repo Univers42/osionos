@@ -8,7 +8,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 import { WS } from "../support/buttonProgramSeed.mjs";
 import { openLauncher } from "../support/launcher.mjs";
@@ -48,7 +48,7 @@ async function openHost(page, baseURL, content = [], layoutModes = true) {
   await page.evaluate(() => globalThis.__playgroundUserStore.setState({ activePageJwt: () => "e2e-page-jwt" }));
 }
 
-const body = (page) => page.locator(".osionos-page-body");
+const body = (page) => shown(page, ".osionos-page-body");
 const HERO_TITLE = "Say what you do in one line";
 const KEEP = [{ id: "keep", type: "paragraph", content: "Keep me" }];
 
@@ -94,7 +94,7 @@ test("'>' inserts a section below the page's own blocks", async ({ page, baseURL
   await openHost(page, baseURL, KEEP);
   await expect(body(page).getByText("Keep me")).toBeVisible();
   // The commands run against the focused editor: caret into the paragraph first.
-  await page.locator('.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
+  await shown(page, '.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
   const input = await openLauncher(page);
   await input.fill(">Insert section: Hero");
   await expect(page.getByRole("option", { name: "Insert section: Hero" })).toBeVisible();
@@ -109,7 +109,7 @@ test("'>' inserts a section below the page's own blocks", async ({ page, baseURL
 test("'>' refuses a shell on a page that already has blocks", async ({ page, baseURL }) => {
   await bridge(page, { content: KEEP });
   await openHost(page, baseURL, KEEP);
-  await page.locator('.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
+  await shown(page, '.osionos-page [data-block-id="keep"] [contenteditable="true"]').first().click();
   const input = await openLauncher(page);
   await input.fill(">Apply shell: Landing page");
   await expect(page.getByRole("option", { name: "Apply shell: Landing page" })).toBeVisible();

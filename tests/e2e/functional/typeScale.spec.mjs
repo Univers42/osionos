@@ -21,7 +21,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, openPageMenuPanel } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, openPageMenuPanel, shown } from "../../browser/core/app.mjs";
 import { insertInlineDatabase } from "../support/databaseHelpers.mjs";
 
 /** Computed `property` of a throwaway element declaring `property: value`,
@@ -104,8 +104,8 @@ async function typeHeadingThenParagraph(page, baseURL) {
   await page.keyboard.press("Enter");
   await page.keyboard.type("A paragraph long enough to be body text.");
   return {
-    heading: page.locator('[data-block-type="heading_1"] [role="textbox"]').first(),
-    paragraph: page.locator('[data-block-type="paragraph"] [role="textbox"]').first(),
+    heading: shown(page, '[data-block-type="heading_1"] [role="textbox"]').first(),
+    paragraph: shown(page, '[data-block-type="paragraph"] [role="textbox"]').first(),
   };
 }
 
@@ -204,7 +204,7 @@ test.describe("type scale", () => {
     await page.getByRole("button", { name: "Open page configuration" }).click();
     await page.getByTestId("page-menu-appearance").click();
     await page.getByRole("button", { name: /Small text/ }).click();
-    await page.locator(".osionos-page--small-text").waitFor();
+    await shown(page, ".osionos-page--small-text").waitFor();
     expect(await fontSizeOf(paragraph)).toBe("14px");
   });
 
@@ -283,7 +283,7 @@ test.describe("type scale", () => {
   test("the page body is set in Inter, from the UI font token", async ({ page, baseURL }) => {
     const { paragraph } = await typeHeadingThenParagraph(page, baseURL);
     expect(await firstFamily(paragraph)).toBe("Inter Variable");
-    expect(await firstFamily(page.locator(".osionos-page").first())).toBe("Inter Variable");
+    expect(await firstFamily(shown(page, ".osionos-page").first())).toBe("Inter Variable");
   });
 
   test("the serif and mono page fonts come from the tokens", async ({ page, baseURL }) => {
@@ -304,7 +304,7 @@ test.describe("type scale", () => {
     const editableSize = await fontSizeOf(heading);
     const editableScale = await resolved(page, "font-size", "var(--text-2xl)", ".osionos-page-body");
     await (await openPageMenuPanel(page, "more")).getByRole("button", { name: "Raw / code mode" }).click();
-    const readOnly = page.locator('[data-raw-mode] h1[data-block-type="heading_1"]').first();
+    const readOnly = shown(page, '[data-raw-mode] h1[data-block-type="heading_1"]').first();
     await readOnly.waitFor();
     expect(await headingLook(readOnly)).toEqual(editable);
     // Same size key, resolved where each twin lives: 30px in the reading scale,

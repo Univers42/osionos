@@ -6,7 +6,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, slashCommandEntry, slashMenu } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, slashCommandEntry, slashMenu, shown } from "../../browser/core/app.mjs";
 
 const HERO_TITLE = "Say what you do in one line";
 
@@ -30,7 +30,7 @@ test("slash Sections inserts the hero in place of the trigger; one undo takes it
   await expect(slashCommandEntry(page, "Hero")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(slashMenu(page)).toHaveCount(0);
-  const body = page.locator(".osionos-page-body");
+  const body = shown(page, ".osionos-page-body");
   await expect(body.getByText(HERO_TITLE)).toBeVisible();
   await expect(body.locator('[data-block-type="column_list"], .osio-columns-row').first()).toBeVisible();
   await expect(body.getByText("/hero")).toHaveCount(0);

@@ -17,7 +17,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, clearAndTypePageTitle, explorerRow, openFreshPage } from "../../browser/core/app.mjs";
+import { activateFirstEditor, clearAndTypePageTitle, explorerRow, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const SECTIONS = [
   ["# ", "Overview"],
@@ -94,7 +94,7 @@ test.describe("page outline rail", () => {
     await ticksButton(page).hover();
     await panelLink(page, "Deep dive").click();
 
-    const heading = page.locator('[data-block-type="heading_3"]').first();
+    const heading = shown(page, '[data-block-type="heading_3"]').first();
     await expect.poll(async () => {
       const [paneTop, headingTop] = await Promise.all([
         page.locator(SHOWN + " .osionos-page").first().evaluate((el) => el.getBoundingClientRect().top),
@@ -218,7 +218,7 @@ test.describe("page outline rail", () => {
     await page.keyboard.type("Folded");
     await page.keyboard.press("Enter");
     await page.keyboard.type("## Inside");
-    const inside = page.locator('[data-block-id][data-block-type="heading_2"]', { hasText: "Inside" });
+    const inside = shown(page, '[data-block-id][data-block-type="heading_2"]', { hasText: "Inside" });
     await expect(inside).toBeVisible();
 
     await page.getByRole("button", { name: "Collapse toggle" }).click();

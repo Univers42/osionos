@@ -9,6 +9,7 @@
 import { expect, test } from "@playwright/test";
 
 import { PERF_USE, bootApp, measureFloor, measureToPaint, writeReport } from "./perfHarness.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
@@ -57,7 +58,7 @@ function judge(name, floor, runs) {
 async function seeded(page) {
   await bootApp(page);
   const seed = await page.evaluate(() => globalThis.__perfSeed(600));
-  const editor = page.locator(`[data-block-id="${seed.typedBlockId.replace(/-0$/, "")}-7"] [contenteditable="true"]`);
+  const editor = shown(page, `[data-block-id="${seed.typedBlockId.replace(/-0$/, "")}-7"] [contenteditable="true"]`);
   await editor.scrollIntoViewIfNeeded();
   await editor.click();
   await page.keyboard.press("End");

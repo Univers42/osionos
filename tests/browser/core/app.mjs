@@ -98,6 +98,13 @@ export async function activateFirstEditor(page) {
  *  content-visibility: hidden wrapper, so their editors are still in the DOM. */
 export const LIVE = ":not([inert] *)";
 
+/** A page-content locator outside the kept tabs. A page-wide `page.locator(".osionos-page")`
+ *  also matches the hidden Home tab a pane keeps mounted, so `.first()` or a strict match
+ *  races on which tab rendered first. tests/canvas/e2e-kept-tab-scope.test.ts enforces it. */
+export function shown(scope, selector, options) {
+  return scope.locator(selector, options).and(scope.locator(LIVE));
+}
+
 export function getEditors(page) {
   return page.locator(`[role="textbox"][aria-multiline="true"]${LIVE}`);
 }

@@ -25,6 +25,7 @@ import {
   openFreshPage,
   pressEnter,
   waitForRenderStability,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -116,7 +117,7 @@ export const focusManagementScenarios = [
 
       const lastRenderedIndex = Math.max(...renderedIndexes);
       expect(lastRenderedIndex).toBeLessThan(seed.blockCount - 1);
-      await focusEditorEnd(page.locator(`[data-block-id="${virtualBlockId(seed, lastRenderedIndex)}"] [contenteditable]`));
+      await focusEditorEnd(shown(page, `[data-block-id="${virtualBlockId(seed, lastRenderedIndex)}"] [contenteditable]`));
       await page.keyboard.press("ArrowDown");
       await expect.poll(async () => activeBlockId(page)).toBe(virtualBlockId(seed, lastRenderedIndex + 1));
 
@@ -127,7 +128,7 @@ export const focusManagementScenarios = [
       renderedIndexes = await renderedVirtualBlockIndexes(page, seed);
       const firstRenderedIndex = Math.min(...renderedIndexes);
       expect(firstRenderedIndex).toBeGreaterThan(0);
-      await focusEditorStart(page.locator(`[data-block-id="${virtualBlockId(seed, firstRenderedIndex)}"] [contenteditable]`));
+      await focusEditorStart(shown(page, `[data-block-id="${virtualBlockId(seed, firstRenderedIndex)}"] [contenteditable]`));
       await page.keyboard.press("ArrowUp");
       await expect.poll(async () => activeBlockId(page)).toBe(virtualBlockId(seed, firstRenderedIndex - 1));
     },

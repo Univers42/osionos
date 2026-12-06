@@ -26,6 +26,7 @@ import {
   selectSlashMenuEntry,
   selectText,
   toolbarButton,
+  shown,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -488,7 +489,7 @@ export const assetScenarios = [
       await addPageCover(page);
       await removeCoverButton(page).click();
       await expect(addCoverButton(page)).toBeVisible();
-      await expect(page.locator(".osionos-page-cover")).toHaveCount(0);
+      await expect(shown(page, ".osionos-page-cover")).toHaveCount(0);
     },
   ),
   defineScenario(
