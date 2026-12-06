@@ -143,6 +143,30 @@ test.describe("phone panels at 390", () => {
     await expectLayoutClean(page, "messenger stack", page.getByRole("region", { name: "Messaging" }), { floating: false });
   });
 
+  test("the Invite members card's dismiss button is clear of the messenger bubble", async ({ page }) => {
+    const dismiss = page.getByRole("button", { name: "Dismiss invitation" });
+    await dismiss.scrollIntoViewIfNeeded();
+    await expectLayoutClean(page, "Dismiss invitation", dismiss, { floating: false });
+    await expectLayoutClean(page, "messenger bubble", page.getByRole("button", { name: /^(Open messaging|Messaging, \d+ unread)$/ }), { floating: false });
+  });
+
+  test("the beta banner clears every control of the open Account sheet", async ({ page }) => {
+    await page.getByRole("button", { name: "Account and settings" }).click();
+    const sheet = page.getByRole("dialog", { name: "Account and settings" });
+    await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
+    await sheet.evaluate(async (el) => {
+      await Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+      el.scrollTop = el.scrollHeight;
+    });
+    const banner = page.getByText("BETA · develop build");
+    const [bannerBox, controls] = await Promise.all([
+      banner.boundingBox(),
+      sheet.getByRole("button").evaluateAll((buttons) => buttons.map((b) => ({ name: b.textContent.trim(), ...b.getBoundingClientRect().toJSON() }))),
+    ]);
+    const hidden = controls.filter((c) => c.left < bannerBox.x + bannerBox.width && c.right > bannerBox.x && c.top < bannerBox.y + bannerBox.height && c.bottom > bannerBox.y);
+    expect(hidden.map((c) => c.name)).toEqual([]);
+  });
+
   test("Settings and Share stay inside the screen", async ({ page }) => {
     await page.getByRole("button", { name: "Account and settings" }).click();
     const sheet = page.getByRole("dialog", { name: "Account and settings" });

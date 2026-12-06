@@ -45,12 +45,12 @@ const SearchTabHeader: React.FC = () => (
   </div>
 );
 
-/** A tab's root view: the sidebar's own panel, full width; Home keeps 144px clear below it for the New page button and the chat dock. Mounted once the tab is first shown. */
+/** A tab's root view: the sidebar's own panel, full width; Home keeps --osio-phone-home-clear below it for the New page button and the chat dock. Mounted once the tab is first shown. */
 export const PhoneTabView: React.FC<{ tab: PhoneTabId }> = ({ tab }) => {
   const View = VIEWS[tab];
   return (
     <div className="relative h-full w-full">
-      <div className={`flex h-full min-h-0 w-full flex-col overflow-y-auto bg-[var(--osio-bg-page)] ${tab === "home" ? "pb-36" : ""}`}>
+      <div className={`flex h-full min-h-0 w-full flex-col overflow-y-auto bg-[var(--osio-bg-page)] ${tab === "home" ? "pb-[var(--osio-phone-home-clear)]" : ""}`}>
         {tab === "search" && <SearchTabHeader />}
         <Suspense fallback={<LoadingPane />}>
           <View />

@@ -1,7 +1,7 @@
 /* The phone bottom sheet: slides up in at most 200ms, none under reduced motion (as motion.css). */
 .osio-bottom-sheet {
   animation: osio-sheet-up 180ms ease-out;
-  padding-bottom: var(--osio-safe-bottom);
+  padding-bottom: calc(var(--osio-safe-bottom) + var(--osio-float-banner-clear, 0px));
 }
 
 @keyframes osio-sheet-up {

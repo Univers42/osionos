@@ -19,6 +19,7 @@
 :root {
   /* Desktop: the menubar is the only chrome a menu could rise over. */
   --osio-float-inset-top: var(--osio-topbar-h);
+  --osio-dock-bubble-size: 48px;
 }
 
 /* Phone: the bottom stack, from the screen edge up — the tab bar, the Home tab's
@@ -31,7 +32,19 @@
     --osio-phone-fab-size: 56px;
     --osio-phone-fab-gap: 80px;
     --osio-dock-inset: calc(var(--osio-phone-tabbar-h) + var(--osio-phone-fab-gap) + var(--osio-phone-fab-size));
+    /* What Home keeps clear above the tab bar: the New page button, then the dock bubble
+       and its padding, so the last row of the Explorer never sits under either. */
+    --osio-phone-home-clear: calc(var(--osio-dock-inset) - var(--osio-phone-tabbar-h) + var(--osio-dock-bubble-size) + var(--osio-space-4));
+    /* A full-height sheet covers the tab bar, so the banner drops to the screen edge and the
+       sheet reserves this strip under its last row for it (36px = banner 24px + 6px gap + 6px).
+       Caveat: the strip is reserved whether or not a banner is injected, so production sheets
+       carry 36px of empty padding; a banner taller than the strip would overlap again. */
+    --osio-float-banner-clear: 36px;
     --osio-float-inset-top: calc(var(--osio-touch-target) + var(--osio-safe-top));
     --osio-float-inset-bottom: var(--osio-phone-tabbar-h);
+  }
+
+  :root:has(.osio-bottom-sheet) {
+    --osio-float-inset-bottom: 0px;
   }
 }
