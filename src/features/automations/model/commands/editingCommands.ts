@@ -41,7 +41,7 @@ export const EDITING_COMMANDS: Command[] = [
   { id: "selectAll", title: "Select all blocks", category: "Selection", run: (ctx) => ctx.handle?.selectAll() },
   { id: "clearSelection", title: "Clear selection", category: "Selection", run: () => useBlockSelection.getState().clearSelection() },
   { id: "duplicate", title: "Duplicate", category: "Editing", run: (ctx) => { if (ctx.handle) duplicateSelection(ctx.handle, ctx.selection.ids); } },
-  { id: "delete", title: "Delete", category: "Editing", run: (ctx) => { if (ctx.handle) deleteSelection(ctx.handle, ctx.selection.ids); } },
+  { id: "delete", title: "Delete", category: "Editing", destructive: true, run: (ctx) => { if (ctx.handle) deleteSelection(ctx.handle, ctx.selection.ids); } },
   { id: "moveBlockUp", title: "Move block up", category: "Editing", run: applyMove("up") },
   { id: "moveBlockDown", title: "Move block down", category: "Editing", run: applyMove("down") },
   { id: "heading1", title: "Heading 1", category: "Turn into", run: applyHeading(1) },

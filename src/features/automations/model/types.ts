@@ -55,9 +55,9 @@ export type WhenName =
   | "blockSelectionActive"
   | "textFullySelectedOrHasBlockSelection";
 
-/** Snapshot handed to a command / predicate at keypress time. */
+/** Snapshot handed to a command / predicate at keypress time; null event = run from the launcher. */
 export interface CommandContext {
-  event: KeyboardEvent;
+  event: KeyboardEvent | null;
   handle: EditorHandle | null;
   selection: { ids: readonly string[]; pageId: string | null; sourceKey: string | null };
   activeElement: Element | null;
@@ -70,6 +70,8 @@ export interface Command {
   run: (ctx: CommandContext) => void;
   /** Extra runtime guard beyond `when` — e.g. undo/redo fall through to native when false. */
   enabled?: (ctx: CommandContext) => boolean;
+  /** Runs only after a confirm in a workflow, and never as a launcher alias (rulings HC39, LC15). */
+  destructive?: boolean;
 }
 
 /** A single trigger. Tagged union — open for future button/schedule triggers. */

@@ -1,15 +1,13 @@
 import { useEffect } from "react";
 
 import { isAutomationsEnabled } from "@/shared/config/featureFlags";
-import { useBlockSelection } from "@/features/block-editor/model/blockSelectionStore";
-import { useEditorCommandBus } from "@/features/block-editor/model/editorCommandBus";
 import { isTextEntryTarget } from "@/features/block-editor/model/marqueeGeometry";
 
 import { isChordPrefix, matchAutomation } from "./automationMatch";
-import { commandById } from "./commandRegistry";
 import { ariaShortcutsInclude, normalizeComboFromEvent } from "./combo";
 import { isComboRecording } from "./recordingState";
 import { keyIsOwnedElsewhere, modalOwnsKey } from "./dispatchGuards";
+import { buildCommandContext, runAutomation } from "./runAutomation";
 import { useAutomationStore } from "./useAutomationStore";
 import type { Automation, CommandContext } from "./types";
 
@@ -32,16 +30,6 @@ function openModals(): { isLauncher: boolean }[] {
   return Array.from(document.querySelectorAll('dialog[open], [role="dialog"][aria-modal="true"]'), (element) => ({
     isLauncher: element.classList.contains("osio-launcher-panel"),
   }));
-}
-
-function buildContext(event: KeyboardEvent): CommandContext {
-  const selection = useBlockSelection.getState();
-  return {
-    event,
-    handle: useEditorCommandBus.getState().active,
-    selection: { ids: selection.ids, pageId: selection.pageId, sourceKey: selection.activeSourceKey },
-    activeElement: document.activeElement,
-  };
 }
 
 /**
@@ -68,15 +56,11 @@ export function useAutomationDispatcher(): void {
       pendingTimer = setTimeout(clearPending, CHORD_WINDOW_MS);
     };
 
-    const runCommand = (automation: Automation, ctx: CommandContext, event: KeyboardEvent): boolean => {
-      const command = commandById[automation.actions[0]?.commandId];
-      if (!command) return false;
-      if (command.enabled && !command.enabled(ctx)) return false; // e.g. undo with no history → native
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      command.run(ctx);
-      return true;
-    };
+    const runCommand = (automation: Automation, ctx: CommandContext, event: KeyboardEvent): boolean =>
+      runAutomation(automation, ctx, () => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      });
 
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!isAutomationsEnabled() || isComboRecording()) return;
@@ -84,7 +68,7 @@ export function useAutomationDispatcher(): void {
       if (MODIFIER_KEYS.has(event.key)) return; // a held modifier auto-repeats — never a step
 
       const combo = normalizeComboFromEvent(event);
-      const ctx = buildContext(event);
+      const ctx = buildCommandContext(event);
       const automations = useAutomationStore.getState().automations();
 
       // Chord step 2. MUST come before the typing guard: the first step may have
