@@ -23,18 +23,21 @@ async function readBody(request) {
 /**
  * @param {(url: string, init: object) => Promise<Response>} handler answers one request
  * @param {{ baseUrl?: string, connectMs?: number, latencyMs?: number,
- *   dropAfterRequests?: number }} options `baseUrl` is the origin the handler expects; with
- *   `dropAfterRequests` = n, a socket that already answered n requests is destroyed on the
- *   next one, unanswered: the far end closing an idle keep-alive socket as a request lands.
+ *   dropReuse?: (reuse: number) => boolean }} options `baseUrl` is the origin the handler
+ *   expects. `dropReuse` sees every request that lands on an already-used socket, numbered
+ *   from 0, and returning true destroys the socket unanswered: the far end closing an idle
+ *   keep-alive socket as a request lands. It can be swapped later through `stub.dropReuse`.
  */
-export async function startBaasSocketStub(handler, { baseUrl = 'http://baas.test:8000', connectMs = 0, latencyMs = 0, dropAfterRequests = 0 } = {}) {
+export async function startBaasSocketStub(handler, { baseUrl = 'http://baas.test:8000', connectMs = 0, latencyMs = 0, dropReuse = () => false } = {}) {
 	const stats = { connections: 0, requests: 0, dropped: 0, methods: [] };
 	const served = new WeakMap();
+	let reuses = 0;
+	const stub = { stats, dropReuse };
 	const server = http.createServer(async (request, response) => {
 		const socket = request.socket;
 		const count = served.get(socket) ?? 0;
 		stats.methods.push(request.method);
-		if (dropAfterRequests > 0 && count >= dropAfterRequests) {
+		if (count > 0 && stub.dropReuse(reuses++)) {
 			stats.dropped += 1;
 			socket.destroy();
 			return;
@@ -53,12 +56,11 @@ export async function startBaasSocketStub(handler, { baseUrl = 'http://baas.test
 	server.keepAliveTimeout = 120_000;
 	server.on('connection', () => { stats.connections += 1; });
 	await new Promise((done) => server.listen(0, '127.0.0.1', done));
-	return {
+	return Object.assign(stub, {
 		url: `http://127.0.0.1:${server.address().port}`,
-		stats,
 		close: () => new Promise((done) => {
 			server.closeAllConnections();
 			server.close(done);
 		}),
-	};
+	});
 }

@@ -29,6 +29,8 @@ function harness(overrides = {}) {
 		baasUrl: BAAS,
 		fetchImpl,
 		pingEveryMs: 1000,
+		warmConnections: 2,
+		warmAtStart: false,
 		resolveAgentClass: () => FakeAgent,
 		log: (line) => logs.push(line),
 		...overrides,
@@ -48,7 +50,7 @@ test('baas URL gets the dispatcher and keeps the caller init', async (t) => {
 	assert.ok(calls[0].init.dispatcher instanceof FakeAgent);
 	assert.equal(calls[0].init.method, 'POST');
 	assert.equal(calls[0].init.signal, signal);
-	assert.deepEqual(calls[0].init.dispatcher.options, { keepAliveTimeout: 50_000, keepAliveMaxTimeout: 50_000 });
+	assert.deepEqual(calls[0].init.dispatcher.options, { keepAliveTimeout: 50_000, keepAliveMaxTimeout: 50_000, connections: 2 });
 	transport.close();
 });
 

@@ -522,7 +522,9 @@ function isBaasFailure(error) {
 }
 
 /** One service-role REST call answered 2xx, its body unread: for the reader that needs the headers too. */
-async function baasRestResponse(config, fetchImpl, path, { method = 'GET', body, prefer } = {}) {
+// `idempotent` marks a POST that only reads (an RPC), so the transport may replay it once after
+// a dead keep-alive socket (scripts/bridge-baas-transport.mjs); never set it on a write.
+async function baasRestResponse(config, fetchImpl, path, { method = 'GET', body, prefer, idempotent } = {}) {
 	requireBaasConfig(config);
 	const headers = {
 		Accept: 'application/json',
@@ -538,6 +540,7 @@ async function baasRestResponse(config, fetchImpl, path, { method = 'GET', body,
 		method,
 		headers,
 		body: payload,
+		...(idempotent ? { idempotent: true } : {}),
 	}, BAAS_FETCH_TIMEOUT_MS);
 	if (!response.ok) {
 		const text = await response.text().catch(() => '');
@@ -1289,6 +1292,7 @@ async function sessionWorkspaceMember(userId, workspaceId, config, fetchImpl) {
 	try {
 		rows = await baasRest(config, fetchImpl, 'rpc/osionos_bridge_list_workspaces', {
 			method: 'POST',
+			idempotent: true,
 			body: { p_user_id: userId, p_workspace_ids: [workspaceId] },
 		});
 	} catch (error) {
@@ -1991,6 +1995,7 @@ async function listSessionWorkspaces(authContext, config, fetchImpl) {
 	try {
 		const rows = await baasRest(config, fetchImpl, 'rpc/osionos_bridge_list_workspaces', {
 			method: 'POST',
+			idempotent: true,
 			body: {
 				p_user_id: authContext.userId,
 				p_workspace_ids: authContext.workspaceIds,
