@@ -9,6 +9,11 @@ import { expect, test } from "@playwright/test";
 import { seedSession } from "../support/bridgeSession.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 
+// The production build's service worker claims the page before the lazy boot chunk is requested (since
+// aed42ee73 made SignedInApp lazy), and page.route never sees requests the worker answers. This spec is
+// about the preload handler, so the worker is kept out; its own cache behaviour is not covered here.
+test.use({ serviceWorkers: "block" });
+
 const LAZY_BOOT_CHUNK = /\/assets\/Workbench-[^/]+\.js/;
 
 /** Every main-frame document request, in order: a reload shows up as one more entry. */
