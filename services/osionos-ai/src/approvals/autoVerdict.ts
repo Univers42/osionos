@@ -3,6 +3,7 @@ import { modesAllowed } from '../modes/modesConfig.ts';
 import { narrower, readConversationMode, writeRank } from '../modes/mode.ts';
 import type { StoredMode } from '../modes/mode.ts';
 import { isAutoEligible } from '../modes/eligibility.ts';
+import { approvalToolNames, isBlocked } from '../context/hooks.ts';
 import { conversationTaint } from '../provenance/repo.ts';
 import { targetOf } from '../modes/targetPage.ts';
 import { inAnchorSubtree, liveWorkspaceOf } from '../modes/anchor.ts';
@@ -34,7 +35,7 @@ const sameWorkspace = (a: string, b: string): boolean => a.toLowerCase() === b.t
 
 const snapshotRank: Check = (g) => (writeRank(g.snapshot.mode) > 0 ? null : 'mode_manual');
 const allowlisted: Check = (g) => (modesAllowed(config, g.user.userId) ? null : 'not_allowlisted');
-const eligible: Check = (_g, row) => (isAutoEligible(row.tool) ? null : 'tool_not_eligible');
+const eligible: Check = (g, row) => (isAutoEligible(row.tool) && !isBlocked(approvalToolNames(row), g.ask ?? []) ? null : 'tool_not_eligible');
 
 /** AM10: the live row may narrow the run's mode, never widen it; a failed read narrows to manual. */
 const liveMode: Check = async (g, _row, run) => {

@@ -11,6 +11,7 @@ delete process.env.OSIONOS_AI_MCP_CLIENT;
 delete process.env.OSIONOS_AI_CUSTOM_AGENTS;
 delete process.env.OSIONOS_AI_WEB;
 delete process.env.OSIONOS_AI_THREAD_ANSWERS;
+delete process.env.OSIONOS_AI_USER_CONTEXT;
 
 const { startHarness, USER_A, WORKSPACE_A } = await import('./harness.ts');
 const { app, mock, bridge, base, tokenFor } = await startHarness();
@@ -28,7 +29,7 @@ describe('osionos-ai capabilities', () => {
 		});
 		assert.equal(response.status, 200);
 		assert.deepEqual(await response.json(), {
-			capabilities: { accessTokens: true, mcpServers: false, customAgents: false, web: false, threadAnswers: false },
+			capabilities: { accessTokens: true, mcpServers: false, customAgents: false, web: false, threadAnswers: false, userContext: false },
 		});
 	});
 

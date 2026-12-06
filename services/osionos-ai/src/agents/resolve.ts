@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import type { AuthUser } from '../auth.ts';
 import { config } from '../config.ts';
 import type { RunRow } from '../runs/repo.ts';
-import { canAdminAgents, canRunAgents } from './authority.ts';
+import { canAdminAgents, canReadAgents, canRunAgents } from './authority.ts';
 import { findBuiltinAgent, READ_TOOL_NAMES, WRITE_TOOL_NAMES } from './builtins.ts';
 import type { AgentConfig, CustomAgentConfig } from './config.ts';
 import { usableSkills } from './prefix.ts';
@@ -153,4 +153,18 @@ export async function resolvePinnedAgent(
 		console.warn(JSON.stringify({ event: 'agent_resolve_failed', message: error instanceof Error ? error.message : 'unknown' }));
 		return { ok: false, reason: 'agent_check_failed' };
 	}
+}
+
+/**
+ * True when `user` may attach a file to the bot `agentId` (HC30): a built-in,
+ * or a live custom agent they own or can read in its workspace. Custom agents
+ * off: built-ins only. A uuid-looking unknown id is false like a stranger's.
+ */
+export async function canAttachToAgent(db: Pool, user: AuthUser, agentId: string): Promise<boolean> {
+	if (findBuiltinAgent(agentId)) return true;
+	if (!config.customAgentsEnabled || !/^[0-9a-f-]{36}$/.test(agentId)) return false;
+	const stored = await getAgent(db, agentId);
+	if (!stored || stored.archived_at !== null) return false;
+	if (stored.scope === 'user') return stored.owner_id === user.userId;
+	return stored.workspace_id !== null && (await canReadAgents(db, user, stored.workspace_id));
 }

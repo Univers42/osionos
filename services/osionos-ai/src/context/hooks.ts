@@ -90,7 +90,7 @@ export async function hookRefusal(
 }
 
 /** The hooks of a run: none (flag off, no query), the patterns, or unreadable. */
-export type RunHooks = { kind: 'patterns'; patterns: string[] } | { kind: 'unavailable' };
+export type RunHooks = { kind: 'patterns'; patterns: string[]; ask?: string[] } | { kind: 'unavailable' };
 
 /**
  * The hooks of a run, read once before it. A failed read fails CLOSED (C1122):
@@ -118,4 +118,15 @@ export function approvalToolNames(row: { tool: string; args: unknown }): string[
 	if (typeof args.modelName === 'string') names.push(args.modelName);
 	if (typeof args.serverId === 'string' && typeof args.toolName === 'string') names.push(mcpToolName(args.serverId, args.toolName, new Set()));
 	return names;
+}
+
+/**
+ * The hooks of a run with its bot's permissions (H4, HC31): `deny` joins the
+ * patterns even with the hooks flag off, `ask` rides along for the auto gate.
+ * Unreadable hooks stay unreadable: no tools, whatever the permissions say.
+ */
+export function withBotPermissions(hooks: RunHooks | undefined, permissions: { deny: string[]; ask: string[] } | undefined): RunHooks | undefined {
+	if (!permissions || (permissions.deny.length === 0 && permissions.ask.length === 0)) return hooks;
+	if (hooks?.kind === 'unavailable') return hooks;
+	return { kind: 'patterns', patterns: [...(hooks?.patterns ?? []), ...permissions.deny], ask: permissions.ask };
 }

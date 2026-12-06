@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { AuthUser } from '../auth.ts';
-import { RESERVED_COMMAND_NAMES, templateProblem } from '../commands/userCommands.ts';
+import { canAttachToAgent } from '../agents/resolve.ts';
+import { RESERVED_COMMAND_NAMES } from '../commands/userCommands.ts';
 import { config } from '../config.ts';
-import { hookProblem } from '../context/hooks.ts';
+import { BOT_FILE_KINDS, SKILL_DESCRIPTION_MAX, fieldsProblem, isAgentIdShape, slugProblem } from '../context/botFiles.ts';
 import { buildUserContext, takenSkillIds } from '../context/runContext.ts';
-import { RULE_BODY_MAX, archiveItem, createItem, listActiveItems, updateItem } from '../context/repo.ts';
+import { archiveItem, createItem, listActiveItems, updateItem } from '../context/repo.ts';
 import type { ChangeOutcome, ContextItem, ContextKind, ContextOwner, CreateOutcome } from '../context/repo.ts';
 import { readJson, sendError, sendJson, sendNoContent } from '../http.ts';
 import { checkRateLimit } from '../rateLimit.ts';
@@ -12,7 +13,7 @@ import { liveMemberWorkspaces } from '../retrieval/acl.ts';
 import { BUILTIN_SKILL_IDS } from '../skills/builtins.ts';
 import { listActiveSkills } from '../skills/repo.ts';
 import { buildSkillIndex } from '../skills/runSkills.ts';
-import { createSchema, gate, updateSchema } from './skills.ts';
+import { createSchema, fieldsShape, gate, updateSchema } from './skills.ts';
 import { UUID, requireUser } from './support.ts';
 import type { RouteContext } from './types.ts';
 
@@ -45,17 +46,28 @@ import type { RouteContext } from './types.ts';
  * (its rules come first and its skill slugs take precedence); without it, as
  * a run with no workspace. A research run lists no user skills at all, which
  * `inPrompt` does not say.
+ *
+ * Bot files (H4): an item may carry `agentId`, the bot it is attached to — a
+ * built-in or a custom agent the caller can use, else 404 `agent_not_found`
+ * (HC30); null or absent is every bot. PUT may move it (`agentId: null`
+ * detaches). A hook is never per bot. Every kind's limits are
+ * `fieldsProblem` (botFiles.ts): a skill's slug ≤ 64 and description ≤ 1024
+ * (HC28), a style ≤ 1200 (HC27), permissions JSON with no "always" (HC31).
  */
 
 const WRITES_PER_MINUTE = 20;
 const RATE_PREFIX = 'ai:rl:context';
 
-const itemCreateSchema = z.object({ kind: z.enum(['skill', 'rule', 'command', 'hook']), ...createSchema.shape }).strict();
+const KINDS = ['skill', 'rule', 'command', 'hook', ...BOT_FILE_KINDS] as const;
+const itemFields = { ...fieldsShape, description: z.string().trim().min(1).max(SKILL_DESCRIPTION_MAX) };
+const agentIdField = z.string().max(64).nullable().optional();
+const itemCreateSchema = z.object({ kind: z.enum(KINDS), slug: z.string().max(64), ...itemFields, agentId: agentIdField }).strict();
+const itemUpdateSchema = z.object({ ...itemFields, agentId: agentIdField }).strict();
 
 /** The kinds this deployment serves on the user routes, by flag. */
 function servedKinds(): ContextKind[] {
 	return [
-		...(config.userContextEnabled ? (['skill', 'rule'] as const) : []),
+		...(config.userContextEnabled ? (['skill', 'rule', ...BOT_FILE_KINDS] as const) : []),
 		...(config.userCommandsEnabled ? (['command'] as const) : []),
 		...(config.userHooksEnabled ? (['hook'] as const) : []),
 	];
@@ -78,6 +90,7 @@ function toContract(item: ContextItem, inPrompt?: boolean): Record<string, unkno
 		id: item.id,
 		kind: item.kind,
 		scope: item.scope,
+		agentId: item.agent_id,
 		slug: item.slug,
 		name: item.name,
 		description: item.description,
@@ -114,9 +127,8 @@ function answerCreate(ctx: RouteContext, outcome: CreateOutcome, owner: ContextO
 
 function answerChange(ctx: RouteContext, outcome: ChangeOutcome, action: 'update' | 'archive', owner: ContextOwner, actorId: string): number {
 	if (outcome.kind === 'missing') return refuse(ctx, 404, 'not_found');
-	if (outcome.kind === 'too_long') return refuse(ctx, 422, 'rule_too_long');
-	if (outcome.kind === 'bad_template') return refuse(ctx, 422, 'command_template');
-	if (outcome.kind === 'bad_hook') return refuse(ctx, 422, 'hook_pattern');
+	if (outcome.kind === 'refused') return refuse(ctx, 422, outcome.code);
+	if (outcome.kind === 'exists') return refuse(ctx, 409, 'context_exists');
 	logWrite(action, owner, outcome.item, actorId);
 	if (action === 'archive') {
 		sendNoContent(ctx.response);
@@ -142,17 +154,26 @@ export async function handleContextItemCreate(ctx: RouteContext): Promise<number
 	const user = requireUser(ctx);
 	if (!user) return 401;
 	const body = await readJson(ctx.request, itemCreateSchema);
-	if (!servedKinds().includes(body.kind)) return refuse(ctx, 400, 'invalid_request');
-	if (body.kind === 'rule' && body.body.length > RULE_BODY_MAX) return refuse(ctx, 422, 'rule_too_long');
+	if (!servedKinds().includes(body.kind) || slugProblem(body.kind, body.slug)) return refuse(ctx, 400, 'invalid_request');
+	const problem = fieldsProblem(body.kind, body);
+	if (problem) return refuse(ctx, 422, problem);
 	if (body.kind === 'command' && RESERVED_COMMAND_NAMES.has(body.slug)) return refuse(ctx, 409, 'command_reserved');
-	if (body.kind === 'command' && templateProblem(body.body)) return refuse(ctx, 422, 'command_template');
-	if (body.kind === 'hook' && hookProblem(body.body)) return refuse(ctx, 422, 'hook_pattern');
 	// C1001: a built-in id is never a user skill's.
 	if (body.kind === 'skill' && BUILTIN_SKILL_IDS.includes(body.slug)) return refuse(ctx, 409, 'skill_builtin');
+	const bot = await botRefusal(ctx, user, body.kind, body.agentId);
+	if (bot) return bot;
 	if (!(await writeAllowed(ctx, user.userId))) return refuse(ctx, 429, 'rate_limited');
 	const owner: ContextOwner = { scope: 'user', ownerId: user.userId };
 	const outcome = await createItem(ctx.deps.db, { ...body, owner, actorId: user.userId });
 	return answerCreate(ctx, outcome, owner, user.userId);
+}
+
+/** The status of a refused bot (HC30), or null: hooks hold for every bot, a bot must be one the caller can use. */
+async function botRefusal(ctx: RouteContext, user: AuthUser, kind: ContextKind | null, agentId: string | null | undefined): Promise<number | null> {
+	if (agentId === undefined || agentId === null) return null;
+	if (kind === 'hook') return refuse(ctx, 422, 'hook_all_bots');
+	if (!isAgentIdShape(agentId) || !(await canAttachToAgent(ctx.deps.db, user, agentId))) return refuse(ctx, 404, 'agent_not_found');
+	return null;
 }
 
 /** The caller and their item id, or a refusal: a malformed id is a 404 like a stranger's. */
@@ -171,7 +192,10 @@ function ownItem(ctx: RouteContext): { user: AuthUser; id: string } | null {
 export async function handleContextItemUpdate(ctx: RouteContext): Promise<number> {
 	const caller = ownItem(ctx);
 	if (!caller) return ctx.response.statusCode;
-	const body = await readJson(ctx.request, updateSchema);
+	const body = await readJson(ctx.request, itemUpdateSchema);
+	// A hook never moves to one bot; updateItem refuses it by kind, here only the bot is checked.
+	const bot = await botRefusal(ctx, caller.user, null, body.agentId);
+	if (bot) return bot;
 	if (!(await writeAllowed(ctx, caller.user.userId))) return refuse(ctx, 429, 'rate_limited');
 	const owner: ContextOwner = { scope: 'user', ownerId: caller.user.userId };
 	const outcome = await updateItem(ctx.deps.db, { ...body, owner, ref: { id: caller.id, kinds: servedKinds() }, actorId: caller.user.userId });
@@ -204,7 +228,8 @@ export async function handleWorkspaceRuleCreate(ctx: RouteContext): Promise<numb
 	const caller = await gate(ctx, 'admin');
 	if (!caller) return ctx.response.statusCode;
 	const body = await readJson(ctx.request, createSchema);
-	if (body.body.length > RULE_BODY_MAX) return refuse(ctx, 422, 'rule_too_long');
+	const problem = fieldsProblem('rule', body);
+	if (problem) return refuse(ctx, 422, problem);
 	if (!(await writeAllowed(ctx, caller.user.userId))) return refuse(ctx, 429, 'rate_limited');
 	const owner: ContextOwner = { scope: 'workspace', workspaceId: caller.workspaceId };
 	const outcome = await createItem(ctx.deps.db, { ...body, kind: 'rule', owner, actorId: caller.user.userId });

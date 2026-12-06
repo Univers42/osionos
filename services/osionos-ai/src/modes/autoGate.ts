@@ -32,6 +32,8 @@ export interface AutoGate {
 	coalescer: AppendCoalescer;
 	/** The tool calls of the run still in flight that are not auto-decided writes. */
 	reads: Set<Promise<unknown>>;
+	/** The bot's `ask` permissions (H4, HC31): a write they name is always a card. */
+	ask?: readonly string[];
 }
 
 /** What the run hands over: the parts of the gate that only the upstream knows. */
@@ -53,7 +55,7 @@ const MANUAL: ModeSnapshot = { mode: 'manual', anchorPageId: null, runKind: 'con
  * snapshot is manual, so every write is a card with `mode_manual`.
  */
 export function makeAutoGate(
-	input: { db: Pool; user?: AuthUser; conversationId: string; runId: string; workspaceId?: string; auto?: AutoRun },
+	input: { db: Pool; user?: AuthUser; conversationId: string; runId: string; workspaceId?: string; auto?: AutoRun; ask?: readonly string[] },
 ): AutoGate | undefined {
 	const { user, auto } = input;
 	if (!config.modesEnabled || !user || !auto) return undefined;
@@ -73,6 +75,7 @@ export function makeAutoGate(
 		step: makeStepCounter(config.autoPerStep),
 		coalescer,
 		reads: new Set(),
+		ask: input.ask ?? [],
 	};
 }
 

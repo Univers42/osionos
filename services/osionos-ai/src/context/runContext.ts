@@ -5,6 +5,7 @@ import { liveMemberWorkspaces } from '../retrieval/acl.ts';
 import { attributeText, quotedData } from '../runs/sources.ts';
 import { BUILTIN_SKILL_IDS, SKILL_INDEX_MAX } from '../skills/builtins.ts';
 import type { SkillIndex, SkillIndexEntry } from '../skills/runSkills.ts';
+import { botFilesBlock, forBot, permissionsForBot } from './botFiles.ts';
 import { listActiveItems } from './repo.ts';
 import type { ContextItem } from './repo.ts';
 
@@ -40,6 +41,8 @@ export interface UserContext {
 	included: ReadonlySet<string>;
 	/** The ids of the items that were left out. */
 	dropped: string[];
+	/** The bot's permissions (H4): the runner tightens the run's tools with them. */
+	permissions?: { deny: string[]; ask: string[] };
 }
 
 function ruleLine(rule: ContextItem): string {
@@ -107,17 +110,26 @@ export function takenSkillIds(index: SkillIndex | null, workspaceSlugs: readonly
  */
 export async function userContextForRun(
 	db: Pool,
-	input: { user: AuthUser | undefined; workspaceId: string | undefined; research: boolean; skillIndex: SkillIndex },
+	input: { user: AuthUser | undefined; workspaceId: string | undefined; research: boolean; skillIndex: SkillIndex; agentId?: string | null },
 ): Promise<UserContext | undefined> {
 	const { user, workspaceId } = input;
 	if (!config.userContextEnabled || !user) return undefined;
 	try {
 		const live = workspaceId ? await liveMemberWorkspaces(db, user) : [];
 		const workspaceRules = workspaceId && live.includes(workspaceId) ? await listActiveItems(db, { scope: 'workspace', workspaceId }, ['rule']) : [];
-		const userItems = await listActiveItems(db, { scope: 'user', ownerId: user.userId }, ['skill', 'rule']);
+		const agentId = input.agentId ?? null;
+		const all = await listActiveItems(db, { scope: 'user', ownerId: user.userId }, ['skill', 'rule', 'notes', 'style', 'permissions']);
+		const userItems = forBot(all, agentId);
 		const built = buildUserContext({ workspaceRules, userItems, taken: takenSkillIds(input.skillIndex), skills: !input.research });
-		if (built.dropped.length > 0) console.warn(JSON.stringify({ event: 'user_context_dropped', dropped: built.dropped }));
-		return built.block === null ? undefined : built;
+		// H4: the bot files go after the rules and skills, in the same user turn (HC23).
+		const files = botFilesBlock(userItems, agentId);
+		const dropped = [...built.dropped, ...files.truncated];
+		if (dropped.length > 0) console.warn(JSON.stringify({ event: 'user_context_dropped', dropped }));
+		const block = [built.block, files.block].filter((part): part is string => part !== null).join('\n\n') || null;
+		const permissions = permissionsForBot(userItems, agentId);
+		const hasPermissions = permissions.deny.length > 0 || permissions.ask.length > 0;
+		if (block === null && !hasPermissions) return undefined;
+		return { ...built, block, dropped, ...(hasPermissions ? { permissions } : {}) };
 	} catch (error) {
 		const code = error instanceof Error ? error.message : 'context_failed';
 		console.warn(JSON.stringify({ event: 'user_context_failed', code }));

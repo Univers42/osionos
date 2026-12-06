@@ -201,7 +201,7 @@ export function buildRunTools(input: {
 		...(user && modesAllowed(config, user.userId) ? { onRead: makeOnRead(db, user, conversationId) } : {}),
 	};
 
-	const auto = makeAutoGate({ db, ...(user ? { user } : {}), conversationId, runId, ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}), ...(input.auto ? { auto: input.auto } : {}) });
+	const auto = makeAutoGate({ db, ...(user ? { user } : {}), conversationId, runId, ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}), ...(input.auto ? { auto: input.auto } : {}), ...(input.hooks?.kind === 'patterns' && input.hooks.ask ? { ask: input.hooks.ask } : {}) });
 	if (auto) run.onStepStart = () => auto.step.reset();
 
 	const approval: ApprovalContext = {

@@ -21,6 +21,7 @@ export async function handleCapabilities(ctx: RouteContext): Promise<number> {
 			customAgents: config.customAgentsEnabled,
 			web: config.webEnabled,
 			threadAnswers: config.threadAnswersEnabled,
+			userContext: config.userContextEnabled,
 		},
 	});
 	return status;

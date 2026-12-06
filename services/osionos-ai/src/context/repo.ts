@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
-import { templateProblem } from '../commands/userCommands.ts';
-import { MAX_USER_HOOKS, hookProblem } from './hooks.ts';
+import { MAX_BOT_FILES, RULE_BODY_MAX, fieldsProblem, isBotFileKind } from './botFiles.ts';
+import { MAX_USER_HOOKS } from './hooks.ts';
 import { inTransaction } from '../db.ts';
 
 /**
@@ -14,17 +14,18 @@ import { inTransaction } from '../db.ts';
  * per owner or per workspace, so two creates cannot both pass the cap (C1011).
  * A user row's audit keeps its kind, body length and body digest only — no
  * text and no owner (C1008): the row goes on erasure, the audit cannot.
- * Who may write is the route's rule, not this file's.
+ * Who may write is the route's rule, not this file's. A user item may be
+ * attached to one bot (`agent_id`, H4); a kind's cap counts every bot's items,
+ * so it holds per bot and in total (HC25).
  */
 
-export type ContextKind = 'skill' | 'rule' | 'command' | 'hook';
+export type ContextKind = 'skill' | 'rule' | 'command' | 'hook' | 'notes' | 'style' | 'permissions';
 
 export const MAX_USER_SKILLS = 12;
 export const MAX_USER_RULES = 10;
 export const MAX_USER_COMMANDS = 20;
 export const MAX_WORKSPACE_RULES = 8;
-/** The longest rule body; the table's CHECK is the second wall. */
-export const RULE_BODY_MAX = 1200;
+export { RULE_BODY_MAX };
 
 export interface ContextItem {
 	id: string;
@@ -32,6 +33,8 @@ export interface ContextItem {
 	scope: 'user' | 'workspace';
 	owner_id: string | null;
 	workspace_id: string | null;
+	/** The bot it is attached to (a built-in id or a custom agent uuid); null: every bot. */
+	agent_id: string | null;
 	slug: string;
 	name: string;
 	description: string;
@@ -61,7 +64,7 @@ export type ContextOwner = { scope: 'user'; ownerId: string } | { scope: 'worksp
 export type ItemRef = { id: string; kinds: readonly ContextKind[] } | { kind: ContextKind; slug: string };
 
 const COLUMNS =
-	'id, kind, scope, owner_id, workspace_id, slug, name, description, body, version, created_by, updated_by, created_at, updated_at, archived_at';
+	'id, kind, scope, owner_id, workspace_id, agent_id, slug, name, description, body, version, created_by, updated_by, created_at, updated_at, archived_at';
 
 function ownerClause(owner: ContextOwner): { sql: string; value: string } {
 	return owner.scope === 'user'
@@ -78,6 +81,7 @@ export function capOf(owner: ContextOwner, kind: ContextKind): number {
 	if (owner.scope === 'workspace') return kind === 'rule' ? MAX_WORKSPACE_RULES : 0;
 	if (kind === 'command') return MAX_USER_COMMANDS;
 	if (kind === 'hook') return MAX_USER_HOOKS;
+	if (isBotFileKind(kind)) return MAX_BOT_FILES;
 	return kind === 'skill' ? MAX_USER_SKILLS : MAX_USER_RULES;
 }
 
@@ -107,10 +111,10 @@ const AUDIT_SQL = `
 function auditView(item: ContextItem): string {
 	if (item.scope === 'workspace') return JSON.stringify(item);
 	const digest = createHash('sha256').update(item.body).digest('hex');
-	return JSON.stringify({ kind: item.kind, body_length: item.body.length, body_sha256: digest });
+	return JSON.stringify({ kind: item.kind, agent_id: item.agent_id, body_length: item.body.length, body_sha256: digest });
 }
 
-async function audit(
+export async function audit(
 	client: PoolClient,
 	action: 'create' | 'update' | 'archive',
 	actorId: string,
@@ -134,7 +138,7 @@ export type CreateOutcome = { kind: 'created'; item: ContextItem } | { kind: 'li
 /** A new item at version 1, unless the owner is at the cap or the slug of that kind is taken. */
 export async function createItem(
 	db: Pool,
-	input: ContextFields & { owner: ContextOwner; kind: ContextKind; slug: string; actorId: string },
+	input: ContextFields & { owner: ContextOwner; kind: ContextKind; slug: string; actorId: string; agentId?: string | null },
 ): Promise<CreateOutcome> {
 	const { owner } = input;
 	try {
@@ -148,8 +152,8 @@ export async function createItem(
 			if ((count.rows[0]?.n ?? 0) >= capOf(owner, input.kind)) return { kind: 'limit' } as const;
 			const inserted = await client.query<ContextItem>(
 				`insert into public.ai_context_items
-				   (kind, scope, owner_id, workspace_id, slug, name, description, body, created_by, updated_by)
-				 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) returning ${COLUMNS}`,
+				   (kind, scope, owner_id, workspace_id, slug, name, description, body, created_by, updated_by, agent_id)
+				 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9, $10) returning ${COLUMNS}`,
 				[
 					input.kind,
 					owner.scope,
@@ -160,6 +164,7 @@ export async function createItem(
 					input.description,
 					input.body,
 					input.actorId,
+					input.agentId ?? null,
 				],
 			);
 			const item = inserted.rows[0] as ContextItem;
@@ -171,11 +176,12 @@ export async function createItem(
 		if (code === '23505') return { kind: 'exists' };
 		// C1107: the kind is served before its migration ran on this database.
 		if (code === '23514' && constraint === 'ai_context_items_kind_check') return { kind: 'unavailable' };
+		if (code === '42703') return { kind: 'unavailable' };
 		throw error;
 	}
 }
 
-export type ChangeOutcome = { kind: 'changed'; item: ContextItem } | { kind: 'missing' } | { kind: 'too_long' } | { kind: 'bad_template' } | { kind: 'bad_hook' };
+export type ChangeOutcome = { kind: 'changed'; item: ContextItem } | { kind: 'missing' } | { kind: 'refused'; code: string } | { kind: 'exists' };
 
 /** The active item of that owner, locked, or null: another owner's id is null too (C1003). */
 async function lockActive(client: PoolClient, owner: ContextOwner, ref: ItemRef): Promise<ContextItem | null> {
@@ -190,27 +196,37 @@ async function lockActive(client: PoolClient, owner: ContextOwner, ref: ItemRef)
 	return result.rows[0] ?? null;
 }
 
-/** Replaces name, description and body; the version goes up by one. A rule keeps its shorter cap, a command its one $ARGUMENTS, a hook its pattern lines. */
+/**
+ * Replaces name, description and body, and the bot when `agentId` is given
+ * (null detaches); the version goes up by one. The kind's limits are
+ * `fieldsProblem`'s (botFiles.ts), the same table the create route checks.
+ */
 export async function updateItem(
 	db: Pool,
-	input: ContextFields & { owner: ContextOwner; ref: ItemRef; actorId: string },
+	input: ContextFields & { owner: ContextOwner; ref: ItemRef; actorId: string; agentId?: string | null },
 ): Promise<ChangeOutcome> {
-	return inTransaction(db, async (client) => {
-		const before = await lockActive(client, input.owner, input.ref);
-		if (!before) return { kind: 'missing' } as const;
-		if (before.kind === 'rule' && input.body.length > RULE_BODY_MAX) return { kind: 'too_long' } as const;
-		if (before.kind === 'command' && templateProblem(input.body)) return { kind: 'bad_template' } as const;
-		if (before.kind === 'hook' && hookProblem(input.body)) return { kind: 'bad_hook' } as const;
-		const updated = await client.query<ContextItem>(
-			`update public.ai_context_items
-			 set name = $2, description = $3, body = $4, version = version + 1, updated_by = $5, updated_at = now()
-			 where id = $1 returning ${COLUMNS}`,
-			[before.id, input.name, input.description, input.body, input.actorId],
-		);
-		const item = updated.rows[0] as ContextItem;
-		await audit(client, 'update', input.actorId, before, item);
-		return { kind: 'changed', item } as const;
-	});
+	try {
+		return await inTransaction(db, async (client) => {
+			const before = await lockActive(client, input.owner, input.ref);
+			if (!before) return { kind: 'missing' } as const;
+			const code = fieldsProblem(before.kind, input);
+			if (code) return { kind: 'refused', code } as const;
+			const agentId = input.agentId === undefined ? before.agent_id : input.agentId;
+			if (before.kind === 'hook' && agentId !== null) return { kind: 'refused', code: 'hook_all_bots' } as const;
+			const updated = await client.query<ContextItem>(
+				`update public.ai_context_items
+				 set name = $2, description = $3, body = $4, agent_id = $6, version = version + 1, updated_by = $5, updated_at = now()
+				 where id = $1 returning ${COLUMNS}`,
+				[before.id, input.name, input.description, input.body, input.actorId, agentId],
+			);
+			const item = updated.rows[0] as ContextItem;
+			await audit(client, 'update', input.actorId, before, item);
+			return { kind: 'changed', item } as const;
+		});
+	} catch (error) {
+		if ((error as { code?: unknown }).code === '23505') return { kind: 'exists' };
+		throw error;
+	}
 }
 
 /** Archives the item (the row stays for the audit); the version goes up by one. */
@@ -252,4 +268,28 @@ export async function loadUserSkillBody(
 	if (row && row.version === input.version) return row.body;
 	console.warn(JSON.stringify({ event: 'user_skill_retracted', itemId: input.itemId, listed: input.version }));
 	return null;
+}
+
+/**
+ * Archives every active user item attached to that bot, one audit row each
+ * (HC30): run inside the agent's own archive transaction. A database without
+ * the H4 column has nothing attached: the savepoint keeps the agent archive.
+ */
+export async function archiveBotItems(client: PoolClient, agentId: string, actorId: string): Promise<number> {
+	await client.query('savepoint bot_items');
+	try {
+		const archived = await client.query<ContextItem>(
+			`update public.ai_context_items
+			 set archived_at = now(), version = version + 1, updated_by = $2, updated_at = now()
+			 where scope = 'user' and agent_id = $1 and archived_at is null returning ${COLUMNS}`,
+			[agentId, actorId],
+		);
+		for (const item of archived.rows) await audit(client, 'archive', actorId, { ...item, version: item.version - 1 }, item);
+		await client.query('release savepoint bot_items');
+		return archived.rows.length;
+	} catch (error) {
+		if ((error as { code?: unknown }).code !== '42703') throw error;
+		await client.query('rollback to savepoint bot_items');
+		return 0;
+	}
 }

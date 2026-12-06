@@ -7,7 +7,7 @@ import type { SkillIndexEntry } from '../skills/runSkills.ts';
 import type { ReadTool, ReadToolContext } from '../tools/types.ts';
 import { HOOK_LINE } from './hooks.ts';
 import { listActiveItems } from './repo.ts';
-import type { ContextItem, ContextKind } from './repo.ts';
+import type { ContextItem } from './repo.ts';
 
 /**
  * `list_my_context` (U5): what the user set up for the AI — skills, rules,
@@ -108,7 +108,7 @@ function assemble(lines: readonly string[]): { text: string; shown: number } {
 }
 
 async function readKinds(ctx: ReadToolContext, run: ContextListRun, kinds: readonly ListKind[]) {
-	const userKinds = kinds.filter((kind): kind is ContextKind => kind === 'rule' || kind === 'command' || kind === 'hook');
+	const userKinds = kinds.flatMap((kind) => (kind === 'rule' || kind === 'command' || kind === 'hook' ? [kind] : []));
 	const workspaceId = run.workspaceId;
 	const workspaceRules = async (): Promise<ContextItem[]> => {
 		if (!workspaceId || !kinds.includes('rule')) return [];

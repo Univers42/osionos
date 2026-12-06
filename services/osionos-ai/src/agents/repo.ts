@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { archiveBotItems } from '../context/repo.ts';
 import { inTransaction } from '../db.ts';
 
 /**
@@ -177,6 +178,8 @@ export async function archiveAgent(db: Pool, input: { id: string; actorId: strin
 		);
 		const agent = storedAgentSchema.parse(updated.rows[0]);
 		await client.query(AUDIT_SQL, [agent.id, agent.version, 'archive', input.actorId, snapshot(before), snapshot(agent)]);
+		// HC30: the bot's files go with it, archived (never deleted) and audited.
+		await archiveBotItems(client, agent.id, input.actorId);
 		console.info(JSON.stringify({ event: 'agent_written', action: 'archive', agentId: agent.id, version: agent.version }));
 		return { kind: 'changed', agent } as const;
 	});
