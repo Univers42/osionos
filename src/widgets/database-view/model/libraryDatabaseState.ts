@@ -42,6 +42,8 @@ import {
   canCurateLibrary, LIBRARY_DB_ID, libraryRecords, librarySchema, readableLibraryPages, type LibrarySources,
 } from "./libraryDatabaseModel";
 import { libraryRemote, type LibraryRemote } from "./libraryRemoteSources";
+import { libraryBotOptions } from "./libraryBotFileRows";
+import { useBotFilesStore } from "@/features/ai/model/botFilesStore";
 import { libraryServerViews, saveLibraryViews } from "./libraryServerViews";
 import { curatedLibraryViews, libraryViews, mergeLibraryViews } from "./libraryViews";
 
@@ -83,6 +85,8 @@ function sources(workspaceId: string, access: PageAccessContext, remote: Library
     agents: remote.agents ?? [],
     commands: remote.commands,
     media: remote.media,
+    // Bot files hang off bots: none listed while agents are off.
+    botFiles: remote.agents ? useBotFilesStore.getState().files : [],
     ownerNames: ownerNames(workspaceId),
     userId: access.userId,
     privateWorkspaceIds: new Set(access.privateWorkspaceIds),
@@ -148,9 +152,10 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
     const offFavorites = useFavoritesStore.subscribe((state, prev) => { if (state.pageIds !== prev.pageIds) reload(); });
     const offDatabases = useDatabaseStore.subscribe((state, prev) => { if (state.created !== prev.created) reload(); });
     const offMembers = useWorkspaceMembersStore.subscribe((state, prev) => { if (state.data !== prev.data) reload(); });
+    const offBotFiles = useBotFilesStore.subscribe((state, prev) => { if (state.files !== prev.files) reload(); });
     return () => {
       this.subscribers.delete(callback);
-      offPages(); offUser(); offFavorites(); offDatabases(); offMembers();
+      offPages(); offUser(); offFavorites(); offDatabases(); offMembers(); offBotFiles();
     };
   }
 
@@ -161,9 +166,11 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
     if (!current) return EMPTY_STATE();
     const { workspaceId, access, canCurate, stored } = current;
     const remote = libraryRemote(access.userId, workspaceId, this.reload);
+    if (remote.agents) useBotFilesStore.getState().ensure(access.userId);
+    const listed = sources(workspaceId, access, remote);
     return {
-      databases: { [LIBRARY_DB_ID]: librarySchema(canCurate) },
-      pages: libraryRecords(sources(workspaceId, access, remote)),
+      databases: { [LIBRARY_DB_ID]: librarySchema(canCurate, libraryBotOptions(listed.agents, listed.botFiles)) },
+      pages: libraryRecords(listed),
       views: mergeLibraryViews(stored, remote.agents !== null),
     };
   }

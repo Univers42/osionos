@@ -25,9 +25,11 @@ import type { DatabaseSchema, SelectOption } from "@notion-db/contract-types";
 import type { Page } from "@notion-db/object-database";
 import type { ActivePage, PageEntry } from "@/entities/page";
 import type { Workspace } from "@/entities/user";
+import type { BotFile } from "@/features/ai/api/botFilesClient";
 import { isWorkspaceOwner } from "@/features/settings/model/workspaceOwnership";
 import { mediaKindSpec, type MediaKind } from "@/shared/lib/media/mediaKinds";
 import { canReadPage, normalizeRole, type PageAccessContext } from "@/shared/lib/auth/pageAccess";
+import { botFileRows } from "./libraryBotFileRows";
 import { UNKNOWN_TIME } from "./readOnlyPersist";
 
 export const LIBRARY_DB_ID = "workspace-library";
@@ -42,12 +44,13 @@ export const LIB = {
   edited: "lib-edited",
   visited: "lib-visited",
   favorite: "lib-favorite",
+  bot: "lib-bot",
 } as const;
 
 // Appended, never reordered: an option's colour is its index.
 export const LIBRARY_CATEGORIES = [
   "Page", "Folder", "Template", "Database", "Skill", "Agent", "Wiki", "App", "Code", "Home",
-  "Command", "Rule", "Hook", "Doc", "Media",
+  "Command", "Rule", "Hook", "Doc", "Media", "Notes", "Style", "Permissions",
 ] as const;
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 
@@ -103,6 +106,7 @@ export interface LibrarySources {
   agents: readonly LibraryAgent[];
   commands: readonly LibraryCommand[];
   media: readonly LibraryMedia[];
+  botFiles: readonly BotFile[];
   ownerNames: ReadonlyMap<string, string>;
   userId: string;
   privateWorkspaceIds: ReadonlySet<string>;
@@ -177,7 +181,12 @@ function record(id: string, icon: string | undefined, at: string | null, propert
   };
 }
 
-interface ItemRow { id: string; icon: string; at: string | null; name: string; category: LibraryCategory; scope: LibraryScope; access?: LibraryAccess }
+export interface LibraryItemRow {
+  id: string; icon: string; at: string | null; name: string; category: LibraryCategory; scope: LibraryScope; access?: LibraryAccess;
+  /** A bot file's Bot option id. */
+  bot?: string;
+}
+type ItemRow = LibraryItemRow;
 
 /** A row for an item that is not a page: no parent, no owner, never a favorite. */
 function itemRecord(row: ItemRow): Page {
@@ -187,6 +196,7 @@ function itemRecord(row: ItemRow): Page {
     [LIB.scope]: libraryOption(row.scope),
     [LIB.location]: "",
     ...(row.access ? { [LIB.access]: libraryOption(row.access) } : {}),
+    ...(row.bot ? { [LIB.bot]: row.bot } : {}),
     [LIB.edited]: row.at,
     [LIB.favorite]: false,
   });
@@ -219,6 +229,7 @@ function itemRecords(sources: LibrarySources): Page[] {
       id: `${MEDIA_ROW_PREFIX}${media.url}`, icon: mediaKindSpec(media.kind).icon, at: media.createdAt, name: media.name,
       category: "Media", scope: "User", access: "Private",
     })),
+    ...botFileRows(sources.botFiles),
   ];
   return rows.map(itemRecord);
 }
@@ -253,7 +264,7 @@ export function libraryRecords(sources: LibrarySources): Record<string, Page> {
 
 /** The host owns the locks: the database is locked for a viewer who cannot
  *  manage the Library, and nobody can lock or unlock it from its settings. */
-export function librarySchema(canManage: boolean): DatabaseSchema {
+export function librarySchema(canManage: boolean, bots: readonly { id: string; value: string }[] = []): DatabaseSchema {
   return {
     id: LIBRARY_DB_ID,
     name: "Workspace files",
@@ -272,6 +283,7 @@ export function librarySchema(canManage: boolean): DatabaseSchema {
       [LIB.edited]: { id: LIB.edited, name: "Edited", type: "date" },
       [LIB.visited]: { id: LIB.visited, name: "Visited", type: "date" },
       [LIB.favorite]: { id: LIB.favorite, name: "Favorite", type: "checkbox" },
+      [LIB.bot]: { id: LIB.bot, name: "Bot", type: "select", options: bots.map((bot, index) => ({ ...bot, color: COLORS[index % COLORS.length] })) },
     },
   };
 }

@@ -20,7 +20,7 @@ import type { ViewConfig } from "@notion-db/contract-types";
 import type { NotionState } from "@notion-db/object-database";
 import { LIB, LIBRARY_DB_ID, libraryOption, type LibraryCategory } from "./libraryDatabaseModel";
 
-type ViewSeed = Pick<ViewConfig, "name" | "filters" | "sorts"> & Partial<Pick<ViewConfig, "filterConjunction" | "visibleProperties">>;
+type ViewSeed = Pick<ViewConfig, "name" | "filters" | "sorts"> & Partial<Pick<ViewConfig, "filterConjunction" | "visibleProperties" | "grouping">>;
 
 const COLUMNS = [LIB.name, LIB.category, LIB.scope, LIB.location, LIB.owner, LIB.edited];
 const filter = (key: string, propertyId: string, operator: ViewConfig["filters"][number]["operator"], value: unknown = null) =>
@@ -53,6 +53,11 @@ const VIEW_SEEDS: Array<[string, ViewSeed]> = [
   categoryView("hooks", "Hooks", "Hook"),
   categoryView("skills", "Skills", "Skill"),
   categoryView("agents", "Agents", "Agent"),
+  // H4: every bot file, one group per bot; the Category column filters by kind.
+  ["v-library-bot-files", {
+    name: "Bot files", filters: [filter("bot", LIB.bot, "is_not_empty")], sorts: newestFirst(LIB.edited),
+    grouping: { propertyId: LIB.bot }, visibleProperties: [LIB.name, LIB.category, LIB.bot, LIB.edited],
+  }],
   categoryView("commands", "Commands", "Command"),
   categoryView("media", "Media", "Media"),
   categoryView("wikis", "Wikis", "Wiki"),
@@ -63,13 +68,14 @@ const VIEW_SEEDS: Array<[string, ViewSeed]> = [
 
 export const LIBRARY_DEFAULT_VIEW = VIEW_SEEDS[0][0];
 
-const AGENTS_VIEW = "v-library-agents";
+/** Views that list bots or their files: absent while the workspace has agents off. */
+const AGENT_VIEWS = new Set(["v-library-agents", "v-library-bot-files"]);
 
 /** `withAgents`: the workspace has agents on. Off, there is no Agents tab. */
 export function libraryViews(withAgents: boolean): NotionState["views"] {
   const views: NotionState["views"] = {};
   for (const [id, seed] of VIEW_SEEDS) {
-    if (id === AGENTS_VIEW && !withAgents) continue;
+    if (AGENT_VIEWS.has(id) && !withAgents) continue;
     views[id] = {
       id, databaseId: LIBRARY_DB_ID, type: "table", filterConjunction: "and", visibleProperties: COLUMNS, ...seed,
       // The Library page carries its own "Library" heading; the table title would repeat it.
@@ -88,7 +94,7 @@ export function mergeLibraryViews(stored: unknown, withAgents: boolean): NotionS
   if (!stored || typeof stored !== "object" || Array.isArray(stored)) return views;
   for (const [id, view] of Object.entries(stored as Record<string, unknown>)) {
     if (NOT_A_VIEW_ID.has(id) || !view || typeof view !== "object") continue;
-    if (id === AGENTS_VIEW && !withAgents) continue;
+    if (AGENT_VIEWS.has(id) && !withAgents) continue;
     const candidate = view as ViewConfig;
     if (candidate.databaseId !== LIBRARY_DB_ID || typeof candidate.type !== "string") continue;
     views[id] = { ...candidate, id };

@@ -24,7 +24,7 @@ import {
 import { libraryViews } from "@/widgets/database-view/model/libraryViews";
 
 const sources = (overrides: Partial<LibrarySources> = {}): LibrarySources => ({
-  pages: [], recents: [], favoriteIds: [], databases: [], skills: [], agents: [], commands: [], media: [],
+  pages: [], recents: [], favoriteIds: [], databases: [], skills: [], agents: [], commands: [], media: [], botFiles: [],
   ownerNames: new Map(), userId: "me", privateWorkspaceIds: new Set(["mine"]), ...overrides,
 });
 
@@ -36,7 +36,8 @@ test("Media is appended to the categories, so no existing option changes colour"
     "Page", "Folder", "Template", "Database", "Skill", "Agent", "Wiki", "App", "Code", "Home",
     "Command", "Rule", "Hook", "Doc",
   ]);
-  assert.equal(LIBRARY_CATEGORIES.at(-1), "Media");
+  assert.equal(LIBRARY_CATEGORIES[14], "Media");
+  assert.deepEqual(LIBRARY_CATEGORIES.slice(15), ["Notes", "Style", "Permissions"], "H4 kinds come after Media");
 });
 
 test("each upload is a private, user-scope Media row named and iconed by its kind", () => {
