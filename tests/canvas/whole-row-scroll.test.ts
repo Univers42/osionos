@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { snappedHeight, syncScrollCue } from "../../src/shared/lib/dom/wholeRowScroll.ts";
+import { snappedHeight, syncInlineScrollCue, syncScrollCue } from "../../src/shared/lib/dom/wholeRowScroll.ts";
 
 const ROWS = [28, 56, 84, 112, 140, 168];
 
@@ -42,4 +42,23 @@ test("the cue fades the bottom while rows remain below, and the top once scrolle
 test("a region that fits shows no cue, and a sub-pixel remainder counts as the end", () => {
   assert.deepEqual(cue(0, 300, 300), []);
   assert.deepEqual(cue(199.5, 500, 300), ["data-fade-top"]);
+});
+
+const inlineCue = (scrollLeft: number, scrollWidth: number, clientWidth: number) => {
+  const attributes = new Set<string>();
+  const region = {
+    scrollLeft,
+    scrollWidth,
+    clientWidth,
+    toggleAttribute: (name: string, on: boolean) => void (on ? attributes.add(name) : attributes.delete(name)),
+  };
+  syncInlineScrollCue(region as unknown as HTMLElement);
+  return [...attributes].sort();
+};
+
+test("the inline cue fades the end while tabs remain past it, and the start once scrolled", () => {
+  assert.deepEqual(inlineCue(0, 900, 600), ["data-fade-end"]);
+  assert.deepEqual(inlineCue(100, 900, 600), ["data-fade-end", "data-fade-start"]);
+  assert.deepEqual(inlineCue(299.5, 900, 600), ["data-fade-start"]);
+  assert.deepEqual(inlineCue(0, 600, 600), []);
 });

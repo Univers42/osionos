@@ -38,3 +38,12 @@ export function syncScrollCue(region: HTMLElement) {
   region.toggleAttribute("data-fade-top", region.scrollTop > 1);
   region.toggleAttribute("data-fade-bottom", hiddenBelow > 1);
 }
+
+// Caveat: same 1px tolerance and refresh points as syncScrollCue; scrollLeft is read as
+// left-to-right, so an RTL strip (negative scrollLeft) shows only the end cue.
+/** The inline-axis twin of `syncScrollCue`: `data-fade-start` / `data-fade-end`, painted by `osio-scroll-fade-x`. */
+export function syncInlineScrollCue(region: HTMLElement) {
+  const hiddenAfter = region.scrollWidth - region.clientWidth - region.scrollLeft;
+  region.toggleAttribute("data-fade-start", region.scrollLeft > 1);
+  region.toggleAttribute("data-fade-end", hiddenAfter > 1);
+}

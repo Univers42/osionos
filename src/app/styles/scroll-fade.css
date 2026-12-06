@@ -1,0 +1,52 @@
+/* A scroll region that still has rows out of sight fades the edge they are
+ * behind. `useWholeRowScroll` sets `data-fade-top` / `data-fade-bottom`; when
+ * everything fits neither is set and the region is not masked at all. */
+@utility osio-scroll-fade {
+  --osio-fade-top: 0px;
+  --osio-fade-bottom: 0px;
+
+  &[data-fade-top] {
+    --osio-fade-top: var(--osio-scroll-fade-size);
+  }
+
+  &[data-fade-bottom] {
+    --osio-fade-bottom: var(--osio-scroll-fade-size);
+  }
+
+  &[data-fade-top],
+  &[data-fade-bottom] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0,
+      black var(--osio-fade-top),
+      black calc(100% - var(--osio-fade-bottom)),
+      transparent 100%
+    );
+  }
+}
+
+/* The inline twin of osio-scroll-fade for a strip whose scrollbar is hidden (the
+ * pane tab strip): without it a clipped last tab gives no sign there is more. */
+@utility osio-scroll-fade-x {
+  --osio-fade-start: 0px;
+  --osio-fade-end: 0px;
+
+  &[data-fade-start] {
+    --osio-fade-start: var(--osio-scroll-fade-size);
+  }
+
+  &[data-fade-end] {
+    --osio-fade-end: var(--osio-scroll-fade-size);
+  }
+
+  &[data-fade-start],
+  &[data-fade-end] {
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      black var(--osio-fade-start),
+      black calc(100% - var(--osio-fade-end)),
+      transparent 100%
+    );
+  }
+}

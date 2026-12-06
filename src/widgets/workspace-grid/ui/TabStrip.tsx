@@ -17,6 +17,7 @@ import { useWorkspaceLayout } from "../model/workspaceLayout";
 import type { PaneNode } from "../model/layoutTree";
 import { TabButton } from "./TabButton";
 import { useTabStripDrop } from "./useTabStripDrop";
+import { useInlineScrollCue } from "@/shared/lib/dom/useInlineScrollCue";
 
 /** Header bar of one pane: its onglets + split/close actions. Accepts tabs dragged from any
  *  pane and pages dragged from the sidebar. While a drag is over it the tabs part to open a gap
@@ -27,6 +28,7 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoo
   const zoomPercent = Math.round(zoom * 100);
   const { listRef, hint, snap, sourceIndex, settlingTabId, clearSettling, gapPx, dropHandlers } = useTabStripDrop(pane);
   const gapIndex = hint && hint.replaceTabId === undefined ? hint.index : -1;
+  useInlineScrollCue(listRef, `${pane.activeTabId}:${pane.tabs.length}`, "[data-active]");
 
   return (
     <div
@@ -40,7 +42,7 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoo
         data-drop-list
         data-drop-snap={snap ? "" : undefined}
         style={{ "--osio-drag-gap": `${gapPx}px` } as React.CSSProperties}
-        className="relative flex items-stretch min-w-0 flex-1 overflow-x-auto osio-scrollbar-hidden"
+        className="relative flex items-stretch min-w-0 flex-1 overflow-x-auto osio-scrollbar-hidden osio-scroll-fade-x"
       >
         {pane.tabs.map((tab, index) => (
           <TabButton
@@ -61,7 +63,7 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoo
           <div className="osio-tab-slot" aria-hidden="true" style={{ transform: `translateX(${hint?.edge ?? 0}px)` }} />
         ) : null}
       </div>
-      <div className="flex items-center gap-0.5 px-1 shrink-0">
+      <div className="flex items-center gap-0.5 px-1 shrink-0 border-l border-[var(--osio-border-default)]">
         {zoomPercent === 100 ? null : (
           <button
             type="button"
