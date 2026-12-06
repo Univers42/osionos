@@ -69,6 +69,7 @@ import { createNotifyHandler } from './bridge-notify.mjs';
 import { createPushHandler } from './bridge-push.mjs';
 import { createMediaHandler } from './bridge-media.mjs';
 import { readMemberWorkspace } from './bridge-media-workspace.mjs';
+import { validateBackground } from './bridge-background-rules.mjs';
 import { createTasksHandler } from './bridge-tasks.mjs';
 import { createCommentsHandler } from './bridge-comments.mjs';
 import { createPublicHandler } from './bridge-public.mjs';
@@ -4853,6 +4854,11 @@ async function handlePageConfigPatch(url, request, response, config, fetchImpl) 
 	const { authContext, workspaceId } = await requirePageScopeAccess(request, pageId, payload, 'update', config, fetchImpl);
 	// Version snapshots are local-only (devil ruling 2026-10-28): dropped so old builds stop storing them.
 	const { versions: _versions, ...sentConfig } = safeJsonObject(payload.config, 'config');
+	// H3 HC18: the background is a closed union; null clears it.
+	if (sentConfig.background !== undefined && sentConfig.background !== null) {
+		const checked = validateBackground(sentConfig.background, 'page');
+		if (!checked.ok) throw Object.assign(new Error(checked.error), { status: 422 });
+	}
 	// A row is replaced whole: `merge` lets a caller holding one setting, the assistant,
 	// change it without resetting the others.
 	const stored = payload.merge === true ? await fetchPageConfigRow(pageId, authContext.userId, config, fetchImpl) : null;
