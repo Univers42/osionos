@@ -61,23 +61,29 @@ function trimmed(items) {
 	return Object.fromEntries(entries.slice(0, MAX_INDEX_ENTRIES));
 }
 
-/** Records uploads in the owner's index; one write chain per owner in this process. */
+/** Edits the owner's index; one write chain per owner in this process. `record` adds, `forget` drops. */
 export function createMediaIndex(deps) {
 	const chains = new Map();
-	return function record(ownerId, key, entry) {
+	function edit(ownerId, change) {
 		const previous = chains.get(ownerId) ?? Promise.resolve();
 		const next = previous.then(async () => {
 			const items = await readIndex(ownerId, deps);
-			items[key] = { ...entry, createdAt: items[key]?.createdAt ?? entry.createdAt };
+			change(items);
 			const body = Buffer.from(JSON.stringify({ v: 1, items: trimmed(items) }));
 			await storagePut(ownerId, MEDIA_INDEX_KEY, 'application/json', body, deps.fetchImpl, deps.env);
 		}).catch((error) => {
-			// The file is stored; only its name is lost, and it still lists (as unindexed).
+			// The file is stored (or gone); only its name is stale, and it still lists (as unindexed).
 			console.warn(`[osionos-bridge] media index write skipped: ${error instanceof Error ? error.message : 'failed'}`);
 		});
 		chains.set(ownerId, next);
 		next.finally(() => { if (chains.get(ownerId) === next) chains.delete(ownerId); });
 		return next;
+	}
+	return {
+		record: (ownerId, key, entry) => edit(ownerId, (items) => {
+			items[key] = { ...entry, createdAt: items[key]?.createdAt ?? entry.createdAt };
+		}),
+		forget: (ownerId, key) => edit(ownerId, (items) => { delete items[key]; }),
 	};
 }
 

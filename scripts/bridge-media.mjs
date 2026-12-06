@@ -22,6 +22,7 @@
  *   It also opens with a signature (?exp&kid&sig, bridge-media-sign.mjs) or the
  *   owner's own Bearer session; MEDIA_URL_ENFORCE=true refuses the bare form.
  * GET  /api/media?limit=&cursor= — the caller's own uploads (bridge-media-index.mjs).
+ * DELETE /api/media/:key — the caller's own object only (bridge-media-delete.mjs).
  * POST /api/media/uploads/sign {paths, pageId?} — app-session authed, rate-limited; signs the
  *   caller's own paths, and a path in the content or cover of a page the caller can read when
  *   its owner is the page's owner or a member of the page's workspace (osionos#233 D233-12).
@@ -47,8 +48,10 @@ import {
 import { takeToken } from './bridge-ratelimit.mjs';
 import { pageMediaOwners } from './bridge-media-owners.mjs';
 import { createMediaIndex, listMedia, uploadOrigin } from './bridge-media-index.mjs';
+import { deleteMedia } from './bridge-media-delete.mjs';
 
 const SERVE_RE = /^\/api\/media\/uploads\/([0-9a-f-]{36})\/([0-9a-f]{64}\.[a-z0-9]{1,8})$/i;
+const DELETE_RE = /^\/api\/media\/([0-9a-f]{64}\.[a-z0-9]{1,8})$/i;
 const MAX_SIGN_PATHS = 200;
 // D233-10: a 30-page gallery of teammates' covers costs at most 31 calls (one own, one per page,
 // D233-2), so a burst of 120 opens four such views at once and 2/s refills one view every 15 s.
@@ -156,7 +159,7 @@ async function upload(deps, session, url, request, response, config) {
 	await storagePut(session.userId, objectKey, contentType, buf, deps.fetchImpl, deps.env);
 	const name = safeText(url.searchParams.get('name'), 200) || objectKey;
 	const createdAt = new Date().toISOString();
-	await deps.recordMedia(session.userId, objectKey, { name, mimeType: contentType, size: buf.length, origin: uploadOrigin(url), createdAt });
+	await deps.record(session.userId, objectKey, { name, mimeType: contentType, size: buf.length, origin: uploadOrigin(url), createdAt });
 	return sendJson(response, 201, {
 		ok: true,
 		media: {
@@ -199,13 +202,13 @@ export function createMediaHandler({ config, verifySession, fetchImpl = fetch, r
 	const enforce = env.MEDIA_URL_ENFORCE === 'true';
 	if (enforce && keys.length === 0) throw new Error('MEDIA_URL_ENFORCE=true needs MEDIA_URL_SECRET: without it no media link could be opened.');
 	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, reads: createBareReadLog() };
-	deps.recordMedia = createMediaIndex(deps);
+	Object.assign(deps, createMediaIndex(deps));
 	return async function handleMediaRoute(url, request, response, requestConfig = config) {
 		const pathname = url.pathname;
 		// Only /api/media itself and the uploads subtree are ours. Claiming all of
 		// /api/media/ answered 404 for /api/media/unsplash/search, which bridge-api.mjs
 		// serves later in the dispatch order, so the cover photo search was unreachable.
-		if (pathname !== '/api/media' && pathname !== '/api/media/uploads' && !pathname.startsWith('/api/media/uploads/')) return false;
+		if (pathname !== '/api/media' && pathname !== '/api/media/uploads' && !pathname.startsWith('/api/media/uploads/') && !DELETE_RE.test(pathname)) return false;
 		const method = (request.method || 'GET').toUpperCase();
 		try {
 			if (pathname === '/api/media' && method === 'GET') {
@@ -216,6 +219,11 @@ export function createMediaHandler({ config, verifySession, fetchImpl = fetch, r
 			if (serve && method === 'GET') {
 				deps.reads.count(readerOf(deps, url, request, serve[1], requestConfig));
 				return await serveObject(deps, serve[1], serve[2], request, response, requestConfig);
+			}
+			const removal = DELETE_RE.exec(pathname);
+			if (removal && method === 'DELETE') {
+				const session = verifySession(bearerToken(request), requestConfig);
+				return await deleteMedia(deps, session, removal[1].toLowerCase(), response, requestConfig);
 			}
 			if (pathname === '/api/media/uploads/sign' && method === 'POST') {
 				const session = verifySession(bearerToken(request), requestConfig);
