@@ -7,13 +7,16 @@ import { StyleControls } from '@/features/theme/StyleControls';
 import { AppearanceSummary } from '@/features/theme/ui/AppearanceSummary';
 import { ThemeTokenReference } from '@/features/theme/ui/ThemeTokenReference';
 import { ThemeSettings } from '@/features/theme/WorkspaceThemePanel';
+import { BackgroundSettings } from '@/features/backgrounds/ui/BackgroundSettings';
 import { Section } from '../ui/settingsKit';
+import { AboutCredits } from './AboutCredits';
 import { AccessibilitySettings } from './AccessibilitySettings';
 import { AppearanceBackup } from './AppearanceBackup';
 
 /**
  * Every appearance block of Settings > Preferences, top to bottom: Theme, Style, Color,
- * Layout and text, Motion, Theme tokens, Accessibility, then Your appearance (export, import, reset).
+ * Layout and text, Background, Motion, Theme tokens, Accessibility, Your appearance (export, import,
+ * reset), then About (third-party credits).
  * One theme selection is shared so the reset sees what the theme rows show.
  */
 export const AppearanceSections: React.FC = () => {
@@ -34,6 +37,7 @@ export const AppearanceSections: React.FC = () => {
       <Section title="Layout and text" anchor="layout" description="Spacing, corner shape and text size.">
         <LayoutSettings appearance={appearance} onChange={change} />
       </Section>
+      <BackgroundSettings />
       <Section title="Motion" anchor="motion" description="How pages and menus move, and how fast. A choice here overrides the theme's own motion.">
         <MotionControls appearance={appearance} onChange={change} />
       </Section>
@@ -42,6 +46,7 @@ export const AppearanceSections: React.FC = () => {
       </Section>
       <AccessibilitySettings />
       <AppearanceBackup theme={theme} />
+      <AboutCredits />
     </>
   );
 };
