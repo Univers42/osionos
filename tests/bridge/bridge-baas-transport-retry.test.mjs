@@ -123,3 +123,92 @@ test('the membership check marks its RPC replayable', async () => {
 	assert.ok(rpcInits.length > 0);
 	for (const init of rpcInits) assert.equal(init.idempotent, true);
 });
+
+// Live 2026-12-06 12:17:38Z (h245 attempt 4): the VM's tailscaled logged "http: proxy error:
+// http2: Transport: cannot retry err [... graceful shutdown GOAWAY] after Request.Body was
+// written" and answered the membership RPC 502 with an empty body; the WAF never saw it.
+// tailscale serve replays a GET itself but not a POST with a body.
+const proxy502 = () => new Response(null, { status: 502 });
+
+/** A stub over the team world whose first `failures` membership RPCs are the proxy's 502. */
+async function rpcFailingStub(failures) {
+	const mock = createPostgrestMock(teamWorld({ memberRole: 'editor' }), { realWorkspaceRpc: true });
+	let left = failures;
+	const handler = (url, init) => {
+		if (url.includes('rpc/osionos_bridge_list_workspaces') && left > 0) {
+			left -= 1;
+			return proxy502();
+		}
+		return mock.fetchImpl(url, init);
+	};
+	return startBaasSocketStub(handler, { baseUrl: 'http://baas.local' });
+}
+
+test('a replayable call answered 502 by the proxy is replayed once; an insert never is', async () => {
+	const scripted502 = (answers) => {
+		const calls = [];
+		const logs = [];
+		const fetchImpl = async (input, init) => {
+			calls.push(init);
+			return answers.shift() ?? new Response('[]');
+		};
+		const transport = createBaasTransport({ baasUrl: BAAS, fetchImpl, resolveAgentClass: () => FakeAgent, log: (line) => logs.push(line), warmAtStart: false });
+		return { calls, logs, transport };
+	};
+	const rpc = scripted502([proxy502()]);
+	const answered = await rpc.transport.fetch(`${BAAS}/rest/v1/rpc/f`, { method: 'POST', body: '{}', idempotent: true });
+	assert.equal(answered.status, 200);
+	assert.equal(rpc.calls.length, 2);
+	assert.deepEqual(rpc.logs, ['[osionos-bridge] baas read retried after 502']);
+	rpc.transport.close();
+
+	const insert = scripted502([proxy502()]);
+	assert.equal((await insert.transport.fetch(`${BAAS}/rest/v1/osionos_pages`, { method: 'POST', body: '{}' })).status, 502);
+	assert.equal(insert.calls.length, 1);
+	insert.transport.close();
+
+	const twice = scripted502([proxy502(), proxy502()]);
+	assert.equal((await twice.transport.fetch(`${BAAS}/rest/v1/x`, { method: 'GET' })).status, 502);
+	assert.equal(twice.calls.length, 2);
+	twice.transport.close();
+});
+
+test('regression: a page create whose membership RPC meets one proxy 502 is created, not answered 503', async () => {
+	const stub = await rpcFailingStub(1);
+	const config = harnessConfig({ env: { OSIONOS_BAAS_URL: stub.url } });
+	const transport = createBaasTransport({ baasUrl: stub.url, warmAtStart: false, log: () => {} });
+	try {
+		const asB = sessionHeaders(config, IDS.userB, IDS.homeB, [IDS.team]);
+		const created = await withBridge(config, transport.fetch, (base) => send(base, '/api/pages', asB, { method: 'POST', body: JSON.stringify({ workspaceId: IDS.team, title: 'Root', parentPageId: null }) }));
+		assert.equal(created.status, 201, created.text);
+	} finally {
+		transport.close();
+		await stub.close();
+	}
+});
+
+test('fail closed: a membership RPC the proxy keeps answering 502 is still a 503', async () => {
+	const stub = await rpcFailingStub(Infinity);
+	const config = harnessConfig({ env: { OSIONOS_BAAS_URL: stub.url } });
+	const transport = createBaasTransport({ baasUrl: stub.url, warmAtStart: false, log: () => {} });
+	try {
+		const asB = sessionHeaders(config, IDS.userB, IDS.homeB, [IDS.team]);
+		const logged = [];
+		const consoleError = console.error;
+		console.error = (line) => logged.push(String(line));
+		let created;
+		try {
+			created = await withBridge(config, transport.fetch, (base) => send(base, '/api/pages', asB, { method: 'POST', body: JSON.stringify({ workspaceId: IDS.team, title: 'Root', parentPageId: null }) }));
+		} finally {
+			console.error = consoleError;
+		}
+		assert.equal(created.status, 503, created.text);
+		// F-503: the cause is logged by name, code and status, never with the token.
+		const causes = logged.filter((line) => line.includes('membership cause'));
+		assert.deepEqual(causes, ['bridge: 503 answer: membership cause site=session-member name=Error code=- inner=- status=502 upstream=502 message=BaaS request failed with 502: ']);
+		assert.ok(!logged.join('\n').includes(asB.authorization.slice(7, 40)));
+	} finally {
+		transport.close();
+		await stub.close();
+	}
+});

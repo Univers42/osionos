@@ -19,6 +19,10 @@
 // Caveat: the replay covers a socket that died under a read (ECONNRESET and kin), the race
 // with a far-end idle close; it cannot tell a request the far end never received from one it
 // processed, which is why only GET/HEAD and calls marked `idempotent` are replayed.
+// Caveat: the same calls are replayed once on a 502 answer, which is how the VM's tailscale serve
+// reports an HTTP/2 GOAWAY racing a POST body (it serves 502 with no body, the WAF never sees
+// the call). A 502 from Kong or PostgREST is replayed too, costing one extra read; a second
+// 502 is returned as is, so a lasting failure still fails closed.
 // Caveat: relies on Node's bundled undici being reachable through the global-dispatcher
 // symbol. A Node release that changes that falls back to plain fetch (4 s keep-alive, no cap,
 // no replay) with one warning. The agent class is whatever is installed as the global
@@ -29,6 +33,9 @@ import { originOf } from './bridge-perf.mjs';
 const GLOBAL_DISPATCHER = Symbol.for('undici.globalDispatcher.1');
 // Errors where the socket failed before an answer, as undici and Node name them on `cause.code`.
 const SOCKET_FAILURES = new Set(['ECONNRESET', 'EPIPE', 'ECONNREFUSED', 'UND_ERR_SOCKET', 'UND_ERR_CLOSED', 'UND_ERR_CONNECT_TIMEOUT']);
+// What the VM's tailscale serve answers when the WAF's HTTP/2 GOAWAY lands on a POST whose body
+// it already wrote: it replays a GET itself, never a body (tailscaled, 2026-12-06 12:17:38Z).
+const PROXY_GOAWAY_STATUS = 502;
 
 export function bundledAgentClass() {
 	// Calling fetch makes Node install its global dispatcher synchronously.
@@ -102,14 +109,20 @@ export function createBaasTransport({
 
 	const replayOnce = async (input, init) => {
 		const { idempotent, ...wire } = init;
+		const replayable = isReplayable(init);
+		let response;
 		try {
-			return await fetchImpl(input, wire);
+			response = await fetchImpl(input, wire);
 		} catch (error) {
-			const code = isReplayable(init) ? socketFailureCode(error, init.signal) : null;
+			const code = replayable ? socketFailureCode(error, init.signal) : null;
 			if (!code) throw error;
 			log(`[osionos-bridge] baas read retried after ${code}`);
 			return fetchImpl(input, wire);
 		}
+		if (response.status !== PROXY_GOAWAY_STATUS || !replayable || init.signal?.aborted) return response;
+		await response.arrayBuffer().catch(() => {});
+		log(`[osionos-bridge] baas read retried after ${PROXY_GOAWAY_STATUS}`);
+		return fetchImpl(input, wire);
 	};
 
 	return {

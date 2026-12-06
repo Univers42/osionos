@@ -1279,6 +1279,17 @@ async function workspaceOwnerOf(workspaceId, config, fetchImpl) {
 }
 
 /**
+ * F-503: why a membership read became "could not be verified", as one masked line naming the
+ * error and its undici cause by name and code; the message is the bridge's or the BaaS's
+ * error text, never a header, so no token reaches the log.
+ */
+function logMembershipCause(site, error) {
+	const field = (value) => (value === undefined || value === null || value === '' ? '-' : String(value));
+	const inner = error?.cause;
+	logUpstream(503, `membership cause site=${site} name=${field(error?.name)} code=${field(error?.code ?? inner?.code)} inner=${field(inner?.name)} status=${field(error?.status)} upstream=${field(error?.upstreamStatus)} message=${String(error?.message ?? '').slice(0, 200)}`);
+}
+
+/**
  * The caller's own membership in a workspace their app token already lists. Asks the same
  * RPC the workspace list uses, narrowed to that one id, and never falls back to the
  * token's scope: a permission check must refuse when membership cannot be read, where a
@@ -1298,6 +1309,7 @@ async function sessionWorkspaceMember(userId, workspaceId, config, fetchImpl) {
 			body: { p_user_id: userId, p_workspace_ids: [workspaceId] },
 		});
 	} catch (error) {
+		logMembershipCause('session-member', error);
 		throw Object.assign(new Error('Workspace access could not be verified.', { cause: error }), { status: 503 });
 	}
 	if (!Array.isArray(rows)) return null;
@@ -4429,8 +4441,9 @@ async function memberWorkspaceIds(userId, config, fetchImpl, { required = false 
 			.map((row) => String(row.workspace_id))
 			.filter((id) => UUID_REGEX.test(id));
 	} catch (cause) {
-		if (required) throw Object.assign(new Error('Workspace access could not be verified.', { cause }), { status: 503 });
-		return [];
+		if (!required) return [];
+		logMembershipCause('member-ids', cause);
+		throw Object.assign(new Error('Workspace access could not be verified.', { cause }), { status: 503 });
 	}
 }
 
