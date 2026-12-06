@@ -16,14 +16,14 @@
   background: color-mix(in srgb, var(--bot-tint) 20%, var(--osio-bg-panel));
   color: var(--bot-tint);
 }
-[data-bot="assistant"] { --bot-tint: var(--osio-bot-assistant); }
-[data-bot="architect"] { --bot-tint: var(--osio-bot-architect); }
-[data-bot="writer"] { --bot-tint: var(--osio-bot-writer); }
-[data-bot="analyst"] { --bot-tint: var(--osio-bot-analyst); }
-[data-bot="guide"] { --bot-tint: var(--osio-bot-guide); }
-[data-bot="apprentice"] { --bot-tint: var(--osio-bot-apprentice); }
-[data-bot="keeper"] { --bot-tint: var(--osio-bot-keeper); }
-[data-bot="courier"] { --bot-tint: var(--osio-bot-courier); }
+:is([data-bot="assistant"], [data-bot-flash="assistant"]) { --bot-tint: var(--osio-bot-assistant); }
+:is([data-bot="architect"], [data-bot-flash="architect"]) { --bot-tint: var(--osio-bot-architect); }
+:is([data-bot="writer"], [data-bot-flash="writer"]) { --bot-tint: var(--osio-bot-writer); }
+:is([data-bot="analyst"], [data-bot-flash="analyst"]) { --bot-tint: var(--osio-bot-analyst); }
+:is([data-bot="guide"], [data-bot-flash="guide"]) { --bot-tint: var(--osio-bot-guide); }
+:is([data-bot="apprentice"], [data-bot-flash="apprentice"]) { --bot-tint: var(--osio-bot-apprentice); }
+:is([data-bot="keeper"], [data-bot-flash="keeper"]) { --bot-tint: var(--osio-bot-keeper); }
+:is([data-bot="courier"], [data-bot-flash="courier"]) { --bot-tint: var(--osio-bot-courier); }
 
 /* ==========================================================================
    The robots move (BotPortrait `mood` → data-bot-mood; BotTeam rows).
@@ -221,4 +221,54 @@ button.osio-bot-team__item:is(:hover, :focus-visible) [data-bot-mood] {
 }
 :root[data-motion="reduce"] .osio-bot-team__face {
   transform: none;
+}
+
+/* ==========================================================================
+   The bot cursor (bots BT12-BT14, BotCursorLayer): the caret and name chip of
+   the robot writing in the starter's own view, and the block it just wrote.
+   ========================================================================== */
+.osio-bot-cursor {
+  position: fixed;
+  z-index: var(--osio-z-popover);
+  pointer-events: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  transform: translateX(calc(-100% - 0.25rem));
+  background: none;
+  animation: osio-bot-fade var(--osio-dur-slow) var(--osio-ease-standard) 1;
+}
+
+.osio-bot-cursor__caret {
+  width: 2px;
+  height: 1.25rem;
+  border-radius: 1px;
+  background: var(--bot-tint);
+}
+
+.osio-bot-cursor__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.375rem 0.125rem 0.125rem;
+  border-radius: 999px;
+  border: 1px solid var(--bot-tint);
+  background: var(--osio-bg-panel);
+  color: var(--osio-fg-default);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+
+[data-bot-flash] {
+  outline: 2px solid var(--bot-tint);
+  outline-offset: 2px;
+  border-radius: 4px;
+  animation: osio-bot-flash calc(var(--osio-dur-slow) * 3) var(--osio-ease-decelerate) 1;
+}
+
+@keyframes osio-bot-flash {
+  0% { background-color: color-mix(in srgb, var(--bot-tint) 28%, transparent); }
+  100% { background-color: transparent; }
 }

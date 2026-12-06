@@ -38,6 +38,7 @@ import { withResearch, type ResearchFrame } from "./researchParts";
 import type { RunEventActions } from "./runEventDispatch";
 import { useAppliedWrites } from "./appliedWrites";
 import { reloadWrittenPage } from "./reloadWrittenPage";
+import { useBotCursor } from "./botCursor";
 
 /** What a turn needs from the store. */
 export interface TurnStore {
@@ -152,6 +153,7 @@ export function assistantTurn(
     noteApplied(data: Record<string, unknown>) {
       const runId = store.messages().find((message) => message.id === assistantId)?.runId ?? "";
       useAppliedWrites.getState().add(data, { messageId: assistantId, runId });
+      useBotCursor.getState().show(data);
       // The write happened on the server: the open page reads its new version (merge-safe).
       reloadWrittenPage(typeof data.tool === "string" ? data.tool : "", typeof data.target === "string" ? data.target : "");
     },

@@ -18,12 +18,13 @@ import { IssueReportHost } from "@/features/issues/ui/IssueReportHost";
 import { ExportHost } from "@/features/page-export/ui/ExportHost";
 import { ActionGuardHost } from "@/features/app-actions/ui/ActionGuardHost";
 import { AiInlinePanel } from "@/features/ai/ui/AiInlinePanel";
+import { BotCursorLayer } from "@/features/chat/ui/BotCursorLayer";
 import { ContactDock } from "@/widgets/contact-dock/ui/ContactDock";
 import { QuickCaptureModal } from "@/features/quick-capture/ui/QuickCaptureModal";
 import { WorkspaceIntentModal } from "@/features/workspace-onboarding/ui/WorkspaceIntentModal";
 import { ProfessionPickerModal } from "@/features/professions/ui/ProfessionPickerModal";
 
-/** Every overlay the shell hosts beside the workbench: toasts, share/export/report hosts, guards, AI panel, modals. */
+/** Every overlay the shell hosts beside the workbench: toasts, share/export/report hosts, guards, AI panel, bot cursor, modals. */
 export function ShellHosts() {
   return (
     <>
@@ -35,6 +36,7 @@ export function ShellHosts() {
       <ExportHost />
       <ActionGuardHost />
       <AiInlinePanel />
+      <BotCursorLayer />
       <ContactDock />
       <QuickCaptureModal />
       <WorkspaceIntentModal />
