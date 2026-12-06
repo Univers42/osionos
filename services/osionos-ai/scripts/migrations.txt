@@ -27,3 +27,4 @@ osionos-ai-context-migration.sql
 osionos-ai-context-commands-migration.sql
 osionos-ai-context-hooks-migration.sql
 osionos-ai-modes-migration.sql
+osionos-ai-context-per-bot-migration.sql
