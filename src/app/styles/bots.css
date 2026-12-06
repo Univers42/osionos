@@ -268,7 +268,8 @@ button.osio-bot-team__item:is(:hover, :focus-visible) [data-bot-mood] {
   animation: osio-bot-flash calc(var(--osio-dur-slow) * 3) var(--osio-ease-decelerate) 1;
 }
 
+/* Opacity, not a background tint: keyframes stay on the compositor (bot-team.test.ts). */
 @keyframes osio-bot-flash {
-  0% { background-color: color-mix(in srgb, var(--bot-tint) 28%, transparent); }
-  100% { background-color: transparent; }
+  0% { opacity: 0.35; }
+  100% { opacity: 1; }
 }
