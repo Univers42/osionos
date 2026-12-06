@@ -47,3 +47,16 @@ export function syncInlineScrollCue(region: HTMLElement) {
   region.toggleAttribute("data-fade-start", region.scrollLeft > 1);
   region.toggleAttribute("data-fade-end", hiddenAfter > 1);
 }
+
+// Caveat: left-to-right only, like syncInlineScrollCue; an item wider than the region
+// is aligned by its start edge being clipped first, so its end may stay clipped.
+/**
+ * Scrolls `region` alone just far enough to show `item` whole. Unlike `scrollIntoView`
+ * it moves no ancestor and leaves Chrome's sequential-focus starting point alone.
+ */
+export function revealInline(region: HTMLElement, item: HTMLElement) {
+  const bounds = region.getBoundingClientRect();
+  const box = item.getBoundingClientRect();
+  if (box.left < bounds.left) region.scrollLeft -= bounds.left - box.left;
+  else if (box.right > bounds.right) region.scrollLeft += box.right - bounds.right;
+}

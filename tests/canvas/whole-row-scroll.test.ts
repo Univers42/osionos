@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { snappedHeight, syncInlineScrollCue, syncScrollCue } from "../../src/shared/lib/dom/wholeRowScroll.ts";
+import { revealInline, snappedHeight, syncInlineScrollCue, syncScrollCue } from "../../src/shared/lib/dom/wholeRowScroll.ts";
 
 const ROWS = [28, 56, 84, 112, 140, 168];
 
@@ -61,4 +61,18 @@ test("the inline cue fades the end while tabs remain past it, and the start once
   assert.deepEqual(inlineCue(100, 900, 600), ["data-fade-end", "data-fade-start"]);
   assert.deepEqual(inlineCue(299.5, 900, 600), ["data-fade-start"]);
   assert.deepEqual(inlineCue(0, 600, 600), []);
+});
+
+// scrollIntoView also moved Chrome's sequential-focus start onto the active tab, so the
+// first Tab after a reload skipped the skip link (rgaaStructure.spec.mjs:22).
+const reveal = (start: number, end: number) => {
+  const region = { scrollLeft: 50, getBoundingClientRect: () => ({ left: 100, right: 300 }) };
+  revealInline(region as unknown as HTMLElement, { getBoundingClientRect: () => ({ left: start, right: end }) } as unknown as HTMLElement);
+  return region.scrollLeft;
+};
+
+test("revealInline scrolls only the strip, by the clipped amount on either side", () => {
+  assert.equal(reveal(150, 250), 50);
+  assert.equal(reveal(80, 180), 30);
+  assert.equal(reveal(250, 340), 90);
 });

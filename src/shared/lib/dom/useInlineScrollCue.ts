@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from "react";
 
-import { syncInlineScrollCue } from "./wholeRowScroll";
+import { revealInline, syncInlineScrollCue } from "./wholeRowScroll";
 
 /**
  * Keeps `ref`'s horizontal fade cue current and brings `activeSelector`'s match into
@@ -11,7 +11,8 @@ export function useInlineScrollCue(ref: RefObject<HTMLElement | null>, revealKey
   useLayoutEffect(() => {
     const region = ref.current;
     if (!region) return;
-    region.querySelector<HTMLElement>(activeSelector)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const active = region.querySelector<HTMLElement>(activeSelector);
+    if (active) revealInline(region, active);
     syncInlineScrollCue(region);
     const sync = () => syncInlineScrollCue(region);
     const resize = new ResizeObserver(sync);
