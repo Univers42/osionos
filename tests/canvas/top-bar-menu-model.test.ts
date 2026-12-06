@@ -37,7 +37,7 @@ export function buildMenus() {
     ] },
     { id: "help", label: "Help", items: [
       { id: "help.shortcuts", label: "Keyboard shortcuts", run: () => undefined },
-      { id: "help.docs", label: "Documentation", run: () => undefined },
+      { id: "help.docs", label: "Documentation", keywords: ["manual", "guide"], run: () => undefined },
     ] },
   ];
 }
@@ -100,6 +100,12 @@ test("menuCommands flattens a submenu into commands grouped 'File › Preference
 test("menuCommands still keeps the first of two rows sharing a label", () => {
   const shortcuts = menuCommands({ openSettings: noop }).filter((command) => command.label === "Keyboard shortcuts");
   assert.deepEqual(shortcuts.map((command) => command.id), ["file.shortcuts"]);
+});
+
+test("menuCommands carries a menu action's keywords to its command", () => {
+  const commands = menuCommands({ openSettings: noop });
+  assert.deepEqual(commands.find((command) => command.id === "help.docs")?.keywords, ["manual", "guide"]);
+  assert.equal(commands.find((command) => command.id === "file.new-page")?.keywords, undefined);
 });
 
 test("cycleIndex wraps in both directions", () => {

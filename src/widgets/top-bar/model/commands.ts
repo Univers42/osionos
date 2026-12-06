@@ -29,7 +29,7 @@ export interface PaletteCommand {
 }
 
 function toCommand(action: MenuAction, group: string): PaletteCommand {
-  return { id: action.id, label: action.label, group, accelerator: action.accelerator, run: action.run };
+  return { id: action.id, label: action.label, group, accelerator: action.accelerator, keywords: action.keywords, run: action.run };
 }
 
 /**

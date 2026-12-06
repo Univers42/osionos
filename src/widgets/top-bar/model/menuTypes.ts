@@ -23,6 +23,8 @@ export interface MenuAction {
   label: string;
   /** Display-only; set only for a chord that is bound globally today. */
   accelerator?: string;
+  /** Extra words the launcher's '>' matcher also matches; the menubar never shows them. */
+  keywords?: string[];
   run: () => void;
   separatorAfter?: boolean;
   disabled?: () => boolean;
