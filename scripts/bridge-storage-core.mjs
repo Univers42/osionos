@@ -33,7 +33,7 @@ import { INLINE_TYPES, PAGE_TYPES, assertBytesMatch, baseMime } from './bridge-m
 const STORAGE_TIMEOUT_MS = 15_000;
 const BUCKET = 'chat';
 
-const EXT_BY_MIME = {
+export const EXT_BY_MIME = {
 	'image/png': 'png',
 	'image/jpeg': 'jpg',
 	'image/webp': 'webp',
@@ -178,6 +178,26 @@ export async function storageGet(ownerId, key, fetchImpl = fetch, env = process.
 		buffer: Buffer.from(arrayBuffer),
 		contentType: response.headers.get('content-type') || 'application/octet-stream',
 	};
+}
+
+/**
+ * The caller's objects under `bucket` (owner prefix stripped by the router):
+ * [{key, size, lastModified}]. A router that cannot list answers 502.
+ * Caveat: the router asks S3 for one page of 1,000 keys and has no continuation,
+ * so an owner past 1,000 objects in a bucket sees an arbitrary 1,000 of them.
+ */
+export async function storageList(ownerId, prefix = '', fetchImpl = fetch, env = process.env, bucket = BUCKET) {
+	const query = prefix ? `?prefix=${encodeURIComponent(prefix)}` : '';
+	const response = await fetchImpl(`${storageBase(env)}/list/${bucket}${query}`, {
+		method: 'GET',
+		headers: storageHeaders(ownerId, env),
+		signal: AbortSignal.timeout(STORAGE_TIMEOUT_MS),
+	}).catch((error) => {
+		throw httpError(`Storage list failed: ${error instanceof Error ? error.message : 'unreachable'}`, 502);
+	});
+	if (!response.ok) throw httpError(`Storage list rejected (${response.status}).`, 502);
+	const body = await response.json().catch(() => null);
+	return Array.isArray(body?.objects) ? body.objects : [];
 }
 
 /**

@@ -21,6 +21,7 @@
  *   session, secrecy = the unguessable 64-hex sha in the key.
  *   It also opens with a signature (?exp&kid&sig, bridge-media-sign.mjs) or the
  *   owner's own Bearer session; MEDIA_URL_ENFORCE=true refuses the bare form.
+ * GET  /api/media?limit=&cursor= — the caller's own uploads (bridge-media-index.mjs).
  * POST /api/media/uploads/sign {paths, pageId?} — app-session authed, rate-limited; signs the
  *   caller's own paths, and a path in the content or cover of a page the caller can read when
  *   its owner is the page's owner or a member of the page's workspace (osionos#233 D233-12).
@@ -45,6 +46,7 @@ import {
 } from './bridge-storage-core.mjs';
 import { takeToken } from './bridge-ratelimit.mjs';
 import { pageMediaOwners } from './bridge-media-owners.mjs';
+import { createMediaIndex, listMedia, uploadOrigin } from './bridge-media-index.mjs';
 
 const SERVE_RE = /^\/api\/media\/uploads\/([0-9a-f-]{36})\/([0-9a-f]{64}\.[a-z0-9]{1,8})$/i;
 const MAX_SIGN_PATHS = 200;
@@ -152,12 +154,15 @@ async function upload(deps, session, url, request, response, config) {
 	const objectKey = storageObjectKey(sha256, extFromMime(contentType));
 	await ensureChatBucket(session.userId, deps.fetchImpl, deps.env);
 	await storagePut(session.userId, objectKey, contentType, buf, deps.fetchImpl, deps.env);
+	const name = safeText(url.searchParams.get('name'), 200) || objectKey;
+	const createdAt = new Date().toISOString();
+	await deps.recordMedia(session.userId, objectKey, { name, mimeType: contentType, size: buf.length, origin: uploadOrigin(url), createdAt });
 	return sendJson(response, 201, {
 		ok: true,
 		media: {
 			url: `/api/media/uploads/${session.userId}/${objectKey}`,
 			type: typeFromMime(contentType),
-			name: safeText(url.searchParams.get('name'), 200) || objectKey,
+			name,
 			mimeType: contentType,
 			size: buf.length,
 			sha256,
@@ -194,14 +199,19 @@ export function createMediaHandler({ config, verifySession, fetchImpl = fetch, r
 	const enforce = env.MEDIA_URL_ENFORCE === 'true';
 	if (enforce && keys.length === 0) throw new Error('MEDIA_URL_ENFORCE=true needs MEDIA_URL_SECRET: without it no media link could be opened.');
 	const deps = { fetchImpl, env, keys, enforce, verifySession, readPage, reads: createBareReadLog() };
+	deps.recordMedia = createMediaIndex(deps);
 	return async function handleMediaRoute(url, request, response, requestConfig = config) {
 		const pathname = url.pathname;
-		// Only the uploads subtree is ours. Claiming all of /api/media/ answered
-		// 404 for /api/media/unsplash/search, which bridge-api.mjs serves later in
-		// the dispatch order, so the cover photo search was unreachable.
-		if (pathname !== '/api/media/uploads' && !pathname.startsWith('/api/media/uploads/')) return false;
+		// Only /api/media itself and the uploads subtree are ours. Claiming all of
+		// /api/media/ answered 404 for /api/media/unsplash/search, which bridge-api.mjs
+		// serves later in the dispatch order, so the cover photo search was unreachable.
+		if (pathname !== '/api/media' && pathname !== '/api/media/uploads' && !pathname.startsWith('/api/media/uploads/')) return false;
 		const method = (request.method || 'GET').toUpperCase();
 		try {
+			if (pathname === '/api/media' && method === 'GET') {
+				const session = verifySession(bearerToken(request), requestConfig);
+				return await listMedia(deps, session, url, response, requestConfig);
+			}
 			const serve = SERVE_RE.exec(pathname);
 			if (serve && method === 'GET') {
 				deps.reads.count(readerOf(deps, url, request, serve[1], requestConfig));
@@ -222,6 +232,7 @@ export function createMediaHandler({ config, verifySession, fetchImpl = fetch, r
 				error?.status ?? 500,
 				{ ok: false, message: error instanceof Error ? error.message : 'Media request failed.' },
 				requestConfig,
+				error?.retryAfterSec ? { 'retry-after': String(error.retryAfterSec) } : {},
 			);
 		}
 	};
