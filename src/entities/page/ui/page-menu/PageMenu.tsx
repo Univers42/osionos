@@ -134,6 +134,7 @@ export const PageMenu: React.FC<PageMenuProps> = ({
                 icon={section.submenu.icon}
                 hint={section.submenu.hint}
                 testId={section.submenu.testId}
+                wide={section.id === 'background'}
                 open={openSubmenu === section.id}
                 onOpenChange={submenuToggle(section.id)}
               >

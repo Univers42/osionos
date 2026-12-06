@@ -11,6 +11,8 @@ export interface MenuSubmenuProps {
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
   testId?: string;
+  /** Size the panel to its content (capped at the viewport) instead of the 220 px menu width: the H3 picker grid. */
+  wide?: boolean;
 }
 
 const GAP = 4;
@@ -29,7 +31,7 @@ function firstFocusable(panel: HTMLElement | null): HTMLElement | null {
  * Out of its menu's layer, it stacks at the top tier: at the popover tier a menu
  * opened inside a modal (a database record page) had its panel drawn under it (#162).
  */
-export const MenuSubmenu: React.FC<MenuSubmenuProps> = ({ label, icon, hint, open, onOpenChange, children, testId }) => {
+export const MenuSubmenu: React.FC<MenuSubmenuProps> = ({ label, icon, hint, open, onOpenChange, children, testId, wide = false }) => {
   const rowRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<ReturnType<typeof globalThis.setTimeout> | null>(null);
@@ -90,7 +92,7 @@ export const MenuSubmenu: React.FC<MenuSubmenuProps> = ({ label, icon, hint, ope
       data-testid={testId ? `${testId}-panel` : undefined}
       onMouseEnter={cancelClose}
       onMouseLeave={closeSoon}
-      className="osio-surface-overlay fixed z-[var(--osio-z-max)] max-h-[70vh] w-[220px] overflow-y-auto p-1"
+      className={`osio-surface-overlay fixed z-[var(--osio-z-max)] max-h-[70vh] ${wide ? 'w-max max-w-[calc(100vw-1rem)]' : 'w-[220px]'} overflow-y-auto p-1`}
       style={{ left: 0, top: 0 }}
     >
       {children}

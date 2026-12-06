@@ -30,6 +30,9 @@ test.describe("backgrounds", () => {
     await start(page, baseURL);
     const panel = await openPageMenuPanel(page, "background");
     const picker = panel.getByTestId("background-picker");
+    // The submenu panel was a fixed 220 px and clipped the 22 rem picker (the Photos tab, a column).
+    await expect(picker.getByRole("tab", { name: "Photos" })).toBeVisible();
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
     await picker.getByRole("button", { name: "Polka Dots pattern" }).click();
     await expect(html(page)).toHaveAttribute("data-osio-bg-page", "pattern");
     await expect(picker.getByRole("button", { name: "Polka Dots pattern" })).toHaveAttribute("aria-pressed", "true");
