@@ -36,17 +36,21 @@ The product's concept is one search bar that does everything. Today's bar
 ## Units (each lands behind the local gates, then develop → beta)
 
 ### L1 — Presentation
-- ⌘K and a click on the top-bar field open a **centred overlay** (680 px wide, top at 18 vh,
-  max 60 vh list) built on the kit `Modal` primitive (portal, `aria-modal`, Esc, focus
-  restore). The top-bar field becomes a trigger showing the shortcut.
+- ⌘K and a click on the top-bar field **grow the field in place** (ADR 0012, amending the
+  centred overlay of ADR 0010): sideways from its centre up to 680 px, clamped between the
+  menubar and the viewport edge, with the list (max 60 vh) dropping beneath it. Built on the
+  kit `Modal` primitive (portal, `aria-modal`, Esc, focus restore). The top-bar field is a
+  trigger showing the shortcut.
 - Rows: icon slot (20 px), title, muted subtitle, right accessories (type label, shortcut,
   date). Sections with sticky headers. Footer: primary action label + `Actions ⌘K`.
 - **Empty query shows Suggestions** (recent pages from the page store `pg:recents`, then the
   top frecent commands). *Amends PM11:* the hint moves to the footer; loading and error rows
   stay as ruled.
 - Keys: ↑↓ wrap, Home/End, Tab cycles sections, Enter runs, Esc closes. Combobox ARIA kept.
-- Motion: opens with `--osio-spring-snappy` scale 0.98 → 1 + fade, closes faster; reduced
-  motion = fade only; no animation on list navigation (frequency rule).
+- Motion: a `clip-path` grows from the field's rect with `--osio-spring-smooth`; close shrinks
+  an inert shell back into the field; each starts from the live clip, so it is interruptible.
+  Reduced motion: the field snaps, the list crossfades. No animation on list navigation
+  (frequency rule).
 - Phone: the Search tab renders the same list full-height; no overlay.
 - **Bundle:** the overlay and its lists are a lazy chunk loaded on first ⌘K or on idle
   after sign-in; entry delta ≤ 1 KB gzip, proven by the PM14 method.
