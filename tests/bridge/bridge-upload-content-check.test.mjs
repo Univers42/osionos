@@ -29,7 +29,8 @@ const STORAGE_ORIGIN = 'http://storage.test';
 const previousStorageUrl = process.env.STORAGE_ROUTER_URL;
 process.env.STORAGE_ROUTER_URL = `${STORAGE_ORIGIN}/storage/v1`;
 
-/** The storage router in memory: `puts` counts the writes that reached it. */
+/** The storage router in memory: `puts` counts the uploaded objects that reached it
+ * (the owner's media-index.json is the upload's metadata, not its bytes). */
 function fakeStorage() {
 	const objects = new Map();
 	const fake = async (input, init = {}) => {
@@ -37,7 +38,7 @@ function fakeStorage() {
 		if (String(input).includes('/bucket/')) return new Response('{"created":false}', { status: 200 });
 		const key = `${init.headers?.['x-user-id']}/${decodeURIComponent(/\/object\/[^/]+\/(.+)$/.exec(new URL(String(input)).pathname)[1])}`;
 		if (method === 'PUT') {
-			fake.puts += 1;
+			if (!key.endsWith('/media-index.json')) fake.puts += 1;
 			objects.set(key, { body: Buffer.from(init.body), contentType: init.headers?.['content-type'] });
 			return new Response('{"ok":true}', { status: 200 });
 		}
