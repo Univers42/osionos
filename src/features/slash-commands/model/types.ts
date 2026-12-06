@@ -26,6 +26,7 @@ import type { ReactNode } from "react";
 
 import type { BlockType, LayoutMode, MediaBlockType } from "@/entities/block";
 import type { KnownDatabaseViewType } from "@/widgets/database-view/model/databaseViewCatalog";
+import type { DatabaseTemplateId } from "@/widgets/database-view/model/databaseTemplateState";
 
 export interface SlashCommandBase {
   id: string;
@@ -47,6 +48,8 @@ export interface SlashBlockCommand extends SlashCommandBase {
   layoutMode?: LayoutMode;
   /** Prefilled layout recipe (e.g. the "/header" profile dashboard). */
   layoutPreset?: "profile_header";
+  /** database_full_page only: the starting layout (groot ADR 0087 B1). */
+  databaseTemplate?: DatabaseTemplateId;
 }
 
 export interface SlashTurnIntoCommand extends SlashCommandBase {

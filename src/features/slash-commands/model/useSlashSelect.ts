@@ -28,6 +28,8 @@ import { createDefaultTableBlock } from "@/entities/block/model/tableBlocks";
 import { stripSlashQuery as stripSlashQueryText } from "./slashQueryText";
 import type { SlashMenuState } from "@/features/block-editor/model/playgroundBlockEditor.helpers";
 import { createViewShowcaseLayoutContent } from "@/widgets/database-view/model/databaseViewShowcase";
+import type { DatabaseTemplateId } from "@/widgets/database-view/model/databaseTemplateState";
+import type { CreateDatabasePageOptions } from "@/entities/page/model/createDatabasePage";
 import { createProfileHeaderContent, PROFILE_HEADER_COVER } from "./profileHeaderPreset";
 
 interface UseSlashSelectOptions {
@@ -52,7 +54,7 @@ interface UseSlashSelectOptions {
     title?: string,
     options?: { icon?: string; content?: Block[]; open?: boolean; cover?: string },
   ) => Promise<{ id: string } | null>;
-  createDatabasePageInPrivateWorkspace: () => Promise<{ id: string } | null>;
+  createDatabasePageInPrivateWorkspace: (title?: string, options?: CreateDatabasePageOptions) => Promise<{ id: string } | null>;
   focusBlock: (blockId: string, end?: boolean) => void;
 }
 
@@ -93,6 +95,7 @@ export function useSlashSelect({
         placeholderText?: string;
         layoutMode?: LayoutMode;
         layoutPreset?: "profile_header";
+        databaseTemplate?: DatabaseTemplateId;
       },
     ) => {
       if (!slashMenu) return;
@@ -127,7 +130,7 @@ export function useSlashSelect({
 
       if (selectedType === "database_full_page") {
         void (async () => {
-          const createdPage = await createDatabasePageInPrivateWorkspace();
+          const createdPage = await createDatabasePageInPrivateWorkspace(undefined, { template: options?.databaseTemplate });
           const nextContent = createdPage
             ? appendInternalPageLink(cleanContent, createdPage.id)
             : cleanContent;
@@ -280,8 +283,15 @@ export function useSlashSelect({
   );
 
   const handleSlashBlockSelect = useCallback(
-    (selectedType: BlockType, content: Block[], calloutIcon?: string, layoutMode?: LayoutMode, layoutPreset?: "profile_header") => {
-      applyBlockSelection(selectedType, content, { calloutIcon, layoutMode, layoutPreset });
+    (
+      selectedType: BlockType,
+      content: Block[],
+      calloutIcon?: string,
+      layoutMode?: LayoutMode,
+      layoutPreset?: "profile_header",
+      databaseTemplate?: DatabaseTemplateId,
+    ) => {
+      applyBlockSelection(selectedType, content, { calloutIcon, layoutMode, layoutPreset, databaseTemplate });
     },
     [applyBlockSelection],
   );

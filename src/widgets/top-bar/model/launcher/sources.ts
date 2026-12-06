@@ -14,7 +14,11 @@
 // replace a menu row. Each import() specifier is a literal in this file (LC21).
 
 import { menuCommands } from "../commands";
+import { usePageStore } from "@/store/usePageStore";
+
+import { activeTab } from "../menus/menuActions";
 import { askBotCommands } from "./askCommands";
+import { databaseCommands } from "./databaseCommands";
 import { createCommandRegistry } from "./registry";
 
 const registry = createCommandRegistry();
@@ -34,6 +38,22 @@ registerCommands({
   load: () => import("@/features/page-shells/model/layoutPaletteCommands").then((module) => module.layoutPaletteCommands()),
 });
 registerCommands({ id: "ask", load: askBotCommands });
+registerCommands({
+  id: "database",
+  load: () =>
+    databaseCommands({
+      currentPage: () => {
+        const tab = activeTab();
+        if (tab?.kind !== "page") return null;
+        const title = usePageStore.getState().pageById(tab.pageId)?.title ?? tab.title ?? "";
+        return { id: tab.pageId, workspaceId: tab.workspaceId, title };
+      },
+      create: (options) =>
+        void import("@/entities/page/model/createDatabasePage").then((module) =>
+          module.createDatabasePageInPrivateWorkspace(undefined, options),
+        ),
+    }),
+});
 registerCommands({
   id: "quicklinks",
   lazy: true,

@@ -32,7 +32,7 @@ import { useSlashProfileFieldSelect } from "@/features/slash-commands/model/useS
 import { createHeaderBandBlock } from "@/features/slash-commands/model/profileHeaderPreset";
 import { contentWithoutHeader, isRemovableHeader } from "@/entities/block/model/headerCanvas";
 import { useUserStore } from "@/features/auth";
-import { createDatabasePageInPrivateWorkspace as createDatabasePage } from "@/entities/page/model/createDatabasePage";
+import { createDatabasePageInPrivateWorkspace as createDatabasePage, type CreateDatabasePageOptions } from "@/entities/page/model/createDatabasePage";
 import { rememberDatabaseWorkspace } from "@/widgets/database-view/model/objectDatabaseWorkspaces";
 import { useUrlPasteMode } from "@/shared/config/useAppearance";
 import { uploadPageMedia } from "@/shared/lib/media/pageMediaUpload";
@@ -2068,7 +2068,7 @@ export function usePlaygroundBlockEditor(editorSource: PlaygroundBlockEditorSour
   );
 
   const createDatabasePageInPrivateWorkspace = useCallback(
-    (title = "Untitled database") => createDatabasePage(title),
+    (title = "Untitled database", options?: CreateDatabasePageOptions) => createDatabasePage(title, options),
     [],
   );
 

@@ -979,7 +979,7 @@ const BlockEditorSurfaceBody: React.FC<BlockEditorSurfaceProps> = ({
 							handleSlashDatabaseViewSelect(item.databaseId, item.viewId, currentBlocks);
 							return;
 						}
-						handleSlashSelect(item.blockType, currentBlocks, item.calloutIcon, item.layoutMode, item.layoutPreset);
+						handleSlashSelect(item.blockType, currentBlocks, item.calloutIcon, item.layoutMode, item.layoutPreset, item.databaseTemplate);
 					}}
 					onMediaSelect={(kind, value) => {
 						const currentBlocks = flushPendingDrafts("shortcut");

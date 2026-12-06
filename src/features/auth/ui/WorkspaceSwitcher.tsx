@@ -11,13 +11,14 @@
 /* ************************************************************************** */
 
 import React, { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ChevronDown, FileText, MessageSquare, PenSquare, Table } from 'lucide-react';
+import { CalendarDays, ChevronDown, FileText, Kanban, LayoutGrid, MessageSquare, PenSquare, Table } from 'lucide-react';
 import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import { useUserStore } from '@/features/auth';
 import { useWorkspaceInvitesStore } from '@/store/settings';
 import { pendingInvitesBadge } from '@/features/settings/people/inviteInboxModel';
 import { useClickOutside, useEscapeKey } from '@/shared/ui';
 import { createDatabasePageInPrivateWorkspace } from '@/entities/page/model/createDatabasePage';
+import type { DatabaseTemplateId } from '@/widgets/database-view/model/databaseTemplateState';
 import { chatTab } from '@/widgets/workspace-grid/model/layoutPersist';
 import { useWorkspaceLayout } from '@/widgets/workspace-grid/model/workspaceLayout';
 import { captureOpenOrigin, openCreatedPage } from '@/widgets/workspace-grid/model/createdPageOpen';
@@ -119,15 +120,18 @@ export const WorkspaceSwitcher: React.FC<Props> = ({ onNewPage }) => {
     useWorkspaceLayout.getState().openTab(chatTab());
   }
 
-  async function createDatabaseFromCompose() {
+  async function createDatabaseFromCompose(template: DatabaseTemplateId) {
     setComposeOpen(false);
-    await createDatabasePageInPrivateWorkspace();
+    await createDatabasePageInPrivateWorkspace(undefined, { template });
   }
 
   const composeItems = [
     { id: 'page', label: 'Page', Icon: FileText, run: createPageFromCompose },
     { id: 'chat', label: 'Chat', Icon: MessageSquare, run: createChatFromCompose },
-    { id: 'database', label: 'Database', Icon: Table, run: createDatabaseFromCompose },
+    { id: 'database', label: 'Database', Icon: Table, run: () => createDatabaseFromCompose('table') },
+    { id: 'database-board', label: 'Board database', Icon: Kanban, run: () => createDatabaseFromCompose('board') },
+    { id: 'database-calendar', label: 'Calendar database', Icon: CalendarDays, run: () => createDatabaseFromCompose('calendar') },
+    { id: 'database-gallery', label: 'Gallery database', Icon: LayoutGrid, run: () => createDatabaseFromCompose('gallery') },
   ];
 
   return (
@@ -225,7 +229,7 @@ export const WorkspaceSwitcher: React.FC<Props> = ({ onNewPage }) => {
             {composeOpen && (
               <div
                 data-testid="compose-menu"
-                className="osio-surface-overlay absolute right-0 top-full z-[var(--osio-z-popover)] mt-1 w-44 p-1"
+                className="osio-surface-overlay absolute right-0 top-full z-[var(--osio-z-popover)] mt-1 w-52 p-1"
               >
                 {composeItems.map(({ id, label, Icon, run }) => (
                   <button

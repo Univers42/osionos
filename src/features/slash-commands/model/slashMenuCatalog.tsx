@@ -10,13 +10,15 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { MousePointerClick, PenTool, Workflow } from "lucide-react";
+import type { ReactNode } from "react";
+import { CalendarDays, Kanban, LayoutGrid, MousePointerClick, PenTool, Workflow } from "lucide-react";
 import { IconPage } from "@univers42/ui-collection";
 import {
   COLLECTION_SLASH_ITEMS,
   COLLECTION_SLASH_SECTION_LABELS,
 } from "@/shared/ui/assets/collectionSlashItems";
 import { isAiConfigured } from "@/features/ai/api/aiClient";
+import type { DatabaseTemplateId } from "@/widgets/database-view/model/databaseTemplateState";
 import { isAiImagesEnabled } from "@/shared/config/featureFlags";
 import type { BlockType, MediaBlockType } from "@/entities/block";
 import { aiSlashCommands } from "./aiSlashCommands";
@@ -421,9 +423,29 @@ const CREATE_PAGE_COMMAND: SlashCreatePageCommand[] = [
   },
 ];
 
+/** "Full-page database" stays the Table; these open the same create path on another layout. */
+const DATABASE_TEMPLATE_ICONS: [DatabaseTemplateId, string, ReactNode][] = [
+  ["board", "Board database", <Kanban key="board" className="h-4 w-4" />],
+  ["calendar", "Calendar database", <CalendarDays key="calendar" className="h-4 w-4" />],
+  ["gallery", "Gallery database", <LayoutGrid key="gallery" className="h-4 w-4" />],
+];
+
+const DATABASE_TEMPLATE_COMMANDS: SlashCommand[] = DATABASE_TEMPLATE_ICONS.map(([template, label, icon]): SlashCommand => ({
+  id: `database:template:${template}`,
+  kind: "block",
+  section: "database",
+  label,
+  aliases: [`database ${template}`, `new ${template}`],
+  icon,
+  description: `Full-page database laid out as a ${template}`,
+  blockType: "database_full_page",
+  databaseTemplate: template,
+}));
+
 export const SLASH_COMMANDS: SlashCommand[] = [
   ...CREATE_PAGE_COMMAND,
   ...BASE_SLASH_COMMANDS,
+  ...DATABASE_TEMPLATE_COMMANDS,
   ...LOCAL_SLASH_COMMANDS,
   ...EMBED_SLASH_COMMANDS,
   ...TURN_INTO_COMMANDS,

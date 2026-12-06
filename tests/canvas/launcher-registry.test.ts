@@ -78,8 +78,8 @@ test("LC23: the registry yields the exact command ids the old pipeline did", asy
   ]);
 });
 
-test("the launcher registers the menus, then settings, page, Ask, quicklinks, AI Commands and Run", () => {
-  assert.deepEqual(commandSources().map((source) => source.id), ["menus", "settings", "page", "ask", "quicklinks", "ai-commands", "automations"]);
+test("the launcher registers the menus, then settings, page, Ask, New database, quicklinks, AI Commands and Run", () => {
+  assert.deepEqual(commandSources().map((source) => source.id), ["menus", "settings", "page", "ask", "database", "quicklinks", "ai-commands", "automations"]);
 });
 
 test("H5: a source that yields to labels drops a row an earlier source already shows by name", async () => {
