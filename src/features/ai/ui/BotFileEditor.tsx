@@ -61,6 +61,7 @@ export const BotFileEditor: React.FC<BotFileEditorProps> = ({ file, kind, agentI
     <form data-testid="bot-file-editor" className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <Dropdown label="Bot" value={state.bot} options={options} onChange={state.setBot} disabled={state.busy} />
       <Textarea
+        name="bot-file-text"
         aria-label={`${state.label} text`}
         value={state.text}
         rows={12}
