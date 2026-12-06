@@ -21,7 +21,7 @@ const GRADIENTS: ReadonlyArray<[PaletteToken, PaletteToken]> = [
 const capitalised = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 function patternName(id: string): string {
-  if (id.startsWith("geo-")) return capitalised(id.slice(4));
+  if (id.startsWith("geo-")) return `Geometric ${id.slice(4)}`;
   return HERO_PATTERNS.find((pattern) => `hero-${pattern.slug}` === id)?.name ?? id;
 }
 

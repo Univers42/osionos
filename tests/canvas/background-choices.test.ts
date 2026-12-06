@@ -15,6 +15,7 @@ test("every pattern is offered once and validates in every scope", () => {
   const choices = patternChoices("blue");
   assert.equal(choices.length, 32);
   assert.equal(new Set(choices.map((choice) => choice.background.kind === "pattern" && choice.background.id)).size, 32);
+  assert.equal(new Set(choices.map((choice) => choice.label)).size, 32, "a tile's label is its key and accessible name");
   for (const choice of choices) {
     assert.equal(choice.background.kind === "pattern" && choice.background.fg, "blue");
     for (const scope of ["page", "workspace", "messenger", "sidebar"] as const) {
@@ -35,7 +36,7 @@ test("sameness is by value, and labels name the choice", () => {
   assert.ok(!isSameBackground({ kind: "solid", token: "red" }, null));
   assert.ok(isSameBackground(null, null));
   assert.equal(backgroundLabel({ kind: "pattern", id: "hero-bamboo" }), "Bamboo pattern");
-  assert.equal(backgroundLabel({ kind: "pattern", id: "geo-triangles" }), "Triangles pattern");
+  assert.equal(backgroundLabel({ kind: "pattern", id: "geo-triangles" }), "Geometric triangles pattern");
   assert.equal(backgroundLabel({ kind: "solid", token: "red" }), "Red");
   assert.equal(backgroundLabel({ kind: "gradient", from: "pink", to: "orange" }), "Pink to orange");
   assert.equal(backgroundLabel({ kind: "media", mediaId: "/api/media/uploads/x" }), "Uploaded image");
