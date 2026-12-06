@@ -53,6 +53,7 @@ import { createAccountIdentitiesRoutes } from './bridge-account-identities.mjs';
 import { createAccountSettingsRoutes } from './bridge-account-settings.mjs';
 import { createAccountEmailsRoutes } from './bridge-account-emails.mjs';
 import { createMachineRoutes } from './bridge-machines.mjs';
+import { createDatabaseAttachRoutes } from './bridge-databases-attach.mjs';
 
 export function createAccountHandler(deps) {
 	const modules = [
@@ -86,6 +87,8 @@ export function createAccountHandler(deps) {
 		createAccountEmailsRoutes({ config: deps.config, pg: deps.pg, kv: deps.kv, verifySession: deps.verifySession, env: deps.mfaEnv ?? process.env, fetchImpl: deps.mfaFetch ?? fetch, now: deps.mfaNow ?? null, track: deps.emailTrack ?? undefined }),
 		// Own machines: the node's signed routes answer without CORS, the session ones with the app's.
 		createMachineRoutes({ config: deps.config, pg: deps.pg, kv: deps.kv, verifySession: deps.verifySession, env: deps.env ?? deps.mfaEnv ?? process.env, fetchImpl: deps.fetchImpl ?? deps.mfaFetch ?? fetch, now: deps.mfaNow ?? null }),
+		// H6 attach (ADR 0089): 404 unless OSIONOS_H6_ATTACH=1; mounted before bridge-api's /api/databases routes.
+		createDatabaseAttachRoutes({ config: deps.config, pg: deps.pg, verifySession: deps.verifySession, env: deps.mfaEnv ?? process.env, fetchImpl: deps.mfaFetch ?? fetch }),
 	];
 	// Off unless OSIONOS_ACCOUNT_DELETION_EXECUTOR=1 (and, in production, a dry run or a verdict).
 	createAccountErasureRunner({ config: deps.config, pg: deps.pg, kv: deps.kv, fetchImpl: deps.erasureFetch ?? deps.mfaFetch ?? fetch, env: deps.erasureEnv ?? deps.mfaEnv ?? process.env }).start();
