@@ -153,3 +153,40 @@ test("one run per user at a time; uploads are sequential", async () => {
   assert.equal(peak, 1);
   assert.equal(run.uploads.length, 2);
 });
+
+test("removal hides now, deletes after the undo window, and Undo cancels it", async (t) => {
+  const { removeMediaWithUndo, UNDO_WINDOW_MS } = await import("@/shared/lib/media/mediaRemoval");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  useToastStore.getState().clear();
+  const events: string[] = [];
+  const hooks = { hide: () => events.push("hide"), restore: () => events.push("restore") };
+  const removed: string[] = [];
+  const remove = async (url: string) => { removed.push(url); };
+
+  removeMediaWithUndo({ url: "/api/media/uploads/u/a.png", name: "a.png" }, hooks, remove);
+  assert.deepEqual(events, ["hide"]);
+  assert.equal(removed.length, 0);
+  t.mock.timers.tick(UNDO_WINDOW_MS);
+  assert.deepEqual(removed, ["/api/media/uploads/u/a.png"]);
+
+  const undo = removeMediaWithUndo({ url: "/api/media/uploads/u/b.png", name: "b.png" }, hooks, remove);
+  undo();
+  t.mock.timers.tick(UNDO_WINDOW_MS);
+  assert.deepEqual(removed, ["/api/media/uploads/u/a.png"], "an undone removal never reaches the bridge");
+  assert.equal(events.at(-1), "restore");
+  useToastStore.getState().clear();
+});
+
+test("a refused removal restores the row and says why", async (t) => {
+  const { removeMediaWithUndo, UNDO_WINDOW_MS } = await import("@/shared/lib/media/mediaRemoval");
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pushed: { kind: string; description?: string }[] = [];
+  useToastStore.setState({ push: (toast: { kind: string; description?: string }) => void pushed.push(toast) } as never);
+  const events: string[] = [];
+  removeMediaWithUndo({ url: "/api/media/uploads/u/c.png", name: "c.png" }, { hide: () => events.push("hide"), restore: () => events.push("restore") }, async () => { throw new Error("This media is a page cover."); });
+  t.mock.timers.tick(UNDO_WINDOW_MS);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(events, ["hide", "restore"]);
+  assert.ok(pushed.some((toast) => toast.kind === "error" && toast.description === "This media is a page cover."));
+});

@@ -17,6 +17,7 @@ import { useUserStore } from '@/features/auth';
 import { useAssetLibraryStore, type AccountAsset } from '@/shared/config/assetLibraryStore';
 import { libraryCounts, libraryEntries, mediaLinkProps, type LibraryEntry } from '@/shared/lib/media/libraryEntries';
 import { MEDIA_KINDS, type MediaKind } from '@/shared/lib/media/mediaKinds';
+import { removeMediaWithUndo } from '@/shared/lib/media/mediaRemoval';
 import { Button, IconButton } from '@/shared/ui';
 import { ConfirmModal } from '../ui/ConfirmModals';
 import { DataTable, EmptyState, MiniTabs, Section } from '../ui/settingsKit';
@@ -40,13 +41,19 @@ export const LibraryPanel = () => {
   const media = useLibraryMedia(activeUserId);
   const [removing, setRemoving] = React.useState<AccountAsset | null>(null);
   const [tab, setTab] = React.useState(ALL);
+  const [hidden, setHidden] = React.useState<readonly string[]>([]);
 
-  const entries = React.useMemo(() => libraryEntries(media.items, assets), [media.items, assets]);
+  const entries = React.useMemo(() => libraryEntries(media.items.filter((item) => !hidden.includes(item.url)), assets), [media.items, assets, hidden]);
   const counts = libraryCounts(entries);
   const activeKind = MEDIA_KINDS.find((spec) => spec.label === tab)?.kind as MediaKind | undefined;
   const shown = activeKind ? entries.filter((entry) => entry.kind === activeKind) : entries;
   const images = entries.filter((entry) => entry.kind === 'image');
   const tabs = [{ label: ALL, count: counts.all }, ...MEDIA_KINDS.map((spec) => ({ label: spec.label, count: counts[spec.kind] }))];
+
+  function removeOnline(entry: LibraryEntry) {
+    const setHiddenTo = (on: boolean) => setHidden((current) => (on ? [...current, entry.id] : current.filter((id) => id !== entry.id)));
+    removeMediaWithUndo({ url: entry.id, name: entry.name }, { hide: () => setHiddenTo(true), restore: () => setHiddenTo(false) });
+  }
 
   async function handleLibraryUpload(event: React.ChangeEvent<HTMLInputElement>) {
     const uploads = Array.from(event.target.files ?? []);
@@ -66,7 +73,7 @@ export const LibraryPanel = () => {
     </div>,
     MEDIA_KINDS.find((spec) => spec.kind === entry.kind)?.label ?? entry.kind,
     entry.local ? formatBytes(entry.size) : formatBytes(entry.size || undefined),
-    entry.local ? <IconButton key={`${entry.id}-remove`} label="Remove asset" onClick={() => setRemoving(entry.local)}><Trash2 size={16} /></IconButton> : null,
+    <IconButton key={`${entry.id}-remove`} label={entry.local ? 'Remove asset' : 'Remove file'} onClick={() => (entry.local ? setRemoving(entry.local) : removeOnline(entry))}><Trash2 size={16} /></IconButton>,
   ]);
 
   return (

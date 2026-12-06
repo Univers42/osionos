@@ -14,7 +14,7 @@
 /**
  * A Media row opened from the sidebar Library, loaded as its own chunk. Image, video
  * and audio play in the browser's native elements; a PDF opens in a new tab and any
- * other file downloads. Nothing is framed (HC7): the bridge serves PDFs as attachments
+ * other file downloads. Remove hides the row and deletes after an undo window (mediaRemoval.ts). Nothing is framed (HC7): the bridge serves PDFs as attachments
  * under a sandboxing CSP, which browsers refuse to render inside a frame.
  */
 
@@ -24,7 +24,8 @@ import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
 import { mediaOpening } from "@/shared/lib/media/mediaKinds";
 import { mediaLinkProps } from "@/shared/lib/media/libraryEntries";
 import type { MediaItem } from "@/shared/lib/media/mediaList";
-import { libraryMediaItem } from "../model/libraryRemoteSources";
+import { removeMediaWithUndo } from "@/shared/lib/media/mediaRemoval";
+import { hideLibraryMedia, libraryMediaItem, refreshLibraryMedia } from "../model/libraryRemoteSources";
 
 const MUTED = "text-sm text-[var(--osio-fg-muted)]";
 const LINK = "text-sm font-medium text-[var(--osio-accent-text)] underline underline-offset-2";
@@ -44,6 +45,9 @@ export const LibraryMediaViewer: React.FC<{ url: string; onClose: () => void }> 
   const userId = getCurrentPageAccessContext()?.userId ?? "";
   const item = userId ? libraryMediaItem(userId, url) : null;
   const title = item?.name ?? "Media";
+  const remove = (target: MediaItem): void => {
+    removeMediaWithUndo(target, { hide: () => { hideLibraryMedia(userId, target.url); onClose(); }, restore: () => refreshLibraryMedia(userId) });
+  };
   const action = item && mediaOpening(item.mimeType) === "download" ? "Download" : "Open in a new tab";
   return (
     <Modal open onClose={onClose} title={title} size="md">
@@ -52,7 +56,10 @@ export const LibraryMediaViewer: React.FC<{ url: string; onClose: () => void }> 
         {item ? (
           <>
             <Preview item={item} />
-            <a {...mediaLinkProps(item)} className={LINK}>{action}</a>
+            <div className="flex items-center justify-between gap-3">
+              <a {...mediaLinkProps(item)} className={LINK}>{action}</a>
+              <button type="button" className={LINK} onClick={() => remove(item)}>Remove</button>
+            </div>
           </>
         ) : (
           <p className={MUTED} role="alert">This file is no longer in your library.</p>

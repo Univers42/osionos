@@ -85,6 +85,18 @@ export function libraryMediaItem(userId: string, url: string): MediaItem | null 
   return mediaByUser.get(userId)?.items.find((item) => item.url === url) ?? null;
 }
 
+/** Drops one upload from the cached list (a removal in its undo window). */
+export function hideLibraryMedia(userId: string, url: string): void {
+  const known = mediaByUser.get(userId);
+  if (known) mediaByUser.set(userId, { ...known, items: known.items.filter((item) => item.url !== url) });
+}
+
+/** Forgets the cached list so the next read asks the bridge again. */
+export function refreshLibraryMedia(userId: string): void {
+  mediaByUser.delete(userId);
+  requested.delete(`media:${userId}`);
+}
+
 /** What is known now; the first call for a user and workspace starts the fetches,
  *  and `onLoaded` runs once each one lands. */
 export function libraryRemote(userId: string, workspaceId: string, onLoaded: () => void): LibraryRemote {
