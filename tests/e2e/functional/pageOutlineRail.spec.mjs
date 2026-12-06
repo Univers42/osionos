@@ -39,7 +39,10 @@ async function writeLongPage(page, baseURL) {
   }
 }
 
-const rail = (page) => page.locator("[data-osio-toc]").first();
+// Kept tabs (4396f8d5a) leave the Home tab mounted but inert, and its dashboard
+// carries its own rail first in the DOM, so every query is scoped to the shown tab.
+const SHOWN = "[data-tab-visible]";
+const rail = (page) => page.locator(SHOWN + " [data-osio-toc]").first();
 const ticksButton = (page) => rail(page).getByRole("button", { name: "On this page" });
 // A switch in Appearance & layout leaves the menu and its panel open, so open
 // them only when they are shut.
@@ -56,8 +59,8 @@ const pageMenu = async (page, item) => {
 
 // Where the text column's content ends, and where the rail's ticks begin.
 const railClearance = (page) => page.evaluate(() => {
-  const body = document.querySelector(".osionos-page-body");
-  const ticks = document.querySelector("[data-osio-toc] button");
+  const body = document.querySelector("[data-tab-visible] .osionos-page-body");
+  const ticks = document.querySelector("[data-tab-visible] [data-osio-toc] button");
   const textRight = body.getBoundingClientRect().right - parseFloat(getComputedStyle(body).paddingRight);
   return ticks.getBoundingClientRect().left - textRight;
 });
@@ -94,7 +97,7 @@ test.describe("page outline rail", () => {
     const heading = page.locator('[data-block-type="heading_3"]').first();
     await expect.poll(async () => {
       const [paneTop, headingTop] = await Promise.all([
-        page.locator(".osionos-page").first().evaluate((el) => el.getBoundingClientRect().top),
+        page.locator(SHOWN + " .osionos-page").first().evaluate((el) => el.getBoundingClientRect().top),
         heading.evaluate((el) => el.getBoundingClientRect().top),
       ]);
       return Math.round(headingTop - paneTop);
@@ -129,7 +132,7 @@ test.describe("page outline rail", () => {
 
     const toggle = page.getByTestId("page-menu-appearance-panel").getByRole("button", { name: "Table of contents", exact: true });
     await pageMenu(page, "Table of contents");
-    await expect(page.locator("[data-osio-toc]")).toHaveCount(0);
+    await expect(page.locator(SHOWN + " [data-osio-toc]")).toHaveCount(0);
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
 
     await pageMenu(page, "Table of contents");
@@ -184,24 +187,24 @@ test.describe("page outline rail", () => {
     await expect(toggle).toHaveAttribute("aria-checked", "false");
 
     await page.locator(`[data-osio-tabstrip] [data-tab-id="${pageTabId}"]`).click();
-    await expect(page.locator(".osionos-page-header")).toBeVisible();
-    await expect(page.locator("[data-osio-toc]")).toHaveCount(0);
+    await expect(page.locator(SHOWN + " .osionos-page-header")).toBeVisible();
+    await expect(page.locator(SHOWN + " [data-osio-toc]")).toHaveCount(0);
   });
 
   test("shows in a pane narrower than the old 1100px cut, clear of the text, full width too", async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1000, height: 800 });
     await writeLongPage(page, baseURL);
-    const paneWidth = await page.locator(".osionos-page").first().evaluate((el) => el.clientWidth);
+    const paneWidth = await page.locator(SHOWN + " .osionos-page").first().evaluate((el) => el.clientWidth);
     expect(paneWidth).toBeLessThan(1100);
     await expect(ticksButton(page)).toBeVisible();
     expect(await railClearance(page)).toBeGreaterThanOrEqual(0);
 
     await pageMenu(page, "Full width");
-    await page.locator(".osionos-page--full-width").waitFor();
+    await page.locator(SHOWN + " .osionos-page--full-width").waitFor();
     await expect(ticksButton(page)).toBeVisible();
     // The page menu, still open, covers the rail rather than the reverse.
     expect(await page.evaluate(() => {
-      const ticks = document.querySelector("[data-osio-toc] button").getBoundingClientRect();
+      const ticks = document.querySelector("[data-tab-visible] [data-osio-toc] button").getBoundingClientRect();
       const hit = document.elementFromPoint(ticks.left + ticks.width / 2, ticks.top + ticks.height / 2);
       return Boolean(hit?.closest('[data-testid="page-config-menu"]'));
     })).toBe(true);
@@ -220,7 +223,7 @@ test.describe("page outline rail", () => {
 
     await page.getByRole("button", { name: "Collapse toggle" }).click();
     await expect(inside).toHaveCount(0);
-    await page.locator(".osionos-page").first().evaluate((el) => el.scrollTo(0, 0));
+    await page.locator(SHOWN + " .osionos-page").first().evaluate((el) => el.scrollTo(0, 0));
 
     await ticksButton(page).hover();
     await panelLink(page, "Inside").click();
