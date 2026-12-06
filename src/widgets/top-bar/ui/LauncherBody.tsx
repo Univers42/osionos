@@ -79,8 +79,8 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
-    // ⌘K while open is the action panel (L3); until then it is held so it does not re-open.
-    if (isModChord(event, "k", false)) { event.preventDefault(); return; }
+    // ⌘K while open toggles the action panel (L3) and must never re-open the bar: that resets the query (F3).
+    if (isModChord(event, "k", false)) { event.preventDefault(); keyHandler.current?.(event); return; }
     if (isModChord(event, "p", true)) { event.preventDefault(); openCommand(); return; }
     if (touch && event.key === "Escape") { setOpen(false); inputRef.current?.blur(); return; }
     keyHandler.current?.(event);

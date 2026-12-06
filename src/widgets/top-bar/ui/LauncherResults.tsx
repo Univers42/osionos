@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 // The launcher's list: rows grouped in sections, Suggestions on an empty query,
-// keyboard navigation and the footer. Its own lazy chunk (LC1): LauncherBody
+// keyboard navigation, the footer and its action panel (L3). Its own lazy chunk (LC1): LauncherBody
 // renders the input before this has loaded, and this registers the keys it handles.
 
 import React, { useLayoutEffect, useMemo, useState } from "react";
@@ -23,13 +23,16 @@ import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayo
 import { pageEntryToTab } from "@/widgets/workspace-grid/model/pageToTab";
 import type { PaletteCommand } from "../model/commands";
 import { forgetFocus } from "../model/focusReturn";
+import { actionsOf, withPageActions } from "../model/launcher/actions";
 import { topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
-import { nextActiveIndex, sectionsOf } from "../model/launcherNav";
+import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
+import { LAUNCHER_PAGE_ACTIONS } from "../model/launcherPageActions";
 import { commandRankIndex } from "../model/rootSearch";
 import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { usePalette } from "../model/usePalette";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
+import { LauncherActionPanel } from "./LauncherActionPanel";
 import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, primaryLabel, type LauncherRowData } from "./LauncherRow";
 
 export type LauncherKeyHandler = (event: React.KeyboardEvent<HTMLInputElement>) => void;
@@ -95,16 +98,20 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   const view = usePaletteResults(open, query, commands, settings, frecency.table);
   const suggesting = view.mode === "search" && query.trim().length === 0;
   const suggestions = useSuggestionRows(suggesting, commands, frecency.table);
-  const rows: LauncherRowData[] = useMemo(
-    () => (suggesting ? suggestions : view.results.map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }))),
-    [suggesting, suggestions, view.results],
-  );
+  // Subscribed, so a favourite toggled elsewhere relabels the page's action.
+  const favouriteIds = useFavoritesStore((state) => state.pageIds);
+  const rows: LauncherRowData[] = useMemo(() => {
+    const listed = suggesting ? suggestions : view.results.map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }));
+    return withPageActions(listed, { ...LAUNCHER_PAGE_ACTIONS, isFavourite: (pageId) => favouriteIds.includes(pageId) });
+  }, [suggesting, suggestions, view.results, favouriteIds]);
   const sections = useMemo(() => sectionsOf(rows.map((row) => row.section)), [rows]);
   // The active row belongs to the query it was picked under: a new query starts at the top.
   const [picked, setPicked] = useState({ query, index: 0 });
   const active = picked.query === query ? Math.min(picked.index, rows.length - 1) : rows.length > 0 ? 0 : -1;
   const setActive = (index: number) => setPicked({ query, index });
   const activeRow = active >= 0 ? rows[active] : undefined;
+  // The row the action panel was opened on, kept as it was so a late search reply cannot pull it away.
+  const [panelRow, setPanelRow] = useState<LauncherRowData | null>(null);
   useComboboxAttributes(inputRef, activeRow ? optionId(activeRow) : undefined);
 
   useLayoutEffect(() => {
@@ -119,17 +126,33 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
       inputRef.current?.focus();
       return;
     }
+    finish(row, (row.actions?.[0] ?? row).run);
+  }
+
+  /** Runs one of the row's actions, then closes like any chosen row. */
+  function finish(row: LauncherRowData, run: () => void): void {
+    setPanelRow(null);
     // The row moves focus itself (a page opens its editor); the pre-open element must not take it back.
     forgetFocus();
     // Answers and fallbacks are built from the query itself: nothing to rank next time.
     if (row.kind !== "answer" && row.kind !== "fallback") frecency.record(row);
-    row.run();
+    run();
     setQuery("");
     if (touch) { setOpen(false); inputRef.current?.blur(); }
     else close();
   }
 
+  function closePanel(): void {
+    setPanelRow(null);
+    inputRef.current?.focus();
+  }
+
   function onKey(event: React.KeyboardEvent<HTMLInputElement>): void {
+    if (isModChord(event, "k", false)) {
+      event.preventDefault();
+      if (!touch && activeRow && actionsOf(activeRow, primaryLabel(activeRow) ?? "Open").length > 0) setPanelRow(activeRow);
+      return;
+    }
     const next = nextActiveIndex({ key: event.key, shift: event.shiftKey }, active, sections);
     if (next !== null) {
       event.preventDefault();
@@ -154,7 +177,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
         aria-label="Results"
         // Keeps the caret in the input when a row is clicked, so a row that narrows the bar can be typed after.
         onMouseDown={(event) => event.preventDefault()}
-        className={cx("overflow-y-auto overscroll-contain py-1.5", touch ? "min-h-0 flex-1" : "max-h-[60vh]")}
+        className={cx("overflow-y-auto overscroll-contain py-1.5", touch ? "min-h-0 flex-1" : "max-h-[60vh]", panelRow && "min-h-60")}
       >
         {touch && view.hint && <li role="presentation" className="px-4 pb-1 pt-2 text-xs text-[var(--osio-fg-muted)]">{view.hint}</li>}
         {rows.length === 0 && (
@@ -178,7 +201,19 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
           </React.Fragment>
         ))}
       </ul>
-      {!touch && <LauncherFooter hint={view.hint} primary={primaryLabel(activeRow)} />}
+      {!touch && (
+        <div className="relative">
+          <LauncherFooter hint={view.hint} primary={primaryLabel(activeRow)} />
+          {panelRow && (
+            <LauncherActionPanel
+              title={panelRow.title}
+              actions={actionsOf(panelRow, primaryLabel(panelRow) ?? "Open")}
+              onRun={(run) => finish(panelRow, run)}
+              onClose={closePanel}
+            />
+          )}
+        </div>
+      )}
     </>
   );
 };

@@ -21,6 +21,7 @@ import { openRailItem } from "../support/rail.mjs";
 
 import {
   activateFirstEditor,
+  clearAndTypePageTitle,
   createBlockViaSlash,
   createParagraphs,
   openFreshPage,
@@ -131,6 +132,18 @@ for (const theme of ["light", "dark"]) {
       await openFreshPage(page, baseURL);
       await openLauncher(page);
       await expect(page.getByRole("dialog", { name: "Search" })).toBeVisible();
+      expect(await violations(page)).toEqual([]);
+    });
+
+    // L3: the action panel is a second listbox inside the same dialog.
+    test("the launcher's action panel has no AA violation", async ({ page, baseURL }) => {
+      await openFreshPage(page, baseURL);
+      await clearAndTypePageTitle(page, "Zq audit");
+      const input = await openLauncher(page);
+      await input.fill("Zq audit");
+      await expect(page.getByRole("option").first()).toHaveAccessibleName(/^Zq audit/);
+      await input.press("Control+k");
+      await expect(page.getByRole("listbox", { name: "Actions for Zq audit" })).toBeVisible();
       expect(await violations(page)).toEqual([]);
     });
 

@@ -116,7 +116,7 @@ export const LauncherRow: React.FC<LauncherRowProps> = ({ row, index, active, on
   );
 };
 
-const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+export const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <kbd className="rounded-[var(--osio-radius-sm)] border border-[var(--osio-border-default)] px-1 font-mono text-2xs leading-4 text-[var(--osio-fg-muted)]">
     {children}
   </kbd>

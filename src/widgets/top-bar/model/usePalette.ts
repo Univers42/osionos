@@ -65,7 +65,8 @@ export function useTopBarHotkeys(): void {
       const key = event.key.toLowerCase();
       if (key === "k") {
         event.preventDefault();
-        usePalette.getState().openSearch();
+        // While open, ⌘K belongs to the launcher's action panel; re-opening would reset the query (F3).
+        if (!usePalette.getState().open) usePalette.getState().openSearch();
       } else if (key === "p" && event.shiftKey) {
         event.preventDefault();
         usePalette.getState().openCommand();
