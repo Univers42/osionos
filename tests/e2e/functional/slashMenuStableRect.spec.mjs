@@ -33,8 +33,15 @@ test.describe("slash menu keeps its rectangle while it filters", () => {
     const after = await settledRect(menu);
     for (const key of ["x", "y", "width", "height"]) expect(after[key]).toBeCloseTo(before[key], 0);
 
-    // A click where a row used to be is still inside the panel: the menu stays open.
-    await page.mouse.click(before.x + before.width / 2, before.y + before.height / 2);
+    // A click in the list's emptied space (where rows used to be) is still
+    // inside the panel: the menu stays open. Aimed between the last filtered row
+    // and the list's own bottom: the panel centre can hold a filtered row (which
+    // runs), and the panel bottom holds the "Close menu" footer.
+    const lastRow = await entries.last().boundingBox();
+    const list = await menu.getByRole("listbox").boundingBox();
+    const emptiedY = (lastRow.y + lastRow.height + list.y + list.height) / 2;
+    expect(emptiedY, "the filtered list leaves room below its last row").toBeLessThan(list.y + list.height - 2);
+    await page.mouse.click(before.x + before.width / 2, emptiedY);
     await expect(menu).toBeVisible();
   });
 });
