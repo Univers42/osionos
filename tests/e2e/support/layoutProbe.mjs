@@ -105,15 +105,15 @@ function audit({ target, trigger, floating, maxGap }) {
 
 /** Resolves once every finite animation on the page has ended, so a measurement reads the
  *  resting layout: an opening sheet or menu is mid-transform for ~200 ms, and a phone settings
- *  detail slides in from translateX(24px). Infinite ones (spinners) are skipped. */
+ *  detail slides in from translateX(24px). Infinite ones (spinners) are skipped.
+ *  Polls the page's state each frame rather than awaiting each `finished` promise: in 3 of 120
+ *  launcher LC10 runs those promises never settled although getAnimations() was already empty,
+ *  hanging the test until its timeout (why they did not settle was not isolated). */
 export function untilAnimationsSettle(page) {
-  return page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity)
-        .map((animation) => animation.finished.catch(() => undefined)),
-    ),
+  return page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((animation) => animation.playState === "finished" || animation.effect?.getComputedTiming().endTime === Infinity),
   );
 }
 
