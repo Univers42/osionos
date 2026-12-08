@@ -1,6 +1,9 @@
 // The lazy half of the stage: everything that imports three.js sits behind this module, so the
 // entry chunk pays only for BotStage's selector. The canvas is created per mount, not rendered by
 // React: StrictMode mounts twice, and a canvas whose context was force-lost cannot host a second one.
+// The GL context is built one task after the mount, so StrictMode's throwaway mount (torn down in
+// the same task) never builds one: force-losing it blocked the main thread for up to 14 s on
+// software GL (CI's SwiftShader), freezing every assertion that ran meanwhile.
 
 import React, { useEffect, useRef } from "react";
 
@@ -23,12 +26,15 @@ const BotStage3D: React.FC<Props> = ({ form, onLost }) => {
     canvas.dataset.running = "false";
     box.append(canvas);
     let stage: StageHandle | null = null;
-    try {
-      stage = mountStage({ canvas, form, onLost, onRunning: (running) => { canvas.dataset.running = String(running); } });
-    } catch {
-      onLost();
-    }
+    const start = window.setTimeout(() => {
+      try {
+        stage = mountStage({ canvas, form, onLost, onRunning: (running) => { canvas.dataset.running = String(running); } });
+      } catch {
+        onLost();
+      }
+    }, 0);
     return () => {
+      window.clearTimeout(start);
       stage?.dispose();
       canvas.remove();
     };

@@ -10,9 +10,11 @@ const stage = (page) => page.getByTestId("bot-stage-3d");
 const fallbackTeam = (page) => page.getByTestId("empty-workspace").locator(".osio-bot-team--compact");
 
 // Records every WebGL context the page obtains. The dev server runs under StrictMode, which
-// mounts the stage twice: the first context must be released (lost), leaving one live.
+// mounts the stage, unmounts it and mounts it again in one task: that first mount must not build
+// a context at all, since force-losing it blocked the renderer for up to 14 s on software GL.
 function recordWebGLContexts() {
   const contexts = new Set();
+  globalThis.__createdWebGLContexts = () => contexts.size;
   globalThis.__liveWebGLContexts = () => [...contexts].filter((context) => !context.isContextLost()).length;
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) {
@@ -39,6 +41,7 @@ test.describe("bot stage", () => {
     await expect(canvas).toHaveAttribute("data-running", "true", { timeout: 20_000 });
     await expect(fallbackTeam(page)).toHaveCount(0);
     expect(await liveContexts(page)).toBe(1);
+    expect(await page.evaluate(() => globalThis.__createdWebGLContexts())).toBe(1);
 
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
