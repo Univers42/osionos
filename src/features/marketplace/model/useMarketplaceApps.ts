@@ -116,6 +116,16 @@ export async function publishApp(
   }
 }
 
+/** Remove the caller's own custom app and its sub-pages; false when the bridge refused or failed. */
+export async function removeApp(id: string): Promise<boolean> {
+  try {
+    await api.delete(`/api/marketplace/apps/${encodeURIComponent(id)}`, getActivePageJwt() ?? undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Fetch one app record + its child sub-pages (Details/Features/Changelog/…). */
 export function useMarketplaceApp(appId: string | null): { app: PageEntry | null; children: PageEntry[]; loading: boolean } {
   const [data, setData] = useState<AppDetail>({ app: null, children: [] });

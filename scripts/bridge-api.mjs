@@ -3502,6 +3502,58 @@ async function handleMarketplacePatch(url, request, response, config, fetchImpl)
 	return handleMarketplaceUpdate(decodeURIComponent(m[1]), request, response, config, fetchImpl);
 }
 
+/**
+ * The creator's custom app plus its sub-pages, read breadth-first inside the marketplace
+ * workspace. The generic page delete cannot reach these rows: its cascade needs workspace
+ * membership, which nobody holds in the marketplace.
+ */
+async function marketplaceSubtreeIds(appId, userId, config, fetchImpl) {
+	const seen = new Set([appId]);
+	const descendants = [];
+	for (let frontier = [appId]; frontier.length > 0;) {
+		const next = [];
+		for (const chunk of idChunks(frontier)) {
+			const rows = await baasRest(config, fetchImpl, `osionos_pages?${inFilter('parent_page_id', chunk)}&workspace_id=eq.${MARKETPLACE_WORKSPACE_ID}&select=id,owner_id`);
+			for (const row of Array.isArray(rows) ? rows : []) {
+				if (seen.has(row.id)) continue;
+				// A sub-page someone else owns would be orphaned or deleted on their behalf.
+				if (!sameId(row.owner_id, userId)) throw Object.assign(new Error('This app holds a page you do not own.'), { status: 409 });
+				seen.add(row.id);
+				descendants.push(row.id);
+				next.push(row.id);
+			}
+		}
+		frontier = next;
+	}
+	return descendants;
+}
+
+/**
+ * DELETE /api/marketplace/apps/:id — the creator removes their own custom (Link) app and its
+ * sub-pages, shared or not. Anyone else gets the 404 a missing app gets, so the route never
+ * confirms an app exists; a built-in app is a 403 and is never deleted. Hard delete, deepest
+ * first, every write scoped to the marketplace workspace and the creator (handlePageDelete).
+ */
+async function handleMarketplaceDelete(url, request, response, config, fetchImpl) {
+	const m = /^\/api\/marketplace\/apps\/([^/]+)$/.exec(url.pathname);
+	if (!m) return false;
+	const { userId } = verifyAppSessionToken(bearerToken(request), config);
+	const id = requireUuid(decodeURIComponent(m[1]), 'appId');
+	const row = await fetchPageRow(id, config, fetchImpl);
+	if (!sameId(row?.workspace_id, MARKETPLACE_WORKSPACE_ID) || !sameId(row.owner_id, userId)) throw Object.assign(new Error('App not found.'), { status: 404 });
+	if (!isCustomAppProperties(row.properties)) throw Object.assign(new Error('Only custom apps can be removed.'), { status: 403 });
+	const descendantIds = await marketplaceSubtreeIds(id, userId, config, fetchImpl);
+	const scope = `&workspace_id=eq.${MARKETPLACE_WORKSPACE_ID}&owner_id=eq.${userId}`;
+	for (const chunk of idChunks([...[...descendantIds].reverse(), id])) {
+		await bumpAccessAfter(baasRest(config, fetchImpl, `osionos_pages?${inFilter('id', chunk)}${scope}`, {
+			method: 'DELETE',
+			prefer: 'return=minimal',
+		}), { workspaceId: MARKETPLACE_WORKSPACE_ID });
+	}
+	json(response, 200, { ok: true, deletedIds: [id, ...descendantIds] }, config);
+	return true;
+}
+
 /** Read the shared (per-database) header template a designer saved (stored under the system user). */
 async function handleMarketplaceTemplateRead(url, request, response, config, fetchImpl) {
 	const databaseId = requireUuid(url.searchParams.get('databaseId'), 'databaseId');
@@ -5696,6 +5748,7 @@ async function handleBridgeRequest(request, response, context) {
 	if (request.method === 'DELETE' && await handleFavoriteDelete(url, request, response, context.config, context.fetchImpl)) return;
 	if (request.method === 'DELETE' && await handleObjectDatabasesDelete(url, request, response, context.config, context.fetchImpl)) return;
 	if (request.method === 'DELETE' && await handleAppConnectionsDelete(url, request, response, context.config, context.fetchImpl)) return;
+	if (request.method === 'DELETE' && await handleMarketplaceDelete(url, request, response, context.config, context.fetchImpl)) return;
 	if (request.method === 'DELETE' && await handlePageDelete(url, request, response, context.config, context.fetchImpl)) return;
 	json(response, 404, { ok: false, message: 'Not found.' }, context.config);
 }

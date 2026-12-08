@@ -150,3 +150,119 @@ describe('custom app publishing is disabled (RL22)', () => {
 		});
 	});
 });
+
+describe('custom app delete', () => {
+	const SIBLING = 'a8a8a8a8-1111-4111-8111-a8a8a8a8a8a8';
+	const SEEDED = 'a9a9a9a9-1111-4111-8111-a9a9a9a9a9a9';
+	const asB = sessionHeaders(config, IDS.userB, IDS.homeB);
+	const del = { method: 'DELETE' };
+	const childId = (app, n) => `${app.slice(0, 33)}${String(n).padStart(3, '0')}`;
+	const subPage = (id, parent, owner = IDS.userA) => ({ ...appRow(id, 'private', []), parent_page_id: parent, database_id: null, surface: 'page', owner_id: owner });
+
+	function deleteWorld() {
+		const seed = world();
+		seed.osionos_pages.push(
+			appRow(SIBLING, 'private', customProps('https://c.example/')),
+			{ ...appRow(SEEDED, 'public', [prop('launchKind', 'embed')]), owner_id: IDS.userB },
+			subPage(childId(CUSTOM, 1), CUSTOM), subPage(childId(CUSTOM, 2), CUSTOM),
+			subPage(childId(CUSTOM, 3), childId(CUSTOM, 1)),
+			subPage(childId(SIBLING, 1), SIBLING), subPage(childId(SHARED, 1), SHARED),
+		);
+		return seed;
+	}
+	const ids = (mock) => new Set(mock.rows('osionos_pages').map((row) => row.id));
+
+	it('answers 401 without a session and deletes nothing', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		const before = mock.rows('osionos_pages').length;
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const result = await send(base, `/api/marketplace/apps/${CUSTOM}`, {}, del);
+			assert.equal(result.status, 401, result.text);
+			assert.equal(mock.rows('osionos_pages').length, before);
+		});
+	});
+
+	it('answers 404 to anyone but the creator, even a collaborator, and deletes nothing', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		const before = mock.rows('osionos_pages').length;
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			for (const app of [CUSTOM, SHARED]) {
+				const result = await send(base, `/api/marketplace/apps/${app}`, asB, del);
+				assert.equal(result.status, 404, `${app}: ${result.text}`);
+			}
+			assert.equal(mock.rows('osionos_pages').length, before);
+		});
+	});
+
+	it('never removes a non-custom app or one the caller did not create', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const plain = await send(base, `/api/marketplace/apps/${PLAIN}`, asA, del);
+			assert.equal(plain.status, 403, plain.text);
+			const seeded = await send(base, `/api/marketplace/apps/${SEEDED}`, asA, del);
+			assert.equal(seeded.status, 404, seeded.text);
+			assert.ok(mock.page(PLAIN) && mock.page(SEEDED));
+		});
+	});
+
+	it('refuses an id that is not a uuid with 422, so nothing reaches the filter', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		const before = mock.rows('osionos_pages').length;
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			for (const raw of ['not-a-uuid', encodeURIComponent(`${CUSTOM},id.neq.0`), encodeURIComponent('*')]) {
+				const result = await send(base, `/api/marketplace/apps/${raw}`, asA, del);
+				assert.equal(result.status, 422, `${raw}: ${result.text}`);
+			}
+			assert.equal(mock.rows('osionos_pages').length, before);
+		});
+	});
+
+	it('removes the app and its whole subtree, and nothing outside it', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		const subtree = [CUSTOM, childId(CUSTOM, 1), childId(CUSTOM, 2), childId(CUSTOM, 3)];
+		const others = [...ids(mock)].filter((id) => !subtree.includes(id));
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const result = await send(base, `/api/marketplace/apps/${CUSTOM}`, asA, del);
+			assert.equal(result.status, 200, result.text);
+			assert.deepEqual(new Set(result.body.deletedIds), new Set(subtree));
+			const left = ids(mock);
+			for (const id of subtree) assert.equal(left.has(id), false, `${id} should be gone`);
+			for (const id of others) assert.equal(left.has(id), true, `${id} should stay`);
+		});
+	});
+
+	it('removes a shared app for its creator; a collaborator then finds it gone without a 500', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const result = await send(base, `/api/marketplace/apps/${SHARED}`, asA, del);
+			assert.equal(result.status, 200, result.text);
+			assert.equal(ids(mock).has(childId(SHARED, 1)), false);
+			const installed = await send(base, '/api/marketplace/installed', asB);
+			assert.equal(installed.status, 200, installed.text);
+			const gone = await send(base, `/api/marketplace/apps/${SHARED}`, asB);
+			assert.equal(gone.status, 404, gone.text);
+		});
+	});
+
+	it('refuses with 409 and deletes nothing when a sub-page belongs to someone else', async () => {
+		const seed = deleteWorld();
+		seed.osionos_pages.push(subPage(childId(CUSTOM, 9), childId(CUSTOM, 2), IDS.userB));
+		const mock = createPostgrestMock(seed);
+		const before = mock.rows('osionos_pages').length;
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const result = await send(base, `/api/marketplace/apps/${CUSTOM}`, asA, del);
+			assert.equal(result.status, 409, result.text);
+			assert.equal(mock.rows('osionos_pages').length, before);
+		});
+	});
+
+	it('drops cached access for the marketplace workspace', async () => {
+		const mock = createPostgrestMock(deleteWorld());
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			const ticket = accessTicketWorkspace(MARKETPLACE_WORKSPACE_ID);
+			const result = await send(base, `/api/marketplace/apps/${SHARED}`, asA, del);
+			assert.equal(result.status, 200, result.text);
+			assert.equal(ticketIsCurrent(ticket), false);
+		});
+	});
+});
