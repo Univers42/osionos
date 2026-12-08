@@ -146,6 +146,9 @@ test.describe("launcher overlay", () => {
     await page.keyboard.press("Escape");
     await expect(shell).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // Slowed for the same reason as the grow: the 120 ms crossfade ends before a busy
+    // runner reaches the read, and a finished animation is no longer in getAnimations().
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
     await openLauncher(page);
     expect(await props(".osio-launcher-panel")).not.toContain("clipPath");
     expect(await props("[data-launcher-list]")).toContain("opacity");
