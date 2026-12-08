@@ -18,6 +18,7 @@ import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, clearAndTypePageTitle, editorText, openFreshPage } from "../../browser/core/app.mjs";
 import { launcherInput, launcherTrigger, openLauncher } from "../support/launcher.mjs";
+import { untilAnimationsSettle } from "../support/layoutProbe.mjs";
 
 const dialog = (page) => page.getByRole("dialog", { name: "Search" });
 const options = (page) => page.getByRole("listbox", { name: "Results" }).getByRole("option");
@@ -125,11 +126,16 @@ test.describe("launcher overlay", () => {
       .flatMap((a) => a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))) ?? [], selector);
     const shell = page.locator(".osio-launcher-shell");
     await openFreshPage(page, baseURL);
-    await openLauncher(page);
-    expect(await props(".osio-launcher-panel")).toContain("clipPath");
-    // Slowed 20x so the close is still running when the reopen interrupts it (CI is Chromium-only).
+    // Slowed 20x: the grow is still running when it is read (at full speed a slow CI
+    // runner reached the read after it finished and saw no animation at all), and the
+    // close is still running when the reopen interrupts it (CI is Chromium-only).
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Animation.enable");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
+    await openLauncher(page);
+    expect(await props(".osio-launcher-panel")).toContain("clipPath");
+    await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+    await untilAnimationsSettle(page);
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
     await page.keyboard.press("Escape");
     await expect(shell).toHaveAttribute("aria-hidden", "true");
