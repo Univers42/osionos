@@ -93,7 +93,7 @@ import { createModerationConsoleHandler } from './bridge-moderation-console.mjs'
 import { runWsCanary } from './bridge-realtime-ws-lane.mjs';
 import { createRecsHealthHandler } from './bridge-recs-health.mjs';
 import { createPermsHandler } from './bridge-perms.mjs';
-import { answerWithOrigin } from './bridge-cors-origin.mjs';
+import { answerWithOrigin, requestOriginConfig, strictOriginRefusal } from './bridge-cors-origin.mjs';
 import { createPageAccessRequestsHandler } from './bridge-page-access-requests.mjs';
 import { createProfileHandler } from './bridge-profile.mjs';
 import { createRtcTokenHandler } from './bridge-rtc.mjs';
@@ -213,6 +213,8 @@ export function configFromEnv(env = process.env) {
 	const appUrl = (env.OSIONOS_APP_URL ?? env.PUBLIC_OSIONOS_APP_URL ?? 'http://localhost:3001').replace(/\/$/, '');
 	return {
 		port: Number(env.OSIONOS_BRIDGE_PORT ?? 4000),
+		listenHost: env.OSIONOS_BRIDGE_HOST || '0.0.0.0',
+		strictOrigin: env.OSIONOS_BRIDGE_STRICT_ORIGIN === '1',
 		appUrl,
 		callbackPath: env.OSIONOS_BRIDGE_CALLBACK_PATH ?? '/',
 		allowedOrigin: env.OSIONOS_ALLOWED_ORIGIN ?? appUrl,
@@ -2851,17 +2853,6 @@ function json(response, status, body, config, extraHeaders = {}) {
 		'access-control-allow-credentials': 'true',
 		vary: 'Origin',
 	}, body);
-}
-
-function requestOriginConfig(config, request) {
-	const origin = String(request.headers.origin ?? '');
-	if (/^https?:\/\/(localhost|127\.0\.0\.1):\d+$/i.test(origin)
-		|| /^tauri:\/\/localhost$/i.test(origin)
-		|| /^https?:\/\/tauri\.localhost$/i.test(origin)
-		|| /^app:\/\/osionos$/i.test(origin)) {
-		return { ...config, allowedOrigin: origin };
-	}
-	return config;
 }
 
 function sse(response, event, data) {
@@ -5865,6 +5856,11 @@ export function createBridgeServer(options = {}) {
 	const patGate = createPatGate({ pg, fetchImpl, memberWorkspaceEntries, kv, now: options.now, rateLimit: options.patRateLimit });
 	const server = createServer(async (request, response) => {
 		await meter.track(request, response, async () => {
+			const refusal = strictOriginRefusal(config, request);
+			if (refusal) {
+				writeJsonResponse(response, refusal.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }, { ok: false, message: refusal.message });
+				return;
+			}
 			let responseConfig = requestOriginConfig(config, request);
 			if (responseConfig.allowedOrigin !== config.allowedOrigin) answerWithOrigin(response, responseConfig.allowedOrigin);
 			try {
@@ -5919,8 +5915,8 @@ export function startBridgeServer(config = configFromEnv()) {
 			process.exit(0);
 		});
 	}
-	server.listen(config.port, '0.0.0.0', () => {
-		console.info(`[osionos-bridge] listening on 0.0.0.0:${config.port}`);
+	server.listen(config.port, config.listenHost, () => {
+		console.info(`[osionos-bridge] listening on ${config.listenHost}:${config.port}`);
 		// Opt-in socket lane: HTTP carries every publish until the canary's echo arrives.
 		void runWsCanary(process.env);
 	});
