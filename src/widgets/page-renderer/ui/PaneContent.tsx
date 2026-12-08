@@ -86,7 +86,7 @@ const PageSurface: React.FC<{ tab: WorkspaceTab; chrome?: "bar" | "none" }> = ({
 interface PaneContentProps {
   tab: WorkspaceTab;
   paneId?: string;
-  /** "none" when the pane renders an EditorTitleBar above, so the page drops its own bar. */
+  /** "none" when the pane's tab strip carries the page actions, so the page drops its own bar. */
   chrome?: "bar" | "none";
 }
 

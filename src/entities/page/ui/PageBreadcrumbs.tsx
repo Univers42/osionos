@@ -22,6 +22,13 @@ const EMPTY_WORKSPACE_PAGES: PageEntry[] = [];
 interface PageBreadcrumbsProps {
   pageId: string;
   onOpenHome?: () => void;
+  /** Only where the page lives: the title right below already names the page itself. */
+  ancestorsOnly?: boolean;
+}
+
+/** The "Home" crumb's default target: the workspace home, no page open. */
+export function openWorkspaceHome() {
+  usePageStore.setState({ activePage: null, showTrash: false, navigationPath: [] });
 }
 
 function toActivePage(page: PageEntry) {
@@ -40,6 +47,7 @@ function toActivePage(page: PageEntry) {
 export const PageBreadcrumbs: React.FC<PageBreadcrumbsProps> = ({
   pageId,
   onOpenHome,
+  ancestorsOnly = false,
 }) => {
   const page = usePageStore((s) => s.pageById(pageId));
   const activePage = usePageStore((s) => s.activePage);
@@ -85,7 +93,9 @@ export const PageBreadcrumbs: React.FC<PageBreadcrumbsProps> = ({
     [openPage],
   );
 
-  if (breadcrumbs.length === 0) {
+  // An empty chain means the page has not loaded: no trail yet, not even Home.
+  const crumbs = ancestorsOnly ? breadcrumbs.slice(0, -1) : breadcrumbs;
+  if (breadcrumbs.length === 0 || (crumbs.length === 0 && !onOpenHome)) {
     return null;
   }
 
@@ -100,19 +110,21 @@ export const PageBreadcrumbs: React.FC<PageBreadcrumbsProps> = ({
           >
             Home
           </button>
-          <ChevronRight
-            size={12}
-            className="osionos-page-breadcrumb-separator"
-          />
+          {crumbs.length > 0 && (
+            <ChevronRight
+              size={12}
+              className="osionos-page-breadcrumb-separator"
+            />
+          )}
         </>
       )}
 
-      {breadcrumbs.map((entry, index) => {
-        const isLast = index === breadcrumbs.length - 1;
+      {crumbs.map((entry, index) => {
+        const isLast = index === crumbs.length - 1;
 
         return (
           <React.Fragment key={entry._id}>
-            {isLast ? (
+            {isLast && !ancestorsOnly ? (
               <span
                 className="osionos-page-breadcrumb osionos-page-breadcrumb--current"
                 aria-current="page"

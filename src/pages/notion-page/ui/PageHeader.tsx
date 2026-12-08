@@ -23,6 +23,8 @@ import {
   CoverAssetPicker,
   PageConnections,
   PageCover,
+  openWorkspaceHome,
+  PageBreadcrumbs,
   PageIcon,
   PagePropertiesPanel,
   PageTitle,
@@ -49,13 +51,15 @@ interface Props {
   pageId: string;
   activePage: ActivePage | null;
   locked: boolean;
+  /** The page's ancestors above its title, when no header bar shows them. */
+  showTrail?: boolean;
   commentsOpen: boolean;
   onToggleComments: () => void;
   onCloseComments: () => void;
 }
 
 /** Cover + icon + toolbar + title + properties + connections (the page head, above the body). */
-export const PageHeader: React.FC<Props> = ({ pageId, activePage, locked, commentsOpen, onToggleComments, onCloseComments }) => {
+export const PageHeader: React.FC<Props> = ({ pageId, activePage, locked, showTrail = false, commentsOpen, onToggleComments, onCloseComments }) => {
   const updatePageTitle = usePageStore((s) => s.updatePageTitle);
   // Narrow subscription: the page object gets a new identity on every content
   // commit (typing), but the head reads only metadata — all reference-stable
@@ -116,6 +120,38 @@ export const PageHeader: React.FC<Props> = ({ pageId, activePage, locked, commen
     // updatePageTitle also patches the active page / breadcrumb / recents in the same set.
     updatePageTitle(pageId, newTitle);
   }
+
+  // One row for the trail and the hover tools: above the icon on a plain page,
+  // below it when the icon overlaps a cover.
+  const headRow = (
+    <div className="osionos-page-headrow">
+      {showTrail && <PageBreadcrumbs pageId={pageId} onOpenHome={openWorkspaceHome} ancestorsOnly />}
+      <div className="osionos-page-toolbar osio-reveal min-h-7 flex-wrap h-auto!">
+        {!hasIcon && !locked && (
+          <button type="button" className="osionos-page-toolbar-btn" onClick={actions.addIcon}>
+            <IconValueView value={getCollectionEmojiValue("sparkles")} size={14} />
+            Add icon
+          </button>
+        )}
+        {!hasCover && !locked && (
+          <button type="button" className="osionos-page-toolbar-btn" onClick={actions.toggleCoverPicker}>
+            <IconImage />
+            Add cover
+          </button>
+        )}
+        {!locked && !head.hasHeaderCanvasLayout && (
+          <button type="button" className="osionos-page-toolbar-btn" onClick={actions.customizeHeader}>
+            <LayoutDashboard size={14} />
+            {customizeLabel}
+          </button>
+        )}
+        <button type="button" className="osionos-page-toolbar-btn" onClick={onToggleComments}>
+          <MessageSquare size={14} />
+          Add comment{commentCount ? ` (${commentCount})` : ""}
+        </button>
+      </div>
+    </div>
+  );
 
   const templateBanner = head.isTemplate ? <TemplateEditBanner pageId={pageId} /> : null;
 
@@ -180,34 +216,11 @@ export const PageHeader: React.FC<Props> = ({ pageId, activePage, locked, commen
       )}
 
       <div className={`osionos-page-header ${hasCover ? "osionos-page-header--with-cover" : "osionos-page-header--no-cover"}`}>
+        {!hasCover && headRow}
         {hasIcon && (
           <PageIcon icon={icon} onChangeIcon={actions.changeIcon} onRemoveIcon={actions.removeIcon} disabled={locked} />
         )}
-
-        <div className="osionos-page-toolbar min-h-7 flex-wrap h-auto!">
-          {!hasIcon && !locked && (
-            <button type="button" className="osionos-page-toolbar-btn" onClick={actions.addIcon}>
-              <IconValueView value={getCollectionEmojiValue("sparkles")} size={14} />
-              Add icon
-            </button>
-          )}
-          {!hasCover && !locked && (
-            <button type="button" className="osionos-page-toolbar-btn" onClick={actions.toggleCoverPicker}>
-              <IconImage />
-              Add cover
-            </button>
-          )}
-          {!locked && !head.hasHeaderCanvasLayout && (
-            <button type="button" className="osionos-page-toolbar-btn" onClick={actions.customizeHeader}>
-              <LayoutDashboard size={14} />
-              {customizeLabel}
-            </button>
-          )}
-          <button type="button" className="osionos-page-toolbar-btn" onClick={onToggleComments}>
-            <MessageSquare size={14} />
-            Add comment{commentCount ? ` (${commentCount})` : ""}
-          </button>
-        </div>
+        {hasCover && headRow}
 
         {!hasCover && coverPickerOpen ? (
           <div ref={coverPickerRef} className="absolute z-[var(--osio-z-popover)] mt-1">

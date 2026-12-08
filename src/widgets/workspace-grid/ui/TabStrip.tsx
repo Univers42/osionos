@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/06/08 12:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/06/08 12:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/06 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -22,8 +22,9 @@ import { useInlineScrollCue } from "@/shared/lib/dom/useInlineScrollCue";
 /** Header bar of one pane: its onglets + split/close actions. Accepts tabs dragged from any
  *  pane and pages dragged from the sidebar. While a drag is over it the tabs part to open a gap
  *  where the drop lands (or, with Tab dragging set to Line, a bar marks it); dropping onto the
- *  middle of a tab replaces it with the page, VSCode-style. */
-export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoom }) => {
+ *  middle of a tab replaces it with the page, VSCode-style. `actions` (the active page's
+ *  share/comments/⋯) sits between the tabs and the pane controls, Safari-style. */
+export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.ReactNode }> = ({ pane, zoom, actions }) => {
   const { setActiveTab, closeTab, setActivePane, splitActivePane, closePane, zoomPane } = useWorkspaceLayout.getState();
   const zoomPercent = Math.round(zoom * 100);
   const { listRef, hint, snap, sourceIndex, settlingTabId, clearSettling, gapPx, dropHandlers } = useTabStripDrop(pane);
@@ -42,7 +43,9 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoo
         data-drop-list
         data-drop-snap={snap ? "" : undefined}
         style={{ "--osio-drag-gap": `${gapPx}px` } as React.CSSProperties}
-        className="relative flex items-stretch min-w-0 flex-1 overflow-x-auto osio-scrollbar-hidden osio-scroll-fade-x"
+        // pe-1: next to the page actions the list's width is fractional while its scroll
+        // range is whole pixels, so the last tab stayed 0.16px clipped at full scroll.
+        className="relative flex items-stretch min-w-0 flex-1 pe-1 overflow-x-auto osio-scrollbar-hidden osio-scroll-fade-x"
       >
         {pane.tabs.map((tab, index) => (
           <TabButton
@@ -63,6 +66,7 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number }> = ({ pane, zoo
           <div className="osio-tab-slot" aria-hidden="true" style={{ transform: `translateX(${hint?.edge ?? 0}px)` }} />
         ) : null}
       </div>
+      {actions}
       <div className="flex items-center gap-0.5 px-1 shrink-0 border-l border-[var(--osio-border-default)]">
         {zoomPercent === 100 ? null : (
           <button

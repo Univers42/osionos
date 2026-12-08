@@ -15,7 +15,7 @@
  *
  * For each .md file in markengine/docs and markengine root:
  *   1. Creates a new page in the osionos app
- *   2. Imports the file via the hidden file-input in the PageHeaderBar
+ *   2. Imports the file via the hidden file-input in the page actions
  *   3. Measures time from import-start to blocks fully rendered
  *   4. Takes a screenshot for visual verification
  *

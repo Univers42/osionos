@@ -202,9 +202,14 @@ test.describe("page outline rail", () => {
     await pageMenu(page, "Full width");
     await page.locator(SHOWN + " .osionos-page--full-width").waitFor();
     await expect(ticksButton(page)).toBeVisible();
-    // The page menu, still open, covers the rail rather than the reverse.
+    // The page menu, still open, covers the rail rather than the reverse. It drops from the
+    // tab strip's ⋯, which need not sit over the rail, so it is laid over the rail first:
+    // what is tested is the stacking, not where the menu happens to open.
     expect(await page.evaluate(() => {
       const ticks = document.querySelector("[data-tab-visible] [data-osio-toc] button").getBoundingClientRect();
+      const menu = document.querySelector('[data-testid="page-config-menu"]');
+      const at = menu.getBoundingClientRect();
+      menu.style.translate = `${ticks.right - at.right + 8}px ${ticks.top - at.top - 8}px`;
       const hit = document.elementFromPoint(ticks.left + ticks.width / 2, ticks.top + ticks.height / 2);
       return Boolean(hit?.closest('[data-testid="page-config-menu"]'));
     })).toBe(true);

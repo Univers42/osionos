@@ -250,23 +250,6 @@ test.describe("status bar", () => {
   });
 });
 
-test.describe("editor title bar", () => {
-  test("a non-page tab keeps the page header's height, surface and text start", async ({ page, baseURL }) => {
-    await openFreshPage(page, baseURL);
-    const page_ = await rect(page.locator("[data-osio-editor-titlebar] > div").first());
-    const crumb = await rect(page.getByRole("navigation", { name: "Page breadcrumbs" }).locator("button, span").first());
-    await openRailItem(page, "Archived files");
-    const plain = page.locator("[data-osio-editor-titlebar]").filter({ hasText: /rash|rchived/ }).locator("> div").first();
-    await expect(plain).toBeVisible();
-    const box = await rect(plain);
-    expect(box.height).toBe(page_.height);
-    expect(box.top).toBe(page_.top);
-    const text = await rect(plain.locator("span").first());
-    expect(Math.abs(text.left - crumb.left)).toBeLessThanOrEqual(1.5);
-    expect(await style(plain.locator("span").first(), "fontWeight")).toBe("500");
-  });
-});
-
 // Offline build: the dock frames this computer's terminal page (de444432). The text inside is the
 // page's own layout (VS Code's panel); the dock owns the frame, which is what is checked here.
 test.describe("terminal", () => {

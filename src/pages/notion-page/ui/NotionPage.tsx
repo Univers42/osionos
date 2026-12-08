@@ -47,7 +47,8 @@ interface OsionosPageProps {
   pageId: string;
   /** Per-pane active-page ref for the header; falls back to the global one. */
   activePageRef?: ActivePage | null;
-  /** "none" skips the in-page header bar: the workbench's EditorTitleBar owns it. */
+  /** "none" skips the in-page header bar: the host (the pane's tab strip, the phone top
+   *  bar) holds the page actions, and the page head carries the trail. */
   chrome?: "bar" | "none";
 }
 
@@ -191,6 +192,7 @@ export const OsionosPage: React.FC<OsionosPageProps> = ({ pageId, activePageRef,
           pageId={pageId}
           activePage={activePage}
           locked={readOnly}
+          showTrail={chrome === "none"}
           commentsOpen={commentsOpen}
           onToggleComments={() => setCommentsOpen((value) => !value)}
           onCloseComments={() => setCommentsOpen(false)}

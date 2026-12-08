@@ -13,7 +13,7 @@
 // A database view's sticky chrome (the table's header row and calculation bar,
 // the timeline's day header) carries z-indices for the view's own layering.
 // With no stacking context of their own they competed with the page: the menus
-// that drop from the page header bar, and the outline rail, sit at a lower
+// that drop from the page actions, and the outline rail, sit at a lower
 // layer, so those bars cut straight through them.
 
 import { test, expect } from "@playwright/test";
@@ -29,12 +29,12 @@ async function databaseWithRows(page) {
   return block;
 }
 
-/** Scroll the page so the view's sticky `bar` sits just under the page header
- *  bar, open the page configuration menu over it, and list what paints over the menu. */
+/** Scroll the page so the view's sticky `bar` sits just under the bar holding the
+ *  page actions (the pane's tab strip), open the page configuration menu over it, and list what paints over the menu. */
 async function menuOverView(page, block, bar) {
   await block.evaluate((el, selector) => {
     const scroller = el.closest(".osionos-page");
-    const header = document.querySelector('button[aria-label="Open page configuration"]').closest(".sticky");
+    const header = document.querySelector('button[aria-label="Open page configuration"]').closest("[data-osio-tabstrip], .sticky");
     scroller.scrollTop += el.querySelector(selector).getBoundingClientRect().top - header.getBoundingClientRect().bottom - 20;
   }, bar);
   await page.getByRole("button", { name: "Open page configuration" }).click();

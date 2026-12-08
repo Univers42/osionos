@@ -5,6 +5,14 @@
   padding-top: var(--osio-safe-top);
 }
 
+/* The page actions are desktop-sized controls; on a phone each is a full touch target. */
+.phone-topbar-actions > div > button,
+.phone-topbar-actions > div > div > button {
+  min-width: var(--osio-touch-target);
+  min-height: var(--osio-touch-target);
+  justify-content: center;
+}
+
 .phone-tabbar {
   height: var(--osio-phone-tabbar-h);
   padding-bottom: var(--osio-safe-bottom);

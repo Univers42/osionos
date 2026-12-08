@@ -23,7 +23,7 @@ import { TabStrip } from "./TabStrip";
 import { EmptyWorkspace } from "./EmptyWorkspace";
 import { PaneDropOverlay } from "./PaneDropOverlay";
 import { usePaneDnd } from "./usePaneDnd";
-import { EditorTitleBar } from "@/widgets/workbench/ui/EditorTitleBar";
+import { PaneTabActions } from "@/widgets/workbench/ui/PaneTabActions";
 
 /**
  * A shared, SERIAL idle queue: it mounts one deferred pane per idle tick instead
@@ -127,8 +127,9 @@ const PaneViewImpl: React.FC<{ pane: PaneNode }> = ({ pane }) => {
       style={{ contain: "layout paint" }}
       className={welcome ? PANE_CLASS_WELCOME : PANE_CLASS_FRAMED}
     >
-      {welcome ? null : <TabStrip pane={pane} zoom={zoom} />}
-      {activeTab && <EditorTitleBar tab={activeTab} />}
+      {welcome ? null : (
+        <TabStrip pane={pane} zoom={zoom} actions={activeTab?.kind === "page" ? <PaneTabActions tab={activeTab} /> : null} />
+      )}
       <div
         className="relative flex-1 min-h-0 overflow-hidden"
         // Every pane is editable now, so focusing into a pane's BODY (not just its

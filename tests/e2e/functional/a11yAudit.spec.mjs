@@ -179,7 +179,7 @@ for (const theme of ["light", "dark"]) {
       await page.screenshot({ path: test.info().outputPath("people-results.png"), animations: "disabled" });
 
       await search.press("Enter");
-      await expect(page.getByRole("region", { name: "Title bar: Ada Lovelace" })).toBeVisible();
+      await expect(page.locator("[data-osio-tabstrip] .osio-tab[data-active]").filter({ hasText: "Ada Lovelace" }).first()).toBeVisible();
     });
 
     test("the marketplace has no AA violation", async ({ page, baseURL }) => {

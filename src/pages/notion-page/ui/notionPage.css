@@ -1263,8 +1263,29 @@ body[data-pane-resizing] .osionos-layout-cell {
   margin-top: -42px;
 }
 
+/* The tab strip and the head row above the icon already keep the title off the top
+   edge; Notion's 80px dates from when nothing sat there. */
 .osionos-page-header--no-cover {
-  padding-top: 80px;
+  padding-top: var(--osio-space-6);
+}
+
+/* Trail on the left, hover tools beside it: one row, so neither costs a line. */
+.osionos-page-headrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--osio-space-2);
+  min-height: var(--osio-control-h-sm);
+  margin-block: var(--osio-space-1);
+}
+
+.osionos-page-headrow > .osionos-page-breadcrumbs {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.osionos-page-headrow > .osionos-page-toolbar {
+  margin-block: 0;
 }
 
 /* ── Breadcrumbs ─────────────────────────────────────────────────── */
@@ -1369,13 +1390,17 @@ button.osionos-page-breadcrumb:hover {
 }
 
 .osionos-page-header:hover .osionos-page-toolbar,
+.osionos-page-toolbar:focus-within,
 .osionos-page-toolbar--visible {
   opacity: 1;
 }
 
+/* 24px floor (WCAG 2.2 2.5.8): beside the trail on a phone the toolbar wraps, and two
+   20px rows put the buttons too close for the spacing exception. */
 .osionos-page-toolbar-btn {
   display: inline-flex;
   align-items: center;
+  min-height: var(--osio-control-h-xs);
   gap: 4px;
   padding: 2px 8px;
   border-radius: var(--osio-radius-xs);

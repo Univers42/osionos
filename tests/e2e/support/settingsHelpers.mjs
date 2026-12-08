@@ -16,8 +16,8 @@
 
 import { expect } from "@playwright/test";
 
-/** The settings tab's region; the tab strip owns the closing. exact: the pane's
- *  own "Title bar: Settings" <section> is also role=region by substring. */
+/** The settings tab's region; the tab strip owns the closing. exact keeps a
+ *  region that merely contains "Settings" in its name from matching. */
 export function region(page) {
   return page.getByRole("region", { name: "Settings", exact: true });
 }

@@ -19,4 +19,5 @@ export * from "./PagePropertiesPanel";
 export * from "./PageConnections";
 export * from "./InternalPageLink";
 export * from "./PageBreadcrumbs";
+export * from "./PageActions";
 export * from "./PageHeaderBar";

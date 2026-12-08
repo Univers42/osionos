@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from "react";
 
+import { PageActions } from "@/entities/page";
+import { usePageHeaderBarProps } from "@/entities/page/model/usePageHeaderBarProps";
 import { usePageStore } from "@/store/usePageStore";
 import { PaneContent } from "@/widgets/page-renderer/ui/PaneContent";
 import { currentStack, type PhoneEntry, type PhoneTabId } from "../model/phoneStack";
@@ -19,16 +21,22 @@ const TAB_TITLES: Readonly<Record<PhoneTabId, string>> = Object.freeze({
 
 const LEAVE_MS = 200;
 
-/** One full-screen page: the same pane content the desktop grid renders, with its own header bar. */
+/** One full-screen page: the same pane content the desktop grid renders; its actions sit in the top bar. */
 const PhonePage: React.FC<{ entry: Extract<PhoneEntry, { kind: "page" }>; leaving?: boolean }> = ({ entry, leaving }) => (
   <div
     data-testid="phone-page"
     data-leaving={leaving ? "true" : undefined}
     className="phone-page absolute inset-0 overflow-y-auto bg-[var(--osio-bg-page)] px-4"
   >
-    <PaneContent tab={entry.tab} chrome="bar" />
+    <PaneContent tab={entry.tab} chrome="none" />
   </div>
 );
+
+/** The open page's actions for the top bar (hooks need their own component). */
+const PhonePageActions: React.FC<{ entry: Extract<PhoneEntry, { kind: "page" }> }> = ({ entry }) => {
+  const { pageId, workspaceId } = usePageHeaderBarProps(entry.pageId, entry.tab.workspaceId);
+  return <PageActions key={pageId} pageId={pageId} workspaceId={workspaceId} />;
+};
 
 /** The page that was just popped, kept for the slide-out and then dropped. */
 function useLeavingPage(stack: readonly PhoneEntry[]): PhoneEntry | null {
@@ -61,7 +69,13 @@ export const PhoneShell: React.FC = () => {
 
   return (
     <div className="flex h-full w-full min-w-0 flex-col">
-      <PhoneTopBar title={title} canGoBack={canGoBack} onBack={back} onOpenAccount={() => setAccountOpen(true)} />
+      <PhoneTopBar
+        title={title}
+        canGoBack={canGoBack}
+        onBack={back}
+        onOpenAccount={() => setAccountOpen(true)}
+        actions={top?.kind === "page" && top.tab.kind === "page" ? <PhonePageActions entry={top} /> : null}
+      />
       <main id="osio-main" tabIndex={-1} className="relative min-h-0 flex-1 overflow-hidden outline-none">
         {/* isolate: the tab views are kept alive under the pages, and a z-indexed box inside one
             (the Explorer footer divider, the Home FAB) otherwise outranks a page, whose z-index is
