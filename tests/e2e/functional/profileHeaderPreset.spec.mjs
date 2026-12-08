@@ -34,7 +34,7 @@ test("slash /header creates a glass header-canvas page over a video cover", asyn
   await expect(shown(page, ".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
 
   // Video cover attached (offline env: the element exists; the asset itself is remote).
-  await expect(page.locator('[data-testid="page-cover-video"]')).toHaveCount(1);
+  await expect(shown(page, '[data-testid="page-cover-video"]')).toHaveCount(1);
 
   // Glass cells float over the backdrop.
   const glassCells = shown(page, ".osionos-layout-cell--glass");
@@ -55,7 +55,7 @@ test("Customize header adds a band, keeps the page, and toggles focus", async ({
 
   // Band mode: cover video backdrop + glass hero cells, page content intact below.
   await expect(shown(page, ".osionos-page--header-band")).toBeVisible({ timeout: 15_000 });
-  await expect(page.locator('[data-testid="page-cover-video"]')).toHaveCount(1);
+  await expect(shown(page, '[data-testid="page-cover-video"]')).toHaveCount(1);
   expect(await shown(page, ".osionos-layout-cell--glass").count()).toBeGreaterThanOrEqual(4);
   await expect(page.getByText("Body text stays put")).toBeVisible();
 

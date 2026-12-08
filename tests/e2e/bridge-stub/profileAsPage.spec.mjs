@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { BOB_PUBLIC, OTHER, heading, openProfileFromPalette, profileBody } from "../support/profilePageMocks.mjs";
 import { BRIDGE_STUB_ORIGIN, openSignedIn, stubBridge } from "../support/bridgeStub.mjs";
+import { shown } from "../../browser/core/app.mjs";
 
 const README_ID = "22222222-2222-4222-8222-222222222222";
 const BANNER = `/api/media/avatars/${OTHER.id}/${"a".repeat(64)}-banner.webp`;
@@ -87,7 +88,7 @@ test.describe("profile = a page (osio.profile.page)", () => {
     await expect(page.getByRole("region", { name: "README" })).toContainText("Hello from Bob's README");
     await expect(page.getByTestId("profile-as-page")).toHaveCount(0);
     // Another open tab may keep a page with a cover mounted; none of them draws the banner.
-    await expect(page.locator('[data-testid="page-cover-media"] img[src$="-banner.webp"]')).toHaveCount(0);
+    await expect(shown(page, '[data-testid="page-cover-media"] img[src$="-banner.webp"]')).toHaveCount(0);
   });
 
   test("flag on: the owner without a README is offered one, and viewing creates nothing", async ({ page, baseURL }) => {

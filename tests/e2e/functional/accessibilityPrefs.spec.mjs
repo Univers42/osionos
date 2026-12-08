@@ -24,6 +24,7 @@ import {
   openFreshPage,
   pasteText,
   openPageMenuPanel,
+  LIVE,
 } from "../../browser/core/app.mjs";
 
 const html = (page) => page.locator("html");
@@ -86,7 +87,7 @@ async function editorText(editor) {
 
 /** Sets a video cover through the page header's picker (the URL tab). */
 async function setVideoCover(page) {
-  await page.getByRole("button", { name: "Add cover" }).click();
+  await page.getByRole("button", { name: "Add cover" }).and(page.locator(LIVE)).click();
   const picker = page.locator(".osionos-cover-picker");
   await picker.getByRole("button", { name: "URL", exact: true }).click();
   await picker.getByPlaceholder("https://images.unsplash.com/...").fill("https://example.com/fixtures/cover.mp4");
@@ -187,13 +188,13 @@ test.describe("accessibility preferences", () => {
     await openFreshPage(page, baseURL);
     await setVideoCover(page);
 
-    const video = page.getByTestId("page-cover-video");
+    const video = page.getByTestId("page-cover-video").and(page.locator(LIVE));
     await expect(video).toBeVisible();
     // Nothing autoplays: the cover waits for the person.
     expect(await mediaPlays(page)).toBe(0);
     expect(await video.evaluate((node) => node.paused)).toBe(true);
 
-    const toggle = page.getByTestId("page-cover-video-toggle");
+    const toggle = page.getByTestId("page-cover-video-toggle").and(page.locator(LIVE));
     await expect(toggle).toBeVisible();
     await attachPlayableStream(page);
     await toggle.click();
@@ -207,9 +208,9 @@ test.describe("accessibility preferences", () => {
     await openFreshPage(page, baseURL);
     await setVideoCover(page);
 
-    await expect(page.getByTestId("page-cover-video")).toBeVisible();
+    await expect(page.getByTestId("page-cover-video").and(page.locator(LIVE))).toBeVisible();
     await expect.poll(async () => mediaPlays(page)).toBeGreaterThan(0);
-    await expect(page.getByTestId("page-cover-video-toggle")).toHaveCount(0);
+    await expect(page.getByTestId("page-cover-video-toggle").and(page.locator(LIVE))).toHaveCount(0);
   });
 
   test("animated images: still renders a GIF block as a canvas until Play", async ({ page, baseURL }) => {

@@ -18,7 +18,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage, waitForRenderStability, openPageMenuPanel } from "../../browser/core/app.mjs";
+import { LIVE, activateFirstEditor, openFreshPage, waitForRenderStability, openPageMenuPanel } from "../../browser/core/app.mjs";
 
 /** Turns the open page into a wiki, optionally with an icon; returns its id. */
 async function convertToWiki(page, icon) {
@@ -103,7 +103,7 @@ test.describe("wiki pages", () => {
     await expect(shown(page).getByTestId("page-icon-toggle-picker")).not.toBeEmpty();
 
     await shown(page).locator(".osionos-page-header").hover();
-    await page.getByRole("button", { name: /Add cover/i }).click();
+    await page.getByRole("button", { name: /Add cover/i }).and(page.locator(LIVE)).click();
     await page.getByTestId("cover-picker-item").first().click();
     await expect(shown(page).locator(".osionos-page-cover")).toHaveCount(1);
   });

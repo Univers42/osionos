@@ -15,7 +15,7 @@
 // strict matches then race on which tab rendered first. Four CI rounds failed on that class
 // (2026-12-06). A page-content locator goes through `shown()` (tests/browser/core/app.mjs).
 // Caveat: a regex scan over `page.locator|getByTestId|getByLabel(<literal>)` lines and the
-// block drag-handle `getByRole`, so it under-reports. It misses a selector held in a constant
+// block drag-handle and page-cover `getByRole`, so it under-reports. It misses a selector held in a constant
 // or built by a helper, a receiver not named `page` (`popup`, `frame`), any other `getByRole`
 // that lands in a kept tab, and every `document.querySelector` inside `evaluate`. It accepts a line that mentions LIVE, `:visible`,
 // `visible: true` or `data-tab-visible` anywhere, even for another call on that line. Escape
@@ -30,9 +30,9 @@ const TESTS = new URL("../", import.meta.url);
 const SCANNED = ["e2e/", "browser/"];
 const HELPER_HOME = "browser/core/app.mjs";
 const PAGE_CONTENT =
-  /data-block-id|data-block-type|draggable-block|osionos-page|osionos-database-block|osionos-layout-cell|contenteditable|aria-multiline|block-drag-handle|cursor-ns-resize|data-placeholder-block|^Page title$/;
+  /data-block-id|data-block-type|draggable-block|osionos-page|osionos-database-block|osionos-layout-cell|contenteditable|aria-multiline|block-drag-handle|cursor-ns-resize|data-placeholder-block|page-cover|^Page title$/;
 const PAGE_WIDE_CALL = /\bpage\.(?:locator|getByTestId|getByLabel)\((["'`])/g;
-const PAGE_WIDE_DRAG_HANDLE = /\bpage\s*\.getByRole\([^)]*Drag to reorder block/;
+const PAGE_WIDE_DRAG_HANDLE = /\bpage\s*\.getByRole\([^)]*(?:Drag to reorder block|(?:Add|Change|Remove) cover)/;
 const SCOPED = /LIVE|data-tab-visible|:visible|visible: true|all-tabs:/;
 
 function specFiles(dir: string): string[] {
@@ -69,6 +69,8 @@ test("the scan flags a page-wide page-content locator and accepts the scoped for
   assert.deepEqual(unscopedPageContent(`page.getByTestId("draggable-block").nth(1)`), [1]);
   assert.deepEqual(unscopedPageContent(`page.getByLabel("Page title")`), [1]);
   assert.deepEqual(unscopedPageContent(`page.getByRole("button", { name: /Drag to reorder block/i })`), [1]);
+  assert.deepEqual(unscopedPageContent(`page.getByTestId("page-cover-media").innerHTML()`), [1]);
+  assert.deepEqual(unscopedPageContent(`page.getByRole("button", { name: /Change cover/i })`), [1]);
   assert.deepEqual(unscopedPageContent(`page.getByTestId("app-topbar")`), []);
 });
 

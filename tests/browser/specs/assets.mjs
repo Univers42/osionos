@@ -27,6 +27,7 @@ import {
   selectText,
   toolbarButton,
   shown,
+  LIVE,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -39,15 +40,15 @@ function removeIconButton(page) {
 }
 
 function addCoverButton(page) {
-  return page.getByRole("button", { name: /Add cover/i });
+  return page.getByRole("button", { name: /Add cover/i }).and(page.locator(LIVE));
 }
 
 function changeCoverButton(page) {
-  return page.getByRole("button", { name: /Change cover/i });
+  return page.getByRole("button", { name: /Change cover/i }).and(page.locator(LIVE));
 }
 
 function removeCoverButton(page) {
-  return page.getByTestId("page-cover-remove");
+  return page.getByTestId("page-cover-remove").and(page.locator(LIVE));
 }
 
 async function addPageIcon(page) {
@@ -90,7 +91,7 @@ async function addPageCover(page) {
 async function openCoverPicker(page) {
   const button = changeCoverButton(page);
   await button.click();
-  await expect(page.getByTestId("page-cover-picker")).toBeVisible();
+  await expect(page.getByTestId("page-cover-picker").and(page.locator(LIVE))).toBeVisible();
   return button;
 }
 
@@ -398,15 +399,15 @@ export const assetScenarios = [
     async ({ page, appUrl }) => {
       await openFreshPage(page, appUrl);
       await addPageCover(page);
-      const previousCover = await page.getByTestId("page-cover-media").innerHTML();
+      const previousCover = await page.getByTestId("page-cover-media").and(page.locator(LIVE)).innerHTML();
       for (let selectableIndex = 0; selectableIndex < 8; selectableIndex += 1) {
         await openCoverPicker(page);
         await pickCoverTile(page, selectableIndex);
-        if ((await page.getByTestId("page-cover-media").innerHTML()) !== previousCover) {
+        if ((await page.getByTestId("page-cover-media").and(page.locator(LIVE)).innerHTML()) !== previousCover) {
           return;
         }
       }
-      expect(await page.getByTestId("page-cover-media").innerHTML()).not.toBe(previousCover);
+      expect(await page.getByTestId("page-cover-media").and(page.locator(LIVE)).innerHTML()).not.toBe(previousCover);
     },
   ),
   defineScenario(
@@ -418,7 +419,7 @@ export const assetScenarios = [
       await addPageCover(page);
       await openCoverPicker(page);
       await clickOutside(page);
-      await expect(page.getByTestId("page-cover-picker")).toHaveCount(0);
+      await expect(page.getByTestId("page-cover-picker").and(page.locator(LIVE))).toHaveCount(0);
     },
   ),
   defineScenario(
@@ -431,7 +432,7 @@ export const assetScenarios = [
       await openFreshPage(page, appUrl);
       await addPageCover(page);
       await openCoverPicker(page);
-      const picker = page.getByTestId("page-cover-picker");
+      const picker = page.getByTestId("page-cover-picker").and(page.locator(LIVE));
       await picker.getByRole("button", { name: "Video", exact: true }).click();
       const search = picker.getByPlaceholder("Search videos");
       await expect(search).toBeVisible();
@@ -451,7 +452,7 @@ export const assetScenarios = [
       await addPageCover(page);
       await openCoverPicker(page);
       await page.keyboard.press("Escape");
-      await expect(page.getByTestId("page-cover-picker")).toHaveCount(0);
+      await expect(page.getByTestId("page-cover-picker").and(page.locator(LIVE))).toHaveCount(0);
     },
   ),
   defineScenario(
@@ -464,7 +465,7 @@ export const assetScenarios = [
       const changeCover = await openCoverPicker(page);
       await page.keyboard.press("Escape");
       await changeCover.click();
-      await expect(page.getByTestId("page-cover-picker")).toBeVisible();
+      await expect(page.getByTestId("page-cover-picker").and(page.locator(LIVE))).toBeVisible();
     },
   ),
   defineScenario(
@@ -474,10 +475,10 @@ export const assetScenarios = [
     async ({ page, appUrl }) => {
       await openFreshPage(page, appUrl);
       await addPageCover(page);
-      const previousCover = await page.getByTestId("page-cover-media").innerHTML();
+      const previousCover = await page.getByTestId("page-cover-media").and(page.locator(LIVE)).innerHTML();
       await openCoverPicker(page);
       await page.keyboard.press("Escape");
-      expect(await page.getByTestId("page-cover-media").innerHTML()).toBe(previousCover);
+      expect(await page.getByTestId("page-cover-media").and(page.locator(LIVE)).innerHTML()).toBe(previousCover);
     },
   ),
   defineScenario(
