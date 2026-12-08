@@ -15,12 +15,12 @@
 // button, the phone sheet at 390x844, and the block-selection focus policy.
 
 import { expect, test } from "@playwright/test";
-import { createParagraphs, openFreshPage } from "../../browser/core/app.mjs";
+import { createParagraphs, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const bar = (page) => page.getByTestId("app-topbar");
 const trigger = (page, name) => bar(page).getByRole("button", { name, exact: true });
-const blocks = (page) => page.getByTestId("draggable-block");
-const selected = (page) => page.locator('[data-testid="draggable-block"][data-selected="true"]');
+const blocks = (page) => shown(page, '[data-testid="draggable-block"]');
+const selected = (page) => shown(page, '[data-testid="draggable-block"][data-selected="true"]');
 const menus = (page) => page.getByRole("menu");
 const composer = (page) => page.locator('[data-dictation-composer="assistant"] textarea');
 

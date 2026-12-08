@@ -410,10 +410,9 @@ export const codeBlockScenarios = [
       // MermaidDiagram's own frame div (the handle's direct parent) carries the
       // live inline height (its local paneHeight state, not a ".rounded-md"/".p-0"
       // wrapper — that structure predates the mermaid pan/zoom/resize redesign).
-      const wrapperHeightDuringDrag = await page.evaluate(() => {
-        const handleEl = document.querySelector(".cursor-ns-resize");
-        return (handleEl?.parentElement)?.style?.height ?? "";
-      });
+      const wrapperHeightDuringDrag = await handle.evaluate(
+        (handleEl) => handleEl.parentElement?.style?.height ?? "",
+      );
 
       await page.mouse.up();
 

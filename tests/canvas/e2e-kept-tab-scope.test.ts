@@ -14,10 +14,10 @@
 // a page-wide `page.locator(".osionos-page")` also matches the hidden Home tab: `.first()` and
 // strict matches then race on which tab rendered first. Four CI rounds failed on that class
 // (2026-12-06). A page-content locator goes through `shown()` (tests/browser/core/app.mjs).
-// Caveat: a regex scan over `page.locator(<literal>)` lines, so it under-reports. It misses a
-// selector held in a constant or built by a helper, a receiver not named `page` (`popup`,
-// `frame`), a `getByRole` / `getByTestId` that lands in a kept tab, and every
-// `document.querySelector` inside `evaluate`. It accepts a line that mentions LIVE, `:visible`,
+// Caveat: a regex scan over `page.locator|getByTestId|getByLabel(<literal>)` lines and the
+// block drag-handle `getByRole`, so it under-reports. It misses a selector held in a constant
+// or built by a helper, a receiver not named `page` (`popup`, `frame`), any other `getByRole`
+// that lands in a kept tab, and every `document.querySelector` inside `evaluate`. It accepts a line that mentions LIVE, `:visible`,
 // `visible: true` or `data-tab-visible` anywhere, even for another call on that line. Escape
 // hatch for a query that must see every tab: an `// all-tabs: <reason>` comment on the line or
 // the line above.
@@ -30,8 +30,9 @@ const TESTS = new URL("../", import.meta.url);
 const SCANNED = ["e2e/", "browser/"];
 const HELPER_HOME = "browser/core/app.mjs";
 const PAGE_CONTENT =
-  /data-block-id|data-block-type|data-draggable-block-id|osionos-page|osionos-database-block|osionos-layout-cell|contenteditable|aria-multiline|block-drag-handle|cursor-ns-resize|data-placeholder-block/;
-const PAGE_WIDE_CALL = /\bpage\.locator\((["'`])/g;
+  /data-block-id|data-block-type|draggable-block|osionos-page|osionos-database-block|osionos-layout-cell|contenteditable|aria-multiline|block-drag-handle|cursor-ns-resize|data-placeholder-block|^Page title$/;
+const PAGE_WIDE_CALL = /\bpage\.(?:locator|getByTestId|getByLabel)\((["'`])/g;
+const PAGE_WIDE_DRAG_HANDLE = /\bpage\s*\.getByRole\([^)]*Drag to reorder block/;
 const SCOPED = /LIVE|data-tab-visible|:visible|visible: true|all-tabs:/;
 
 function specFiles(dir: string): string[] {
@@ -46,6 +47,7 @@ function unscopedPageContent(source: string): number[] {
   const hits: number[] = [];
   lines.forEach((line, index) => {
     if (SCOPED.test(line) || /all-tabs:/.test(lines[index - 1] ?? "")) return;
+    if (PAGE_WIDE_DRAG_HANDLE.test(line)) hits.push(index + 1);
     for (const call of line.matchAll(PAGE_WIDE_CALL)) {
       const start = (call.index ?? 0) + call[0].length;
       const literal = line.slice(start, line.indexOf(call[1], start));
@@ -64,6 +66,10 @@ test("the scan flags a page-wide page-content locator and accepts the scoped for
   assert.deepEqual(unscopedPageContent(`// all-tabs: why\npage.locator(".osionos-page")`), []);
   assert.deepEqual(unscopedPageContent(`row.filter({ has: page.locator("[data-block-id]") })`), []);
   assert.deepEqual(unscopedPageContent(`page.locator(".sidebar").first()`), []);
+  assert.deepEqual(unscopedPageContent(`page.getByTestId("draggable-block").nth(1)`), [1]);
+  assert.deepEqual(unscopedPageContent(`page.getByLabel("Page title")`), [1]);
+  assert.deepEqual(unscopedPageContent(`page.getByRole("button", { name: /Drag to reorder block/i })`), [1]);
+  assert.deepEqual(unscopedPageContent(`page.getByTestId("app-topbar")`), []);
 });
 
 test("no e2e or browser spec queries page content across the kept tabs", () => {

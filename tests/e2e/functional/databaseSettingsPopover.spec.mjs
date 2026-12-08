@@ -32,13 +32,14 @@ async function openSettings(page, block) {
   return { button, dialog };
 }
 
-/** Geometry of the popover against the window and its button, plus what is painted at its centre. */
-async function measure(page, label = "View settings") {
-  return page.evaluate((name) => {
+/** Geometry of the popover against the window and the button that opened it, plus what is
+ *  painted at its centre. Measured on that button itself: the kept Home tab holds databases
+ *  whose own settings buttons still have a layout box under its content-visibility wrapper. */
+async function measure(button, label = "View settings") {
+  return button.evaluate((button, name) => {
     const dialog = document.querySelector(`dialog[open][aria-label="${name}"]`);
     const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
     const d = box(dialog);
-    const button = [...document.querySelectorAll(`button[aria-label="${name}"]`)].find((el) => el.getBoundingClientRect().width > 0);
     const hit = document.elementFromPoint((d.left + d.right) / 2, (d.top + d.bottom) / 2);
     return { dialog: d, button: box(button), viewport: { width: innerWidth, height: innerHeight }, paintedAtCentre: Boolean(hit && dialog.contains(hit)), pageScrollsSideways: document.documentElement.scrollWidth > innerWidth };
   }, label);
@@ -66,7 +67,7 @@ test.describe("database-settings-popover", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const block = await insertInlineDatabase(page);
     const { button, dialog } = await openSettings(page, block);
-    expectPinnedOnScreen(await measure(page));
+    expectPinnedOnScreen(await measure(button));
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
@@ -82,8 +83,8 @@ test.describe("database-settings-popover", () => {
     // The first Escape leaves the Appearance submenu, the second closes the menu.
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
-    const { dialog } = await openSettings(page, block);
-    const m = await measure(page);
+    const { button, dialog } = await openSettings(page, block);
+    const m = await measure(button);
     expectPinnedOnScreen(m);
 
     // A click beside it, over the table, closes it.
@@ -102,8 +103,8 @@ test.describe("database-settings-popover", () => {
     await entry.evaluate((node) => node.click());
     const block = shown(page, ".osionos-layout-cell .osionos-database-block").first();
     await block.waitFor({ timeout: 20_000 });
-    await openSettings(page, block);
-    expectPinnedOnScreen(await measure(page));
+    const { button } = await openSettings(page, block);
+    expectPinnedOnScreen(await measure(button));
   });
 
   test("Sort opens as a popover under its button, not a panel in the page flow", async ({ page }) => {
@@ -116,7 +117,7 @@ test.describe("database-settings-popover", () => {
     const dialog = page.locator('dialog[open][aria-label="Sort"]');
     // With no sort yet it opens on the property search.
     await expect(dialog.getByRole("textbox", { name: "Sort by property" })).toBeFocused();
-    expectPinnedOnScreen(await measure(page, "Sort"));
+    expectPinnedOnScreen(await measure(button, "Sort"));
 
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
@@ -128,7 +129,7 @@ test.describe("database-settings-popover", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const block = await insertInlineDatabase(page);
     await page.setViewportSize({ width: 375, height: 800 });
-    await openSettings(page, block);
-    expectPinnedOnScreen(await measure(page));
+    const { button } = await openSettings(page, block);
+    expectPinnedOnScreen(await measure(button));
   });
 });

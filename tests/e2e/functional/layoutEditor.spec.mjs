@@ -16,6 +16,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   activateFirstEditor,
+  blockDragHandle,
   createParagraphs,
   getEditors,
   openFreshPage,
@@ -165,7 +166,7 @@ test.describe("layout editor", () => {
     const cell = await addLayoutCell(page);
     const targetBlock = cell.getByTestId("draggable-block").first();
 
-    const sourceHandle = page.getByRole("button", { name: /Drag to reorder block/i }).first();
+    const sourceHandle = blockDragHandle(page, 0);
     await sourceHandle.dragTo(targetBlock, { targetPosition: { x: 16, y: 2 } });
 
     await expect(cell.locator('[role="textbox"][aria-multiline="true"]').first()).toHaveText("Outside");

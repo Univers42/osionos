@@ -465,11 +465,16 @@ export async function createParagraphs(page, texts) {
 }
 
 export function blockLocator(page, index) {
-  return page.getByTestId("draggable-block").nth(index);
+  return page.getByTestId("draggable-block").and(page.locator(LIVE)).nth(index);
 }
 
 export function blockWrapper(page, index) {
-  return page.getByTestId("draggable-block").nth(index);
+  return blockLocator(page, index);
+}
+
+/** The kept Home tab's blocks carry drag handles too, so the index counts live ones only. */
+export function blockDragHandle(page, index) {
+  return page.getByRole("button", { name: /Drag to reorder block/i }).and(page.locator(LIVE)).nth(index);
 }
 
 export function blockLocatorForEditor(editor) {
@@ -775,7 +780,7 @@ export async function readClipboardText(page) {
 }
 
 export async function dragBlockTo(page, fromIndex, toIndex, targetPosition = "above") {
-  const source = page.getByRole("button", { name: /Drag to reorder block/i }).nth(fromIndex);
+  const source = blockDragHandle(page, fromIndex);
   const target = blockLocator(page, toIndex);
   const targetBox = await target.boundingBox();
 
@@ -794,9 +799,7 @@ export async function dragBlockTo(page, fromIndex, toIndex, targetPosition = "ab
 // Block drags run on pointer events (the handle is not natively draggable), so a
 // carried block is driven with the real mouse: press, move past the threshold.
 export async function startBlockDrag(page, fromIndex) {
-  const handle = page
-    .getByRole("button", { name: /Drag to reorder block/i })
-    .nth(fromIndex);
+  const handle = blockDragHandle(page, fromIndex);
   await blockLocator(page, fromIndex).hover();
   const box = await handle.boundingBox();
 

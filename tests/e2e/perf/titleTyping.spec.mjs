@@ -23,7 +23,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { createNewWorkspacePage } from "../../browser/core/app.mjs";
+import { createNewWorkspacePage, shown } from "../../browser/core/app.mjs";
 import { PERF_USE, assertBudget, bootApp, measureFloor, measureToPaint, readStoreMicros, writeReport } from "./perfHarness.mjs";
 
 test.use(PERF_USE);
@@ -35,7 +35,7 @@ const BUDGET = { defaultSeed: 38, pages10000: 38 };
 async function openTitle(page) {
   await bootApp(page);
   await createNewWorkspacePage(page);
-  const title = page.getByLabel("Page title");
+  const title = shown(page, '[aria-label="Page title"]');
   await title.waitFor();
   return title;
 }

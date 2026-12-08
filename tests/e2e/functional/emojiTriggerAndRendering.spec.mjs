@@ -20,7 +20,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { activateFirstEditor, openFreshPage, shown } from "../../browser/core/app.mjs";
 
 const PICKER = '[data-testid="title-emoji-picker"], [role="dialog"], [data-testid="emoji-picker"]';
 
@@ -51,7 +51,7 @@ test("':' after a space mid-text opens it; a url or time does not", async ({ pag
 
 test("the page title supports ':' emoji insertion", async ({ page, baseURL }) => {
   await openFreshPage(page, baseURL);
-  const title = page.getByLabel("Page title");
+  const title = shown(page, '[aria-label="Page title"]');
   await title.click();
   // Type like a user: fill() replaces the value in one shot and does not
   // reproduce the per-keystroke input events the trigger listens to. (No

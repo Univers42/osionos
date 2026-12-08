@@ -29,12 +29,9 @@ import {
   pressTab,
   visibleBlockTexts,
   shown,
+  blockDragHandle,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
-
-function dragHandle(page, index = 0) {
-  return page.getByRole("button", { name: /Drag to reorder block/i }).nth(index);
-}
 
 export const contextMenuScenarios = [
   defineScenario(
@@ -59,8 +56,8 @@ export const contextMenuScenarios = [
     async ({ page, appUrl }) => {
       await openFreshPage(page, appUrl);
       await createParagraphs(page, ["Handle target"]);
-      await dragHandle(page).hover();
-      await dragHandle(page).click();
+      await blockDragHandle(page, 0).hover();
+      await blockDragHandle(page, 0).click();
       await expect(blockLocator(page, 0)).toHaveAttribute("data-selected", "true");
     },
   ),
@@ -71,8 +68,8 @@ export const contextMenuScenarios = [
     async ({ page, appUrl }) => {
       await openFreshPage(page, appUrl);
       await createParagraphs(page, ["Handle menu target"]);
-      await dragHandle(page).hover();
-      await dragHandle(page).click();
+      await blockDragHandle(page, 0).hover();
+      await blockDragHandle(page, 0).click();
       await expect(contextMenuItem(page, "Turn into")).toBeVisible();
       await expect(contextMenuItem(page, "Delete")).toBeVisible();
       const block = blockLocator(page, 0);
@@ -97,8 +94,8 @@ export const contextMenuScenarios = [
       await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       await openFreshPage(page, appUrl);
       await createParagraphs(page, ["Travel block"]);
-      await dragHandle(page).hover();
-      await dragHandle(page).click();
+      await blockDragHandle(page, 0).hover();
+      await blockDragHandle(page, 0).click();
       await contextMenuItem(page, "Copy block").click();
       // Switch to a NEW page client-side (no reload — the in-memory block payload
       // must survive navigation within the tab).

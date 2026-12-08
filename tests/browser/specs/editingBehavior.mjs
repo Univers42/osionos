@@ -28,6 +28,7 @@ import {
   pressEnter,
   pressTab,
   waitForRenderStability,
+  blockDragHandle,
 } from "../core/app.mjs";
 import { defineScenario } from "../core/scenario.mjs";
 
@@ -40,9 +41,9 @@ function todoCheckboxes(page) {
 // pressed straight into it. Selection (and therefore deletion) goes through the
 // shared drag-handle click, same as any other block
 // (BlockEditorSurface.tsx:589-600 selects; :607-621 deletes the selection on
-// Backspace/Delete) — mirrors contextMenu.mjs's local `dragHandle` helper.
+// Backspace/Delete).
 function dividerDragHandle(page) {
-  return page.getByRole("button", { name: /Drag to reorder block/i }).first();
+  return blockDragHandle(page, 0);
 }
 
 async function createBulletedListItem(page, text) {
