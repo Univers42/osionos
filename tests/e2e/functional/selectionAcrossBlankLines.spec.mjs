@@ -24,9 +24,11 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { LIVE, activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
 
-const LEAVES = '.osionos-page [data-block-id] [contenteditable="true"]';
+// Outside the kept tabs: the hidden Home tab's editors match too, so an unscoped nth(i) can be
+// an inert leaf and the drag ends off this page's blocks (CI: the status bar got selected).
+const LEAVES = `.osionos-page [data-block-id] [contenteditable="true"]${LIVE}`;
 const SLACK = 1.5;
 
 const seedBlocks = async (page, baseURL, lines) => {
@@ -48,12 +50,13 @@ const typeSoftLines = async (page, lines) => {
   }
 };
 
-const drawnCaretLine = (page) => page.evaluate(() => {
+const drawnCaretLine = (page) => page.evaluate((live) => {
   const host = document.activeElement.getBoundingClientRect();
-  const caret = document.querySelector(".osio-drawn-caret").getBoundingClientRect();
+  const drawn = document.querySelector(`.osio-drawn-caret${live}`);
+  const caret = drawn.getBoundingClientRect();
   const pitch = Number.parseFloat(getComputedStyle(document.activeElement).lineHeight);
-  return { line: Math.floor((caret.top + caret.height / 2 - host.top) / pitch), height: caret.height, pitch, hidden: document.querySelector(".osio-drawn-caret").hidden };
-});
+  return { line: Math.floor((caret.top + caret.height / 2 - host.top) / pitch), height: caret.height, pitch, hidden: drawn.hidden };
+}, LIVE);
 
 test.describe("caret across blank lines inside a block (#326)", () => {
   test("the drawn caret sits on the line it is on, empty lines included", async ({ page, baseURL }) => {
@@ -72,15 +75,15 @@ test.describe("caret across blank lines inside a block (#326)", () => {
 });
 
 /** Painted state of a drag across blocks: each leaf's band and every custom tint. */
-const painted = (page) => page.evaluate(() => {
+const painted = (page) => page.evaluate((leavesSelector) => {
   const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; };
-  const leaves = Array.from(document.querySelectorAll('.osionos-page [data-block-id] [contenteditable="true"]'));
+  const leaves = Array.from(document.querySelectorAll(leavesSelector));
   return {
     pitch: Number.parseFloat(getComputedStyle(leaves[0]).lineHeight),
     leaves: leaves.map((el) => ({ ...box(el), blank: el.textContent === "" })),
     tints: Array.from(document.querySelectorAll(".osio-cross-select-tint")).map(box),
   };
-});
+}, LEAVES);
 
 const overlapOf = (band, tints) => tints.reduce(
   (sum, tint) => sum + Math.max(0, Math.min(band.bottom, tint.bottom) - Math.max(band.top, tint.top)), 0);
