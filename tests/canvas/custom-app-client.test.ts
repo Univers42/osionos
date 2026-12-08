@@ -29,7 +29,7 @@ test("customAppDraft builds the create body or names the refused field", () => {
   const noName = customAppDraft("  ", "example.com");
   assert.equal(noName.ok, false);
   assert.equal(noName.ok === false && noName.field, "name");
-  for (const address of ["localhost:3000", "javascript:alert(1)", "https://u:p@example.com", ""]) {
+  for (const address of ["localhost:3000", "javascript:alert(1)", "https://u:p@example.com", "169.254.169.254", "[fe80::1]", "[::ffff:169.254.169.254]", ""]) {
     const refused = customAppDraft("x", address);
     assert.equal(refused.ok === false && refused.field, "address", address);
   }
@@ -40,5 +40,7 @@ test("customAppLink draws only a custom app whose address still passes the rule"
   assert.deepEqual(customAppLink(custom("https://b.example:8080/")), { href: "https://b.example:8080/", displayHost: "b.example:8080", isPrivate: false });
   assert.equal(customAppLink(custom("javascript:alert(1)")), null);
   assert.equal(customAppLink(custom("http://127.0.0.1/")), null);
+  assert.equal(customAppLink(custom("http://169.254.169.254/")), null);
+  assert.equal(customAppLink(custom("http://[fe80::1]/")), null);
   assert.equal(customAppLink(app([prop("launchUrl", "https://b.example/")])), null);
 });

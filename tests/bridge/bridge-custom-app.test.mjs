@@ -58,7 +58,7 @@ describe('custom app create', () => {
 		const mock = createPostgrestMock(world());
 		const before = appsOf(mock).length;
 		await withBridge(config, mock.fetchImpl, async (base) => {
-			for (const launchUrl of ['http://localhost:3000', 'https://u:p@a.example', 'javascript:alert(1)', '', undefined]) {
+			for (const launchUrl of ['http://localhost:3000', 'https://u:p@a.example', 'javascript:alert(1)', 'http://169.254.169.254/', '[fe80::1]', '[::ffff:169.254.169.254]', '', undefined]) {
 				const refused = await send(base, '/api/marketplace/apps', asA, post({ title: 'x', custom: true, launchUrl }));
 				assert.equal(refused.status, 400, `${launchUrl}: ${refused.text}`);
 			}
@@ -78,6 +78,17 @@ describe('custom app update', () => {
 			assert.equal(good.status, 200, good.text);
 			const row = mock.page(CUSTOM);
 			assert.deepEqual([valueOf(row, 'custom'), valueOf(row, 'launchKind'), valueOf(row, 'launchUrl')], [true, 'external', 'https://b.example/']);
+		});
+	});
+
+	it('refuses an update to a link-local address with 400 and keeps the stored address', async () => {
+		const mock = createPostgrestMock(world());
+		await withBridge(config, mock.fetchImpl, async (base) => {
+			for (const url of ['http://169.254.169.254/', 'https://[fe80::1]/', 'http://[::ffff:169.254.169.254]/']) {
+				const result = await send(base, `/api/marketplace/apps/${SHARED}`, asA, patch({ properties: customProps(url) }));
+				assert.equal(result.status, 400, `${url}: ${result.text}`);
+			}
+			assert.equal(mock.page(SHARED).visibility, 'shared');
 		});
 	});
 

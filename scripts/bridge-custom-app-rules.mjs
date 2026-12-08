@@ -5,9 +5,11 @@
  * imports this file by relative path (src/features/marketplace/model/customAppAddress.ts).
  *
  * A Link app is only ever opened by the user's own browser in a new tab; the server never
- * fetches it. That is why a private (LAN, CGNAT, link-local, ULA) address is accepted and only
- * flagged (RL7), and why http and any port are accepted: the refusals below are the addresses
- * that can only ever mean "this machine" or nothing at all, and the names RL3 refuses before DNS.
+ * fetches it. That is why a private (RFC1918, CGNAT 100.64/10, ULA fc00::/7) address is accepted
+ * and only flagged (RL7), and why http and any port are accepted: the refusals below are the
+ * addresses that can only ever mean "this machine" or nothing at all, link-local (169.254/16,
+ * fe80::/10, which carries the cloud metadata endpoint 169.254.169.254, also reached through
+ * IPv4-mapped, 6to4 and NAT64 forms; RL7 amendment 2026-12-08), and the names RL3 refuses before DNS.
  *
  * Caveat: classification reads the literal host only. A public DNS name that resolves to a
  * private or loopback address passes as public (no DNS here, by design: Link never fetches).
@@ -33,9 +35,9 @@ function refuse(reason, message) {
 
 /** @param {number[]} octets @returns {'refused' | 'private' | 'public'} */
 function classifyIpv4([a, b]) {
-	if (a === 0 || a === 127 || a >= 224) return 'refused';
+	if (a === 0 || a === 127 || a >= 224 || (a === 169 && b === 254)) return 'refused';
 	if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return 'private';
-	if ((a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)) return 'private';
+	if (a === 100 && b >= 64 && b <= 127) return 'private';
 	return 'public';
 }
 
@@ -63,7 +65,8 @@ function classifyIpv6(h) {
 	if (h[0] === 0x2002) return classifyIpv4(v4FromHextets(h[1], h[2]));
 	if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) return classifyIpv4(v4FromHextets(h[6], h[7]));
 	if ((h[0] & 0xff00) === 0xff00) return 'refused';
-	if ((h[0] & 0xfe00) === 0xfc00 || (h[0] & 0xffc0) === 0xfe80) return 'private';
+	if ((h[0] & 0xffc0) === 0xfe80) return 'refused';
+	if ((h[0] & 0xfe00) === 0xfc00) return 'private';
 	return 'public';
 }
 

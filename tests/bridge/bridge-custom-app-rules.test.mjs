@@ -18,11 +18,9 @@ const ACCEPTED = [
 	['0300.0250.1.024', 'https://192.168.1.20/', '192.168.1.20', true],
 	['0xC0A80114', 'https://192.168.1.20/', '192.168.1.20', true],
 	['100.64.1.2', 'https://100.64.1.2/', '100.64.1.2', true],
-	['169.254.10.1', 'https://169.254.10.1/', '169.254.10.1', true],
 	['8.8.8.8', 'https://8.8.8.8/', '8.8.8.8', false],
 	['[2001:4860::8888]:8443', 'https://[2001:4860::8888]:8443/', '[2001:4860::8888]:8443', false],
 	['[fd00::1]', 'https://[fd00::1]/', '[fd00::1]', true],
-	['[fe80::1]', 'https://[fe80::1]/', '[fe80::1]', true],
 	['[::ffff:192.168.1.2]', 'https://[::ffff:c0a8:102]/', '[::ffff:c0a8:102]', true],
 	['[64:ff9b::808:808]', 'https://[64:ff9b::808:808]/', '[64:ff9b::808:808]', false],
 ];
@@ -59,6 +57,21 @@ const REFUSED = [
 	['255.255.255.255', 'address'],
 	['[ff02::1]', 'address'],
 	['[fe80::1%25eth0]', 'zone'],
+	// Link-local, incl. cloud metadata, is refused in every spelling (ADR 0087 RL7 amendment 2026-12-08).
+	['169.254.169.254', 'address'],
+	['http://169.254.169.254/latest/meta-data', 'address'],
+	['169.254.1.1', 'address'],
+	['169.254.10.1', 'address'],
+	['2852039166', 'address'],
+	['0xA9FEA9FE', 'address'],
+	['0251.0376.0251.0376', 'address'],
+	['[fe80::1]', 'address'],
+	['[febf::1]', 'address'],
+	['[::ffff:169.254.169.254]', 'address'],
+	['[::ffff:a9fe:a9fe]', 'address'],
+	['[::169.254.169.254]', 'address'],
+	['[2002:a9fe:a9fe::]', 'address'],
+	['[64:ff9b::a9fe:a9fe]', 'address'],
 	['example.com:0', 'port'],
 	['example.com:99999', 'invalid'],
 	[`https://example.com/${'a'.repeat(2100)}`, 'length'],
@@ -135,4 +148,19 @@ test('customAppWrite reverts a shared custom app to private when launchUrl chang
 	assert.deepEqual(result.patch.collaborators, []);
 	const same = customAppWrite(stored, { properties: custom('https://a.example/') });
 	assert.equal(same.patch.visibility, undefined);
+});
+
+test('customAppWrite refuses a launchUrl changed to a link-local address (400)', () => {
+	const stored = { properties: custom('https://a.example/'), visibility: 'shared' };
+	for (const url of ['http://169.254.169.254/', 'https://[fe80::1]/', 'https://[::ffff:169.254.169.254]/']) {
+		const result = customAppWrite(stored, { properties: custom(url) });
+		assert.equal(result.ok, false, url);
+		assert.equal(result.status, 400, url);
+	}
+});
+
+test('RFC1918 and CGNAT stay accepted and flagged (RL7)', () => {
+	for (const input of ['10.1.2.3', '172.16.0.1', '172.31.255.1', '192.168.0.1', '100.64.0.1', '100.127.255.254']) {
+		assert.equal(normalizeAppAddress(input).isPrivate, true, input);
+	}
 });
