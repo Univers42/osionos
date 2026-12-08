@@ -15,7 +15,7 @@ export function BackgroundCredit({ credit }: { readonly credit: UnsplashCredit |
   return (
     <p
       data-testid="background-credit"
-      className="pointer-events-auto absolute bottom-2 right-3 z-10 m-0 rounded-md bg-[var(--osio-bgx-veil)] px-2 py-1 text-2xs text-[var(--osio-fg-muted)]"
+      className="pointer-events-auto absolute bottom-2 right-3 z-10 m-0 rounded-md bg-[var(--osio-bgx-sheet)] px-2 py-1 text-2xs text-[var(--osio-fg-muted)]"
     >
       Photo by{" "}
       <a className={LINK} href={links.author} target="_blank" rel="noopener noreferrer">{credit.name}</a>

@@ -137,35 +137,51 @@ test.describe("backgrounds", () => {
     expect(drawn).toEqual({ dots: true, dotsCover: true, pageSeeThrough: "rgba(0, 0, 0, 0)", mainPatterned: false, insideMain: true });
   });
 
-  test("legibility: a photo gets an opaque reading card under reduced transparency; more contrast drops the pattern", async ({ page, baseURL }) => {
+  test("legibility: the page column sits on a reading sheet, a photo blurs under it, opaque under reduced transparency, pattern off under more contrast", async ({ page, baseURL }) => {
     await start(page, baseURL);
     const panel = await openPageMenuPanel(page, "background");
     await panel.getByTestId("background-picker").getByRole("button", { name: "Polka Dots pattern" }).click();
     await page.keyboard.press("Escape");
     const surface = pageSurface(page);
     await expect(surface).toHaveAttribute("data-osio-bg-page", "pattern");
-    await page.emulateMedia({ contrast: "more" });
-    expect(await surface.evaluate((el) => getComputedStyle(el, "::before").display)).toBe("none");
-    await page.emulateMedia({ contrast: "no-preference" });
-
-    // A photo is gated by the mode attribute alone (offline here, so no real upload): set it.
-    await surface.evaluate((el) => el.setAttribute("data-osio-bg-page", "image"));
-    const card = () => surface.evaluate((el) => {
-      const body = el.querySelector(".osionos-page-body");
+    const sheet = () => surface.evaluate((el) => {
       const ground = getComputedStyle(document.documentElement).getPropertyValue("--osio-bg-page");
       const probe = document.createElement("i");
       probe.style.color = ground;
       document.body.append(probe);
       const opaque = getComputedStyle(probe).color;
       probe.remove();
-      return { card: getComputedStyle(body).backgroundColor, opaque };
+      const after = getComputedStyle(el, "::after");
+      const before = getComputedStyle(el, "::before");
+      return { fill: after.backgroundColor, clip: after.clipPath, backdrop: after.backdropFilter, opaque, blur: before.filter, pattern: before.display };
     });
-    const veiled = await card();
-    expect(veiled.card).not.toBe(veiled.opaque);
+    const read = await sheet();
+    expect(read.fill).not.toBe(read.opaque);
+    expect(read.backdrop).toBe("none");
+    expect(read.blur).toBe("none");
+    // The pattern stays visible in the margins either side of the rounded column.
+    expect(read.clip).toMatch(/^inset\(0px .+ round .+\)$/);
+
+    // A photo is gated by the mode attribute alone (offline here, so no real upload): the same
+    // sheet over a blurred copy of the photo.
+    await surface.evaluate((el) => el.setAttribute("data-osio-bg-page", "image"));
+    const photo = await sheet();
+    expect(photo.fill).toBe(read.fill);
+    expect(photo.clip).toBe(read.clip);
+    expect(photo.blur).toMatch(/^blur\(\d+px\) saturate\([\d.]+\)$/);
+
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-    const reduced = await card();
-    expect(reduced.card).toBe(reduced.opaque);
+    const reduced = await sheet();
+    expect(reduced.fill).toBe(reduced.opaque);
+    expect(reduced.blur).toBe("none");
+    await cdp.send("Emulation.setEmulatedMedia", { features: [] });
+
+    await surface.evaluate((el) => el.setAttribute("data-osio-bg-page", "pattern"));
+    await page.emulateMedia({ contrast: "more" });
+    const contrast = await sheet();
+    expect(contrast.pattern).toBe("none");
+    expect(contrast.fill).toBe(contrast.opaque);
   });
 
   test("Settings sets the messenger and sidebar backgrounds; the sidebar offers no Unsplash", async ({ page, baseURL }) => {

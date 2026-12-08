@@ -6,16 +6,23 @@
    non-scrolling page surface inside the pane (PaneContent), behind a transparent page, so it
    covers the page and never the canvas around it; preview on a picker tile.
    Fills and images are background-image layers; a pattern is a token-coloured ::before
-   masked by a #000 SVG tile; an image on a chrome surface gets the same veil as the card. */
+   masked by a #000 SVG tile. Page content reads on one reading sheet (the surface's ::after);
+   an image on a chrome surface gets the same sheet fill as a veil. */
 
 :root {
-  /* The reading veil: one value so the AA test (tests/canvas/background-contrast.test.ts)
-     reads exactly what the browser draws. */
-  --osio-bgx-veil: color-mix(in srgb, var(--osio-bg-page) 92%, transparent);
+  /* The reading sheet: one fill for light and dark, derived from the theme's page ground, so
+     the AA test (tests/canvas/background-contrast.test.ts) reads exactly what is drawn. */
+  --osio-bgx-sheet: color-mix(in srgb, var(--osio-bg-page) 90%, transparent);
+  --osio-bgx-sheet-filter: blur(24px) saturate(1.4);
+  --osio-bgx-sheet-gap: 12px;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --osio-bgx-sheet: var(--osio-bg-page); --osio-bgx-sheet-filter: none; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --osio-bgx-veil: var(--osio-bg-page); }
+  :root { --osio-bgx-sheet: var(--osio-bg-page); --osio-bgx-sheet-filter: none; }
 }
 
 [data-osio-bg-page] {
@@ -82,15 +89,47 @@
   mask-repeat: repeat;
 }
 
-/* The page under a background is see-through. A fill or a pattern is read through directly
-   (the ink stays under the AA bound, background-contrast.test.ts); under a photo the content
-   column is a reading card. */
+/* The page under a background is see-through; its column reads on the sheet (the surface's
+   ::after), and the background shows in the margins around it. Under a photo the surface's
+   ::before (free in image mode) repaints the photo blurred, clipped to the sheet: a filter on
+   a layer whose content never changes, rasterised once. Not a backdrop-filter: under the
+   scrolling page that one is redone every scroll frame (backgroundScroll.perf.spec.mjs
+   measured 59.0 -> 24.4 fps).
+   Caveat: the 900px is pageConfigStore's contentMaxWidth (the column's own var is set on the
+   scroller, out of reach here); the sheet centres on the surface while the column centres on
+   the scroller's content box, so a classic (non-overlay) scrollbar shifts the column half its
+   width off the sheet. A changed column width needs this line too. The blurred photo fades
+   toward the sheet's top and bottom edges (the blur reaches past the layer), where up to a
+   tenth of the crisp photo reads through the sheet. */
+[data-osio-bg-page] {
+  --bgx-sheet-clip: inset(0 max(var(--osio-bgx-sheet-gap), (100% - 900px) / 2) round var(--osio-radius-panel));
+}
+
+[data-osio-bg-page]:has(.osionos-page--full-width) {
+  --bgx-sheet-clip: inset(0 var(--osio-bgx-sheet-gap) round var(--osio-radius-panel));
+}
+
 [data-osio-bg-page] .osionos-page {
   background: transparent;
 }
 
-[data-osio-bg-page="image"] :is(.osionos-page-header, .osionos-page-properties, .osionos-page-notice, .osionos-page-body, .osionos-wiki-pages-wrap) {
-  background-color: var(--osio-bgx-veil);
+[data-osio-bg-page]::after,
+[data-osio-bg-page="image"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  clip-path: var(--bgx-sheet-clip);
+}
+
+[data-osio-bg-page]::after {
+  background-color: var(--osio-bgx-sheet);
+}
+
+[data-osio-bg-page="image"]::before {
+  background: var(--bgx-fill) center / cover no-repeat;
+  filter: var(--osio-bgx-sheet-filter);
 }
 
 :root[data-osio-bg-messenger="image"] :is(section[aria-label="Messaging"], [aria-label^="Chat with "])::after,
@@ -100,10 +139,10 @@
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: var(--osio-bgx-veil);
+  background-color: var(--osio-bgx-sheet);
 }
 
-/* More contrast or forced colours: no pattern, and the card and veil are opaque. */
+/* More contrast or forced colours: no pattern, and the sheet is opaque. */
 @media (prefers-contrast: more), (forced-colors: active) {
   [data-osio-bg-preview]::before,
   [data-osio-bg-page]::before,
@@ -112,5 +151,5 @@
     display: none;
   }
 
-  :root { --osio-bgx-veil: var(--osio-bg-page); }
+  :root { --osio-bgx-sheet: var(--osio-bg-page); --osio-bgx-sheet-filter: none; }
 }

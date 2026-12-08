@@ -163,7 +163,7 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^overlay-from-(opacity|transform|filter)$/, reason: "internal: the start state of the menu and dialog entrance, set by the menus-and-dialogs transition (data-overlay-transition)" },
   { pattern: /^float-(inset-(top|bottom)|banner-clear)$/, reason: "internal: the chrome a floating layer must clear, derived from the shell geometry" },
   { pattern: /^(phone-(tabbar-h|fab-size|fab-gap|home-clear)|dock-(inset|bubble-size))$/, reason: "shell geometry: the phone tab bar and floating buttons the stacking system is built on, not an appearance setting" },
-  { pattern: /^bgx-veil$/, reason: "internal: the backdrop under text and the photo credit on a background, derived from bg-page (opaque under reduced transparency)" },
+  { pattern: /^bgx-sheet(-filter|-gap)?$/, reason: "internal: the reading sheet under page text, chrome veils and the photo credit, derived from bg-page (opaque under reduced transparency or no backdrop-filter)" },
   { pattern: /^layout-(cols|min|gap)$/, reason: "internal: set on a column list by its stored layout style (ADR 0064)" },
 ];
 
