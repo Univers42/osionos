@@ -16,15 +16,16 @@
 
 import { expect, test } from "@playwright/test";
 
-import { activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
+import { LIVE, activateFirstEditor, openFreshPage } from "../../browser/core/app.mjs";
 import { resolveTokenBackground } from "../../browser/core/tokens.mjs";
 
 const RED = "rgb(239, 68, 68)";
 
-/** Tags wrapping the typed word, outermost first (e.g. ["EM","STRONG"]). */
+/** Tags wrapping the typed word, outermost first (e.g. ["EM","STRONG"]). Read
+ *  outside the kept tabs: the pane's hidden Home tab has editors too. */
 async function markChain(page) {
-  return page.evaluate(() => {
-    const ce = document.querySelector(".osionos-page [data-block-id] [contenteditable]");
+  return page.evaluate((live) => {
+    const ce = document.querySelector(`.osionos-page [data-block-id] [contenteditable]${live}`);
     const chain = [];
     let node = ce?.querySelector("strong, em, u, del, mark");
     while (node) {
@@ -32,7 +33,7 @@ async function markChain(page) {
       node = node.querySelector("strong, em, u, del, mark");
     }
     return chain;
-  });
+  }, LIVE);
 }
 
 async function typeInFreshBlock(page, baseURL, text) {
@@ -69,16 +70,16 @@ test("/color and /background accumulate on one block", async ({ page, baseURL })
     await page.waitForTimeout(300);
   }
 
-  const applied = await page.evaluate(() => {
+  const applied = await page.evaluate((live) => {
     const wrapper = document.querySelector(
-      '.osionos-page [data-block-id][data-block-type="paragraph"]',
+      `.osionos-page [data-block-id][data-block-type="paragraph"]${live}`,
     );
     const editable = wrapper?.querySelector("[contenteditable]");
     return {
       surface: wrapper ? getComputedStyle(wrapper).backgroundColor : null,
       text: editable ? getComputedStyle(editable).color : null,
     };
-  });
+  }, LIVE);
 
   // Both stick — setting a background used to silently replace the chosen text
   // colour with a contrast-safe default, making the two commands exclusive.
