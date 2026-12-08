@@ -85,7 +85,8 @@ describe('GET /api/media', () => {
 		assert.equal(photo.origin, 'library');
 		assert.equal(photo.type, 'image');
 		assert.equal(photo.size, pngFixture({ width: 2, height: 2 }).length);
-		assert.match(photo.createdAt, /^2026-12-06T/);
+		// The upload stamps the real clock (bridge-media.mjs), not the storage fake's.
+		assert.ok(Math.abs(Date.now() - Date.parse(photo.createdAt)) < 60_000, `${photo.createdAt} is the upload time`);
 		assert.equal(photo.url, png.body.media.url);
 		assert.equal(res.body.nextCursor, null);
 	});
