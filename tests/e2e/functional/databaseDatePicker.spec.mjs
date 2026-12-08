@@ -36,8 +36,12 @@ test("a date picker opens below its cell when it fits there, else above it, neve
   const block = await insertInlineDatabase(page);
   await expect(block.getByText("Untitled Database").first()).toBeVisible({ timeout: 15_000 });
   await addPropertyOfType(block, page, "Date", "Due");
+  // The picker (~480 px) must fit above the cell once the window shrinks, so
+  // the cell sits a few rows down rather than wherever the page header leaves
+  // the first row (the compact header lifted it to y≈433, too high to flip).
+  for (let i = 0; i < 4; i++) await block.getByRole("button", { name: "New", exact: true }).last().click();
   const headers = await block.locator("thead th").allTextContents();
-  const due = block.locator("tbody tr").first().locator("td").nth(headers.findIndex((header) => header.includes("Due")));
+  const due = block.locator("tbody tr").nth(4).locator("td").nth(headers.findIndex((header) => header.includes("Due")));
 
   await due.click();
   await expect(block.locator("[aria-activedescendant]").first()).toHaveAttribute("aria-activedescendant", /odb-cell:/);
@@ -54,6 +58,7 @@ test("a date picker opens below its cell when it fits there, else above it, neve
   await page.setViewportSize({ width: 1440, height: 800 });
   const cramped = await openPicker(page, due);
   expect(roomBelow(cramped)).toBeLessThan(cramped.picker.height);
+  expect(cramped.cell.y - 12, "the cell sits low enough for the picker to fit above it").toBeGreaterThanOrEqual(cramped.picker.height);
   expect(cramped.picker.y + cramped.picker.height).toBeLessThanOrEqual(cramped.cell.y + 1);
   expect(cramped.picker.y).toBeGreaterThanOrEqual(0);
 });
