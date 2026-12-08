@@ -20,6 +20,7 @@ import {
   Bot,
   CalendarDays,
   CreditCard,
+  Database,
   FileText,
   Globe,
   Import,
@@ -43,6 +44,7 @@ import {
 import { isAccountDeleteEnabled } from "@/shared/config/featureFlags";
 
 import { AI_SETTINGS_SECTIONS } from "./aiSections";
+import { isH6AttachServed } from "./databaseAttachFlag";
 import { PREFERENCE_SETTINGS_SECTIONS } from "./preferenceSections";
 import type { SettingsAnchor, SettingsSection, SettingsSectionId } from "./sectionTypes";
 import { BRAND } from "@/shared/config/brand";
@@ -51,6 +53,10 @@ export { SETTINGS_GROUPS } from "./sectionTypes";
 export type { SettingsAnchor, SettingsGroup, SettingsGroupId, SettingsSection, SettingsSectionId } from "./sectionTypes";
 
 const DANGER_ANCHOR: SettingsAnchor = { id: "danger", label: "Delete account", keywords: ["delete", "close", "remove account"] };
+
+const DATABASE_ANCHORS: readonly SettingsAnchor[] = [
+  { id: "attach-database", label: "Attach database", keywords: ["database", "attach", "postgres", "mysql", "connect", "dsn", "external", "sql"], description: "Connect an external database, read-only." },
+];
 
 const PROFILE_ANCHORS: readonly SettingsAnchor[] = [
   { id: "public-profile", label: "Public profile", keywords: ["name", "pronouns", "bio", "website", "links", "company", "location", "orcid", "patreon", "avatar", "photo"], description: "Edit your public profile." },
@@ -180,6 +186,14 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     anchors: [{ id: "machines", label: "Machines", keywords: ["machine", "computer", "laptop", "pair", "terminal", "vs code", "ide", "node"] }],
   },
   {
+    id: "databases", group: "features", label: "Databases", title: "Databases",
+    subtitle: "Attach an external database, read-only", icon: Database,
+    available: isH6AttachServed,
+    get anchors(): readonly SettingsAnchor[] {
+      return isH6AttachServed() ? DATABASE_ANCHORS : [];
+    },
+  },
+  {
     id: "public_pages", group: "features", label: "Published pages", title: "Published pages",
     subtitle: "The pages you published to the web", icon: Globe,
     anchors: [{ id: "public-pages", label: "Published pages", keywords: ["publish", "published", "web", "public", "live", "republish", "unpublish", "snapshot", "link"] }],
@@ -219,8 +233,13 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 ];
 
 /** Unknown ids find nothing — callers may render a first-registry fallback. */
+export const isSectionAvailable = (section: SettingsSection): boolean => section.available?.() ?? true;
+
+/** The sections a user can reach now: the registry minus any whose server flag is off. */
+export const availableSections = (): SettingsSection[] => SETTINGS_SECTIONS.filter(isSectionAvailable);
+
 export function findSection(id: string): SettingsSection | undefined {
-  return SETTINGS_SECTIONS.find((section) => section.id === id);
+  return availableSections().find((section) => section.id === id);
 }
 
 export interface SettingsSearchHit {
@@ -230,7 +249,7 @@ export interface SettingsSearchHit {
 
 /** Registry order — an empty query answers with the same list the nav shows. */
 const allHits = (): readonly SettingsSearchHit[] =>
-  SETTINGS_SECTIONS.flatMap((section) => section.anchors.map((anchor) => ({ section, anchor })));
+  availableSections().flatMap((section) => section.anchors.map((anchor) => ({ section, anchor })));
 
 function normalize(value: string): string {
   return value.trim().toLowerCase();
@@ -265,6 +284,6 @@ export function searchSettings(query: string): SettingsSearchHit[] {
 export function sectionsMatching(query: string): Set<SettingsSectionId> {
   const term = normalize(query);
   const ids = new Set(searchSettings(query).map((hit) => hit.section.id));
-  for (const section of SETTINGS_SECTIONS) if (normalize(section.label).includes(term)) ids.add(section.id);
+  for (const section of availableSections()) if (normalize(section.label).includes(term)) ids.add(section.id);
   return ids;
 }

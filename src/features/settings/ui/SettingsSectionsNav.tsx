@@ -19,12 +19,13 @@
 // carry the same number and have to change together. The search query filters
 // the rows; ↑/↓ (←/→ on the strip) move focus between them and Enter opens one.
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { Sparkles } from "lucide-react";
 
 import { recordSettingsAction } from "@/store/settings";
-import { SETTINGS_GROUPS, SETTINGS_SECTIONS, sectionsMatching, type SettingsSection, type SettingsSectionId } from "@/features/settings/model/sections";
+import { SETTINGS_GROUPS, availableSections, sectionsMatching, type SettingsSection, type SettingsSectionId } from "@/features/settings/model/sections";
 import { useSettingsNav } from "@/features/settings/model/settingsNav";
+import { useH6AttachServed } from "@/features/settings/model/databaseAttachFlag";
 import type { StaticPersona } from "@/features/auth";
 import { Button } from "@/shared/ui";
 import { Avatar } from "@/features/settings/ui/settingsKit";
@@ -39,10 +40,10 @@ interface SettingsSectionsNavProps {
 export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ section: active, onSelect, persona }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const query = useSettingsNav((s) => s.query);
-  const shown = useMemo(() => {
-    const matching = query.trim() ? sectionsMatching(query) : null;
-    return SETTINGS_SECTIONS.filter((entry) => !matching || matching.has(entry.id));
-  }, [query]);
+  // availableSections() reads the h6Attach flag; subscribing re-renders the list when it flips.
+  useH6AttachServed();
+  const matching = query.trim() ? sectionsMatching(query) : null;
+  const shown = availableSections().filter((entry) => !matching || matching.has(entry.id));
 
   // A deep link to a section scrolled past the horizontal strip or vertical column edge would
   // open out of sight; scroll the active row back into view when the list overflows horizontally or vertically.

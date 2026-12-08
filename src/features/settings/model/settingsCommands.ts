@@ -22,6 +22,7 @@
 
 import type { PaletteCommand } from "@/widgets/top-bar/model/commands";
 
+import { refreshH6Attach } from "./databaseAttachFlag";
 import { SETTINGS_SECTIONS } from "./sections";
 import { openSettings } from "./settingsNav";
 
@@ -38,6 +39,7 @@ export function settingsPaletteCommands(): PaletteCommand[] {
       group: GROUP,
       keywords: [section.label],
       run: () => openSettings(section.id),
+      ...(section.available ? { when: section.available } : {}),
     });
     for (const anchor of section.anchors) {
       commands.push({
@@ -46,8 +48,16 @@ export function settingsPaletteCommands(): PaletteCommand[] {
         group: `${GROUP} › ${section.title}`,
         keywords: ["settings", section.title, ...anchor.keywords],
         run: () => openSettings(section.id, anchor.id),
+        ...(section.available ? { when: section.available } : {}),
       });
     }
   }
   return commands;
+}
+
+/** The launcher's settings source: a flagged section's rows (H6 "Attach database")
+ *  exist only once the bridge has said whether it serves them. */
+export async function loadSettingsPaletteCommands(): Promise<PaletteCommand[]> {
+  await refreshH6Attach();
+  return settingsPaletteCommands();
 }

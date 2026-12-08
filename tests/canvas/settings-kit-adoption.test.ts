@@ -46,7 +46,7 @@ test("settings files together take Button, Toggle, Dropdown and IconButton from 
 const PANEL_FOLDERS = [
   "ui", "model", "profile", "preferences", "general", "notifications", "mail-calendar",
   "import", "page-settings", "ai", "public-pages", "library", "teamspaces", "billing", "plans",
-  "moderation", "developer",
+  "moderation", "developer", "databases",
 ];
 const PEOPLE_PANEL_FILE = "people/PeoplePanel.tsx";
 
@@ -80,7 +80,7 @@ test("SettingsView and every panel module stay within the 300-line file-size rul
 const PANEL_MODULES = [
   "profile", "preferences", "general", "notifications", "mail-calendar", "import",
   "page-settings", "ai", "voice", "public-pages", "library", "teamspaces", "billing", "plans",
-  "moderation", "developer",
+  "moderation", "developer", "databases",
 ];
 
 test("no panel module imports another panel module", () => {

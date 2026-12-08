@@ -30,7 +30,7 @@ registerCommands({ id: "menus", load: menuCommands });
 registerCommands({
   id: "settings",
   lazy: true,
-  load: () => import("@/features/settings/model/settingsCommands").then((module) => module.settingsPaletteCommands()),
+  load: () => import("@/features/settings/model/settingsCommands").then((module) => module.loadSettingsPaletteCommands()),
 });
 registerCommands({
   id: "page",

@@ -40,6 +40,7 @@ export type SettingsSectionId =
   | "mcp"
   | "developer"
   | "machines"
+  | "databases"
   | "public_pages"
   | "library"
   | "teamspaces"
@@ -82,4 +83,7 @@ export interface SettingsSection {
   subtitle: string;
   icon: LucideIcon;
   anchors: readonly SettingsAnchor[];
+  /** Absent = always shown. A section behind a server flag answers false while the flag is off:
+   *  the nav, search, the palette and deep links then act as if it were not registered. */
+  available?: () => boolean;
 }

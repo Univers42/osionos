@@ -56,6 +56,11 @@ function envFallbackMounts(): LiveMountInfo[] {
   }
 }
 
+/** Drop the cached list: a database was just attached or detached (Settings → Databases). */
+export function invalidateLiveMounts(): void {
+  mountsCache = null;
+}
+
 /** Every registered database for the tenant. Online: registry via the bridge is
  *  authoritative and throws on failure (no mock fallback). Offline: env mounts. */
 export async function listLiveMounts(): Promise<LiveMountInfo[]> {

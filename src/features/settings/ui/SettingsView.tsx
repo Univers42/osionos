@@ -22,6 +22,7 @@ import { useUserStore } from "@/features/auth";
 import { Button } from "@/shared/ui";
 import { SETTINGS_SECTIONS, findSection } from "@/features/settings/model/sections";
 import { useSettingsNav } from "@/features/settings/model/settingsNav";
+import { useH6AttachServed } from "@/features/settings/model/databaseAttachFlag";
 import { SettingsSectionsNav } from "@/features/settings/ui/SettingsSectionsNav";
 import { SettingsSearch } from "@/features/settings/ui/SettingsSearch";
 import { SudoPrompt } from "@/features/settings/ui/sudo/SudoPrompt";
@@ -107,6 +108,8 @@ export const SettingsView: React.FC = () => {
   const persona = useUserStore((s) => s.activePersona());
   const workspace = useUserStore((s) => s.activeWorkspace());
   const members = useUserStore((s) => s.personas);
+  // A deep link to a flagged section resolves once the bridge has answered.
+  useH6AttachServed();
   // A stale section id (an open tab persisted across a registry change) shows Profile.
   const section = findSection(sectionId) ?? SETTINGS_SECTIONS[0];
   const viewRef = useRef<HTMLDivElement>(null);

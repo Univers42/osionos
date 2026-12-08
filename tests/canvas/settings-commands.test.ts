@@ -272,3 +272,19 @@ test("the mod+comma chord opens Settings and no other default binds it", () => {
     .filter((automation) => comboSteps(automation.trigger.combo).includes("mod+,"));
   assert.deepEqual(others, [], "no other seeded shortcut takes mod+comma");
 });
+
+test("the H6 databases commands exist only while the bridge serves h6Attach", async () => {
+  const { setH6AttachServed } = await import("../../src/features/settings/model/databaseAttachFlag.ts");
+  setH6AttachServed(false);
+  const section = settingsPaletteCommands().find((command) => command.id === "settings.databases");
+  assert.equal(section?.when?.(), false);
+  assert.ok(!settingsPaletteCommands().some((command) => command.id === "settings.databases.attach-database"));
+  setH6AttachServed(true);
+  try {
+    const attach = settingsPaletteCommands().find((command) => command.id === "settings.databases.attach-database");
+    assert.equal(attach?.label.includes("Attach database"), true);
+    assert.equal(attach?.when?.(), true);
+  } finally {
+    setH6AttachServed(false);
+  }
+});

@@ -58,6 +58,8 @@ test("the registry lists exactly the legacy section ids, the 5 AI ones, moderati
     "machines",
     // The retired AI Hub tab's workspace panels, each behind the shared AI guard.
     "ai_agents", "ai_skills", "ai_memory",
+    // H6 (ADR 0089): always registered, reachable only while the bridge serves h6Attach.
+    "databases",
   ];
   for (const id of LEGACY_IDS) assert.ok(ids.includes(id), `${id} left the registry`);
   assert.equal(ids.length, LEGACY_IDS.length + 1);

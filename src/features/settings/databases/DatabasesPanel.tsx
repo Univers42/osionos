@@ -1,0 +1,232 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   DatabasesPanel.tsx                                 :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/06 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/06 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// Settings → Databases (H6, ADR 0089 RM22/RM23): attach an external database the
+// workspace reads through the external plane, test it, open it in the database
+// browser, detach it. Reached only while the bridge serves `h6Attach`.
+//
+// The connection string is a password field: never autofilled, never shown back,
+// cleared the moment the attach call returns, whatever it answered.
+
+import React, { useCallback, useEffect, useId, useState } from "react";
+import { Database } from "lucide-react";
+
+import { Button, Input, Select } from "@/shared/ui";
+import { invalidateLiveMounts } from "@/widgets/database-view/model/liveMountCatalog";
+import { openAndFocusPanel } from "@/widgets/activity-rail/model/panelFocus";
+import { ConfirmModal } from "@/features/settings/ui/ConfirmModals";
+import { DataTable, EmptyState, PanelStatus, Section, SettingRow, type PanelStatusState } from "@/features/settings/ui/settingsKit";
+import {
+  DSN_MAX, H6_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
+} from "./databaseAttach";
+import { attachDatabase, detachDatabase, listAttached, testDatabase } from "./databasesApi";
+
+const ReadOnlyNotice: React.FC = () => (
+  <SettingRow
+    stack
+    title="Read-only, from outside your network"
+    description={
+      <>
+        <span>The workspace can list and read rows; it can never write, change the schema, or run raw SQL. Connections leave from a separate plane that refuses these destinations:</span>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          {REFUSED_DESTINATIONS.map((destination) => <li key={destination}>{destination}</li>)}
+        </ul>
+      </>
+    }
+  />
+);
+
+interface AttachFormProps {
+  workspaceId: string;
+  onAttached: () => void;
+}
+
+const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
+  const ids = { engine: useId(), name: useId(), dsn: useId(), dsnHint: useId() };
+  const [engine, setEngine] = useState(H6_ENGINES[0].id);
+  const [name, setName] = useState("");
+  const [dsn, setDsn] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const placeholder = H6_ENGINES.find((candidate) => candidate.id === engine)?.placeholder;
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    setNotice(null);
+    const problem = validateAttachInput({ engine, name, dsn });
+    setError(problem);
+    if (problem) return;
+    setBusy(true);
+    try {
+      const outcome = await attachDatabase(workspaceId, { engine, name, dsn });
+      if (outcome.kind === "ok") {
+        setName("");
+        setNotice(`${name.trim()} is attached.`);
+        onAttached();
+      } else {
+        setError(outcome.kind === "disabled" ? "Attaching databases is not available." : outcome.message);
+      }
+    } finally {
+      setDsn("");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} noValidate className="w-full">
+      <SettingRow
+        title={<label htmlFor={ids.engine}>Engine</label>}
+        description="Only these engines can be attached."
+        action={
+          <Select id={ids.engine} name="engine" value={engine} onChange={(event) => setEngine(event.target.value)}>
+            {H6_ENGINES.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+          </Select>
+        }
+      />
+      <SettingRow
+        title={<label htmlFor={ids.name}>Name</label>}
+        description={`How the database appears in the browser, up to ${NAME_MAX} characters.`}
+        action={<Input id={ids.name} name="database-name" value={name} maxLength={NAME_MAX} placeholder="sales-replica" autoComplete="off" onChange={(event) => setName(event.target.value)} />}
+      />
+      <SettingRow
+        stack
+        title={<label htmlFor={ids.dsn}>Connection string</label>}
+        description={<span id={ids.dsnHint}>Sealed by the database service on submit and never shown again. Use a read-only user.</span>}
+        action={
+          <Input
+            id={ids.dsn}
+            name="connection-string"
+            type="password"
+            autoComplete="off"
+            spellCheck={false}
+            value={dsn}
+            maxLength={DSN_MAX}
+            placeholder={placeholder}
+            aria-describedby={ids.dsnHint}
+            className="w-[min(560px,80vw)] font-mono"
+            onChange={(event) => setDsn(event.target.value)}
+          />
+        }
+      />
+      <SettingRow
+        danger={Boolean(error)}
+        title={error ? <span role="alert">{error}</span> : <span role="status">{notice ?? "Ready to attach."}</span>}
+        action={<Button type="submit" tone="primary" disabled={busy}>{busy ? "Attaching…" : "Attach database"}</Button>}
+      />
+    </form>
+  );
+};
+
+interface AttachedListProps {
+  databases: AttachedDatabase[];
+  onChanged: () => void;
+}
+
+const AttachedList: React.FC<AttachedListProps> = ({ databases, onChanged }) => {
+  const [results, setResults] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const [pendingDetach, setPendingDetach] = useState<AttachedDatabase | null>(null);
+
+  async function test(database: AttachedDatabase) {
+    setTesting(database.id);
+    const outcome = await testDatabase(database.id);
+    const label = outcome.kind === "ok" ? probeLabel(outcome.value) : outcome.kind === "disabled" ? "Not available." : outcome.message;
+    setResults((previous) => ({ ...previous, [database.id]: label }));
+    setTesting(null);
+  }
+
+  function open() {
+    invalidateLiveMounts();
+    openAndFocusPanel("database");
+  }
+
+  const rows = databases.map((database) => [
+    <div key="database" className="min-w-0">
+      <span className="block truncate font-medium">{database.name}</span>
+      <span className="block text-xs">
+        {engineLabel(database.engine)}
+        <span role="status">{testing === database.id ? " · Testing…" : results[database.id] ? ` · ${results[database.id]}` : ""}</span>
+      </span>
+    </div>,
+    <div key="actions" className="flex justify-end gap-2">
+      <Button size="sm" tone="ghost" disabled={testing === database.id} aria-label={`Test ${database.name}`} onClick={() => void test(database)}>Test</Button>
+      <Button size="sm" tone="ghost" aria-label={`Open ${database.name}`} onClick={open}>Open</Button>
+      <Button size="sm" tone="danger-subtle" aria-label={`Detach ${database.name}`} onClick={() => setPendingDetach(database)}>Detach</Button>
+    </div>,
+  ]);
+
+  return (
+    <>
+      <DataTable
+        headers={["Database", ""]}
+        rows={rows}
+        empty={<EmptyState icon={<Database size={16} />} title="No database attached" hint="Attach one above; it appears here and in the database browser." />}
+      />
+      {pendingDetach && (
+        <ConfirmModal
+          title="Detach database"
+          message={`Detach ${pendingDetach.name}? The workspace stops reading it; the database itself is not touched.`}
+          actionLabel="Detach"
+          danger
+          onConfirm={async () => {
+            await detachDatabase(pendingDetach.id);
+            invalidateLiveMounts();
+            onChanged();
+          }}
+          onClose={() => setPendingDetach(null)}
+        />
+      )}
+    </>
+  );
+};
+
+export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => {
+  const [status, setStatus] = useState<PanelStatusState>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const [databases, setDatabases] = useState<AttachedDatabase[]>([]);
+
+  const [revision, setRevision] = useState(0);
+  const reload = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    if (!workspaceId) return undefined;
+    let live = true;
+    void listAttached(workspaceId).then((outcome) => {
+      if (!live) return;
+      if (outcome.kind === "ok") {
+        setDatabases(outcome.value);
+        setStatus("ready");
+        return;
+      }
+      setError(outcome.kind === "disabled" ? "Attaching databases is not available on this server." : outcome.message);
+      setStatus("error");
+    });
+    return () => { live = false; };
+  }, [workspaceId, revision]);
+
+  if (!workspaceId) return <EmptyState icon={<Database size={16} />} title="Open a workspace first" hint="Databases attach to a workspace." />;
+
+  return (
+    <div className="flex flex-col gap-8">
+      <Section title="Attach database" anchor="attach-database" description="Connect a database you already run so the workspace can read it.">
+        <ReadOnlyNotice />
+        <AttachForm workspaceId={workspaceId} onAttached={() => { invalidateLiveMounts(); reload(); }} />
+      </Section>
+      <Section title="Attached databases">
+        <PanelStatus status={status} error={error} onRetry={() => { setStatus("loading"); reload(); }}>
+          <AttachedList databases={databases} onChanged={reload} />
+        </PanelStatus>
+      </Section>
+    </div>
+  );
+};
