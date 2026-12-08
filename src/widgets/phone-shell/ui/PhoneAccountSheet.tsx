@@ -4,9 +4,11 @@ import { LogOut, Settings } from "lucide-react";
 import { usePlatformRole, useUserStore } from "@/features/auth";
 import { openSettings } from "@/features/settings/model/settingsNav";
 import { useThemeSelection } from "@/features/theme/model/useThemeSelection";
+import type { ActivePanel } from "@/shared/config/uiStore";
 import type { ThemeMode } from "@/shared/config/theme";
 import { BottomSheet, type CloseSheet } from "@/shared/ui/BottomSheet";
 import { RAIL_GROUPS, visibleRailItems, type RailItem } from "@/widgets/activity-rail/model/railItems";
+import { phonePanelItems } from "../model/phonePanels";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 
 const ROW = "flex min-h-11 w-full items-center gap-3 rounded-md px-4 text-left text-sm text-[var(--osio-fg-default)] focus-visible:ring-2 focus-visible:ring-[var(--osio-accent)]";
@@ -65,9 +67,12 @@ function tabItems(role: ReturnType<typeof usePlatformRole>): RailItem[] {
   return RAIL_GROUPS.flatMap((group) => visibleRailItems(group, role)).filter((item) => item.action.kind === "workspaceTab");
 }
 
-/** One row per rail tab item; choosing one closes the sheet, then opens that tab as a page. */
-const MoreRows: React.FC<{ close: CloseSheet }> = ({ close }) => {
-  const items = tabItems(usePlatformRole());
+/** One row per rail tab item, then per rail panel the phone has no tab for; choosing one closes the
+ *  sheet, then opens that tab as a page or hands the panel to the shell. */
+const MoreRows: React.FC<{ close: CloseSheet; onOpenPanel: (panel: ActivePanel) => void }> = ({ close, onOpenPanel }) => {
+  const role = usePlatformRole();
+  const items = tabItems(role);
+  const panels = phonePanelItems(role);
   return (
     <div role="group" aria-label="More" className="py-1">
       {items.map(({ id, label, Icon, action }) => (
@@ -80,12 +85,17 @@ const MoreRows: React.FC<{ close: CloseSheet }> = ({ close }) => {
           <Icon size={18} aria-hidden /> {label}
         </button>
       ))}
+      {panels.map(({ id, label, Icon, action }) => (
+        <button key={id} type="button" className={ROW} onClick={() => close(() => onOpenPanel(action.panel))}>
+          <Icon size={18} aria-hidden /> {label}
+        </button>
+      ))}
     </div>
   );
 };
 
 /** What a desktop user reaches through the rail and the workspace menu: settings, theme, workspace, sign out. */
-export const PhoneAccountSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const PhoneAccountSheet: React.FC<{ open: boolean; onClose: () => void; onOpenPanel: (panel: ActivePanel) => void }> = ({ open, onClose, onOpenPanel }) => {
   const activeUserId = useUserStore((s) => s.activeUserId);
   const logoutUser = useUserStore((s) => s.logoutUser);
   return (
@@ -95,7 +105,7 @@ export const PhoneAccountSheet: React.FC<{ open: boolean; onClose: () => void }>
           <button type="button" className={ROW} onClick={() => close(() => openSettings())}>
             <Settings size={18} aria-hidden /> Settings
           </button>
-          <MoreRows close={close} />
+          <MoreRows close={close} onOpenPanel={onOpenPanel} />
           <ThemeRow />
           <WorkspaceRows close={close} />
           <button

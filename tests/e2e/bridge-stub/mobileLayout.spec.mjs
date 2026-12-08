@@ -44,8 +44,8 @@ const RAIL_SURFACES = ["Explorer", "Search", "Databases", "My Tasks", "Shared", 
   "Problems", "Issues", "Assistant", "Notifications", "Marketplace", "Settings"];
 
 /** The phone shell's counterparts of RAIL_SURFACES: below 768px the rail is gone (b72f773d7), its
- *  Search, Notifications and Assistant panels are the Search, Inbox and Agent tabs, and Library
- *  and Settings sit in the account sheet. The other panels have no phone entry point by design. */
+ *  Search, Notifications and Assistant panels are the Search, Inbox and Agent tabs, and
+ *  Library, Settings and the Marketplace sit in the account sheet. The other panels have no phone entry point by design. */
 const PHONE_TABS = ["Search", "Inbox", "Agent"];
 const phoneTab = (page, name) => page.getByRole("navigation", { name: "Primary" }).getByRole("button", { name, exact: true });
 

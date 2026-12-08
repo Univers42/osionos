@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from "react";
 
+import type { ActivePanel } from "@/shared/config/uiStore";
 import { PageActions } from "@/entities/page";
 import { usePageHeaderBarProps } from "@/entities/page/model/usePageHeaderBarProps";
 import { usePageStore } from "@/store/usePageStore";
 import { PaneContent } from "@/widgets/page-renderer/ui/PaneContent";
 import { currentStack, type PhoneEntry, type PhoneTabId } from "../model/phoneStack";
 import { usePhoneNav } from "../model/usePhoneNav";
+import { PhonePanelSheet } from "./PhonePanelSheet";
 import { PhoneAccountSheet } from "./PhoneAccountSheet";
 import { PhoneTabBar } from "./PhoneTabBar";
 import { PhoneTabView } from "./PhoneTabViews";
@@ -62,6 +64,7 @@ export const PhoneShell: React.FC = () => {
   const top = stack.at(-1);
   const leaving = useLeavingPage(stack);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [panel, setPanel] = useState<ActivePanel | null>(null);
   const [visited, setVisited] = useState<ReadonlySet<PhoneTabId>>(() => new Set([state.tab]));
   if (!visited.has(state.tab)) setVisited(new Set([...visited, state.tab]));
   const pageTitle = usePageStore((s) => (top?.kind === "page" ? s.pageById(top.pageId)?.title : undefined));
@@ -89,7 +92,8 @@ export const PhoneShell: React.FC = () => {
         {leaving?.kind === "page" && <PhonePage key="leaving" entry={leaving} leaving />}
       </main>
       <PhoneTabBar active={state.tab} onSelect={switchTab} />
-      <PhoneAccountSheet open={accountOpen} onClose={() => setAccountOpen(false)} />
+      <PhoneAccountSheet open={accountOpen} onClose={() => setAccountOpen(false)} onOpenPanel={setPanel} />
+      <PhonePanelSheet panel={panel} onClose={() => setPanel(null)} />
     </div>
   );
 };
