@@ -34,7 +34,14 @@ async function splitInTwo(page, baseURL) {
   await page.locator('button[title="Split right"]').first().click();
   await waitForRenderStability(page);
   await expect(panes(page)).toHaveCount(2);
-  return { left: getEditors(page).first(), right: getEditors(page).last() };
+  // Each editor is scoped to its own pane. A page-wide first() resolved, just
+  // after the split, to the right pane's editor (4/45 runs: the click put the
+  // caret there and the right pane zoomed while the left stayed at 100%).
+  const left = getEditors(panes(page).first()).first();
+  const right = getEditors(panes(page).last()).first();
+  await expect(left).toBeVisible();
+  await expect(right).toBeVisible();
+  return { left, right };
 }
 
 /** Records whether the app swallowed the latest zoom key or wheel. The shortcut
