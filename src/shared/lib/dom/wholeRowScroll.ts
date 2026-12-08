@@ -57,6 +57,7 @@ export function syncInlineScrollCue(region: HTMLElement) {
 export function revealInline(region: HTMLElement, item: HTMLElement) {
   const bounds = region.getBoundingClientRect();
   const box = item.getBoundingClientRect();
-  if (box.left < bounds.left) region.scrollLeft -= bounds.left - box.left;
-  else if (box.right > bounds.right) region.scrollLeft += box.right - bounds.right;
+  // Rounded outward: scrollLeft lands on whole pixels, so a 0.16px step scrolled nothing.
+  if (box.left < bounds.left) region.scrollLeft -= Math.ceil(bounds.left - box.left);
+  else if (box.right > bounds.right) region.scrollLeft += Math.ceil(box.right - bounds.right);
 }

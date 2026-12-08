@@ -76,3 +76,10 @@ test("revealInline scrolls only the strip, by the clipped amount on either side"
   assert.equal(reveal(80, 180), 30);
   assert.equal(reveal(250, 340), 90);
 });
+
+// A strip beside the page actions has a fractional right edge: the last tab sat 0.16px past
+// it, and adding 0.16 to a whole-pixel scrollLeft scrolled nothing (panelLayout.spec.mjs:97).
+test("revealInline rounds a fractional clip outward so the tab ends fully in view", () => {
+  assert.equal(reveal(250, 300.16), 51);
+  assert.equal(reveal(99.6, 150), 49);
+});
