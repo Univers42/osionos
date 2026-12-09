@@ -16,5 +16,14 @@
   "GET /api/account/self-data/:source",
   "GET /api/pages/:id",
   "PATCH /api/pages/:id",
-  "DELETE /api/pages/:id"
+  "DELETE /api/pages/:id",
+  "GET /api/databases",
+  "POST /api/databases",
+  "DELETE /api/databases/:id",
+  "POST /api/databases/:id/test",
+  "GET /api/databases/:id/descriptor",
+  "GET /api/databases/:id/schema",
+  "POST /api/databases/:id/schema/ddl",
+  "POST /api/databases/:id/tables/:table",
+  "GET /api/databases/:id/automations"
 ]
