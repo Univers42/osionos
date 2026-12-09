@@ -3,8 +3,10 @@
 // In the desktop app it runs on app://terminal, in its own renderer process, and reaches the shell
 // only through the control port the panel hands to the iframe it rendered (devil amendment A1);
 // each terminal talks to its pty host over that pty's own port. On the web it is served by this
-// computer's osionos-node and each terminal is a WebSocket to that node (web.ts). Framed anywhere
-// else, or never handed a port or a token, it draws nothing and takes no focus.
+// computer's osionos-node and each terminal is a WebSocket to that node (web.ts). In the files
+// edition (groot F14 ruling T2) it is its own window on app://terminal, whose preload alone holds
+// the shell API (`window.osionosTerminal`). Framed anywhere else, or never handed a port or a
+// token, it draws nothing and takes no focus.
 import { updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
 import type { CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
@@ -17,7 +19,9 @@ import { Parts, attachPart, onPartVisibilityChange } from "@codingame/monaco-vsc
 import { Emitter } from "@codingame/monaco-vscode-api/vscode/vs/base/common/event";
 import { ProcessPropertyType } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
 import { createLocalPtyProcess } from "../features/ide/model/localPtyProcess";
-import { APP_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
+import type { LocalPtyApi } from "../features/ide/model/localPty";
+import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPortRouter";
+import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
 import { terminalModeServices, terminalWorkbenchOptions } from "./services";
 import { startOnTheWeb } from "./web";
 import "./terminal.css";
@@ -152,8 +156,18 @@ function onHandoff(event: MessageEvent) {
   const colors = terminalColorsFrom((event.data as { colors?: unknown }).colors);
   void start(ptyApiOverPort(port), colors).catch(showFailure);
 }
+// The files edition's terminal window: the page serves itself the same control port the panel
+// would hand a frame, so the shell path past this point is the framed one, unchanged.
+function startInOwnWindow(api: LocalPtyApi) {
+  const channel = new MessageChannel();
+  const router = servePtyToFrame(channel.port1, api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
+  window.addEventListener("message", (event) => router.offer(event));
+  void start(ptyApiOverPort(channel.port2), {}).catch(showFailure);
+}
+const ownWindowApi = (window as { osionosTerminal?: LocalPtyApi }).osionosTerminal;
 if (location.protocol === "app:") {
   if (framedByTheApp) window.addEventListener("message", onHandoff);
+  else if (window.top === window && location.origin === TERMINAL_ORIGIN && ownWindowApi) startInOwnWindow(ownWindowApi);
 } else {
   void startOnTheWeb(start, takeTheme).catch(showFailure);
 }

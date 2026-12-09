@@ -2,7 +2,8 @@
 // posts each pty's port to this window; the panel forwards it, untouched, to the terminal frame it
 // rendered, inside the `created` reply on that frame's control port. Any page in the window can
 // post a message shaped like the preload's, embeds included, so a port is routed only when:
-//   - it comes from this window itself (`event.source === window`), on app://osionos;
+//   - it comes from this window itself (`event.source === window`), on app://osionos (or, in the
+//     files edition's terminal window, on app://terminal: `origin`);
 //   - its id is one this panel's own create returned, and no port went out for that id yet.
 // Every other port is closed at once: a forwarded spoofed port would receive every keystroke.
 // One panel per window: a second router would close the first one's ports as unknown ids.
@@ -52,8 +53,9 @@ export function refusePtyPort(event: PortOffer): void {
   if (isPtyPortMessage(event.data)) for (const port of event.ports) port.close();
 }
 
-/** Serve the desktop's pty to the frame at the other end of `control`. `self` is this window. */
-export function servePtyToFrame(control: PortLike, api: LocalPtyApi, self: unknown, portWaitMs = PTY_PORT_WAIT_MS): PtyPortRouter {
+/** Serve the desktop's pty to the frame at the other end of `control`. `self` is this window,
+ *  `origin` the origin its preload posts ports from. */
+export function servePtyToFrame(control: PortLike, api: LocalPtyApi, self: unknown, portWaitMs = PTY_PORT_WAIT_MS, origin = APP_ORIGIN): PtyPortRouter {
   const owned = new Map<string, Owned>();
   // Ports that came before their create returned; kept only while a create is in flight.
   const early = new Map<string, PortLike>();
@@ -145,7 +147,7 @@ export function servePtyToFrame(control: PortLike, api: LocalPtyApi, self: unkno
     if (!isPtyPortMessage(event.data)) return;
     const { id } = event.data;
     const port = event.ports[0];
-    const trusted = !stopped && event.source === self && event.origin === APP_ORIGIN && event.ports.length === 1 && isPtyId(id);
+    const trusted = !stopped && event.source === self && event.origin === origin && event.ports.length === 1 && isPtyId(id);
     if (!trusted) return refusePtyPort(event);
     const entry = owned.get(id);
     if (entry?.req !== undefined) route(id, entry, port);

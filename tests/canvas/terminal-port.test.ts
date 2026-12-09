@@ -323,3 +323,21 @@ test("only hex colours cross into the terminal's theme", () => {
   assert.deepEqual(terminalColorsFrom(null), {});
   assert.deepEqual(terminalColorsFrom({ background: 12 }), {});
 });
+
+test("in the files edition's terminal window, ports are taken from app://terminal and the app's origin is refused", async () => {
+  const desktop = fakePty(["p1"]);
+  const control = fakePort("control");
+  const router = servePtyToFrame(control, desktop.api, SELF, undefined, TERMINAL_ORIGIN);
+  control.receive({ op: "create", req: 1, cols: 80, rows: 24 });
+  await settle();
+  const offer = (origin: string) => {
+    const port = fakePort(origin);
+    router.offer({ source: SELF, origin, data: { type: PTY_PORT_MESSAGE, id: "p1" }, ports: [port] });
+    return port;
+  };
+  assert.equal(offer(APP_ORIGIN).closed, true);
+  const real = offer(TERMINAL_ORIGIN);
+  assert.deepEqual(control.posted.map((p) => p.message), [{ op: "created", req: 1, id: "p1" }]);
+  assert.deepEqual(control.posted.flatMap((p) => p.transfer), [real]);
+  router.stop();
+});
