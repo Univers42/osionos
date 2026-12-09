@@ -1,0 +1,322 @@
+{
+	"requests": [
+		[
+			"GET /api/capabilities"
+		],
+		[
+			"GET /api/workspaces"
+		],
+		[
+			"GET /api/favorites"
+		],
+		[
+			"GET /api/chat/unread"
+		],
+		[
+			"GET /api/pages/all?workspaceId={workspaceId}"
+		],
+		[
+			"GET /api/pages/search?workspaceId={workspaceId}&q=plan"
+		],
+		[
+			"GET /api/pages/{pageId}"
+		],
+		[
+			"POST /api/pages",
+			{
+				"workspaceId": "{workspaceId}",
+				"title": "Recorded",
+				"content": [
+					{
+						"id": "r1",
+						"type": "paragraph",
+						"content": "recorded"
+					}
+				]
+			}
+		],
+		[
+			"PATCH /api/pages/{pageId}",
+			{
+				"title": "A private plan, renamed"
+			}
+		],
+		[
+			"GET /api/tasks?due=all"
+		],
+		[
+			"GET /api/account/self-data/my-pages"
+		],
+		[
+			"GET /api/account/self-data/my-tasks"
+		],
+		[
+			"GET /api/account/self-data/my-workspaces"
+		],
+		[
+			"GET /api/account/self-data/my-connections"
+		]
+	],
+	"shapes": {
+		"GET /api/capabilities": {
+			"status": 200,
+			"body": {
+				"capabilities": {
+					"h6Attach": "boolean",
+					"mediaSign": "boolean",
+					"publish": "boolean",
+					"recs": "boolean"
+				}
+			}
+		},
+		"GET /api/workspaces": {
+			"status": 200,
+			"body": [
+				{
+					"_id": "string",
+					"id": "string",
+					"name": "string",
+					"ownerId": "string",
+					"permissions": [
+						"string"
+					],
+					"plan": "string",
+					"role": "string",
+					"settings": {
+						"plan": "string"
+					},
+					"slug": "string"
+				}
+			]
+		},
+		"GET /api/favorites": {
+			"status": 200,
+			"body": {
+				"ok": "boolean",
+				"pageIds": []
+			}
+		},
+		"GET /api/chat/unread": {
+			"status": 200,
+			"body": {
+				"counts": {},
+				"ok": "boolean",
+				"total": "number"
+			}
+		},
+		"GET /api/pages/all?workspaceId={workspaceId}": {
+			"status": 200,
+			"body": [
+				{
+					"_id": "string",
+					"archivedAt": "null",
+					"collaborators": [],
+					"databaseId": "null",
+					"isDefaultTemplate": "boolean",
+					"isTemplate": "boolean",
+					"ownerId": "string",
+					"parentPageId": "null",
+					"properties": [],
+					"recurrence": "null",
+					"sortOrder": "null",
+					"title": "string",
+					"updatedAt": "string",
+					"visibility": "string",
+					"workspaceId": "string"
+				}
+			]
+		},
+		"GET /api/pages/search?workspaceId={workspaceId}&q=plan": {
+			"status": 200,
+			"body": [
+				{
+					"_id": "string",
+					"archivedAt": "null",
+					"collaborators": [],
+					"content": [
+						{
+							"content": "string",
+							"id": "string",
+							"type": "string"
+						}
+					],
+					"databaseId": "null",
+					"isDefaultTemplate": "boolean",
+					"isTemplate": "boolean",
+					"ownerId": "string",
+					"parentPageId": "null",
+					"properties": [],
+					"recurrence": "null",
+					"snippet": "string",
+					"sortOrder": "null",
+					"title": "string",
+					"updatedAt": "string",
+					"visibility": "string",
+					"workspaceId": "string"
+				}
+			]
+		},
+		"GET /api/pages/{pageId}": {
+			"status": 200,
+			"body": {
+				"_id": "string",
+				"archivedAt": "null",
+				"collaborators": [],
+				"content": [
+					{
+						"content": "string",
+						"id": "string",
+						"type": "string"
+					}
+				],
+				"databaseId": "null",
+				"isDefaultTemplate": "boolean",
+				"isTemplate": "boolean",
+				"ownerId": "string",
+				"parentPageId": "null",
+				"properties": [],
+				"recurrence": "null",
+				"sortOrder": "null",
+				"title": "string",
+				"updatedAt": "string",
+				"visibility": "string",
+				"workspaceId": "string"
+			}
+		},
+		"POST /api/pages": {
+			"status": 201,
+			"body": {
+				"_id": "string",
+				"archivedAt": "null",
+				"collaborators": [],
+				"content": [
+					{
+						"content": "string",
+						"id": "string",
+						"type": "string"
+					}
+				],
+				"databaseId": "null",
+				"isDefaultTemplate": "boolean",
+				"isTemplate": "boolean",
+				"ownerId": "string",
+				"parentPageId": "null",
+				"properties": [],
+				"recurrence": "null",
+				"sortOrder": "null",
+				"title": "string",
+				"visibility": "string",
+				"workspaceId": "string"
+			}
+		},
+		"PATCH /api/pages/{pageId}": {
+			"status": 200,
+			"body": {
+				"ok": "boolean",
+				"updatedAt": "string",
+				"version": "null"
+			}
+		},
+		"GET /api/tasks?due=all": {
+			"status": 200,
+			"body": {
+				"ok": "boolean",
+				"tasks": [
+					{
+						"blockId": "string",
+						"checked": "boolean",
+						"content": "string",
+						"dueAt": "string",
+						"pageId": "string",
+						"workspaceId": "string"
+					}
+				]
+			}
+		},
+		"GET /api/account/self-data/my-pages": {
+			"status": 200,
+			"body": {
+				"columns": [
+					"string"
+				],
+				"ok": "boolean",
+				"rows": [
+					{
+						"archived_at": "null",
+						"cover": "null",
+						"created_at": "string",
+						"database_id": "null",
+						"icon": "null",
+						"id": "string",
+						"parent_page_id": "null",
+						"surface": "null",
+						"title": "string",
+						"updated_at": "string",
+						"visibility": "string"
+					}
+				],
+				"source": "string",
+				"truncated": "boolean"
+			}
+		},
+		"GET /api/account/self-data/my-tasks": {
+			"status": 200,
+			"body": {
+				"columns": [
+					"string"
+				],
+				"ok": "boolean",
+				"rows": [
+					{
+						"block_id": "string",
+						"checked": "boolean",
+						"content": "string",
+						"due_at": "string",
+						"page_id": "string",
+						"updated_at": "string",
+						"workspace_id": "string"
+					}
+				],
+				"source": "string",
+				"truncated": "boolean"
+			}
+		},
+		"GET /api/account/self-data/my-workspaces": {
+			"status": 200,
+			"body": {
+				"columns": [
+					"string"
+				],
+				"ok": "boolean",
+				"rows": [
+					{
+						"created_at": "null",
+						"id": "string",
+						"name": "null",
+						"permissions": [
+							"string"
+						],
+						"role": "string",
+						"slug": "null",
+						"updated_at": "null",
+						"workspace_id": "string"
+					}
+				],
+				"source": "string",
+				"truncated": "boolean"
+			}
+		},
+		"GET /api/account/self-data/my-connections": {
+			"status": 200,
+			"body": {
+				"columns": [
+					"string"
+				],
+				"ok": "boolean",
+				"rows": [],
+				"source": "string",
+				"truncated": "boolean"
+			}
+		}
+	}
+}
