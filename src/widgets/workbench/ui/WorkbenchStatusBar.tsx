@@ -25,6 +25,7 @@ import {
 import { useSandboxBranch } from "@/features/ide/model/useSandboxBranch";
 import { useWorkbenchStore } from "@/widgets/workbench/model/workbenchStore";
 import { connectivityStatus, useConnectivityStore } from "@/shared/api/connectivity";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
 const STATE_LABEL: Record<SandboxHealthState, string> = {
   unknown: "Sandbox: checking",
@@ -98,7 +99,8 @@ const LocalTerminalChip: React.FC = () => {
 const SandboxChip: React.FC = () => {
   const state = useSandboxHealthStore((s) => s.state);
   if (state !== "disabled") return <SandboxStateChip state={state} />;
-  return hasLocalTerminal() ? null : <MachineChip />;
+  // The files edition has no server to pair this computer through.
+  return hasLocalTerminal() || IS_LOCAL_FILES_EDITION ? null : <MachineChip />;
 };
 
 const SandboxStateChip: React.FC<{ state: SandboxHealthState }> = ({ state }) => {

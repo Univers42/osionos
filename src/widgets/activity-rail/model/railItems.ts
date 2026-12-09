@@ -45,6 +45,11 @@ import {
 import { prefetchPageLibraryView } from "@/widgets/page-renderer/ui/lazyViews";
 import type { WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 import { isWhiteboardReady } from "@/features/whiteboard/model/whiteboardAvailability";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+
+// The files-only Local edition (groot ADR 0092) has one owner and no server: sharing, people,
+// the AI agents and the marketplace live on a server, so their entries are not offered there.
+const NEEDS_SERVER = (): boolean => !IS_LOCAL_FILES_EDITION;
 
 /** Fixed rail width (px) — matches the .rail CSS width. */
 export const RAIL_WIDTH = 48;
@@ -102,7 +107,7 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
       { id: "tasks", label: "My Tasks", Icon: ListTodo, action: { kind: "panel", panel: "tasks" } },
       // ponytail: nav LABEL renamed Public→Shared (AOC §12); panel id stays "public"
       // (R-R3) so the persisted uiStore activePanel keeps resolving.
-      { id: "public", label: "Shared", Icon: Globe, action: { kind: "panel", panel: "public" } },
+      { id: "public", label: "Shared", Icon: Globe, action: { kind: "panel", panel: "public" }, isAvailable: NEEDS_SERVER },
       { id: "library", label: "Library", Icon: Library, action: { kind: "workspaceTab", makeTab: libraryTab }, prefetch: prefetchPageLibraryView },
       // The moderator's entry too: the sections inside the space are what the role gates.
       { id: "trash", label: "Archived files", Icon: Archive, action: { kind: "workspaceTab", makeTab: trashTab } },
@@ -125,16 +130,16 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
     id: "conversations",
     label: "Conversations",
     items: [
-      { id: "conversations", label: "Conversations", Icon: MessagesSquare, action: { kind: "panel", panel: "conversations" }, commandId: "focusConversations", primary: true },
-      { id: "assistant", label: "Assistant", Icon: Sparkles, action: { kind: "panel", panel: "assistant" }, primary: true },
-      { id: "notifications", label: "Notifications", Icon: Bell, action: { kind: "panel", panel: "notifications" } },
+      { id: "conversations", label: "Conversations", Icon: MessagesSquare, action: { kind: "panel", panel: "conversations" }, commandId: "focusConversations", primary: true, isAvailable: NEEDS_SERVER },
+      { id: "assistant", label: "Assistant", Icon: Sparkles, action: { kind: "panel", panel: "assistant" }, primary: true, isAvailable: NEEDS_SERVER },
+      { id: "notifications", label: "Notifications", Icon: Bell, action: { kind: "panel", panel: "notifications" }, isAvailable: NEEDS_SERVER },
     ],
   },
   {
     id: "apps",
     label: "Apps",
     items: [
-      { id: "marketplace", label: "Marketplace", Icon: Store, action: { kind: "panel", panel: "marketplace" } },
+      { id: "marketplace", label: "Marketplace", Icon: Store, action: { kind: "panel", panel: "marketplace" }, isAvailable: NEEDS_SERVER },
       { id: "mail", label: "Mail", Icon: Mail, action: { kind: "workspaceTab", makeTab: mailTab }, isAvailable: () => mailAppUrl() !== "" },
       { id: "calendar", label: "Calendar", Icon: CalendarRange, action: { kind: "workspaceTab", makeTab: calendarTab }, isAvailable: () => calendarAppUrl() !== "" },
       { id: "whiteboard", label: "Whiteboard", Icon: PenTool, action: { kind: "workspaceTab", makeTab: whiteboardTab }, isAvailable: isWhiteboardReady },

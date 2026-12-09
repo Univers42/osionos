@@ -40,6 +40,8 @@ export type { ApiErrorBody } from '@osionos/http-gate';
 // `import.meta.env` is Vite's; under plain node (the canvas tests) it is not
 // there at all, and reading a property of it would throw on import.
 export const API_BASE = (((import.meta.env ?? {}) as Record<string, string>)['VITE_API_URL'] ?? '').trim();
+/** The files-only Local edition (groot ADR 0092): one owner, pages as files on this computer. */
+export const IS_LOCAL_FILES_EDITION = API_BASE.startsWith('app://');
 
 /**
  * The user store publishes itself on `globalThis` as a decoupling seam (it is

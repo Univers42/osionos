@@ -13,6 +13,9 @@ test("matches the served list by method and path, page ids included", () => {
   assert.equal(servedLocally("GET", "/api/pages/home-dashboard:w/config"), false);
   assert.equal(servedLocally("POST", "/api/pages/all"), false);
   assert.equal(servedLocally("GET", "/api/machines"), false);
+  assert.equal(servedLocally("GET", "/api/account/self-data/my-tasks"), true);
+  assert.equal(servedLocally("GET", "/api/account/self-data/my-tasks/x"), false);
+  assert.equal(servedLocally("DELETE", "/api/account/self-data/my-tasks"), false);
 });
 
 test("in the files edition, an unserved route is a 404 that never reaches the network", async () => {

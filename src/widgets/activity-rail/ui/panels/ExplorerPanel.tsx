@@ -22,7 +22,7 @@ import { useExplorerView } from "../../model/explorerView";
 import { useFetchActiveWorkspacePages } from "../../model/useFetchActiveWorkspacePages";
 import { pageIdForEntry, pageIdForDir } from "../../model/workspaceEntry";
 import { SECTION_EMPTY_HINT, SECTION_NAME } from "@/features/page-file/model/pageSections";
-import { isPageBacked } from "@/features/ide/vfs/workspaceMounts";
+import { hasSectionFolders } from "@/features/ide/vfs/workspaceMounts";
 import { usePageStore } from "@/store/usePageStore";
 import { useUserStore } from "@/features/auth";
 import { useToastStore } from "@osionos/ui/primitives";
@@ -31,6 +31,7 @@ import { APP_EXPLORER_HOST } from "../../model/explorerHost";
 import type { ExplorerRowKind } from "@/features/ide/model/explorerRows";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 import { useCanInviteMembers } from "@/features/settings/people/useCanInviteMembers";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
 interface Props {
   /** Opens a tree entry. The rel-path to page/editor mapping is the caller's. */
@@ -98,12 +99,12 @@ export const ExplorerPanel: React.FC<Props> = ({ onOpenFile = NOOP_OPEN }) => {
   }, [exportProject, workspaceName]);
 
   // Read during render: the panel re-renders when the sandbox flips because useWorkspaceFileOps hands out new ops.
-  const sectioned = isPageBacked(activeWorkspaceId);
+  const sectioned = hasSectionFolders(activeWorkspaceId);
 
   const pageIdOf = useCallback(
     (rel: string, kind: ExplorerRowKind): string | undefined => {
       const pages = usePageStore.getState().pages[activeWorkspaceId] ?? [];
-      const sectioned = isPageBacked(activeWorkspaceId);
+      const sectioned = hasSectionFolders(activeWorkspaceId);
       if (kind === "dir") return pageIdForDir(activeWorkspaceId, pages, rel, sectioned);
       return pageIdForEntry(activeWorkspaceId, pages, rel, sectioned);
     },
@@ -142,7 +143,7 @@ export const ExplorerPanel: React.FC<Props> = ({ onOpenFile = NOOP_OPEN }) => {
       </nav>
       </ExplorerSources>
       <SidebarFooter
-        showInviteCTA={showInviteCTA && canInvite}
+        showInviteCTA={showInviteCTA && canInvite && !IS_LOCAL_FILES_EDITION}
         onDismissInvite={() => setShowInviteCTA(false)}
       />
       <input name="import-folder-file"

@@ -18,6 +18,7 @@ import { useTopBarHotkeys } from "../model/usePalette";
 import { usePaletteSources } from "../model/usePaletteSources";
 import { SharedSpacePresenceBar } from "@/features/collab/ui/SharedSpacePresenceBar";
 import { AgentButton } from "./AgentButton";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { LayoutToggles } from "./LayoutToggles";
 import { PhoneMenu } from "./PhoneMenu";
 import { TopBarMenu } from "./TopBarMenu";
@@ -58,7 +59,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenSettings }) => {
         <Launcher commands={commands} settings={inlineSettings} />
       </div>
 
-      <AgentButton ctx={ctx} />
+      {!IS_LOCAL_FILES_EDITION && <AgentButton ctx={ctx} />}
 
       <div className="hidden sm:flex items-center gap-1">
         <SharedSpacePresenceBar />

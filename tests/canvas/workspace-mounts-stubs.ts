@@ -18,6 +18,7 @@ import { registerHooks } from "node:module";
  *  specifiers are replaced — the REAL sandboxHealthStore and mount code run. */
 const CLIENT_STUB = `
 export const API_BASE = "";
+export const IS_LOCAL_FILES_EDITION = false;
 export function getActivePageJwt() { return null; }
 `;
 // The page store is only reached in degraded mode, by pageProvider.watch ->

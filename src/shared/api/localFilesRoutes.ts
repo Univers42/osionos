@@ -11,13 +11,13 @@ import ROUTES from "./localFilesRoutes.json" with { type: "json" };
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-const PAGE_ID = /^\/api\/pages\/[^/]+$/;
 const SERVED = new Set<string>(ROUTES);
+// "GET /api/pages/:id" → "GET /api/pages/[^/]+": one segment per parameter.
+const PARAMETERISED = ROUTES.filter((r) => r.includes("/:")).map((r) => new RegExp(`^${r.replace(/:[^/]+/g, "[^/]+")}$`));
 
 export function servedLocally(method: string, pathname: string): boolean {
-  const verb = method.toUpperCase();
-  const path = pathname.replace(/\/+$/, "") || "/";
-  return SERVED.has(`${verb} ${path}`) || (PAGE_ID.test(path) && SERVED.has(`${verb} /api/pages/:id`));
+  const route = `${method.toUpperCase()} ${pathname.replace(/\/+$/, "") || "/"}`;
+  return SERVED.has(route) || PARAMETERISED.some((pattern) => pattern.test(route));
 }
 
 export function localFilesOnlyFetch(apiBase: string, inner: FetchLike): FetchLike {

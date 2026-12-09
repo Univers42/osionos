@@ -14,7 +14,8 @@ import { createMountTable } from "./mountTable";
 import { createPageProvider } from "./pageProvider";
 import { createSandboxProvider } from "./sandboxProvider";
 import { bridgeFsTransport } from "./bridgeTransport";
-import { sectionedPageFileFacade } from "@/features/page-file/model/pageFileFacadeStore";
+import { pageFileFacade, sectionedPageFileFacade } from "@/features/page-file/model/pageFileFacadeStore";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { useSandboxHealthStore, isSandboxOnline } from "@/features/ide/model/sandboxHealthStore";
 import { subscribeFsEvents } from "@/features/ide/model/ideFsEvents";
 import type { MountTable, FsProvider } from "./types";
@@ -39,6 +40,12 @@ function isOnlineHere(workspaceId: string): boolean {
 /** The explorer shows Private / Shared folders only while the page tree is its backend. */
 export function isPageBacked(workspaceId: string): boolean {
   return !isOnlineHere(workspaceId);
+}
+
+/** In the files-only Local edition every page is the owner's own file, so there is nothing
+ *  to split into Private and Shared: the explorer shows the folder as it is on disk. */
+export function hasSectionFolders(workspaceId: string): boolean {
+  return isPageBacked(workspaceId) && !IS_LOCAL_FILES_EDITION;
 }
 
 interface SwitchingWatch {
@@ -107,7 +114,7 @@ function createBackends(workspaceId: string): Backends {
         ? createSandboxProvider(WORKSPACE_SCHEME, bridgeFsTransport(workspaceId), {
           subscribe: (listener) => subscribeFsEvents(workspaceId, listener),
         })
-        : createPageProvider(WORKSPACE_SCHEME, sectionedPageFileFacade(workspaceId));
+        : createPageProvider(WORKSPACE_SCHEME, IS_LOCAL_FILES_EDITION ? pageFileFacade(workspaceId) : sectionedPageFileFacade(workspaceId));
       online = now;
     }
     return backend;

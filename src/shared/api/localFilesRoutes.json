@@ -12,6 +12,8 @@
   "GET /api/pages/all",
   "GET /api/pages/search",
   "POST /api/pages",
+  "GET /api/tasks",
+  "GET /api/account/self-data/:source",
   "GET /api/pages/:id",
   "PATCH /api/pages/:id",
   "DELETE /api/pages/:id"

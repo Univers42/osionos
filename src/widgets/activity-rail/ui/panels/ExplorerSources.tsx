@@ -7,6 +7,7 @@ import React from "react";
 
 import { ExplorerStack, type ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
 import { hasLocalTerminal } from "@/features/ide/model/localPty";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { CLOUD_SECTION, MACHINE_SECTION, useMachineExplorer } from "@/features/machines/model/machineExplorerStore";
 import { MachineExplorerSection } from "@/features/machines/ui/MachineExplorerSection";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
@@ -19,7 +20,8 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
   const weight = useMachineExplorer((state) => state.weight);
   const toggle = useMachineExplorer((state) => state.toggle);
   const resize = useMachineExplorer((state) => state.resize);
-  if (hasLocalTerminal()) return <>{children}</>;
+  // The files edition's workspace already is a folder on this computer.
+  if (hasLocalTerminal() || IS_LOCAL_FILES_EDITION) return <>{children}</>;
 
   const sections: ExplorerStackSection[] = [
     {
