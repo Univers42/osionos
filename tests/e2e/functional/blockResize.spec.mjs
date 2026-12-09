@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { frameableSnapshot, seedPage } from "../support/embedSeed.mjs";
+import { collectConsoleNoise } from "../support/consoleNoise.mjs";
 import { mockHydrawn } from "../support/whiteboardMocks.mjs";
 
 const TINY_PNG = Buffer.from(
@@ -23,15 +24,9 @@ const BLOCKS = [
 ];
 
 // Every case also proves the drag logs nothing: no error, no warning.
-// Caveat: the dev build's `[perf]` span warnings (over 4 ms, perf-probe) are skipped: they time
-// the machine, not the code, and a reload's cache save trips them on a loaded runner.
 let consoleNoise = [];
 test.beforeEach(async ({ page }) => {
-  consoleNoise = [];
-  page.on("console", (message) => {
-    const isNoise = message.type() === "error" || message.type() === "warning";
-    if (isNoise && !message.text().startsWith("[perf] ")) consoleNoise.push(`${message.type()}: ${message.text()}`);
-  });
+  consoleNoise = collectConsoleNoise(page);
   await mockHydrawn(page);
   // CI has a network: the framed page must answer, or its 404 lands in the console.
   await page.route("https://example.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>app</title>" }));

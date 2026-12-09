@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 
 import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { seedSession } from "../support/bridgeSession.mjs";
+import { collectConsoleNoise } from "../support/consoleNoise.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 
 const DB_ID = "5d1bbdb5-f6d2-4d0f-83d0-3758309e20ec";
@@ -19,13 +20,7 @@ const PAGE = {
 };
 
 test("an unreachable mount shows its failure in the block and logs nothing", async ({ page, baseURL }) => {
-  const noise = [];
-  // Caveat: the dev build's `[perf]` span warnings (over 4 ms, perf-probe) are skipped: they time
-  // the machine, not the code, and a cache save trips them on a loaded runner.
-  page.on("console", (message) => {
-    const isNoise = message.type() === "error" || message.type() === "warning";
-    if (isNoise && !message.text().startsWith("[perf] ")) noise.push(`${message.type()}: ${message.text()}`);
-  });
+  const noise = collectConsoleNoise(page);
   let schemaCalls = 0;
   await stubBridge(page, (url) => {
     if (url.pathname === "/api/pages/all") return { json: [PAGE] };

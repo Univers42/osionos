@@ -21,6 +21,7 @@ import { expect, test } from "@playwright/test";
 
 import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { seedSession } from "../support/bridgeSession.mjs";
+import { collectConsoleNoise } from "../support/consoleNoise.mjs";
 import { stubBridge } from "../support/bridgeStub.mjs";
 
 const SLUG = "abcdefgh2345";
@@ -101,10 +102,7 @@ async function drawRectangle(page) {
 }
 
 test("a board drawn in the page is saved through the bridge and survives a reload", async ({ page, baseURL }) => {
-  const problems = [];
-  page.on("console", (message) => {
-    if (message.type() === "error" || message.type() === "warning") problems.push(`${message.type()}: ${message.text()}`);
-  });
+  const problems = collectConsoleNoise(page);
   page.on("pageerror", (error) => problems.push(`pageerror: ${error.message}`));
   await page.addInitScript(() => {
     localStorage.setItem("osio.whiteboard.inprocess", "1");
