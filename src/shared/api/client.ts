@@ -31,6 +31,7 @@ import { refreshAwareFetch } from './sessionRefreshAware';
 import { revocationAwareFetch } from './sessionRevocation';
 import { stepUpFirstFetch } from './stepUpFirst';
 import { sudoRequiredAwareFetch } from './sudoRequired';
+import { localFilesOnlyFetch } from './localFilesRoutes';
 import { BRAND } from "@/shared/config/brand";
 
 export { ApiError };
@@ -113,10 +114,10 @@ async function refreshOwnerOf(token: string): Promise<string | null> {
 
 const reportBridge = (reachable: boolean) => useConnectivityStore.getState().reportBridge(reachable);
 
-const guardedFetch = sudoRequiredAwareFetch(stepUpFirstFetch(refreshAwareFetch(
+const guardedFetch = localFilesOnlyFetch(API_BASE, sudoRequiredAwareFetch(stepUpFirstFetch(refreshAwareFetch(
   revocationAwareFetch(connectivityAwareFetch(networkRetryFetch((input, init) => fetch(input, init)), reportBridge), reportRevokedSession),
   refreshOwnerOf,
-)));
+))));
 
 /** Thin fetch wrapper exposing typed GET/POST/PATCH/DELETE helpers. */
 export const api = createHttpClient({

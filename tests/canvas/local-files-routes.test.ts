@@ -1,0 +1,32 @@
+// groot ADR 0092: the files-only Local edition serves a short list of routes on app://osionos.
+// The app asks nothing else there, so no 404 reaches Chromium's console; every other edition's
+// fetch is returned untouched.
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { localFilesOnlyFetch, servedLocally } from "../../src/shared/api/localFilesRoutes.ts";
+
+test("matches the served list by method and path, page ids included", () => {
+  assert.equal(servedLocally("get", "/api/pages/p-1"), true);
+  assert.equal(servedLocally("PATCH", "/api/pages/p-1/"), true);
+  assert.equal(servedLocally("GET", "/api/pages/home-dashboard:w/config"), false);
+  assert.equal(servedLocally("POST", "/api/pages/all"), false);
+  assert.equal(servedLocally("GET", "/api/machines"), false);
+});
+
+test("in the files edition, an unserved route is a 404 that never reaches the network", async () => {
+  const seen: string[] = [];
+  const inner = async (input: string, init?: RequestInit) => { seen.push(`${init?.method ?? "GET"} ${input}`); return new Response("{}"); };
+  const local = localFilesOnlyFetch("app://osionos", inner);
+  const refused = await local("app://osionos/api/invites/mine");
+  assert.deepEqual([refused.status, await refused.json()], [404, { error: "not_served" }]);
+  await local("app://osionos/api/pages/p-1", { method: "PATCH" });
+  assert.deepEqual(seen, ["PATCH app://osionos/api/pages/p-1"]);
+});
+
+test("every other edition gets its own fetch back", () => {
+  const inner = async () => new Response("{}");
+  assert.equal(localFilesOnlyFetch("https://osionos.example", inner), inner);
+  assert.equal(localFilesOnlyFetch("", inner), inner);
+});

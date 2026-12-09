@@ -1,0 +1,18 @@
+[
+  "POST /api/auth/bridge/consume",
+  "POST /api/auth/bridge/refresh",
+  "POST /api/auth/bridge/logout",
+  "POST /api/auth/login",
+  "POST /api/auth/register",
+  "GET /api/capabilities",
+  "GET /api/workspaces",
+  "POST /api/workspaces",
+  "GET /api/favorites",
+  "GET /api/chat/unread",
+  "GET /api/pages/all",
+  "GET /api/pages/search",
+  "POST /api/pages",
+  "GET /api/pages/:id",
+  "PATCH /api/pages/:id",
+  "DELETE /api/pages/:id"
+]
