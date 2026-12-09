@@ -22,6 +22,7 @@ import { PrivateWorkspaceScreen, SigningInScreen } from "./SessionGateScreens";
 import { startDrawnCaret } from "@/features/theme/model/drawnCaret";
 import { applyStoredAppearance, watchSystemTheme } from "@/shared/config/theme";
 import { applyStoredTheme } from "@/shared/config/themeApply";
+import { watchLocalFiles } from "@/store/sync/localFilesWatch";
 
 const LazySignedInApp = React.lazy(() => import("./SignedInApp"));
 
@@ -67,6 +68,7 @@ const App: React.FC = () => {
   }, [initUsers, initialized]);
 
   useEffect(() => watchSystemTheme(), []);
+  useEffect(() => watchLocalFiles(), []);
 
   if (isDevCanvasDebugRoute()) return <LazyCanvasDebugRoute />;
   if (isDevStyleGuideRoute()) return <LazyStyleGuideRoute />;
