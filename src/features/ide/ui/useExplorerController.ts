@@ -63,11 +63,13 @@ export type ExplorerControllerProps = {
   host?: ExplorerHost;
   /** A folder on a computer: `.omd` is an ordinary file, and there are no pages. */
   plainFiles?: boolean;
+  /** False: the tree stays in its parent's flow and scrolls with it (the sidebar). */
+  ownScroll?: boolean;
 };
 
 /** Wires tree state, focus, mutations and keys into the context value the rows
  *  read plus the root-level handlers. No JSX: WorkspaceExplorer only lays out. */
-export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false }: ExplorerControllerProps) {
+export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true }: ExplorerControllerProps) {
   const tree = useExplorerTree(ops, defaultExpanded, plainFiles);
   const actions = useExplorerActions({ ops, tree, onOpen, plainFiles });
   const { pending, setPending } = actions;
@@ -76,7 +78,7 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
   const visible = React.useMemo(() => rows.flatMap((row) => (row.type === "item" ? [row.item] : [])), [rows]);
   const rowIndex = React.useMemo(() => indexByRel(rows), [rows]);
   const { rootRef, tabbableRel, focusRow } = useExplorerFocus(rowIndex, visible[0]?.rel ?? "");
-  const { scrollRef, virtualizer } = useExplorerVirtualizer(rows, rowIndex.get(tabbableRel) ?? -1);
+  const { scrollRef, virtualizer } = useExplorerVirtualizer(rows, rowIndex.get(tabbableRel) ?? -1, ownScroll);
 
   const activate: ExplorerContextValue["activate"] = (rel, row) => {
     focusRow(rel);

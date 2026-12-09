@@ -128,7 +128,7 @@ export const ExplorerPanel: React.FC<Props> = ({ onOpenFile = NOOP_OPEN }) => {
             <ExplorerRecents activeWorkspaceId={activeWorkspaceId} />
             <WorkspaceExplorer
               ops={ops}
-              virtualized={false}
+              ownScroll={false}
               onOpen={onOpenFile}
               pageIdOf={pageIdOf}
               defaultExpanded={sectioned ? OPEN_SECTIONS : undefined}

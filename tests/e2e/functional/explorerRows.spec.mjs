@@ -90,14 +90,17 @@ test("right-clicking a recent page opens the Osionos context menu", async ({ pag
   await expect(menu).toBeVisible();
 });
 
-test("sidebar files stay in document flow inside the Recents scroll surface", async ({ page }) => {
+// One native scroll surface for Recents and Files (f2bbb6d2f), and the tree virtualized against
+// it: before, a 5 000-row database mounted all 5 001 lines in the sidebar (rows smoke, 2026-12-09).
+test("sidebar files scroll with Recents and mount only the lines in view", async ({ page }) => {
   test.setTimeout(120_000);
   await bootExplorer(page);
   await visitTwoPages(page);
-  await page.evaluate(() => globalThis.__perfSeedFolder(40));
+  await page.evaluate(() => globalThis.__perfSeedFolder(200));
   await explorerRow(page, "perf-folder").click();
 
   const sidebar = page.locator(`${FILES} nav[aria-label="Pages"]`);
+  await expect(treeRow(page, "file-0000.ts")).toBeVisible();
   const metrics = await sidebar.evaluate((nav) => {
     const row = nav.querySelector('[role="treeitem"]');
     const scrollAreas = [];
@@ -106,17 +109,13 @@ test("sidebar files stay in document flow inside the Recents scroll surface", as
       if (overflowY === "auto" || overflowY === "scroll") scrollAreas.push(el);
       if (el === nav) break;
     }
-    return {
-      position: row && getComputedStyle(row).position,
-      transform: row && getComputedStyle(row).transform,
-      scrollAreas: scrollAreas.length,
-      navScrolls: scrollAreas.includes(nav),
-    };
+    return { scrollAreas: scrollAreas.length, navScrolls: scrollAreas.includes(nav), mounted: nav.querySelectorAll('[role="treeitem"]').length };
   });
-  expect(metrics.position).not.toBe("absolute");
-  expect(metrics.transform).toBe("none");
   expect(metrics.scrollAreas).toBe(1);
   expect(metrics.navScrolls).toBe(true);
+  expect(metrics.mounted).toBeLessThan(200);
+  await sidebar.evaluate((nav) => { nav.scrollTop = nav.scrollHeight; });
+  await expect(treeRow(page, "file-0199.ts")).toBeVisible();
 });
 
 test("nesting indents by the page row's step, from the page row's gutter", async ({ page }) => {
