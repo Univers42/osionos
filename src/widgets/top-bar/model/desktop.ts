@@ -49,7 +49,15 @@ export function isDesktop(): boolean {
 /** Window min/max/close callbacks for the active shell, or null on the web. */
 export function windowControls(): WindowControlBridge | null {
   const electron = electronBridge();
-  if (electron) return electron;
+  // contextBridge clones every argument it is handed, and a React click event
+  // cannot be cloned: passed as onClick directly, the bridge threw before any IPC.
+  if (electron) {
+    return {
+      minimize: () => electron.minimize(),
+      toggleMaximize: () => electron.toggleMaximize(),
+      close: () => electron.close(),
+    };
+  }
   const tauri = tauriGlobal();
   if (tauri?.window) {
     const current = () => tauri.window!.getCurrentWindow();

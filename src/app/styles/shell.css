@@ -239,3 +239,13 @@ body[data-pane-resizing] [data-osio-pane] {
 [data-osio-terminal] .xterm .xterm-viewport {
   background-color: transparent;
 }
+
+/* The desktop window has no system title bar (frame: false), so the top bar is
+   what the user drags it by. Its controls must stay clickable: a drag region
+   swallows clicks on everything inside it that is not no-drag. */
+[data-window-drag] {
+  -webkit-app-region: drag;
+}
+[data-window-drag] :is(button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [tabindex]) {
+  -webkit-app-region: no-drag;
+}

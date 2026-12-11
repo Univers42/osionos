@@ -26,6 +26,7 @@ import { Launcher } from "./Launcher";
 import { LauncherTrigger } from "./LauncherTrigger";
 import { UpdateButton } from "./UpdateButton";
 import { WindowControls } from "./WindowControls";
+import { isDesktop } from "../model/desktop";
 import { QuickCaptureButton } from "@/features/quick-capture/ui/QuickCaptureButton";
 
 interface TopBarProps {
@@ -47,6 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenSettings }) => {
   return (
     <header
       data-testid="app-topbar"
+      data-window-drag={isDesktop() ? "" : undefined}
       className="flex h-[var(--osio-topbar-h)] shrink-0 items-center gap-1.5 bg-transparent px-2"
     >
       <PhoneMenu groups={menus} />
