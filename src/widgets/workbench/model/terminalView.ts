@@ -48,6 +48,15 @@ export function onTerminalFocusRequest(wake: () => void): () => void {
 // Caveat: nine samples (corners inset 4 px, edge midpoints, centre). An overlay smaller than the
 // gaps between them, or one with pointer-events: none (a tooltip), is not seen and stays under
 // the view.
+
+// The hit at a sample point belongs to the slot when it is the slot, inside it, or one of its
+// ancestors: an ancestor answers where the slot is clipped (the dock's rounded corner, seen live
+// on Linux 2026-12-12), and an overlay is never an ancestor of what it covers.
+// Caveat: the view is a square, so at a clipped corner it draws over the dock's rounding.
+interface HitNode { contains(other: HitNode | null): boolean }
+export function slotOwnsHit(slot: HitNode, top: HitNode | null): boolean {
+  return top !== null && (slot.contains(top) || top.contains(slot));
+}
 const INSET = 4;
 export function slotPlacement(rect: TerminalRect, ownsPoint: (x: number, y: number) => boolean): TerminalRect | null {
   if (rect.width <= 2 * INSET || rect.height <= 2 * INSET) return null;

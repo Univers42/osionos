@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { placeTerminalView, requestTerminalFocus, slotPlacement } from "../../src/widgets/workbench/model/terminalView.ts";
+import { placeTerminalView, requestTerminalFocus, slotOwnsHit, slotPlacement } from "../../src/widgets/workbench/model/terminalView.ts";
 
 const SRC = join(import.meta.dirname, "../../src");
 const sources = (readdirSync(SRC, { recursive: true }) as string[])
@@ -89,4 +89,24 @@ test("slotPlacement hides an empty slot and one with anything drawn over it", ()
   // A toast in the bottom-right corner: only that sample is someone else's.
   assert.equal(slotPlacement(RECT, (x, y) => !(x > 700 && y > 550)), null);
   assert.equal(slotPlacement(RECT, () => false), null);
+});
+
+// A node stand-in: contains() answers along a parent chain, as the DOM does.
+type FakeNode = { parent: FakeNode | null; contains: (other: FakeNode | null) => boolean };
+const node = (parent: FakeNode | null): FakeNode => {
+  const self: FakeNode = { parent, contains: (other) => { for (let n = other; n; n = n.parent) if (n === self) return true; return false; } };
+  return self;
+};
+
+test("a point the slot is clipped at (the dock's rounded corner) is the slot's; another element's is not", () => {
+  const frame = node(null);
+  const slot = node(frame);
+  const text = node(slot);
+  const toast = node(frame);
+  assert.equal(slotOwnsHit(slot, text), true);
+  assert.equal(slotOwnsHit(slot, slot), true);
+  // Seen live on Linux 2026-12-12: the dock's 20 px radius clips the slot's corner, and the hit there is the dock's own frame.
+  assert.equal(slotOwnsHit(slot, frame), true);
+  assert.equal(slotOwnsHit(slot, toast), false);
+  assert.equal(slotOwnsHit(slot, null), false);
 });

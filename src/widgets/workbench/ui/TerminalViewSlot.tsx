@@ -3,7 +3,7 @@
 // covered or unmounted, so the native view never sits over something the page drew.
 import React from "react";
 
-import { hasTerminalView, onTerminalFocusRequest, placeTerminalView, slotPlacement } from "@/widgets/workbench/model/terminalView";
+import { hasTerminalView, onTerminalFocusRequest, placeTerminalView, slotOwnsHit, slotPlacement } from "@/widgets/workbench/model/terminalView";
 
 // Caveat: the slot re-measures on its own resize, a window resize (zoom included), a DOM change
 // (childList, or hidden/open toggled), a CSS transition or animation ending, a pointer or key
@@ -14,10 +14,7 @@ function watchSlot(slot: HTMLElement): () => void {
   const measure = () => {
     frame = 0;
     const { x, y, width, height } = slot.getBoundingClientRect();
-    const ownsPoint = (px: number, py: number) => {
-      const top = document.elementFromPoint(px, py);
-      return top !== null && slot.contains(top);
-    };
+    const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
     placeTerminalView(slotPlacement({ x, y, width, height }, ownsPoint));
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
