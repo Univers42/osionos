@@ -120,7 +120,8 @@ test("views: default table view per database + board on the enum column", () => 
   assert.ok(ordersTable, "orders table view");
   assert.equal(ordersTable.type, "table");
   assert.equal(ordersTable.databaseId, "baas:db-1:orders");
-  assert.ok(!ordersTable.visibleProperties.includes("label"), "title not duplicated");
+  assert.equal(ordersTable.visibleProperties[0], "label", "the title is the first column");
+  assert.equal(ordersTable.visibleProperties.filter((id) => id === "label").length, 1, "title not duplicated");
   assert.ok(!ordersTable.visibleProperties.includes("owner_id"));
 
   const ordersBoard = state.views["baas:db-1:orders#board"];

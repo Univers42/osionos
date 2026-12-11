@@ -13,8 +13,8 @@
 /**
  * Shared curated-view factory for live-mount preset packs (commerce, ops,
  * activity — agency keeps its private twin). One ViewConfig with the pack's
- * namespace under the live database id, the title property excluded from
- * visibleProperties (it always renders), and side-peek opening.
+ * namespace under the live database id, the title property first in
+ * visibleProperties (the table renders only those), and side-peek opening.
  */
 
 import type { DatabaseSchema, ViewConfig } from "@/shared/notion-database-sys/src/component/types";
@@ -28,8 +28,8 @@ export function presetView(
   type: ViewConfig["type"],
   overrides: Partial<Pick<ViewConfig, "grouping" | "sorts" | "settings" | "filters">> = {},
 ): ViewConfig {
-  const visibleProperties = Object.keys(database.properties)
-    .filter((propertyId) => propertyId !== database.titlePropertyId);
+  const visibleProperties = [database.titlePropertyId, ...Object.keys(database.properties)
+    .filter((propertyId) => propertyId !== database.titlePropertyId)];
   return {
     id: `${database.id}#${pack}-${slug}`,
     databaseId: database.id,

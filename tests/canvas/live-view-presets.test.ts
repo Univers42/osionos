@@ -112,3 +112,21 @@ test("without a preset, a lat/lng table auto-derives place + a map view", () => 
     .sort();
   assert.deepEqual(viewTypes, ["map", "table"]); // table + auto map (no select → no board)
 });
+
+test("a preset view naming a column the table lacks is dropped", () => {
+  const view = (id: string, propertyId: string) => ({
+    id, databaseId: "x", name: id, type: "board" as const, filters: [], filterConjunction: "and" as const,
+    sorts: [], visibleProperties: [], grouping: { propertyId }, settings: {},
+  });
+  registerLiveTablePresets((ref) => (ref.table === "locations"
+    ? { views: (database) => [view(`${database.id}#by-kind`, "kind"), view(`${database.id}#by-priority`, "priority")] }
+    : null));
+  try {
+    const state = buildLiveState(SCHEMA, { dbId: "db-agency", table: "locations" }, { locations: ROWS });
+    const names = Object.values(state.views).map((v) => v.name);
+    assert.ok(names.some((name) => name.endsWith("#by-kind")), "kind exists: kept");
+    assert.ok(!names.some((name) => name.endsWith("#by-priority")), "priority missing: dropped");
+  } finally {
+    registerLiveTablePresets(null);
+  }
+});
