@@ -30,6 +30,8 @@ import { SandboxUnavailable } from "@/features/ide/ui/SandboxUnavailable";
 import { DOCK_TABS, type DockPosition, type DockTab } from "@/widgets/workbench/model/workbenchLayout";
 import { useWorkbenchStore } from "@/widgets/workbench/model/workbenchStore";
 import { DockMaximizeButton } from "./DockMaximizeButton";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import { DockPositionMenu } from "./DockPositionMenu";
 import { DOCK_MARGIN, DOCK_MAXIMIZED, DOCK_SIZED, dockSizeStyle } from "./dockFrame";
 import { ICON_BTN } from "./dockIconButton";
@@ -73,6 +75,15 @@ function nextTabIndex(key: string, index: number): number | null {
   return null;
 }
 
+const TerminalWindowHint: React.FC = () => {
+  const key = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent) ? "⌘⇧X" : "Ctrl+Shift+X";
+  return (
+    <div data-testid="terminal-window-hint" className="min-h-0 flex-1 px-3 py-2 text-xs text-[var(--osio-code-fg-muted)]">
+      Your terminal opens in its own window: press <kbd className="font-mono text-[var(--osio-code-fg)]">{key}</kbd>.
+    </div>
+  );
+};
+
 const TerminalPane: React.FC = () => {
   const primary = useIdeDockStore((s) => s.primary);
   const secondary = useIdeDockStore((s) => s.secondary);
@@ -82,6 +93,9 @@ const TerminalPane: React.FC = () => {
   const fallback = <div className="min-h-0 flex-1 px-3 py-2 font-mono text-xs text-[var(--osio-code-fg-muted)]">Starting terminal…</div>;
   const health = useSandboxHealthStore((s) => s.state);
   const sandboxReachable = isSandboxReachable(health);
+  // ASAP Local keeps every shell out of this page (F14 T1-T4): its terminal is its own window, opened
+  // only by a key the desktop registered. Without this the panel offered the web's Connector.
+  if (!localPty && IS_LOCAL_FILES_EDITION) return <TerminalWindowHint />;
   // VS Code's page holds every terminal as its own tabs and splits: one frame, never remounted by
   // the dock's terminal ids. On the desktop its port router assumes one panel per window.
   if (localPty || !sandboxReachable) {
@@ -228,7 +242,7 @@ export const WorkbenchDock: React.FC<{ position: DockPosition; maximized?: boole
         <span className="flex-1" />
         {/* VS Code's own panel carries new, split and kill; there is no box to restart. */}
         {active === "terminal" && !vsCodePanel && <TerminalActions />}
-        {active === "terminal" && vsCodePanel && <ComputerActions />}
+        {active === "terminal" && vsCodePanel && !IS_LOCAL_FILES_EDITION && <ComputerActions />}
         {active === "output" && <OutputActions />}
         <DockPositionMenu />
         <DockMaximizeButton position={position} />
