@@ -28,8 +28,10 @@ export interface PeerChannel {
 
 export type EditorSession<Peers extends PeerChannel = BroadcastChannel> = {
   client: NodeFsClient;
-  link: TerminalAppLink;
+  link: Pick<TerminalAppLink, "tell">;
   peers: Peers;
+  /** The desktop files edition: main's native picker, no terminal, no paths. */
+  desktop?: true;
 };
 
 export type EditorSessionDeps<Peers extends PeerChannel> = Omit<TerminalAppLinkDeps, "readyAsks"> & {

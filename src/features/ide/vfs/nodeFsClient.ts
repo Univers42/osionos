@@ -50,7 +50,8 @@ export interface NodeFsClient {
   close(): void;
 }
 
-function wireError(code: unknown): Error {
+/** A wire error code as the VFS taxonomy; an unknown code is Io, never trusted as-is. */
+export function wireError(code: unknown): Error {
   if (code === "Conflict") return new DiskConflict();
   return fsError(WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io");
 }

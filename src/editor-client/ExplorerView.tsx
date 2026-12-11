@@ -19,7 +19,8 @@ import { keyForFile } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import type { EditorSession } from "./session";
 
-type Root = { id: string; label: string; path: string };
+// The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
+type Root = { id: string; label: string; path?: string; missing?: boolean };
 type Layout = Record<string, { collapsed?: boolean; weight?: number }>;
 
 const LAYOUT_KEY = "osionos.machine-explorer";
@@ -75,6 +76,12 @@ function askTerminal(session: EditorSession, path: string): void {
   session.peers.postMessage({ type: "open-terminal", path });
 }
 
+const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
+  <StateBlock icon={Folder} title="Folder not found" actions={<Button size="sm" onClick={onRemove}>Remove</Button>}>
+    <p>It was moved, renamed or deleted on this computer.</p>
+  </StateBlock>
+);
+
 const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHost }> = ({ session, root, host }) => {
   const { ops } = React.useMemo(() => createDiskOps(session.client, root.id), [session.client, root.id]);
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
@@ -84,6 +91,7 @@ const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHos
   }, [session.link, root.id]);
 
   const openTerminal = React.useCallback((rel: string) => {
+    if (root.path === undefined) return;
     askTerminal(session, rel ? `${root.path}/${rel}` : root.path);
     session.link.tell({ type: EDITOR_SHOW_TERMINAL });
   }, [session, root.path]);
@@ -92,7 +100,7 @@ const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHos
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} />
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={session.desktop ? undefined : setMenu} />
       {menu && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
     </div>
   );
@@ -125,6 +133,13 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* the layout just resets */ }
   };
 
+  // The files edition asks main for its native picker; the page never browses the disk itself.
+  React.useEffect(() => {
+    if (!picking || !session.desktop) return;
+    void session.client.request("chooseRoot", {}).then((answer) => { if (answer.root) loadRoots(); }, () => undefined).finally(() => setPicking(false));
+  }, [picking, session, loadRoots]);
+
+  if (picking && session.desktop) return null;
   if (picking) return <FolderPicker client={session.client} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
@@ -152,11 +167,11 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
     weight: layout[root.id]?.weight ?? 1,
     actions: (
       <>
-        <IconButton size="xs" label="Open in terminal" onClick={() => { askTerminal(session, root.path); session.link.tell({ type: EDITOR_SHOW_TERMINAL }); }}><SquareTerminal size={14} /></IconButton>
+        {root.path !== undefined && <IconButton size="xs" label="Open in terminal" onClick={() => { askTerminal(session, root.path as string); session.link.tell({ type: EDITOR_SHOW_TERMINAL }); }}><SquareTerminal size={14} /></IconButton>}
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: <RootTree key={`${root.id}:${epoch}`} session={session} root={root} host={host} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} host={host} />,
   }));
 
   return (
