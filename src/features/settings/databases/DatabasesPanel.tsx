@@ -26,9 +26,25 @@ import { openAndFocusPanel } from "@/widgets/activity-rail/model/panelFocus";
 import { ConfirmModal } from "@/features/settings/ui/ConfirmModals";
 import { DataTable, EmptyState, PanelStatus, Section, SettingRow, type PanelStatusState } from "@/features/settings/ui/settingsKit";
 import {
-  DSN_MAX, H6_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
+  DSN_MAX, H6_ENGINES, LOCAL_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
 } from "./databaseAttach";
 import { attachDatabase, detachDatabase, listAttached, testDatabase } from "./databasesApi";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+
+// ASAP Local attaches through the router bundled in the desktop app, on the owner's own machine:
+// loopback and private networks are its point, so the hosted plane's refusals do not apply.
+const ENGINES = IS_LOCAL_FILES_EDITION ? LOCAL_ENGINES : H6_ENGINES;
+const DSN_HINT = IS_LOCAL_FILES_EDITION
+  ? "Kept in your system keychain (or a file only your account can read) and never shown again. A SQLite database is its file's absolute path."
+  : "Sealed by the database service on submit and never shown again. Use a read-only user.";
+
+const LocalNotice: React.FC = () => (
+  <SettingRow
+    stack
+    title="Your own databases, on this computer or your network"
+    description="The app connects through the database router it bundles; nothing goes through a server. You confirm each new connection in a system dialog."
+  />
+);
 
 const ReadOnlyNotice: React.FC = () => (
   <SettingRow
@@ -52,18 +68,18 @@ interface AttachFormProps {
 
 const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
   const ids = { engine: useId(), name: useId(), dsn: useId(), dsnHint: useId() };
-  const [engine, setEngine] = useState(H6_ENGINES[0].id);
+  const [engine, setEngine] = useState(ENGINES[0].id);
   const [name, setName] = useState("");
   const [dsn, setDsn] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const placeholder = H6_ENGINES.find((candidate) => candidate.id === engine)?.placeholder;
+  const placeholder = ENGINES.find((candidate) => candidate.id === engine)?.placeholder;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setNotice(null);
-    const problem = validateAttachInput({ engine, name, dsn });
+    const problem = validateAttachInput({ engine, name, dsn }, ENGINES);
     setError(problem);
     if (problem) return;
     setBusy(true);
@@ -89,7 +105,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         description="Only these engines can be attached."
         action={
           <Select id={ids.engine} name="engine" value={engine} onChange={(event) => setEngine(event.target.value)}>
-            {H6_ENGINES.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
+            {ENGINES.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
           </Select>
         }
       />
@@ -101,7 +117,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
       <SettingRow
         stack
         title={<label htmlFor={ids.dsn}>Connection string</label>}
-        description={<span id={ids.dsnHint}>Sealed by the database service on submit and never shown again. Use a read-only user.</span>}
+        description={<span id={ids.dsnHint}>{DSN_HINT}</span>}
         action={
           <Input
             id={ids.dsn}
@@ -219,7 +235,7 @@ export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId
   return (
     <div className="flex flex-col gap-8">
       <Section title="Attach database" anchor="attach-database" description="Connect a database you already run so the workspace can read it.">
-        <ReadOnlyNotice />
+        {IS_LOCAL_FILES_EDITION ? <LocalNotice /> : <ReadOnlyNotice />}
         <AttachForm workspaceId={workspaceId} onAttached={() => { invalidateLiveMounts(); reload(); }} />
       </Section>
       <Section title="Attached databases">

@@ -48,6 +48,7 @@ import { isH6AttachServed } from "./databaseAttachFlag";
 import { PREFERENCE_SETTINGS_SECTIONS } from "./preferenceSections";
 import type { SettingsAnchor, SettingsSection, SettingsSectionId } from "./sectionTypes";
 import { BRAND } from "@/shared/config/brand";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
 export { SETTINGS_GROUPS } from "./sectionTypes";
 export type { SettingsAnchor, SettingsGroup, SettingsGroupId, SettingsSection, SettingsSectionId } from "./sectionTypes";
@@ -187,7 +188,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "databases", group: "features", label: "Databases", title: "Databases",
-    subtitle: "Attach an external database, read-only", icon: Database,
+    subtitle: IS_LOCAL_FILES_EDITION ? "Attach your own databases" : "Attach an external database, read-only", icon: Database,
     available: isH6AttachServed,
     get anchors(): readonly SettingsAnchor[] {
       return isH6AttachServed() ? DATABASE_ANCHORS : [];

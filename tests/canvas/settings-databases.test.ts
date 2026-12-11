@@ -23,6 +23,7 @@ import { findSection, searchSettings, sectionsMatching } from "@/features/settin
 import { isH6AttachServed, setH6AttachServed } from "@/features/settings/model/databaseAttachFlag";
 import {
   H6_ENGINES,
+  LOCAL_ENGINES,
   REFUSED_DESTINATIONS,
   parseAttachedDatabases,
   probeLabel,
@@ -109,4 +110,12 @@ test("the flag is the bridge capability, and the panel is registered", () => {
   assert.match(read("src/shared/api/bridgeCapabilities.ts"), /"h6Attach"/);
   assert.match(read("src/features/settings/ui/sectionPanels.tsx"), /databases: lazy\(/);
   assert.match(read("src/widgets/database-view/model/liveMountCatalog.ts"), /export function invalidateLiveMounts/);
+});
+
+test("ASAP Local offers the engines its bundled router attaches, SQLite included", () => {
+  const sqlite = { engine: "sqlite", name: "Notes", dsn: "/Users/me/notes.db" };
+  assert.equal(validateAttachInput(sqlite), "Pick an engine from the list.");
+  assert.equal(validateAttachInput(sqlite, LOCAL_ENGINES), null);
+  assert.equal(validateAttachInput({ engine: "dynamodb", name: "x", dsn: "dynamodb://a:b@eu" }, LOCAL_ENGINES), "Pick an engine from the list.");
+  assert.deepEqual(LOCAL_ENGINES.map((e) => e.id), ["postgresql", "mysql", "mariadb", "mssql", "mongodb", "redis", "sqlite"]);
 });

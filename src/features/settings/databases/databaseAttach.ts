@@ -32,6 +32,17 @@ export const H6_ENGINES: readonly H6Engine[] = [
   { id: "dynamodb", label: "DynamoDB", placeholder: "dynamodb://access-key:secret@region" },
 ];
 
+/** What ASAP Local's bundled router attaches (apps/osionos-electron desktop-mounts.js ENGINES). */
+export const LOCAL_ENGINES: readonly H6Engine[] = [
+  { id: "postgresql", label: "PostgreSQL", placeholder: "postgresql://user:password@localhost:5432/db" },
+  { id: "mysql", label: "MySQL", placeholder: "mysql://user:password@localhost:3306/db" },
+  { id: "mariadb", label: "MariaDB", placeholder: "mysql://user:password@localhost:3306/db" },
+  { id: "mssql", label: "SQL Server", placeholder: "sqlserver://user:password@localhost:1433;database=db" },
+  { id: "mongodb", label: "MongoDB", placeholder: "mongodb://user:password@localhost:27017/db" },
+  { id: "redis", label: "Redis", placeholder: "redis://localhost:6379" },
+  { id: "sqlite", label: "SQLite file", placeholder: "/absolute/path/to/data.db" },
+];
+
 /** What the external plane drops (ADR 0089 RM4/RM8), shown before the user submits. */
 export const REFUSED_DESTINATIONS: readonly string[] = [
   "localhost and 127.0.0.0/8",
@@ -51,8 +62,8 @@ export interface AttachInput {
 }
 
 /** The first problem with the form, or null when the bridge may be asked. */
-export function validateAttachInput({ engine, name, dsn }: AttachInput): string | null {
-  if (!H6_ENGINES.some((candidate) => candidate.id === engine)) return "Pick an engine from the list.";
+export function validateAttachInput({ engine, name, dsn }: AttachInput, engines: readonly H6Engine[] = H6_ENGINES): string | null {
+  if (!engines.some((candidate) => candidate.id === engine)) return "Pick an engine from the list.";
   const trimmedName = name.trim();
   if (!trimmedName) return "Give the database a name.";
   if (trimmedName.length > NAME_MAX) return `The name is longer than ${NAME_MAX} characters.`;
@@ -94,4 +105,4 @@ export function probeLabel(result: ProbeResult): string {
   return "The connection was refused.";
 }
 
-export const engineLabel = (id: string): string => H6_ENGINES.find((engine) => engine.id === id)?.label ?? id;
+export const engineLabel = (id: string): string => [...H6_ENGINES, ...LOCAL_ENGINES].find((engine) => engine.id === id)?.label ?? id;
