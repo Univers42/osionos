@@ -25,7 +25,7 @@ import { TopBarMenu } from "./TopBarMenu";
 import { Launcher } from "./Launcher";
 import { LauncherTrigger } from "./LauncherTrigger";
 import { UpdateButton } from "./UpdateButton";
-import { WindowControls } from "./WindowControls";
+import { NativeWindowButtonsInset, WindowControls } from "./WindowControls";
 import { isDesktop } from "../model/desktop";
 import { QuickCaptureButton } from "@/features/quick-capture/ui/QuickCaptureButton";
 
@@ -51,6 +51,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenSettings }) => {
       data-window-drag={isDesktop() ? "" : undefined}
       className="flex h-[var(--osio-topbar-h)] shrink-0 items-center gap-1.5 bg-transparent px-2"
     >
+      <NativeWindowButtonsInset />
       <PhoneMenu groups={menus} />
       <div className="hidden md:block">
         <TopBarMenu groups={menus} />

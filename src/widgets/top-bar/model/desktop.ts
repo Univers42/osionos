@@ -14,7 +14,8 @@
  * Desktop-shell detection + window-control bindings. Electron exposes
  * `window.osionosDesktop` (preload bridge: minimize/toggleMaximize/close);
  * Tauri exposes `window.__TAURI__`. On the plain web both are undefined and
- * the top bar hides its window controls (see WindowControls).
+ * the top bar hides its window controls (see WindowControls). On macOS the
+ * shell keeps the system's own buttons, and the bar leaves their corner empty.
  */
 
 export interface WindowControlBridge {
@@ -23,10 +24,16 @@ export interface WindowControlBridge {
   close: () => void;
 }
 
-/** What the Electron preload exposes: the controls, plus the window's maximized state. */
+type StateListener = (on: boolean) => void;
+
+/** What the Electron preload exposes: the controls, plus the window's maximized and full-screen
+ *  state. nativeWindowButtons: the system draws close / minimize / zoom itself (macOS). */
 interface ElectronBridge extends WindowControlBridge {
   isMaximized?: () => Promise<boolean>;
-  onMaximizedChange?: (listener: (maximized: boolean) => void) => () => void;
+  onMaximizedChange?: (listener: StateListener) => () => void;
+  nativeWindowButtons?: boolean;
+  isFullScreen?: () => Promise<boolean>;
+  onFullScreenChange?: (listener: StateListener) => () => void;
 }
 
 interface TauriWindowApi {
@@ -76,13 +83,28 @@ export function windowControls(): WindowControlBridge | null {
   return null;
 }
 
+/** True when the system draws the window's buttons over the bar's top-left corner (macOS). */
+export function hasNativeWindowButtons(): boolean {
+  return electronBridge()?.nativeWindowButtons === true;
+}
+
+function watchState(read: (() => Promise<boolean>) | undefined, subscribe: ((listener: StateListener) => () => void) | undefined, listener: StateListener): () => void {
+  if (!subscribe) return () => {};
+  let active = true;
+  const unsubscribe = subscribe((on) => { if (active) listener(on); });
+  void read?.().then((on) => { if (active) listener(on); }, () => {});
+  return () => { active = false; unsubscribe(); };
+}
+
 /** Calls `listener` with the window's maximized state now and on every change; returns the
  *  unsubscribe function. A no-op outside Electron (and in a shell built before the state existed). */
-export function watchMaximized(listener: (maximized: boolean) => void): () => void {
+export function watchMaximized(listener: StateListener): () => void {
   const electron = electronBridge();
-  if (!electron?.onMaximizedChange) return () => {};
-  let active = true;
-  const unsubscribe = electron.onMaximizedChange((maximized) => { if (active) listener(maximized); });
-  void electron.isMaximized?.().then((maximized) => { if (active) listener(maximized); }, () => {});
-  return () => { active = false; unsubscribe(); };
+  return watchState(electron?.isMaximized, electron?.onMaximizedChange, listener);
+}
+
+/** The same for full screen, where macOS hides its window buttons. */
+export function watchFullScreen(listener: StateListener): () => void {
+  const electron = electronBridge();
+  return watchState(electron?.isFullScreen, electron?.onFullScreenChange, listener);
 }

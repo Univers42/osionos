@@ -13,13 +13,24 @@
 import React, { useEffect, useState } from "react";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
-import { isDesktop, watchMaximized, windowControls } from "../model/desktop";
+import { hasNativeWindowButtons, isDesktop, watchFullScreen, watchMaximized, windowControls } from "../model/desktop";
 
 const BASE = "inline-flex h-7 w-11 items-center justify-center text-[var(--osio-fg-muted)] transition-colors hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)] focus-visible:outline-none";
 
-/** Minimize / maximize / close — rendered only inside a desktop shell. */
+/** macOS draws its own close / minimize / zoom buttons over the bar's left end: this keeps that
+ *  corner empty. In full screen the system hides them, so the space closes.
+ *  WHY 72 px: the buttons end 74 px from the window's edge (12 px in, three 16 px buttons 23 px
+ *  apart, read through Accessibility on macOS 27.2.1); the bar's 8 px padding plus this is 80. */
+export const NativeWindowButtonsInset: React.FC = () => {
+  const [fullScreen, setFullScreen] = useState(false);
+  useEffect(() => watchFullScreen(setFullScreen), []);
+  if (!hasNativeWindowButtons() || fullScreen) return null;
+  return <div data-testid="native-window-buttons-inset" aria-hidden className="w-[72px] shrink-0" />;
+};
+
+/** Minimize / maximize / close — rendered only inside a desktop shell that draws none itself. */
 export const WindowControls: React.FC = () => {
-  const controls = isDesktop() ? windowControls() : null;
+  const controls = isDesktop() && !hasNativeWindowButtons() ? windowControls() : null;
   const [maximized, setMaximized] = useState(false);
   useEffect(() => watchMaximized(setMaximized), []);
   if (!controls) return null;
