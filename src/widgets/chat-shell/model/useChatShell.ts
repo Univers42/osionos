@@ -23,6 +23,7 @@ import { usePageStore } from "@/store/usePageStore";
 import { useWebSettings } from "@/features/ai/model/useWebSettings";
 import { useWebToggle } from "@/features/ai/model/webToggle";
 import { openSettings } from "@/features/settings/model/settingsNav";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { MAX_ATTACHMENTS } from "../ui/AttachButton";
 import { useUserStore } from "@/features/auth";
 import { useAgentPanel } from "./useAgentPanel";
@@ -153,7 +154,8 @@ export const useChatShell = () => {
   };
 
   const onConnect = () => {
-    if (isAiConfigured()) {
+    // ASAP Local has no service to onboard to: its provider is set up in the same settings tab.
+    if (isAiConfigured() || IS_LOCAL_FILES_EDITION) {
       openSettings("ai_connections");
       return;
     }

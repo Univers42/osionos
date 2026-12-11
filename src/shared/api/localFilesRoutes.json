@@ -25,5 +25,9 @@
   "GET /api/databases/:id/schema",
   "POST /api/databases/:id/schema/ddl",
   "POST /api/databases/:id/tables/:table",
-  "GET /api/databases/:id/automations"
+  "GET /api/databases/:id/automations",
+  "GET /api/ai/local/provider",
+  "PUT /api/ai/local/provider",
+  "DELETE /api/ai/local/provider",
+  "POST /api/ai/local/chat"
 ]

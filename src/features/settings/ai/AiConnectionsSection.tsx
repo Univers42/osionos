@@ -16,10 +16,19 @@
 import React from "react";
 import { AccessTokensPanel } from "./AccessTokensPanel";
 import { AiConnectionsPanel } from "./AiConnectionsPanel";
+import { LocalAiProviderSection } from "./LocalAiProviderSection";
 import { McpServersSection } from "./McpServersSection";
 import { useAiWorkspaces } from "./useAiWorkspaces";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
-export const AiConnectionsSection: React.FC = () => {
+// ASAP Local has no AI service: no server connections, MCP servers or tokens — and no "This
+// device" engine (ADR 0094 L9). Its one provider lives in the desktop's main process.
+export const AiConnectionsSection: React.FC = () =>
+  IS_LOCAL_FILES_EDITION
+    ? <div data-settings-anchor="ai-connections"><LocalAiProviderSection /></div>
+    : <ServerAiConnections />;
+
+const ServerAiConnections: React.FC = () => {
   const workspaces = useAiWorkspaces();
   return (
     <>

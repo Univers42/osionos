@@ -46,12 +46,18 @@ import { useVariablesSync } from "@/features/variables/model/useVariablesSync";
 import { useDatabaseAutomationBridge } from "@/widgets/database-view/model/useDatabaseAutomationBridge";
 import { TopBar } from "@/widgets/top-bar";
 import { BindingSourcesProvider } from "@/features/bindings/ui/BindingSourcesProvider";
-import { setInferencePort } from "@/features/chat/model/useChatStore";
 import { selectInferencePort } from "@/features/ai/model/aiInferencePort";
+import { localProviderPort } from "@/features/ai/model/localProviderPort";
+import { setInferencePort, useChatStore } from "@/features/chat/model/useChatStore";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
-// The Assistant pane talks to a port chosen once, when this chunk loads: the AI service when a
-// base URL is configured, the offline stub otherwise.
-setInferencePort(selectInferencePort());
+// The Assistant pane talks to a port chosen once, when this chunk loads: ASAP Local's own provider
+// (the desktop holds the key), the AI service when a base URL is configured, the offline stub otherwise.
+const finishedTurns = (conversationId: string) =>
+  useChatStore.getState().messages
+    .filter((m) => m.conversationId === conversationId && m.status !== "streaming" && m.status !== "error")
+    .map((m) => ({ role: m.role, content: m.content }));
+setInferencePort(IS_LOCAL_FILES_EDITION ? localProviderPort(finishedTurns) : selectInferencePort());
 
 const LazyNoAccessScreen = React.lazy(() =>
   import("@/features/page-link/NoAccessScreen").then((module) => ({ default: module.NoAccessScreen })),

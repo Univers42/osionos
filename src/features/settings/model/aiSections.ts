@@ -2,6 +2,7 @@
 // the assistant's status and switches, then what it may do in a workspace, then the
 // model access and MCP servers the user brings.
 
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { BookOpen, BotMessageSquare, Brain, Plug, Sparkles } from "lucide-react";
 
 import type { SettingsSection } from "./sectionTypes";
@@ -37,7 +38,10 @@ export const AI_SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
   {
     id: "ai_connections", group: "features", label: "AI connections", title: "AI connections",
-    subtitle: "Bring your own model access and MCP servers — your keys stay on the server", icon: Plug,
+    subtitle: IS_LOCAL_FILES_EDITION
+      ? "Connect any AI provider — your key stays in this app"
+      : "Bring your own model access and MCP servers — your keys stay on the server",
+    icon: Plug,
     anchors: [
       { id: "ai-connections", label: "AI connections", keywords: ["openrouter", "model", "provider", "api key", "byok", "connect"] },
       { id: "mcp-servers", label: "Your MCP servers", keywords: ["mcp", "server", "servers", "tools"] },

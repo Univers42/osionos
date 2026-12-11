@@ -231,6 +231,8 @@ export async function listModels(connectionId?: string): Promise<AiModel[]> {
  * the server's prompt, and the browser does not hold them.
  */
 export async function listAgents(): Promise<AiAgent[]> {
+  // No service, no agents: asking anyway logs a 404 on every chat load (ASAP Local, AI-less builds).
+  if (!isAiConfigured()) return [];
   const body = await requestJson<AiAgent[]>("GET", "/agents");
   return Array.isArray(body) ? body : [];
 }
