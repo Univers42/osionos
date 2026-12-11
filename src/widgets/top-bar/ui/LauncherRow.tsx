@@ -17,6 +17,7 @@ import React from "react";
 import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
+import { acceleratorLabel } from "@/shared/lib/keyboard/acceleratorLabel";
 import type { PaletteResult } from "../model/search";
 
 const isMac = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent);
@@ -110,7 +111,7 @@ export const LauncherRow: React.FC<LauncherRowProps> = ({ row, index, active, on
         )}
       </span>
       {row.accelerator && (
-        <span className="shrink-0 font-mono text-xs text-[var(--osio-fg-muted)] group-aria-selected:text-[var(--osio-fg-default)]">{row.accelerator}</span>
+        <span className="shrink-0 font-mono text-xs text-[var(--osio-fg-muted)] group-aria-selected:text-[var(--osio-fg-default)]">{acceleratorLabel(row.accelerator, isMac)}</span>
       )}
       <span className="shrink-0 text-xs text-[var(--osio-fg-muted)] group-aria-selected:text-[var(--osio-fg-default)]">{KIND_LABELS[row.kind]}</span>
     </li>

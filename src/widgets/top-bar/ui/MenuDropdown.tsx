@@ -13,7 +13,11 @@
 import React from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
+import { isMacPlatform } from "@/features/ide/model/previewKeys";
+import { acceleratorLabel } from "@/shared/lib/keyboard/acceleratorLabel";
 import { isSubmenu, type MenuAction, type MenuItem, type MenuSubmenu } from "../model/menuTypes";
+
+const isMac = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent);
 
 export interface MenuDropdownProps {
   items: MenuItem[];
@@ -58,7 +62,7 @@ const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover 
         {withCheckSlot && <span className="inline-flex w-4 justify-center">{checked && <Check size={14} aria-hidden />}</span>}
         {item.label}
       </span>
-      {item.accelerator && <span className={ACCELERATOR}>{item.accelerator}</span>}
+      {item.accelerator && <span className={ACCELERATOR}>{acceleratorLabel(item.accelerator, isMac)}</span>}
     </button>
   );
 };
