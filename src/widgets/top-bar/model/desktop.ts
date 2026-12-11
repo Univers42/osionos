@@ -23,6 +23,12 @@ export interface WindowControlBridge {
   close: () => void;
 }
 
+/** What the Electron preload exposes: the controls, plus the window's maximized state. */
+interface ElectronBridge extends WindowControlBridge {
+  isMaximized?: () => Promise<boolean>;
+  onMaximizedChange?: (listener: (maximized: boolean) => void) => () => void;
+}
+
 interface TauriWindowApi {
   minimize: () => Promise<void>;
   toggleMaximize: () => Promise<void>;
@@ -33,8 +39,8 @@ interface TauriGlobal {
   window?: { getCurrentWindow: () => TauriWindowApi };
 }
 
-function electronBridge(): WindowControlBridge | null {
-  return (globalThis as unknown as { osionosDesktop?: WindowControlBridge }).osionosDesktop ?? null;
+function electronBridge(): ElectronBridge | null {
+  return (globalThis as unknown as { osionosDesktop?: ElectronBridge }).osionosDesktop ?? null;
 }
 
 function tauriGlobal(): TauriGlobal | null {
@@ -68,4 +74,15 @@ export function windowControls(): WindowControlBridge | null {
     };
   }
   return null;
+}
+
+/** Calls `listener` with the window's maximized state now and on every change; returns the
+ *  unsubscribe function. A no-op outside Electron (and in a shell built before the state existed). */
+export function watchMaximized(listener: (maximized: boolean) => void): () => void {
+  const electron = electronBridge();
+  if (!electron?.onMaximizedChange) return () => {};
+  let active = true;
+  const unsubscribe = electron.onMaximizedChange((maximized) => { if (active) listener(maximized); });
+  void electron.isMaximized?.().then((maximized) => { if (active) listener(maximized); }, () => {});
+  return () => { active = false; unsubscribe(); };
 }
