@@ -233,8 +233,16 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
   },
 ];
 
+// ASAP Local answers only the routes in shared/api/localFilesRoutes.json; each of these sections
+// reads or writes nothing else, so there it would open on an error (codex audit, 2026-12-11).
+export const SERVER_ONLY_SECTIONS: ReadonlySet<string> = new Set([
+  "notifications", "connections", "contacts", "moderation", "mail_calendar", "people", "ai_agents", "ai_skills",
+  "ai_memory", "developer", "machines", "public_pages", "permissions", "billing", "plans",
+]);
+
 /** Unknown ids find nothing — callers may render a first-registry fallback. */
-export const isSectionAvailable = (section: SettingsSection): boolean => section.available?.() ?? true;
+export const isSectionAvailable = (section: SettingsSection): boolean =>
+  !(IS_LOCAL_FILES_EDITION && SERVER_ONLY_SECTIONS.has(section.id)) && (section.available?.() ?? true);
 
 /** The sections a user can reach now: the registry minus any whose server flag is off. */
 export const availableSections = (): SettingsSection[] => SETTINGS_SECTIONS.filter(isSectionAvailable);

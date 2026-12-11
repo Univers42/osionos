@@ -16,6 +16,10 @@ import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import type { MenuAction, MenuContext, MenuGroup } from "../menuTypes";
 import { palette } from "./menuActions";
 import { BRAND } from "@/shared/config/brand";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+
+// ASAP Local has no server to take a report (no /api/issues): it opens the repository that ships it.
+const LOCAL_ISSUES_URL = "https://github.com/Univers42/asap/issues/new";
 
 const DOCS_URL = "https://github.com/Univers42/osionos";
 
@@ -41,7 +45,7 @@ export function helpMenu(ctx: MenuContext): MenuGroup {
       { id: "help.commands", label: "Show all commands", accelerator: "⌘⇧P", run: () => palette().openCommand() },
       { id: "help.docs", label: "Documentation", run: () => openExternal(DOCS_URL) },
       { id: "help.shortcuts", label: "Keyboard shortcuts", run: () => ctx.openSettings("shortcuts") },
-      { id: "help.report", label: "Report an issue…", run: () => useIssueReportRequest.getState().open({ title: "", description: "" }), separatorAfter: true },
+      { id: "help.report", label: "Report an issue…", run: () => (IS_LOCAL_FILES_EDITION ? openExternal(LOCAL_ISSUES_URL) : useIssueReportRequest.getState().open({ title: "", description: "" })), separatorAfter: true },
       ...legalRows(),
       { id: "help.about", label: `About ${BRAND.name}`, run: () => useToastStore.getState().push({ kind: "info", title: BRAND.name, description: "Notion-style collaborative workspace" }) },
     ],

@@ -119,3 +119,9 @@ test("ASAP Local offers the engines its bundled router attaches, SQLite included
   assert.equal(validateAttachInput({ engine: "dynamodb", name: "x", dsn: "dynamodb://a:b@eu" }, LOCAL_ENGINES), "Pick an engine from the list.");
   assert.deepEqual(LOCAL_ENGINES.map((e) => e.id), ["postgresql", "mysql", "mariadb", "mssql", "mongodb", "redis", "sqlite"]);
 });
+
+test("every section ASAP Local hides is a real section id", async () => {
+  const { SERVER_ONLY_SECTIONS, SETTINGS_SECTIONS } = await import("@/features/settings/model/sections");
+  const ids = new Set(SETTINGS_SECTIONS.map((section) => section.id));
+  for (const id of SERVER_ONLY_SECTIONS) assert.ok(ids.has(id as never), `no settings section ${id}`);
+});
