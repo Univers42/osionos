@@ -29,10 +29,11 @@ import { IdeProblemsPanel } from "@/features/ide/ui/IdeProblemsPanel";
 import { SandboxUnavailable } from "@/features/ide/ui/SandboxUnavailable";
 import { DOCK_TABS, type DockPosition, type DockTab } from "@/widgets/workbench/model/workbenchLayout";
 import { useWorkbenchStore } from "@/widgets/workbench/model/workbenchStore";
+import { requestTerminalFocus } from "@/widgets/workbench/model/terminalView";
 import { DockMaximizeButton } from "./DockMaximizeButton";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { DockPositionMenu } from "./DockPositionMenu";
-import { TerminalWindowHint } from "./TerminalWindowHint";
+import { TerminalViewSlot } from "./TerminalViewSlot";
 import { DOCK_MARGIN, DOCK_MAXIMIZED, DOCK_SIZED, dockSizeStyle } from "./dockFrame";
 import { ICON_BTN } from "./dockIconButton";
 
@@ -84,9 +85,9 @@ const TerminalPane: React.FC = () => {
   const fallback = <div className="min-h-0 flex-1 px-3 py-2 font-mono text-xs text-[var(--osio-code-fg-muted)]">Starting terminal…</div>;
   const health = useSandboxHealthStore((s) => s.state);
   const sandboxReachable = isSandboxReachable(health);
-  // ASAP Local keeps every shell out of this page (F14 T1-T4): its terminal is its own window, which
-  // the hint's button or the desktop's key opens. Without this the panel offered the web's Connector.
-  if (!localPty && IS_LOCAL_FILES_EDITION) return <TerminalWindowHint />;
+  // ASAP Local keeps every shell out of this page (F14 T1-T4, ADR 0097): the desktop lays its own
+  // terminal view over this slot. Without it the panel offered the web's Connector.
+  if (!localPty && IS_LOCAL_FILES_EDITION) return <TerminalViewSlot />;
   // VS Code's page holds every terminal as its own tabs and splits: one frame, never remounted by
   // the dock's terminal ids. On the desktop its port router assumes one panel per window.
   if (localPty || !sandboxReachable) {
@@ -191,7 +192,7 @@ const DockTabs: React.FC<{ active: DockTab; conflicts: number }> = ({ active, co
           aria-controls={active === id ? `dock-panel-${id}` : undefined}
           tabIndex={active === id ? 0 : -1}
           data-dock-tab={id}
-          onClick={() => setTab(id)}
+          onClick={() => { setTab(id); if (id === "terminal") requestTerminalFocus(); }}
           onKeyDown={(e) => onKeyDown(e, index)}
           className="osio-code-btn h-7 shrink-0 px-2 text-xs sm:px-3"
         >

@@ -4,9 +4,9 @@
 // only through the control port the panel hands to the iframe it rendered (devil amendment A1);
 // each terminal talks to its pty host over that pty's own port. On the web it is served by this
 // computer's osionos-node and each terminal is a WebSocket to that node (web.ts). In the files
-// edition (groot F14 ruling T2) it is its own window on app://terminal, whose preload alone holds
-// the shell API (`window.osionosTerminal`). Framed anywhere else, or never handed a port or a
-// token, it draws nothing and takes no focus.
+// edition (groot ADR 0097) it is a view the desktop lays over the app's dock, on app://terminal,
+// whose preload alone holds the shell API (`window.osionosTerminal`). Framed anywhere else, or
+// never handed a port or a token, it draws nothing and takes no focus.
 import { updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
 import type { CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
@@ -129,7 +129,7 @@ function terminalSettings(colors: TerminalColors) {
   };
 }
 
-async function start(api: TerminalPtyApi, colors: TerminalColors) {
+async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true) {
   if (colors.background && !appTheme) document.body.style.background = colors.background;
   await initialize(terminalModeServices(new LocalShellBackend(api) as never), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
   workbenchRunning = true;
@@ -141,7 +141,7 @@ async function start(api: TerminalPtyApi, colors: TerminalColors) {
   attachPart(Parts.PANEL_PART, terminalEl);
   layout.setPartHidden(false, Parts.PANEL_PART);
   // Showing the terminal view with no terminal starts one, as in VS Code.
-  await (await getService(ITerminalGroupService)).showPanel(true);
+  await (await getService(ITerminalGroupService)).showPanel(takeFocus);
 }
 
 const showFailure = (error: Error) => { terminalEl.textContent = `The terminal did not start: ${error.message}`; };
@@ -156,18 +156,20 @@ function onHandoff(event: MessageEvent) {
   const colors = terminalColorsFrom((event.data as { colors?: unknown }).colors);
   void start(ptyApiOverPort(port), colors).catch(showFailure);
 }
-// The files edition's terminal window: the page serves itself the same control port the panel
+// The files edition's terminal view: the page serves itself the same control port the panel
 // would hand a frame, so the shell path past this point is the framed one, unchanged.
-function startInOwnWindow(api: LocalPtyApi) {
+// WHY no focus: the keyboard enters the view only by the owner's click, key chord or a show the
+// desktop allows (ADR 0097 TP6); the page taking it at start would be a fourth way.
+function startInView(api: LocalPtyApi) {
   const channel = new MessageChannel();
   const router = servePtyToFrame(channel.port1, api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
   window.addEventListener("message", (event) => router.offer(event));
-  void start(ptyApiOverPort(channel.port2), {}).catch(showFailure);
+  void start(ptyApiOverPort(channel.port2), {}, false).catch(showFailure);
 }
-const ownWindowApi = (window as { osionosTerminal?: LocalPtyApi }).osionosTerminal;
+const viewApi = (window as { osionosTerminal?: LocalPtyApi }).osionosTerminal;
 if (location.protocol === "app:") {
   if (framedByTheApp) window.addEventListener("message", onHandoff);
-  else if (window.top === window && location.origin === TERMINAL_ORIGIN && ownWindowApi) startInOwnWindow(ownWindowApi);
+  else if (window.top === window && location.origin === TERMINAL_ORIGIN && viewApi) startInView(viewApi);
 } else {
   void startOnTheWeb(start, takeTheme).catch(showFailure);
 }
