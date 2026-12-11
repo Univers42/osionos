@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { debugActiveFile, openOrCreateTasksFile, runActiveFile, runDefaultTask } from "@/features/ide/model/ideTasks";
+import { openTerminalWindow } from "@/widgets/workbench/model/terminalWindow";
 import { openWorkbenchTerminal } from "@/widgets/workbench/model/workbenchMenuActions";
 import type { MenuGroup } from "../menuTypes";
 
@@ -21,7 +22,8 @@ import type { MenuGroup } from "../menuTypes";
 export function terminalMenu(): MenuGroup {
   return {
     id: "terminal", label: "Terminal", items: [
-      { id: "term.new", label: "New Terminal", accelerator: "⌃`", run: () => openWorkbenchTerminal("new") },
+      // ASAP Local: the terminal is the desktop's own window; everywhere else it is the dock's.
+      { id: "term.new", label: "New Terminal", accelerator: "⌃`", run: () => { if (!openTerminalWindow()) openWorkbenchTerminal("new"); } },
       { id: "term.split", label: "Split Terminal", run: () => openWorkbenchTerminal("split") },
       { id: "term.run-task", label: "Run Task", run: () => void runDefaultTask() },
       { id: "term.run-build", label: "Run Build Task", run: () => void runDefaultTask("build") },
