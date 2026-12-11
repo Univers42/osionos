@@ -67,10 +67,10 @@ const stateCache = new Map<string, { state: unknown; at: number }>();
 function withRevisitCache(adapter: ObjectDatabaseAdapter, databaseId: string): ObjectDatabaseAdapter {
   return new Proxy(adapter, {
     get(target, prop, receiver) {
-      if (prop === "loadState") {
+      if (prop === "loadState" || prop === "loadFreshState") {
         return async () => {
           const hit = stateCache.get(databaseId);
-          if (hit && Date.now() - hit.at < REVISIT_TTL_MS) return hit.state;
+          if (prop === "loadState" && hit && Date.now() - hit.at < REVISIT_TTL_MS) return hit.state;
           const state = await (target.loadState as () => Promise<unknown>)();
           stateCache.set(databaseId, { state, at: Date.now() });
           return state;

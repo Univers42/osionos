@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { LiveWriteQueue } from "../../src/shared/notion-database-sys/src/store/live/liveWriteQueue.ts";
+import { setLiveWriteNotifier } from "../../src/shared/notion-database-sys/src/store/live/liveNotice.ts";
 import {
   LIVE_BACKOFF_MIN_MS,
   LiveWritePublisher,
@@ -224,4 +225,19 @@ test("ddl success busts the schema cache and reloads state", async () => {
   assert.equal(queue.size(), 0);
   assert.equal(busted, 1);
   assert.deepEqual(events.map((event) => event.type), ["state-replaced"]);
+});
+
+test("rejected row creation tells the owner how to retry with valid values", async () => {
+  const { queue, publisher } = makePublisher(PG_SCHEMA);
+  queue.enqueue({ kind: "insert", table: "orders", values: {}, tempId: "temp-1" });
+  mockFetch([{ status: 409, body: { message: "Column id requires a value." } }]);
+  const notices: string[] = [];
+  setLiveWriteNotifier(({ message }) => { notices.push(message); });
+  try {
+    await publisher.drain();
+    assert.match(notices[0] ?? "", /orders.*required values.*Column id requires a value/);
+  } finally {
+    publisher.stop();
+    setLiveWriteNotifier(null);
+  }
 });
