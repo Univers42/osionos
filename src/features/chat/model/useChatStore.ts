@@ -20,7 +20,7 @@ import { PLATFORM_CONNECTION_ID, readAiSelection } from "@/features/ai/model/aiS
 import type { RunContext } from "@/features/ai/model/aiContext";
 import { withAccountContext } from "@/features/ai/model/viewContext";
 import { parseAgentPrefix, type AgentSummary } from "@/features/ai/model/aiAgents";
-import { listAgents } from "@/features/ai/api/aiClient";
+import { isAiConfigured, listAgents } from "@/features/ai/api/aiClient";
 import { chatMessageFromTranscript, textOfParts } from "./transcriptMessages";
 import { textAfterGap } from "./researchParts";
 import { assistantTurn, type AssistantTurn, type TurnStore } from "./assistantTurn";
@@ -264,6 +264,8 @@ export const useChatStore = create<ChatStoreState>((set, get) => {
       // The list of the agents lives on the service. A service that is not
       // there, or a call that fails, leaves the list empty: the composer then
       // offers the general assistant, which is the run of today.
+      // No service: asking anyway logs a 404 on every chat load (ASAP Local, AI-less builds).
+      if (!isAiConfigured()) return;
       try {
         const agents = await listAgents();
         set({ agents });

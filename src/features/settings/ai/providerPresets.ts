@@ -2,8 +2,11 @@
  * The providers ASAP Local knows how to fill in. Two wire formats reach all of them: most speak
  * OpenAI's chat completions (Gemini and Ollama included, at the URLs below); Anthropic speaks its own.
  * "Custom" is any other OpenAI-compatible endpoint.
+ * WHY here and not in features/ai: this page never calls these addresses. They are the form's
+ * defaults, handed to the desktop app, which is the one that dials (groot ADR 0094). The AI client
+ * is fenced from provider addresses (tests/canvas/connectors-fence.test.ts), and stays so.
  */
-import type { ProviderWire } from "../api/localProvider";
+import type { ProviderWire } from "@/features/ai/api/localProvider";
 
 export interface ProviderPreset {
   id: string;

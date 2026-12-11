@@ -17,7 +17,7 @@ import {
   saveLocalProvider,
   type LocalProvider,
 } from "@/features/ai/api/localProvider";
-import { PROVIDER_PRESETS, presetOf } from "@/features/ai/model/providerPresets";
+import { PROVIDER_PRESETS, presetOf } from "./providerPresets";
 import { ApiError } from "@/shared/api/client";
 import { Button, Input, Select } from "@/shared/ui";
 import { ChoiceCard } from "./aiConnectionControls";
