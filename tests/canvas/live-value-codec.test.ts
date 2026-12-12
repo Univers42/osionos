@@ -35,10 +35,10 @@ const FK_COLUMN: LiveColumnSchema = {
   inferred: false,
 };
 
-test("numbers stay numbers; numeric strings coerce; junk → null", () => {
+test("numbers stay numbers; numeric strings coerce; junk text stays verbatim", () => {
   assert.equal(decodeLiveValue(12.5, prop("number"), undefined, MOUNT), 12.5);
   assert.equal(decodeLiveValue("42", prop("number"), undefined, MOUNT), 42);
-  assert.equal(decodeLiveValue("not-a-number", prop("number"), undefined, MOUNT), null);
+  assert.equal(decodeLiveValue("not-a-number", prop("number"), undefined, MOUNT), "not-a-number");
   assert.equal(toNumberValue(Number.NaN), null);
   assert.equal(toNumberValue(""), null);
 });
