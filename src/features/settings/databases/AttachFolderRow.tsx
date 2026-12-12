@@ -17,7 +17,7 @@ import { Button } from "@/shared/ui";
 import { folderAttachSummary } from "./databaseAttach";
 import { attachFolder } from "./databasesApi";
 
-export const AttachFolderRow: React.FC<{ onAttached: () => void }> = ({ onAttached }) => {
+export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boolean }> = ({ onAttached, compact = false }) => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ role: "status" | "alert"; message: string } | null>(null);
 
@@ -42,6 +42,16 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void }> = ({ onAttach
 
   return (
     <>
+      {compact ? (
+        <div className="flex min-w-0 items-center justify-between gap-2 py-2">
+          <p className="min-w-0 truncate text-sm font-medium text-[var(--osio-fg-default)]">
+            Attach a folder of SQLite files
+          </p>
+          <Button type="button" className="shrink-0 whitespace-nowrap" disabled={busy} onClick={() => void chooseFolder()}>
+            {busy ? "Waiting for your answer…" : "Choose folder…"}
+          </Button>
+        </div>
+      ) : (
       <SettingRow
         title="Attach a folder of SQLite files"
         description="Pick a folder; every SQLite database directly inside it is attached. You confirm the list in a system dialog."
@@ -51,7 +61,8 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void }> = ({ onAttach
           </Button>
         }
       />
-      {notice && <p role={notice.role}>{notice.message}</p>}
+      )}
+      {notice && <p role={notice.role} className={compact ? "pb-2 text-sm leading-5 text-[var(--osio-fg-muted)]" : undefined}>{notice.message}</p>}
     </>
   );
 };

@@ -35,6 +35,12 @@ const TENANT_ID = (((import.meta.env ?? {}) as Record<string, string | undefined
 
 const CACHE_TTL_MS = 60_000;
 let mountsCache: { value: LiveMountInfo[]; expiresAt: number } | null = null;
+const mountsListeners = new Set<() => void>();
+
+export function subscribeLiveMountCatalog(listener: () => void): () => void {
+  mountsListeners.add(listener);
+  return () => { mountsListeners.delete(listener); };
+}
 
 async function fetchRegistryMounts(): Promise<LiveMountInfo[]> {
   // No try/catch: a registry failure (401/503/network) MUST propagate so the
@@ -59,6 +65,7 @@ function envFallbackMounts(): LiveMountInfo[] {
 /** Drop the cached list: a database was just attached or detached (Settings → Databases). */
 export function invalidateLiveMounts(): void {
   mountsCache = null;
+  for (const listener of mountsListeners) listener();
 }
 
 /** Every registered database for the tenant. Online: registry via the bridge is

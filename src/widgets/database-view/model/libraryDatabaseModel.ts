@@ -50,7 +50,7 @@ export const LIB = {
 // Appended, never reordered: an option's colour is its index.
 export const LIBRARY_CATEGORIES = [
   "Page", "Folder", "Template", "Database", "Skill", "Agent", "Wiki", "App", "Code", "Home",
-  "Command", "Rule", "Hook", "Doc", "Media", "Notes", "Style", "Permissions",
+  "Command", "Rule", "Hook", "Doc", "Media", "Notes", "Style", "Permissions", "Table",
 ] as const;
 export type LibraryCategory = (typeof LIBRARY_CATEGORIES)[number];
 
@@ -68,7 +68,7 @@ export const LIBRARY_KIND_NOTES: Record<LibraryKind, string> = {
 
 const ACCESS = ["Private", "Shared", "Public"] as const;
 type LibraryAccess = (typeof ACCESS)[number];
-const SCOPES = ["User", "Workspace", "Built-in"] as const;
+const SCOPES = ["User", "Workspace", "Built-in", "Attached"] as const;
 type LibraryScope = (typeof SCOPES)[number];
 
 const COLORS = ["default", "blue", "green", "orange", "purple", "pink", "brown", "yellow", "red", "gray"];
@@ -198,6 +198,7 @@ function itemRecord(row: ItemRow): Page {
     [LIB.location]: row.location ?? "",
     ...(row.access ? { [LIB.access]: libraryOption(row.access) } : {}),
     ...(row.bot ? { [LIB.bot]: row.bot } : {}),
+    [LIB.owner]: "",
     [LIB.edited]: row.at,
     [LIB.favorite]: false,
   });

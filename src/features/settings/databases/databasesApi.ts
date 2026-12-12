@@ -22,6 +22,15 @@ export type DatabasesOutcome<T> = { kind: "ok"; value: T } | { kind: "disabled" 
 
 const jwt = (): string | undefined => getActivePageJwt() ?? undefined;
 
+export function folderAttachConflictReason(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    const reason = error.message.trim().replace(/\s+/g, " ");
+    return reason || "The folder dialog could not be opened.";
+  }
+  const result = failure(error);
+  return result.kind === "error" ? result.message : "Attaching databases is not available.";
+}
+
 /** Bridge messages are fixed strings (it never relays upstream text), so they are safe to show. */
 function failure(error: unknown): { kind: "disabled" } | { kind: "error"; message: string } {
   if (error instanceof ApiError && error.status === 404 && error.code !== "not_found") return { kind: "disabled" };
@@ -61,5 +70,9 @@ export const detachDatabase = (id: string): Promise<DatabasesOutcome<null>> =>
 export const attachFolder = (): Promise<DatabasesOutcome<FolderAttachResult> | { kind: "declined" }> =>
   call(
     async () => parseFolderAttach(await api.post<unknown>("/api/databases/folder", {}, jwt())),
-    (error) => error instanceof ApiError && error.status === 403 ? { kind: "declined" as const } : failure(error),
+    (error) => error instanceof ApiError && error.status === 403
+      ? { kind: "declined" as const }
+      : error instanceof ApiError && error.status === 409
+        ? { kind: "error" as const, message: folderAttachConflictReason(error) }
+        : failure(error),
   );

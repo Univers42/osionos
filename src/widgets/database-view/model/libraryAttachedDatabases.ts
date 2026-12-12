@@ -11,6 +11,7 @@
 
 import type { LibraryItemRow } from "./libraryDatabaseModel";
 import type { LiveSourceMount, LiveSourceTable } from "./liveMountTables";
+import { subscribeLiveMountCatalog } from "./liveMountCatalog";
 
 const PREFIX = "library-attached:";
 const TABLE_PREFIX = `${PREFIX}table:`;
@@ -26,12 +27,12 @@ export function attachedCatalog(sources: readonly LiveSourceMount[]) {
   for (const { mount, error, tables: entries } of sources) {
     if (error !== undefined) continue;
     const parent = `${PREFIX}mount:${mount.dbId}`;
-    rows.push({ id: parent, name: mount.name, icon: "🔌", category: "Database", at: null });
+    rows.push({ id: parent, name: mount.name, icon: "🔌", category: "Database", scope: "Attached", at: null });
     children.set(parent, entries);
     for (const entry of entries) {
       const id = TABLE_PREFIX + entry.id;
       tables.set(id, entry);
-      rows.push({ id, name: entry.table, icon: "▦", category: "Database", location: parent, at: null });
+      rows.push({ id, name: entry.table, icon: "▦", category: "Table", location: mount.name, at: null });
     }
   }
   return { rows, children, tables, empty: sources.length === 0 };
@@ -103,16 +104,25 @@ export function attachedRows(userId: string, workspaceId: string): LibraryItemRo
 let mounted = 0;
 let timer: ReturnType<typeof setInterval> | undefined;
 
-// Caveat: invalidateLiveMounts clears a private cache without notifying readers.
-// Settings changes can lag by one registry TTL while the Library stays mounted.
+// Caveat: the poll can still miss a registry change while the 60 s interval
+// is in flight; it also covers a database attached by another window.
 export function watchAttachedCatalog(): () => void {
   mounted += 1;
+  const offInvalidation = subscribeLiveMountCatalog(() => {
+    if (!current || current.loading) {
+      refreshAttached();
+      return;
+    }
+    current.loading = true;
+    void loadCatalog(current);
+  });
   timer ??= setInterval(() => {
     if (!current || current.loading) return;
     current.loading = true;
     void loadCatalog(current);
   }, 60_000);
   return () => {
+    offInvalidation();
     mounted -= 1;
     if (mounted) return;
     clearInterval(timer);

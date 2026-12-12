@@ -13,11 +13,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { attachedCatalog } from "@/widgets/database-view/model/libraryAttachedDatabases";
+import { attachedCatalog, isAttachedRow } from "@/widgets/database-view/model/libraryAttachedDatabases";
 import {
   AGENT_ROW_PREFIX, COMMAND_ROW_PREFIX, LIB, libraryOption, libraryRecords, SKILL_ROW_PREFIX,
 } from "@/widgets/database-view/model/libraryDatabaseModel";
 import { libraryItemRef } from "@/widgets/database-view/model/libraryItemDetail";
+import { invalidateLiveMounts, subscribeLiveMountCatalog } from "@/widgets/database-view/model/liveMountCatalog";
 
 test("attached databases nest their tables and isolate failed schemas", () => {
   const table = { id: "baas:shop:orders", table: "orders", columnCount: 2 };
@@ -34,17 +35,23 @@ test("attached databases nest their tables and isolate failed schemas", () => {
   const [parent, child] = catalog.rows;
   assert.equal(records[parent.id].properties[LIB.name], "Shop");
   assert.equal(records[parent.id].properties[LIB.location], "");
+  assert.equal(records[parent.id].properties[LIB.scope], libraryOption("Attached"));
+  assert.equal(records[parent.id].properties[LIB.owner], "");
+  assert.equal(records[parent.id].properties[LIB.edited], null);
   assert.equal(records[child.id].properties[LIB.name], "orders");
-  assert.equal(records[child.id].properties[LIB.location], parent.id);
+  assert.equal(records[child.id].properties[LIB.location], "Shop");
+  assert.equal(records[child.id].properties[LIB.category], libraryOption("Table"));
+  assert.ok(isAttachedRow(parent.id));
+  assert.ok(isAttachedRow(child.id));
   assert.deepEqual(catalog.children.get(parent.id), [table]);
   assert.equal(catalog.tables.get(child.id), table);
   for (const { id } of catalog.rows) {
     assert.ok(!["shop", "orders", table.id].includes(id));
     assert.ok(![SKILL_ROW_PREFIX, AGENT_ROW_PREFIX, COMMAND_ROW_PREFIX].some((prefix) => id.startsWith(prefix)));
     assert.equal(libraryItemRef(id), null);
-    assert.equal(records[id].properties[LIB.category], libraryOption("Database"));
+    if (id === parent.id) assert.equal(records[id].properties[LIB.category], libraryOption("Database"));
     assert.equal(records[id].properties[LIB.access], undefined);
-    assert.equal(records[id].properties[LIB.scope], undefined);
+    if (id === child.id) assert.equal(records[id].properties[LIB.scope], undefined);
   }
 });
 
@@ -55,4 +62,14 @@ test("Library tables reuse the picker tab and its existing-page lookup", () => {
   assert.match(model("database-view/model/libraryItems"), /openAttachedRow\(itemId, .*openTab\(liveDatabaseTab\(id, title\)\)/);
   assert.match(model("workspace-grid/model/layoutPersist"), /function liveDatabaseTab[^}]*pageId: databaseId/);
   assert.match(model("workspace-grid/model/workspaceLayout"), /openTab: [^}]*findOpenTab\(state.root, tab.pageId\);\s*if \(existing\) return focusInPane/);
+});
+
+test("invalidateLiveMounts notifies mounted catalog subscribers", () => {
+  let calls = 0;
+  const stop = subscribeLiveMountCatalog(() => { calls += 1; });
+  invalidateLiveMounts();
+  assert.equal(calls, 1);
+  stop();
+  invalidateLiveMounts();
+  assert.equal(calls, 1);
 });

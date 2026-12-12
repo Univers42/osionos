@@ -9,13 +9,15 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React, { useSyncExternalStore } from "react";
+import React from "react";
 import { AttachFolderRow } from "@/features/settings/databases/AttachFolderRow";
 import { invalidateLiveMounts } from "@/widgets/database-view/model/liveMountCatalog";
-import { noAttachedDatabases, refreshAttached, subscribeAttached } from "@/widgets/database-view/model/libraryAttachedDatabases";
+import { refreshAttached } from "@/widgets/database-view/model/libraryAttachedDatabases";
 
 export const LibraryAttachHint: React.FC = () => {
-  const empty = useSyncExternalStore(subscribeAttached, noAttachedDatabases);
-  if (!empty) return null;
-  return <AttachFolderRow onAttached={() => { invalidateLiveMounts(); refreshAttached(); }} />;
+  return (
+    <div className="px-[clamp(6px,3cqw,36px)]">
+      <AttachFolderRow compact onAttached={() => { invalidateLiveMounts(); refreshAttached(); }} />
+    </div>
+  );
 };

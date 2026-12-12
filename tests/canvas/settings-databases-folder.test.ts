@@ -13,7 +13,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { ApiError } from "@osionos/http-gate";
 import { folderAttachSummary, parseFolderAttach } from "@/features/settings/databases/databaseAttach";
+import { folderAttachConflictReason } from "@/features/settings/databases/databasesApi";
 
 const attached = ["one", "two", "three"].map((id) => ({ id, name: id, engine: "sqlite" as const }));
 const skipped = [
@@ -48,4 +50,11 @@ test("folderAttachSummary lists only the first five skipped names and counts the
   const files = Array.from("abcdefghi", (name) => ({ name, reason: "bad_name" as const }));
   assert.equal(folderAttachSummary({ attached, skipped: files }),
     "3 databases attached. 9 skipped: a (name not allowed), b (name not allowed), c (name not allowed), d (name not allowed), e (name not allowed) and 4 more.");
+});
+
+test("a 409 folder-dialog answer returns its one-line API reason", () => {
+  const reason = folderAttachConflictReason(
+    new ApiError("A dialog is already open.  The window is not focused.", 409, "dialog_open"),
+  );
+  assert.equal(reason, "A dialog is already open. The window is not focused.");
 });
