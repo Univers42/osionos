@@ -10,6 +10,7 @@
 /* ************************************************************************** */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -39,4 +40,14 @@ test("unlocked row permits editing and sub-item creation", () => {
   assert.equal(canEditRow("normal", predicate), true);
   assert.equal(canCreateSubItem("normal", predicate), true);
   assert.deepEqual(rowMenuItems("normal", predicate), ["Open page", "Duplicate", "Delete"]);
+});
+
+// Caveat: a source check — it proves the guard is gone, not that the chevron expands on screen.
+test("a locked row can still be expanded", () => {
+  const source = readFileSync("src/shared/notion-database-sys/src/components/views/table/subItemsContext.tsx", "utf8");
+  const start = source.indexOf("toggle: (id) =>");
+  assert.ok(start > 0);
+  const toggle = source.slice(start, source.indexOf("rowsFor:", start));
+  assert.ok(toggle.includes("ensureLoaded(id)"));
+  assert.ok(!toggle.includes("isRowLocked"));
 });

@@ -64,8 +64,13 @@ export function attachedChildren(parent: string) {
   }));
 }
 
+/** A database row has no page of its own: opening it opens its first table. */
+export function attachedOpenTarget(catalog: Pick<Catalog, "tables" | "children">, id: string) {
+  return catalog.tables.get(id) ?? catalog.children.get(id)?.[0];
+}
+
 export function openAttachedRow(id: string, open: (databaseId: string, title: string) => void): void {
-  const table = current?.catalog?.tables.get(id);
+  const table = current?.catalog && attachedOpenTarget(current.catalog, id);
   if (table) open(table.id, table.table);
 }
 

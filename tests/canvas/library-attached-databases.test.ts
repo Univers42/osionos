@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { attachedCatalog, isAttachedRow } from "@/widgets/database-view/model/libraryAttachedDatabases";
+import { attachedCatalog, attachedOpenTarget, isAttachedRow } from "@/widgets/database-view/model/libraryAttachedDatabases";
 import {
   AGENT_ROW_PREFIX, COMMAND_ROW_PREFIX, LIB, libraryOption, libraryRecords, SKILL_ROW_PREFIX,
 } from "@/widgets/database-view/model/libraryDatabaseModel";
@@ -45,6 +45,9 @@ test("attached databases nest their tables and isolate failed schemas", () => {
   assert.ok(isAttachedRow(child.id));
   assert.deepEqual(catalog.children.get(parent.id), [table]);
   assert.equal(catalog.tables.get(child.id), table);
+  assert.equal(attachedOpenTarget(catalog, child.id), table);
+  assert.equal(attachedOpenTarget(catalog, parent.id), table);
+  assert.equal(attachedOpenTarget(catalog, "library-attached:mount:dead"), undefined);
   for (const { id } of catalog.rows) {
     assert.ok(!["shop", "orders", table.id].includes(id));
     assert.ok(![SKILL_ROW_PREFIX, AGENT_ROW_PREFIX, COMMAND_ROW_PREFIX].some((prefix) => id.startsWith(prefix)));
