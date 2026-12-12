@@ -15,7 +15,7 @@ import test from "node:test";
 
 import { setLiveWriteNotifier } from "../../src/shared/notion-database-sys/src/store/live/liveNotice.ts";
 import { hashLiveRows } from "../../src/shared/notion-database-sys/src/store/live/livePoll.ts";
-import { decodeLiveKey, encodeLiveKey } from "../../src/shared/notion-database-sys/src/store/live/liveRowIdentity.ts";
+import { decodeLiveKey, decodeLivePosition, encodeLiveKey } from "../../src/shared/notion-database-sys/src/store/live/liveRowIdentity.ts";
 import { buildLiveState } from "../../src/shared/notion-database-sys/src/store/live/liveStateBuilder.ts";
 import { parseLivePageId, type LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 import { livePkFilter } from "../../src/shared/notion-database-sys/src/store/live/liveWriteClient.ts";
@@ -83,7 +83,8 @@ async function publish(keys: string[], kind: "cell" | "delete") {
 test("an id column without a primary key permits display but no writes", async (t) => {
   const source = schema([]);
   const state = buildLiveState(source, mount, { orders: [{ id: "1" }] });
-  assert.ok(state.pages["baas:db:orders:1"]);
+  const pageId = Object.keys(state.pages)[0];
+  assert.equal(decodeLivePosition(parseLivePageId(pageId)?.pk ?? ""), 0);
   assert.equal(state.databases["baas:db:orders"].readOnly, true);
   assert.throws(() => livePkFilter(source.tables[0], "1"), /no primary key/);
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
