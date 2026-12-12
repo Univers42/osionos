@@ -171,3 +171,20 @@ test("a server engine, even with aggregate, leaves the total unknown and asks fo
   assert.equal(notices[0].message, UNKNOWN_TEXT);
   assert.equal(countRequests(sent).length, 0);
 });
+
+test("a cut window-capable mount registers without a toast or aggregate request", async (t) => {
+  const { liveWindowRegistry } = await import("../../src/shared/notion-database-sys/src/store/live/liveWindowRegistry.ts");
+  const id = "baas:window-db:events";
+  t.after(() => {
+    liveWindowRegistry.remove(id);
+    setLivePreloadNotifier(null);
+  });
+  const schema = { ...SCHEMA, dbId: "window-db", capabilities: { window: true, aggregate: true } };
+  const sent = stubFetch({ totalRows: 5000, schema });
+  const { notices } = captureNotices();
+  await new LiveMountAdapter(id, emptyStorage()).loadState();
+  await tick();
+  assert.deepEqual(liveWindowRegistry.get(id), { dbId: "window-db", table: "events" });
+  assert.equal(notices.length, 0);
+  assert.equal(countRequests(sent).length, 0);
+});
