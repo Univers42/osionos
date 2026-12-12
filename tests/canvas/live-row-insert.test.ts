@@ -1,13 +1,17 @@
 // Which attached tables take a one-click empty row, and how typed text becomes an insert value.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
   liveInsertColumns,
-  liveInsertRequiresValue,
+  liveInsertData,
+  publishConfirmedInsert,
+  requiredOnInsert,
   liveInsertValue,
   liveTableTakesEmptyRow,
 } from "../../src/shared/notion-database-sys/src/store/live/liveRowInsert.ts";
+import { setLiveWriteNotifier } from "../../src/shared/notion-database-sys/src/store/live/liveNotice.ts";
 import type { LiveColumnSchema, LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
 function column(name: string, over: Partial<LiveColumnSchema> = {}): LiveColumnSchema {
@@ -21,9 +25,27 @@ test("a key the engine generates and nullable columns take an empty row", () => 
 });
 
 test("a required column without a default asks for a value", () => {
-  const typedKey = table([column("id", { normalized_type: "integer", nullable: false }), column("note")]);
-  assert.equal(liveTableTakesEmptyRow(typedKey), false);
-  assert.deepEqual(typedKey.columns.filter(liveInsertRequiresValue).map((c) => c.name), ["id"]);
+  const album = table([
+    column("id", { normalized_type: "integer", nullable: false }),
+    column("Title", { nullable: false }),
+    column("ArtistId", { normalized_type: "integer", nullable: false }),
+    column("created", { nullable: false, default: "now()" }),
+  ]);
+  assert.equal(liveTableTakesEmptyRow(album), false);
+  assert.deepEqual(requiredOnInsert(album).map(c => c.name), ["Title", "ArtistId"]);
+  assert.throws(() => liveInsertData(album, { Title: "A", ArtistId: "x" }), /valid integer/);
+  assert.deepEqual(liveInsertData(album, { Title: "A", ArtistId: "7" }), { Title: "A", ArtistId: 7 });
+});
+
+test("an integer key is omitted and an untouched nullable title is null", () => {
+  const id = column("id", { normalized_type: "integer", nullable: false });
+  const genre = table([id, column("Name")]);
+  assert.deepEqual(requiredOnInsert(genre), []);
+  assert.deepEqual(liveInsertData(genre, {}), { Name: null });
+  assert.deepEqual(liveInsertData(table([id]), {}), {});
+  const composite = { ...genre, primary_key: ["id", "Name"] };
+  assert.deepEqual(requiredOnInsert(composite).map(c => c.name), ["id", "Name"]);
+  assert.throws(() => liveInsertData(composite, { id: "1", Name: "" }), /value for Name/);
 });
 
 test("sampled document fields are never required, and scope columns are not offered", () => {
@@ -40,4 +62,32 @@ test("typed text becomes the column's wire value, or an error the owner can act 
   assert.equal(liveInsertValue(column("d", { normalized_type: "date" }), "2026-12-11"), "2026-12-11");
   assert.throws(() => liveInsertValue(column("n", { normalized_type: "integer" }), "4.5"), /valid integer value for n/);
   assert.throws(() => liveInsertValue(column("a", { normalized_type: "array" }), '{"a":1}'), /valid array value for a/);
+});
+
+test("a refused insert reports the engine text and publishes no row", async () => {
+  const rows: unknown[] = [];
+  const notices: string[] = [];
+  const message = "NOT NULL constraint failed: Album.ArtistId";
+  setLiveWriteNotifier(notice => notices.push(notice.message));
+  try {
+    for (const status of [409, 422, 500, 0]) {
+      const error = await publishConfirmedInsert("Album", { status, body: { message } }, async body => {
+        rows.push(body);
+      });
+      assert.ok(error?.includes(message));
+      assert.equal(notices.at(-1), error);
+    }
+    assert.deepEqual(rows, []);
+  } finally {
+    setLiveWriteNotifier(null);
+  }
+});
+
+test("classic live New bypasses the workspace page and template callbacks", () => {
+  const components = new URL("../../src/shared/notion-database-sys/src/components/", import.meta.url);
+  const actions = readFileSync(new URL("topBar/TopBarActions.tsx", components), "utf8");
+  const live = readFileSync(new URL("views/table/LiveNewRowDialog.tsx", components), "utf8");
+  assert.match(actions, /canCreate && mount && \(\s*<LiveNewButton/);
+  assert.match(actions, /canCreate && !mount && \(templates/);
+  assert.doesNotMatch(live, /openPage|onOpenPage|onNewPage|addPage/);
 });

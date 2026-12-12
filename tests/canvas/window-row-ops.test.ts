@@ -79,13 +79,13 @@ test('views and keyless tables send neither operation', async () => {
   }
 });
 
-test('a generated key needs no values: the insert uses the classic title fallback', async () => {
+test('a generated key needs no values: the nullable title is null', async () => {
   const generated = { ...table, primary_key: ['id'] };
   const { edits, sent } = capture(generated);
   assert.deepEqual(edits.requiredOnInsert, []);
   assert.equal(await edits.insert(), true);
   const { titlePropertyId } = mapLiveTable(generated, 'db');
-  assert.deepEqual(sent, [{ op: 'insert', data: { [titlePropertyId]: '' } }]);
+  assert.deepEqual(sent, [{ op: 'insert', data: { [titlePropertyId]: null } }]);
   assert.equal(edits.rowAdded, true);
 });
 
