@@ -159,7 +159,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         action={<Button type="submit" tone="primary" disabled={busy}>{busy ? "Attaching…" : "Attach database"}</Button>}
       />
       {busy && showAttachWait && (
-        <p role="status" aria-live="polite" className="text-sm leading-[18px] text-[var(--osio-fg-muted)]">
+        <p role="status" aria-live="polite" className="mt-2 text-sm text-osio-fg-muted">
           {attachWaitMessage(isDesktopHost)}
         </p>
       )}
