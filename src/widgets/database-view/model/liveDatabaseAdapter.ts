@@ -28,6 +28,7 @@ import {
 import { setLiveWriteNotifier } from "@/shared/notion-database-sys/src/store/live/liveNotice";
 import { setLiveColumnStyle } from "@/shared/notion-database-sys/src/store/live/liveSchemaMapper";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { setLivePreloadNotifier } from "@/shared/notion-database-sys/src/store/live/livePreloadNotice";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { useUserStore } from "@/features/auth/model/useUserStore";
 // Side effects: register the preset packs (composable — first non-null per
@@ -49,6 +50,17 @@ setLiveWriteNotifier((notice) => {
   useToastStore.getState().push({
     kind: notice.resolution === "deleted" ? "error" : "warning",
     title: "Change not saved",
+    description: notice.message,
+  });
+});
+
+// The 2,000-row preload cap was silent: users read sort/filter/search/footer
+// numbers over the loaded slice as if they covered the whole table. One toast
+// per cut load says the view is partial (and the true total when it arrived).
+setLivePreloadNotifier((notice) => {
+  useToastStore.getState().push({
+    kind: "info",
+    title: "Large table",
     description: notice.message,
   });
 });
