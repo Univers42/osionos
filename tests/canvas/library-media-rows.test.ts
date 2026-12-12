@@ -37,7 +37,7 @@ test("Media is appended to the categories, so no existing option changes colour"
     "Command", "Rule", "Hook", "Doc",
   ]);
   assert.equal(LIBRARY_CATEGORIES[14], "Media");
-  assert.deepEqual(LIBRARY_CATEGORIES.slice(15), ["Notes", "Style", "Permissions"], "H4 kinds come after Media");
+  assert.deepEqual(LIBRARY_CATEGORIES.slice(15), ["Notes", "Style", "Permissions", "Table"], "later kinds come after Media");
 });
 
 test("each upload is a private, user-scope Media row named and iconed by its kind", () => {

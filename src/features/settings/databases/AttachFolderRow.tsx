@@ -44,7 +44,7 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boole
     <>
       {compact ? (
         <div className="flex min-w-0 items-center justify-between gap-2 py-2">
-          <p className="min-w-0 truncate text-sm font-medium text-[var(--osio-fg-default)]">
+          <p className="min-w-0 truncate text-sm font-medium">
             Attach a folder of SQLite files
           </p>
           <Button type="button" className="shrink-0 whitespace-nowrap" disabled={busy} onClick={() => void chooseFolder()}>
@@ -62,7 +62,7 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boole
         }
       />
       )}
-      {notice && <p role={notice.role} className={compact ? "pb-2 text-sm leading-5 text-[var(--osio-fg-muted)]" : undefined}>{notice.message}</p>}
+      {notice && <p role={notice.role} className={compact ? "pb-2 text-sm leading-5" : undefined}>{notice.message}</p>}
     </>
   );
 };
