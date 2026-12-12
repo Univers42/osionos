@@ -26,6 +26,8 @@ import {
   parseLiveDatabaseId,
 } from "@/shared/notion-database-sys/src/store/live/liveTypes";
 import { setLiveWriteNotifier } from "@/shared/notion-database-sys/src/store/live/liveNotice";
+import { setLiveColumnStyle } from "@/shared/notion-database-sys/src/store/live/liveSchemaMapper";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { useUserStore } from "@/features/auth/model/useUserStore";
 // Side effects: register the preset packs (composable — first non-null per
@@ -37,6 +39,8 @@ import "./agencyViewPresets";
 import "./commerceViewPresets";
 import "./opsActivityViewPresets";
 import "./gourmandViewPresets";
+
+if (IS_LOCAL_FILES_EDITION) setLiveColumnStyle("exact");
 
 // Surface live-write rejections to the user (the dbms host has no toast; see
 // liveConflict). A non-owner/stale/denied cell write still reconciles silently
