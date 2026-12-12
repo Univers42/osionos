@@ -13,6 +13,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { matchesPropertyFilter } from "../../src/shared/notion-database-sys/src/lib/filter/evaluateFilter.ts";
+import type { SchemaProperty } from "../../src/shared/notion-database-sys/src/types/database.ts";
 import { planWindowQuery } from "../../src/shared/notion-database-sys/src/store/window/liveWindowQuery.ts";
 
 type Inputs = Parameters<typeof planWindowQuery>[0];
@@ -146,4 +148,115 @@ test("search looks in stored values, skips unsearchable columns and respects the
   assert.match(planWindowQuery({ ...plain, sorts }).clientSide.join(), /name/);
   const filters = Array.from({ length: 16 }, () => condition("name", "is_not_empty"));
   assert.ok(planWindowQuery({ ...plain, filters }).clientSide.length);
+});
+
+type Cell = string | null;
+type Predicate = { $null: true } | { $eq: string } | { $in: string[] } | { $ilike: string };
+type Tree = { $or: Tree[] } | { $not: Tree } | { field: Predicate | "" };
+
+function evaluate(tree: Tree, cell: Cell): boolean | null {
+  if ("$or" in tree) {
+    const results = tree.$or.map(child => evaluate(child, cell));
+    return results.includes(true) || (results.includes(null) ? null : false);
+  }
+  if ("$not" in tree) {
+    const result = evaluate(tree.$not, cell);
+    return result === null ? null : !result;
+  }
+  const op = tree.field;
+  if (op !== "" && "$null" in op) return cell === null;
+  if (cell === null) return null;
+  if (op === "") return cell === "";
+  if ("$eq" in op) return cell === op.$eq;
+  if ("$in" in op) return op.$in.includes(cell);
+  const ascii = (s: string) => s.replace(/[A-Z]/g, c => c.toLowerCase());
+  return ascii(cell) === ascii(op.$ilike.replace(/\\(.)/g, "$1"));
+}
+
+const cells = [
+  null, "", "+", "-", "Done", "DONE", "Open", "open", "a_%", "a12",
+  "2026-01-01", "2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00",
+];
+const absent = { field: { $null: true } };
+const empty = { $or: [absent, { field: "" }] };
+
+function checkRows(field: SchemaProperty, filter: Condition, expected: unknown) {
+  const plan = planWindowQuery({ ...plain, properties: { field }, filters: [filter] });
+  assert.deepEqual(plan.clientSide, []);
+  assert.deepEqual(plan.filter, expected);
+  assert.deepEqual(
+    cells.filter(cell => evaluate(plan.filter as Tree, cell) === true),
+    cells.filter(cell => matchesPropertyFilter(cell, filter, field)),
+  );
+}
+
+test("single and multiple option picks preserve loose equality and NULL under negation", () => {
+  const cases: [unknown, unknown][] = [
+    ["+", { field: { $eq: "+" } }],
+    [["+", "-"], { field: { $in: ["+", "-"] } }],
+    ["Done", { field: { $ilike: "Done" } }],
+    ["a_%", { field: { $ilike: "a\\_\\%" } }],
+    [["Done", "Open"], { $or: [{ field: { $ilike: "Done" } }, { field: { $ilike: "Open" } }] }],
+  ];
+  for (const type of ["status", "select"] as const) {
+    const options = [{ id: "Done", value: "Done", color: "green" }];
+    const field = { id: "field", name: "Field", type, options };
+    for (const [value, match] of cases) {
+      checkRows(field, condition("field", "equals", value), match);
+      checkRows(field, condition("field", "not_equals", value), { $or: [absent, { $not: match }] });
+    }
+  }
+});
+
+test("date and option emptiness distinguish NULL and blank from real values", () => {
+  for (const type of ["date", "select", "status"] as const) {
+    const field = { id: "field", name: "Field", type };
+    checkRows(field, condition("field", "is_empty"), empty);
+    checkRows(field, condition("field", "is_not_empty"), { $not: empty });
+  }
+});
+
+function refused(field: Inputs["properties"][string], filter: Condition) {
+  const plan = planWindowQuery({ ...plain, properties: { field }, filters: [filter] });
+  assert.equal(plan.filter, undefined);
+  assert.ok(plan.clientSide.some(reason => reason.includes("field") && reason.includes(filter.operator)));
+}
+
+test("a date display preference cannot establish a storage format or time zone", () => {
+  const day = "2026-01-01";
+  for (const dateIncludeTime of [true, false]) {
+    const field = { id: "field", type: "date", dateIncludeTime } as const;
+    for (const op of ["equals", "is_before", "is_after", "is_on_or_before", "is_on_or_after"] as const) {
+      refused(field, condition("field", op, day));
+    }
+    refused(field, condition("field", "is_between", { start: day, end: "2026-01-02" }));
+    refused(field, condition("field", "is_relative_to_today"));
+  }
+});
+
+test("unsafe option coercions, aliases and substring operators stay local", () => {
+  const field = { id: "field", type: "select" } as const;
+  for (const value of ["01", "2026-01-01", "É", "K", ["Done", "1"], false]) {
+    refused(field, condition("field", "equals", value));
+  }
+  refused(field, condition("field", "contains", "Done"));
+  const options = [{ id: "d", value: "Done", color: "green" }];
+  refused({ ...field, options }, condition("field", "not_equals", "d"));
+  checkRows({ ...field, name: "Field", options }, condition("field", "is_empty"), empty);
+  const blank = [{ id: "d", value: "", color: "green" }];
+  refused({ ...field, options: blank }, condition("field", "is_empty"));
+});
+
+test("OR counts the NULL and negation nodes of option lists", () => {
+  const field = { id: "field", type: "status" } as const;
+  const pick = condition("field", "not_equals", ["Open", "Done"]);
+  const filters = Array.from({ length: 10 }, () => pick);
+  const input = { ...plain, properties: { field }, filters, filterConjunction: "or" } as const;
+  const group = { $or: [{ field: { $ilike: "Open" } }, { field: { $ilike: "Done" } }] };
+  const term = { $or: [absent, { $not: group }] };
+  assert.deepEqual(planWindowQuery(input).filter, { $or: filters.map(() => term) });
+  filters.push(condition("field", "is_empty"));
+  assert.deepEqual(planWindowQuery(input).clientSide, []);
+  filters.push(condition("field", "equals", "+"));
+  assert.deepEqual(planWindowQuery(input).clientSide, ["Filter exceeds 64 nodes"]);
 });
