@@ -49,7 +49,7 @@ function mockFetch(responses: { status: number; body: unknown }[]): Sent[] {
   globalThis.fetch = (async (url: unknown, init?: { body?: string }) => {
     sent.push({ url: String(url), body: JSON.parse(init?.body ?? "{}") as Record<string, unknown> });
     const next = responses.shift() ?? { status: 200, body: { rows: [], affected_rows: 1 } };
-    return { status: next.status, json: async () => next.body };
+    return { status: next.status, text: async () => JSON.stringify(next.body) };
   }) as unknown as typeof fetch;
   return sent;
 }

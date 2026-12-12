@@ -56,7 +56,7 @@ test("X1: sequential cell sends never carry the /txn-only `resource` field", asy
   const bodies: Record<string, unknown>[] = [];
   globalThis.fetch = (async (_url: unknown, init?: { body?: string }) => {
     bodies.push(JSON.parse(init?.body ?? "{}") as Record<string, unknown>);
-    return { status: 200, json: async () => ({ rows: [], affected_rows: 1 }) };
+    return { status: 200, text: async () => JSON.stringify({ rows: [], affected_rows: 1 }) };
   }) as unknown as typeof fetch;
   const publisher = new LiveWritePublisher({
     mount: { dbId: "db-1", table: "notes" },

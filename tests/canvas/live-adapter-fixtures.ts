@@ -150,7 +150,7 @@ export function mockFetch(responses: ScriptedResponse[]): SentRequest[] {
     return {
       ok: next.status >= 200 && next.status < 300,
       status: next.status,
-      json: async () => next.body,
+      text: async () => JSON.stringify(next.body),
     };
   }) as unknown as typeof fetch;
   return sent;

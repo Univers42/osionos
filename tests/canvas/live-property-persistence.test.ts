@@ -75,7 +75,7 @@ const ENGINE_TOTAL: SchemaProperty = { id: "total", name: "Total", type: "number
 
 function stubFetch(): SentRequest[] {
   const sent: SentRequest[] = [];
-  const ok = (payload: unknown) => ({ ok: true, status: 200, json: async () => payload });
+  const ok = (payload: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) });
   globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: string }) => {
     const target = String(url);
     const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};

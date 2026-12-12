@@ -73,7 +73,7 @@ function pageRows(totalRows: number, offset: number, limit: number): Record<stri
 
 function stubFetch(plan: FetchPlan): SentRequest[] {
   const sent: SentRequest[] = [];
-  const ok = (payload: unknown) => ({ ok: true, status: 200, json: async () => payload });
+  const ok = (payload: unknown) => ({ ok: true, status: 200, text: async () => JSON.stringify(payload) });
   globalThis.fetch = (async (url: unknown, init?: { method?: string; body?: string }) => {
     const target = String(url);
     const body = init?.body ? (JSON.parse(init.body) as Record<string, unknown>) : {};
@@ -82,7 +82,7 @@ function stubFetch(plan: FetchPlan): SentRequest[] {
     if (target.includes("/api/object-databases")) return ok({ databases: [] });
     if (body.op === "aggregate") {
       if (plan.count === "hang") return new Promise<never>(() => {});
-      if (plan.count === "fail") return { ok: false, status: 500, json: async () => ({ message: "count failed" }) };
+      if (plan.count === "fail") return { ok: false, status: 500, text: async () => JSON.stringify({ message: "count failed" }) };
       return ok({ rows: [{ n: plan.count ?? plan.totalRows }], rowCount: 1 });
     }
     const rows = pageRows(plan.totalRows, Number(body.offset ?? 0), Number(body.limit ?? 500));

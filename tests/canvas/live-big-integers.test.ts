@@ -1,0 +1,73 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   live-big-integers.test.ts                         :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*   Created: 2026/12/12 01:41:09 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/12 01:41:09 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { compareValues } from "../../src/shared/notion-database-sys/src/lib/filter/compareValues.ts";
+import { parseLiveJson } from "../../src/shared/notion-database-sys/src/store/live/liveJson.ts";
+import {
+  decodeLiveValue,
+  encodeLiveValue,
+  toNumberValue,
+} from "../../src/shared/notion-database-sys/src/store/live/liveValueCodec.ts";
+import { formatLiveNumber } from "../../src/shared/notion-database-sys/src/utils/format.ts";
+import { buildLiveState } from "../../src/shared/notion-database-sys/src/store/live/liveStateBuilder.ts";
+import { parseLivePageId, type LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
+
+const mount = { dbId: "db", table: "orders" };
+const numberProperty = { id: "int_val", name: "int_val", type: "number" } as Parameters<typeof decodeLiveValue>[1];
+
+test("live JSON preserves unsafe integer tokens and otherwise matches JSON.parse", () => {
+  for (const text of [
+    "9007199254740993",
+    "-9007199254740993",
+    "9223372036854775807",
+  ]) {
+    assert.equal(parseLiveJson(text), text);
+  }
+  for (const text of ["9007199254740991", "42", "1.5", "1e21", '"9007199254740993"']) {
+    assert.deepEqual(parseLiveJson(text), JSON.parse(text));
+  }
+  assert.deepEqual(
+    parseLiveJson('{"n":9007199254740993,"a":[9007199254740992,-42],"f":1.5}'),
+    { n: "9007199254740993", a: ["9007199254740992", -42], f: 1.5 },
+  );
+});
+
+test("live number decode, encode, format keep exact digit strings", () => {
+  assert.equal(decodeLiveValue("9007199254740993", numberProperty, undefined, mount), "9007199254740993");
+  assert.equal(toNumberValue("9007199254740993"), "9007199254740993");
+  assert.equal(formatLiveNumber("9007199254740993", true), "9007199254740993");
+  assert.equal(encodeLiveValue("9007199254740993", numberProperty), "9007199254740993");
+  assert.equal(decodeLiveValue("9007199254740991", numberProperty, undefined, mount), 9007199254740991);
+});
+
+test("large primary key retains the same page id digits", () => {
+  const table: LiveTableSchema = {
+    name: "orders",
+    primary_key: ["int_val"],
+    columns: [{ name: "int_val", native_type: "int8", normalized_type: "bigint", nullable: false,
+      default: null, enum_values: null, references: null, inferred: false }],
+  };
+  const source = { dbId: "db", engine: "postgresql", capabilities: null, tables: [table] };
+  const state = buildLiveState(source, mount, { orders: [{ int_val: "9007199254740993" }] });
+  const pageId = Object.keys(state.pages)[0];
+  assert.equal(parseLivePageId(pageId)?.pk, "9007199254740993");
+});
+
+test("exact integer sort compares by numeric length and text", () => {
+  const values: unknown[] = ["9007199254740993", "9007199254740992", 5, "-9007199254740993"];
+  assert.deepEqual(
+    values.sort((a, b) => compareValues(a, b, "asc")),
+    ["-9007199254740993", 5, "9007199254740992", "9007199254740993"],
+  );
+});
