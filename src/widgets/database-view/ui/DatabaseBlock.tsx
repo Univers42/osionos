@@ -40,6 +40,8 @@ import { derivePageState } from '@/store/pageStore.helpers';
 import { getKnownDatabaseView, KNOWN_DATABASE_VIEWS } from '../model/databaseViewCatalog';
 import { getKnownDatabaseAdapter } from '../model/knownDatabaseState';
 import { getLiveDatabaseAdapter, isLiveDatabaseId } from '../model/liveDatabaseAdapter';
+import { readLivePageRecord } from '@/shared/notion-database-sys/src/store/live/liveMountAdapter';
+import { initialPageOutcome, resolveOpenPage, type ResolvedPageOutcome } from '@/shared/notion-database-sys/src/store/live/liveReadPlanning';
 import { toRecordPageId } from '../model/recordPageId';
 import {
   projectRecordProperties,
@@ -385,9 +387,20 @@ const OPEN_IN_LAYOUT = {
 const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, onClose, openIn }) => {
   // Engine row ids are UUIDs; a UUID-shaped projection id is published to /api/pages and 404s.
   const recordPageId = toRecordPageId(pageId);
-  const databasePage = state.pages[pageId];
-  const database = databasePage ? state.databases[databasePage.databaseId] : null;
-  const title = databasePage ? String(state.getPageTitle(databasePage) || 'Untitled') : 'Page unavailable';
+  const [fetched, setFetched] = React.useState<{ id: string; outcome: ResolvedPageOutcome } | null>(null);
+  const immediate = initialPageOutcome(pageId, state.pages, state.databases);
+  const resolved = immediate.status === 'loading' && fetched?.id === pageId ? fetched.outcome : immediate;
+  React.useEffect(() => {
+    if (immediate.status !== 'loading') return;
+    let cancelled = false;
+    void resolveOpenPage(pageId, state.pages, state.databases, readLivePageRecord).then((outcome) => {
+      if (!cancelled) setFetched({ id: pageId, outcome });
+    });
+    return () => { cancelled = true; };
+  }, [immediate.status, pageId, state.databases, state.pages]);
+  const databasePage = resolved.status === 'ready' ? resolved.page : undefined;
+  const database = resolved.status === 'ready' ? resolved.database : null;
+  const title = databasePage ? String((database && databasePage.properties[database.titlePropertyId]) || state.getPageTitle(databasePage) || 'Untitled') : 'Page unavailable';
   const activePage = usePageStore(s => s.activePage);
   const osionosPage = usePageStore(s => s.pageById(recordPageId));
   const activeUserId = useUserStore(s => s.activeUserId);
@@ -547,7 +560,7 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
           </React.Suspense>
         ) : (
           <div className="mx-auto max-w-3xl px-10 py-10 text-sm text-[var(--osio-fg-muted)]">
-            Page unavailable
+            {resolved.status === 'loading' ? 'Loading row…' : resolved.status === 'missing' ? `This row no longer exists in ${resolved.table}.` : 'Page unavailable'}
           </div>
         )}
         <RecordSubItemsPanel recordPageId={pageId} onOpenChild={onClose} />
