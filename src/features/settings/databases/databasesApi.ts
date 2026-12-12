@@ -16,7 +16,7 @@
 
 import { bridgeServes } from "@/shared/api/bridgeCapabilities";
 import { ApiError, api, getActivePageJwt } from "@/shared/api/client";
-import { parseAttachedDatabases, type AttachInput, type AttachedDatabase, type ProbeResult } from "./databaseAttach";
+import { parseAttachedDatabases, parseFolderAttach, type FolderAttachResult, type AttachInput, type AttachedDatabase, type ProbeResult } from "./databaseAttach";
 
 export type DatabasesOutcome<T> = { kind: "ok"; value: T } | { kind: "disabled" } | { kind: "error"; message: string };
 
@@ -28,12 +28,15 @@ function failure(error: unknown): { kind: "disabled" } | { kind: "error"; messag
   return { kind: "error", message: error instanceof Error && error.message ? error.message : "The request failed." };
 }
 
-async function call<T>(run: () => Promise<T>): Promise<DatabasesOutcome<T>> {
+async function call<T, Extra = never>(
+  run: () => Promise<T>,
+  onFailure?: (error: unknown) => Extra,
+): Promise<DatabasesOutcome<T> | Extra> {
   if ((await bridgeServes("h6Attach")) !== true) return { kind: "disabled" };
   try {
     return { kind: "ok", value: await run() };
   } catch (error) {
-    return failure(error);
+    return onFailure ? onFailure(error) : failure(error);
   }
 }
 
@@ -54,3 +57,9 @@ export const detachDatabase = (id: string): Promise<DatabasesOutcome<null>> =>
     await api.delete<unknown>(`/api/databases/${encodeURIComponent(id)}`, jwt());
     return null;
   });
+
+export const attachFolder = (): Promise<DatabasesOutcome<FolderAttachResult> | { kind: "declined" }> =>
+  call(
+    async () => parseFolderAttach(await api.post<unknown>("/api/databases/folder", {}, jwt())),
+    (error) => error instanceof ApiError && error.status === 403 ? { kind: "declined" as const } : failure(error),
+  );

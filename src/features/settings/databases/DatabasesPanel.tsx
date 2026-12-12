@@ -28,6 +28,7 @@ import { DataTable, EmptyState, PanelStatus, Section, SettingRow, type PanelStat
 import {
   DSN_MAX, H6_ENGINES, LOCAL_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, attachWaitMessage, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
 } from "./databaseAttach";
+import { AttachFolderRow } from "./AttachFolderRow";
 import { attachDatabase, detachDatabase, listAttached, testDatabase } from "./databasesApi";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { isDesktop } from "@/widgets/top-bar/model/desktop";
@@ -237,6 +238,7 @@ export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId
 
   const [revision, setRevision] = useState(0);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const onAttached = () => { invalidateLiveMounts(); reload(); };
 
   useEffect(() => {
     if (!workspaceId) return undefined;
@@ -260,7 +262,8 @@ export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId
     <div className="flex flex-col gap-8">
       <Section title="Attach database" anchor="attach-database" description="Connect a database you already run so the workspace can read it.">
         {IS_LOCAL_FILES_EDITION ? <LocalNotice /> : <ReadOnlyNotice />}
-        <AttachForm workspaceId={workspaceId} onAttached={() => { invalidateLiveMounts(); reload(); }} />
+        {IS_LOCAL_FILES_EDITION && <AttachFolderRow onAttached={onAttached} />}
+        <AttachForm workspaceId={workspaceId} onAttached={onAttached} />
       </Section>
       <Section title="Attached databases">
         <PanelStatus status={status} error={error} onRetry={() => { setStatus("loading"); reload(); }}>

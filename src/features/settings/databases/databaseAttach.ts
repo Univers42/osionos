@@ -112,3 +112,45 @@ export function probeLabel(result: ProbeResult): string {
 }
 
 export const engineLabel = (id: string): string => [...H6_ENGINES, ...LOCAL_ENGINES].find((engine) => engine.id === id)?.label ?? id;
+
+const SKIP_REASONS = {
+  already_attached: "already attached",
+  bad_name: "name not allowed",
+  could_not_open: "could not be opened",
+};
+
+export interface FolderAttachResult {
+  attached: { id: string; name: string; engine: "sqlite" }[];
+  skipped: { name: string; reason: keyof typeof SKIP_REASONS }[];
+}
+
+export function parseFolderAttach(body: unknown): FolderAttachResult {
+  const { attached, skipped } = (body ?? {}) as Record<string, unknown>;
+  const result: FolderAttachResult = { attached: [], skipped: [] };
+  for (const row of Array.isArray(attached) ? attached : []) {
+    const { id, name, engine } = (row ?? {}) as Record<string, unknown>;
+    if (typeof id === "string" && typeof name === "string" && engine === "sqlite") {
+      result.attached.push({ id, name, engine });
+    }
+  }
+  for (const row of Array.isArray(skipped) ? skipped : []) {
+    const { name, reason } = (row ?? {}) as Record<string, unknown>;
+    if (typeof name !== "string") continue;
+    result.skipped.push({
+      name,
+      reason: reason === "already_attached" || reason === "bad_name" ? reason : "could_not_open",
+    });
+  }
+  return result;
+}
+
+export function folderAttachSummary({ attached, skipped }: FolderAttachResult): string {
+  const count = attached.length;
+  if (!count && !skipped.length) return "No SQLite database was found in that folder.";
+  const summary = `${count} ${count === 1 ? "database" : "databases"} attached.`;
+  if (!skipped.length) return summary;
+  const names = skipped.slice(0, 5).map(({ name, reason }) => `${name} (${SKIP_REASONS[reason]})`);
+  const remaining = skipped.length - names.length;
+  const tail = remaining ? ` and ${remaining} more` : "";
+  return `${summary} ${skipped.length} skipped: ${names.join(", ")}${tail}.`;
+}

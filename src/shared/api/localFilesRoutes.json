@@ -19,6 +19,7 @@
   "DELETE /api/pages/:id",
   "GET /api/databases",
   "POST /api/databases",
+  "POST /api/databases/folder",
   "DELETE /api/databases/:id",
   "POST /api/databases/:id/test",
   "GET /api/databases/:id/descriptor",
