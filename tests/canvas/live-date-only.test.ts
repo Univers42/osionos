@@ -97,7 +97,7 @@ test("PostgreSQL date, timestamp, and timestamptz preserve 0.6.4 formatting", ()
   for (const iso of ["2000-02-29T23:59:59Z", "2000-02-29T23:59:59+02:00"]) {
     const d = new Date(iso);
     const sec = d.getSeconds();
-    const clock = `${pad(d.getHours())}:${pad(d.getMinutes())}${sec ? `:${pad(sec)}` : ""}`;
+    const clock = `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}${sec ? `:${pad(sec)}` : ""} ${d.getHours() < 12 ? "AM" : "PM"}`;
     const expected = `${months[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} ${clock}`;
     assert.equal(render(iso, pgTsz), expected);
   }

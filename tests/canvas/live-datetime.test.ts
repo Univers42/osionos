@@ -52,7 +52,7 @@ test("zoned timestamps display the viewer's date and clock", () => {
   const local = new Date(Date.UTC(2024, 5, 1, 12));
   const pad = (n: number) => String(n).padStart(2, "0");
   const day = formatCalendarDate(local).replaceAll("-", "/");
-  const expected = `${day} ${pad(local.getHours())}:${pad(local.getMinutes())}`;
+  const expected = `${day} ${local.getHours() % 12 || 12}:${pad(local.getMinutes())} ${local.getHours() < 12 ? "AM" : "PM"}`;
   for (const value of ["2024-06-01T12:00:00Z", "2024-06-01T14:00:00+02:00"]) {
     assert.equal(label(value, column("timestamptz", "datetime")), expected);
   }
