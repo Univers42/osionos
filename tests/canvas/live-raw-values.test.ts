@@ -24,7 +24,8 @@ test("number properties preserve raw text and numeric coercion", () => {
   assert.equal(decodeLiveValue("2002-01-21", numberProperty, undefined, MOUNT), "2002-01-21");
   assert.equal(decodeLiveValue("42", numberProperty, undefined, MOUNT), 42);
   assert.equal(decodeLiveValue(42, numberProperty, undefined, MOUNT), 42);
-  assert.equal(decodeLiveValue("", numberProperty, undefined, MOUNT), null);
+  // '' is engine data distinct from NULL — it must survive the decode (nullempty).
+  assert.equal(decodeLiveValue("", numberProperty, undefined, MOUNT), "");
   assert.equal(decodeLiveValue(null, numberProperty, undefined, MOUNT), null);
 });
 
