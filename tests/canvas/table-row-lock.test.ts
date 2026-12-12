@@ -51,3 +51,10 @@ test("a locked row can still be expanded", () => {
   assert.ok(toggle.includes("ensureLoaded(id)"));
   assert.ok(!toggle.includes("isRowLocked"));
 });
+
+// Caveat: a source check — it proves a locked row no longer returns before its rows, not what is on screen.
+test("a locked row renders its sub-items and withholds only the new one", () => {
+  const source = readFileSync("src/shared/notion-database-sys/src/components/views/table/SubItemRows.tsx", "utf8");
+  assert.ok(!/canCreateSubItem\([^)]*\)\) return null/.test(source));
+  assert.match(source, /\{canCreate && <tr role="row"[^\n]*sub\.create\(recordId\)/);
+});
