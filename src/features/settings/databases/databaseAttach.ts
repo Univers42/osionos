@@ -61,6 +61,12 @@ export interface AttachInput {
   dsn: string;
 }
 
+export function attachWaitMessage(isDesktop: boolean): string {
+  return isDesktop
+    ? "Waiting for your confirmation. A dialog from ASAP asks you to allow this database; it can open behind other windows."
+    : "Still attaching…";
+}
+
 /** The first problem with the form, or null when the bridge may be asked. */
 export function validateAttachInput({ engine, name, dsn }: AttachInput, engines: readonly H6Engine[] = H6_ENGINES): string | null {
   if (!engines.some((candidate) => candidate.id === engine)) return "Pick an engine from the list.";

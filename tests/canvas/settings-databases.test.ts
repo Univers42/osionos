@@ -25,6 +25,7 @@ import {
   H6_ENGINES,
   LOCAL_ENGINES,
   REFUSED_DESTINATIONS,
+  attachWaitMessage,
   parseAttachedDatabases,
   probeLabel,
   validateAttachInput,
@@ -76,6 +77,19 @@ test("validateAttachInput mirrors the bridge caps", () => {
   assert.match(validateAttachInput({ ...ok, dsn: "x".repeat(2049) }) ?? "", /2048/);
   assert.match(validateAttachInput({ ...ok, engine: "redis", dsn: "http://cache" }) ?? "", /redis:\/\//);
   assert.equal(validateAttachInput({ ...ok, engine: "redis", dsn: "rediss://cache.example.com:6380" }), null);
+});
+
+test("attachWaitMessage distinguishes desktop confirmation from hosted attachment", () => {
+  assert.equal(attachWaitMessage(true), "Waiting for your confirmation. A dialog from ASAP asks you to allow this database; it can open behind other windows.");
+  assert.equal(attachWaitMessage(false), "Still attaching…");
+});
+
+test("the attach panel exposes a delayed wait status and disables pending fields", () => {
+  const panel = read("src/features/settings/databases/DatabasesPanel.tsx");
+  assert.match(panel, /role="status"/);
+  assert.match(panel, /attachWaitMessage\(/);
+  assert.match(panel, /ATTACH_WAIT_DELAY_MS = 400/);
+  assert.match(panel, /disabled=\{busy\}/);
 });
 
 test("parseAttachedDatabases keeps only id, engine, name, createdAt — never a DSN", () => {

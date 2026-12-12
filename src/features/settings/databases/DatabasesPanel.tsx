@@ -17,7 +17,7 @@
 // The connection string is a password field: never autofilled, never shown back,
 // cleared the moment the attach call returns, whatever it answered.
 
-import React, { useCallback, useEffect, useId, useState } from "react";
+import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Database } from "lucide-react";
 
 import { Button, Input, Select } from "@/shared/ui";
@@ -26,10 +26,11 @@ import { openAndFocusPanel } from "@/widgets/activity-rail/model/panelFocus";
 import { ConfirmModal } from "@/features/settings/ui/ConfirmModals";
 import { DataTable, EmptyState, PanelStatus, Section, SettingRow, type PanelStatusState } from "@/features/settings/ui/settingsKit";
 import {
-  DSN_MAX, H6_ENGINES, LOCAL_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
+  DSN_MAX, H6_ENGINES, LOCAL_ENGINES, NAME_MAX, REFUSED_DESTINATIONS, attachWaitMessage, engineLabel, probeLabel, validateAttachInput, type AttachedDatabase,
 } from "./databaseAttach";
 import { attachDatabase, detachDatabase, listAttached, testDatabase } from "./databasesApi";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { isDesktop } from "@/widgets/top-bar/model/desktop";
 
 // ASAP Local attaches through the router bundled in the desktop app, on the owner's own machine:
 // loopback and private networks are its point, so the hosted plane's refusals do not apply.
@@ -37,6 +38,8 @@ const ENGINES = IS_LOCAL_FILES_EDITION ? LOCAL_ENGINES : H6_ENGINES;
 const DSN_HINT = IS_LOCAL_FILES_EDITION
   ? "Kept in your system keychain (or a file only your account can read) and never shown again. A SQLite database is its file's absolute path."
   : "Sealed by the database service on submit and never shown again. Use a read-only user.";
+// Caveat: 400 ms can miss a native dialog that opens immediately; a slow network attach on the hosted edition would wrongly need a dialog if this text did not switch to the hosted wording.
+const ATTACH_WAIT_DELAY_MS = 400;
 
 const LocalNotice: React.FC = () => (
   <SettingRow
@@ -72,9 +75,19 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
   const [name, setName] = useState("");
   const [dsn, setDsn] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showAttachWait, setShowAttachWait] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const attachWaitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearAttachWaitTimer = useCallback(() => {
+    if (attachWaitTimer.current !== null) {
+      clearTimeout(attachWaitTimer.current);
+      attachWaitTimer.current = null;
+    }
+  }, []);
+  useEffect(() => () => clearAttachWaitTimer(), [clearAttachWaitTimer]);
   const placeholder = ENGINES.find((candidate) => candidate.id === engine)?.placeholder;
+  const isDesktopHost = isDesktop();
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -83,6 +96,9 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
     setError(problem);
     if (problem) return;
     setBusy(true);
+    setShowAttachWait(false);
+    clearAttachWaitTimer();
+    attachWaitTimer.current = setTimeout(() => setShowAttachWait(true), ATTACH_WAIT_DELAY_MS);
     try {
       const outcome = await attachDatabase(workspaceId, { engine, name, dsn });
       if (outcome.kind === "ok") {
@@ -93,6 +109,8 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         setError(outcome.kind === "disabled" ? "Attaching databases is not available." : outcome.message);
       }
     } finally {
+      clearAttachWaitTimer();
+      setShowAttachWait(false);
       setDsn("");
       setBusy(false);
     }
@@ -104,7 +122,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         title={<label htmlFor={ids.engine}>Engine</label>}
         description="Only these engines can be attached."
         action={
-          <Select id={ids.engine} name="engine" value={engine} onChange={(event) => setEngine(event.target.value)}>
+          <Select id={ids.engine} name="engine" value={engine} disabled={busy} onChange={(event) => setEngine(event.target.value)}>
             {ENGINES.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
           </Select>
         }
@@ -112,7 +130,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
       <SettingRow
         title={<label htmlFor={ids.name}>Name</label>}
         description={`How the database appears in the browser, up to ${NAME_MAX} characters.`}
-        action={<Input id={ids.name} name="database-name" value={name} maxLength={NAME_MAX} placeholder="sales-replica" autoComplete="off" onChange={(event) => setName(event.target.value)} />}
+        action={<Input id={ids.name} name="database-name" value={name} maxLength={NAME_MAX} placeholder="sales-replica" autoComplete="off" disabled={busy} onChange={(event) => setName(event.target.value)} />}
       />
       <SettingRow
         stack
@@ -129,6 +147,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
             maxLength={DSN_MAX}
             placeholder={placeholder}
             aria-describedby={ids.dsnHint}
+            disabled={busy}
             className="w-[min(560px,80vw)] font-mono"
             onChange={(event) => setDsn(event.target.value)}
           />
@@ -139,6 +158,11 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         title={error ? <span role="alert">{error}</span> : <span role="status">{notice ?? "Ready to attach."}</span>}
         action={<Button type="submit" tone="primary" disabled={busy}>{busy ? "Attaching…" : "Attach database"}</Button>}
       />
+      {busy && showAttachWait && (
+        <p role="status" aria-live="polite" className="text-sm leading-[18px] text-[var(--osio-fg-muted)]">
+          {attachWaitMessage(isDesktopHost)}
+        </p>
+      )}
     </form>
   );
 };
