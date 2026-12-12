@@ -45,7 +45,12 @@ function page(request: WindowRequest, withCount: boolean): WindowResponse {
   };
 }
 
-function fixture(withCount = true, maxBlocks = 1, order: WindowRequest['order'] = [['id', 'asc']]) {
+function fixture(
+  withCount = true,
+  maxBlocks = 1,
+  order: WindowRequest['order'] = [['id', 'asc']],
+  countNeverResolves = false,
+) {
   const requests: WindowRequest[] = [];
   const signals: AbortSignal[] = [];
   let failure = false;
@@ -59,6 +64,9 @@ function fixture(withCount = true, maxBlocks = 1, order: WindowRequest['order'] 
       requests.push(request);
       signals.push(signal);
       if (failure) return Promise.reject(new Error('offline'));
+      if (countNeverResolves && request.count === 'exact') {
+        return new Promise<WindowResponse>(() => {});
+      }
       return Promise.resolve(page(request, withCount));
     },
   });
@@ -76,23 +84,39 @@ function checkBounds(requests: WindowRequest[]): void {
   }
 }
 
-test('the first block requests an exact count and the next reuses its array cursor', async () => {
+test('the first block uses count none and an exact count is asked once separately', async () => {
   const { source, requests } = fixture();
   assert.equal(source.count(), null);
   source.ensureRange(0, 255);
   await flush();
   assert.equal(requests[0].after, undefined);
-  assert.equal(requests[0].count, 'exact');
-  assert.equal(requests[0].count_budget_ms, 2000);
+  assert.equal(requests[0].count, 'none');
+  assert.equal(requests[1].limit, 1);
+  assert.equal(requests[1].count, 'exact');
+  assert.equal(requests[1].count_budget_ms, 2000);
+  assert.deepEqual(requests[1].fields, ['id']);
   assert.deepEqual(source.count(), { n: 5000, exact: true });
   source.ensureRange(256, 511);
   await flush();
-  assert.equal(requests.length, 2);
-  assert.deepEqual(requests[1].after, ['255']);
-  assert.equal(requests[1].offset, undefined);
-  assert.equal(requests[1].count, 'none');
+  assert.equal(requests.length, 3);
+  assert.deepEqual(requests[2].after, ['255']);
+  assert.equal(requests[2].offset, undefined);
+  assert.equal(requests[2].count, 'none');
   assert.deepEqual(source.rowAt(256), rows[256]);
+  assert.equal(requests.filter((request) => request.count === 'exact').length, 1);
   checkBounds(requests);
+});
+
+test('an unresolved count does not block the first row and dispose aborts it', async () => {
+  const { source, requests, signals } = fixture(true, 1, [['id', 'asc']], true);
+  source.ensureRange(0, 0);
+  await flush();
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].count, 'none');
+  assert.equal(requests[1].count, 'exact');
+  assert.deepEqual(source.rowAt(0), rows[0]);
+  source.dispose();
+  assert.ok(signals[1].aborted);
 });
 
 test('a distant block waits for its anchor and takes one request even after eviction', async () => {
@@ -130,7 +154,7 @@ test('every row agrees in both directions with only one resident block', async (
     await flush();
     for (let i = first; i < end; i += 1) assert.deepEqual(source.rowAt(i), rows[i]);
   }
-  assert.equal(requests.length, 2 * starts.length - 1);
+  assert.equal(requests.length, 2 * starts.length);
   // Block 0 is read from the start, which needs no cursor, so one backward step carries no `before`.
   assert.equal(requests.filter((r) => r.before !== undefined).length, starts.length - 2);
   assert.equal(requests.at(-1)?.before, undefined);
@@ -139,7 +163,7 @@ test('every row agrees in both directions with only one resident block', async (
   checkBounds(requests);
 });
 
-test('missing count grows from loaded rows to an exact partial tail without recounting', async () => {
+test('missing count grows from loaded rows once and asks exactly once', async () => {
   const { source, requests } = fixture(false);
   source.ensureRange(0, 255);
   await flush();
@@ -155,9 +179,9 @@ test('missing count grows from loaded rows to an exact partial tail without reco
 test('range changes cancel stale reads and coalesce concurrent arrivals', async () => {
   const { source, requests, signals, changes } = fixture(true, 4);
   source.ensureRange(0, 1023);
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   source.ensureRange(512, 1023);
-  assert.ok(signals[0].aborted && signals[1].aborted);
+  assert.ok(signals[0].aborted && signals[2].aborted);
   await flush();
   assert.equal(source.rowAt(0), undefined);
   assert.deepEqual(source.rowAt(512), rows[512]);
@@ -172,13 +196,13 @@ test('failed reads wait for a new range request before retrying', async () => {
   source.ensureRange(0, 0);
   await flush();
   assert.equal(source.blockError(0), 'offline');
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
   fail(false);
   source.ensureRange(0, 0);
   await flush();
   assert.equal(source.blockError(0), undefined);
   assert.deepEqual(source.rowAt(0), rows[0]);
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   checkBounds(requests);
 });
 
@@ -200,8 +224,10 @@ test('identity order learns a free anchor and projects the first known column', 
   assert.equal(source.reachableRows(), 2048);
   source.start();
   await flush();
-  assert.deepEqual(requests[1].after, ['1023']);
-  assert.deepEqual(requests[1].fields, ['id']);
-  assert.deepEqual(requests[1].order, []);
+  assert.equal(requests[1].count, 'exact');
+  assert.equal(requests[1].fields, undefined);
+  assert.deepEqual(requests[2].after, ['1023']);
+  assert.deepEqual(requests[2].fields, ['id']);
+  assert.deepEqual(requests[2].order, []);
   checkBounds(requests);
 });
