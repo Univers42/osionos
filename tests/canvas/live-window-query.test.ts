@@ -81,7 +81,7 @@ test("search joins the filter group once and preserves its conjunction", () => {
   const filters = [condition("name", "equals", "A"), condition("price", "greater_than", 2)];
   const input = { ...plain, filters, search: "a_" };
   const terms = [{ name: { $ilike: "A" } }, { price: { $gt: 2 } }];
-  const search = { $or: [{ name: { $ilike: "%a\\_%" } }, { price: { $ilike: "%a\\_%" } }] };
+  const search = { $or: [{ name: { $ilike: "%a\\_%" } }] };
   const plan = planWindowQuery(input);
   assert.deepEqual(plan.filter, { $and: [...terms, search] });
   assert.deepEqual(plan.clientSide, []);
@@ -268,4 +268,13 @@ test("a derived property has no engine column: search skips it, a sort on it is 
   assert.deepEqual(found.clientSide, []);
   const sorted = planWindowQuery({ ...plain, properties: withPlace, sorts: [{ propertyId: "__place", direction: "asc" }] });
   assert.match(sorted.clientSide.join(), /Cannot sort __place/);
+});
+
+test("search compares a number column whole, and only when the query is a number", () => {
+  assert.deepEqual(planWindowQuery({ ...plain, search: "12" }).filter,
+    { $or: [{ name: { $ilike: "%12%" } }, { price: { $eq: 12 } }] });
+  assert.deepEqual(planWindowQuery({ ...plain, search: "12a" }).filter, { $or: [{ name: { $ilike: "%12a%" } }] });
+  const numbersOnly = planWindowQuery({ ...plain, search: "x", properties: { price: properties.price } });
+  assert.equal(numbersOnly.filter, undefined);
+  assert.match(numbersOnly.clientSide.join(), /Search/);
 });
