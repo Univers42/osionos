@@ -18,6 +18,8 @@
 import React, { Suspense, useRef, useState } from "react";
 import { BookOpen, Bot, ChevronDown, FileText, Scale, Webhook } from "lucide-react";
 import { BOT_FILE_KINDS, type BotFileKind } from "@/features/ai/model/botFileKinds";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { LibraryAttachHint } from "./LibraryAttachHint";
 import { Menu, MenuItem, Popover } from "@/shared/ui";
 import { LIBRARY_DB_ID, LIBRARY_KIND_NOTES, type LibraryKind } from "@/widgets/database-view/model/libraryDatabaseModel";
 import { libraryBotChoices } from "@/widgets/database-view/model/libraryDatabaseState";
@@ -85,6 +87,7 @@ export const PageLibraryView: React.FC = () => (
       <h1 className="mr-auto text-2xl font-semibold leading-8 text-[var(--osio-fg-default)]">Library</h1>
       <NewMenu />
     </header>
+    {IS_LOCAL_FILES_EDITION && <LibraryAttachHint />}
     <div className="min-h-0 flex-1 overflow-auto px-[clamp(6px,3cqw,36px)] pb-10" data-testid="library-database">
       <Suspense fallback={<p role="status" className="px-3 py-6 text-sm text-[var(--osio-fg-muted)]">Loading files…</p>}>
         <DatabaseBlock databaseId={LIBRARY_DB_ID} mode="full" />

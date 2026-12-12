@@ -102,6 +102,7 @@ export interface LibrarySources {
   recents: readonly ActivePage[];
   favoriteIds: readonly string[];
   databases: readonly LibraryDatabase[];
+  attached?: readonly LibraryItemRow[];
   skills: readonly LibrarySkill[];
   agents: readonly LibraryAgent[];
   commands: readonly LibraryCommand[];
@@ -182,19 +183,19 @@ function record(id: string, icon: string | undefined, at: string | null, propert
 }
 
 export interface LibraryItemRow {
-  id: string; icon: string; at: string | null; name: string; category: LibraryCategory; scope: LibraryScope; access?: LibraryAccess;
+  id: string; icon: string; at: string | null; name: string; category: LibraryCategory; scope?: LibraryScope; location?: string; access?: LibraryAccess;
   /** A bot file's Bot option id. */
   bot?: string;
 }
 type ItemRow = LibraryItemRow;
 
-/** A row for an item that is not a page: no parent, no owner, never a favorite. */
+/** A row for an item that is not a page: no owner, never a favorite. */
 function itemRecord(row: ItemRow): Page {
   return record(row.id, row.icon, row.at, {
     [LIB.name]: row.name,
     [LIB.category]: libraryOption(row.category),
-    [LIB.scope]: libraryOption(row.scope),
-    [LIB.location]: "",
+    ...(row.scope ? { [LIB.scope]: libraryOption(row.scope) } : {}),
+    [LIB.location]: row.location ?? "",
     ...(row.access ? { [LIB.access]: libraryOption(row.access) } : {}),
     ...(row.bot ? { [LIB.bot]: row.bot } : {}),
     [LIB.edited]: row.at,
@@ -212,6 +213,7 @@ function itemRecords(sources: LibrarySources): Page[] {
       id: database.id, icon: "🗃️", at: isoOf(database.createdAt), name: database.name || "Untitled database",
       category: "Database", scope: "User",
     })),
+    ...(sources.attached ?? []),
     ...sources.skills.map((skill): ItemRow => ({
       id: `${SKILL_ROW_PREFIX}${skill.id}`, icon: "✨", at: isoOf(skill.updatedAt), name: skill.name,
       category: "Skill", scope: "Workspace", access: "Shared",

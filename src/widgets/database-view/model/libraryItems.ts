@@ -29,9 +29,13 @@ import { liveDatabaseTab } from "@/widgets/workspace-grid/model/layoutPersist";
 import { captureOpenOrigin, openCreatedPage } from "@/widgets/workspace-grid/model/createdPageOpen";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { LIBRARY_KIND_KEY, LIBRARY_KINDS, libraryChildren, readableLibraryPages, type LibraryKind } from "./libraryDatabaseModel";
+import { attachedChildren, isAttachedRow, openAttachedRow } from "./libraryAttachedDatabases";
 import { libraryViewerCanCurate } from "./libraryDatabaseState";
 
 export function openLibraryItem(itemId: string): void {
+  if (isAttachedRow(itemId)) {
+    return openAttachedRow(itemId, (id, title) => useWorkspaceLayout.getState().openTab(liveDatabaseTab(id, title)));
+  }
   const pages = usePageStore.getState();
   const page = pages.pageById(itemId);
   if (page) {
@@ -45,6 +49,7 @@ export function openLibraryItem(itemId: string): void {
 /** A new page, under `parentId` in that page's workspace when given, else in the
  *  active one; opened at once. A `kind` files it under Docs, Rules or Hooks. */
 export async function createLibraryPage(parentId?: string, kind?: LibraryKind): Promise<void> {
+  if (parentId && isAttachedRow(parentId)) return;
   const users = useUserStore.getState();
   const pages = usePageStore.getState();
   const workspaceId = (parentId ? pages.pageById(parentId)?.workspaceId : undefined) ?? users.activeWorkspace()?._id;
@@ -82,6 +87,7 @@ export async function moveLibraryPage(rowId: string, parentId: string | null, ca
 export function createLibrarySubItemsController(canCurate: () => boolean = libraryViewerCanCurate): ObjectDatabaseSubItemsController {
   return {
     fetchRows: async (recordId) => {
+      if (isAttachedRow(recordId)) return attachedChildren(recordId);
       const pages = usePageStore.getState();
       const parent = pages.pageById(recordId);
       if (!parent) return [];

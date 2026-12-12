@@ -23,7 +23,7 @@
  *
  * Caveat: a curated record holds the views that differ from the shipped ones, so a
  * shipped view an admin deleted comes back on reload.
- * Caveat: the Database rows are the databases registered on this device
+ * Caveat: the workspace database rows are registered on this device
  * (useDatabaseStore), not every database the workspace holds.
  * Caveat: a locked view also refuses the kit's quieter writes (column widths,
  * calculations, timeline zoom, calendar mode, manual row order); for a member those
@@ -41,6 +41,7 @@ import type { PersistableObjectDatabaseAdapter } from "./knownDatabaseState";
 import {
   canCurateLibrary, LIBRARY_DB_ID, libraryRecords, librarySchema, readableLibraryPages, type LibrarySources,
 } from "./libraryDatabaseModel";
+import { attachedRows, refreshAttached, subscribeAttached } from "./libraryAttachedDatabases";
 import { libraryRemote, type LibraryRemote } from "./libraryRemoteSources";
 import { botChoices, libraryBotOptions } from "./libraryBotFileRows";
 import { useBotFilesStore } from "@/features/ai/model/botFilesStore";
@@ -81,6 +82,7 @@ function sources(workspaceId: string, access: PageAccessContext, remote: Library
     recents: pages.recents.filter((recent) => listed.has(recent.workspaceId)),
     favoriteIds: useFavoritesStore.getState().pageIds,
     databases: useDatabaseStore.getState().created,
+    attached: attachedRows(access.userId, workspaceId),
     skills: remote.skills,
     agents: remote.agents ?? [],
     commands: remote.commands,
@@ -141,6 +143,7 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
   subscribe(callback: (event: ChangeEvent) => void): () => void {
     this.subscribers.add(callback);
     const reload = this.reload;
+    const offAttached = subscribeAttached(reload);
     const offPages = usePageStore.subscribe((state, prev) => {
       if (state.pages !== prev.pages || state.recents !== prev.recents || state.pageRevisions !== prev.pageRevisions) reload();
     });
@@ -155,6 +158,7 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
     const offBotFiles = useBotFilesStore.subscribe((state, prev) => { if (state.files !== prev.files) reload(); });
     return () => {
       this.subscribers.delete(callback);
+      offAttached();
       offPages(); offUser(); offFavorites(); offDatabases(); offMembers(); offBotFiles();
     };
   }
@@ -169,7 +173,10 @@ class LibraryDatabaseAdapter implements PersistableObjectDatabaseAdapter {
 
   private state(): NotionState {
     const current = viewer(this.reload);
-    if (!current) return EMPTY_STATE();
+    if (!current) {
+      refreshAttached();
+      return EMPTY_STATE();
+    }
     const { workspaceId, access, canCurate, stored } = current;
     const remote = libraryRemote(access.userId, workspaceId, this.reload);
     if (remote.agents) useBotFilesStore.getState().ensure(access.userId);

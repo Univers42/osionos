@@ -1,0 +1,122 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   libraryAttachedDatabases.ts                        :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/10/29 18:00:00 by dlesieur          #+#    #+#             */
+/*                                                                            */
+/* ************************************************************************** */
+
+import type { LibraryItemRow } from "./libraryDatabaseModel";
+import type { LiveSourceMount, LiveSourceTable } from "./liveMountTables";
+
+const PREFIX = "library-attached:";
+const TABLE_PREFIX = `${PREFIX}table:`;
+
+export function isAttachedRow(id: string): boolean {
+  return id.startsWith(PREFIX);
+}
+
+export function attachedCatalog(sources: readonly LiveSourceMount[]) {
+  const rows: LibraryItemRow[] = [];
+  const children = new Map<string, LiveSourceTable[]>();
+  const tables = new Map<string, LiveSourceTable>();
+  for (const { mount, error, tables: entries } of sources) {
+    if (error !== undefined) continue;
+    const parent = `${PREFIX}mount:${mount.dbId}`;
+    rows.push({ id: parent, name: mount.name, icon: "🔌", category: "Database", at: null });
+    children.set(parent, entries);
+    for (const entry of entries) {
+      const id = TABLE_PREFIX + entry.id;
+      tables.set(id, entry);
+      rows.push({ id, name: entry.table, icon: "▦", category: "Database", location: parent, at: null });
+    }
+  }
+  return { rows, children, tables, empty: sources.length === 0 };
+}
+
+type Catalog = ReturnType<typeof attachedCatalog>;
+
+// Caveat: only the current viewer's catalog is retained. Switching workspaces
+// discards even a successful read, so returning may briefly hide attached rows.
+interface CatalogRequest { key: string; catalog?: Catalog; loading: boolean }
+let current: CatalogRequest | undefined;
+const listeners = new Set<() => void>();
+
+export function subscribeAttached(listener: () => void): () => void {
+  const notify = () => listener();
+  listeners.add(notify);
+  return () => {
+    listeners.delete(notify);
+  };
+}
+
+export function noAttachedDatabases(): boolean {
+  return current?.catalog?.empty === true;
+}
+
+export function attachedChildren(parent: string) {
+  return (current?.catalog?.children.get(parent) ?? []).map(({ id, table }) => ({
+    id: TABLE_PREFIX + id, title: table, icon: "▦", pageId: TABLE_PREFIX + id,
+  }));
+}
+
+export function openAttachedRow(id: string, open: (databaseId: string, title: string) => void): void {
+  const table = current?.catalog?.tables.get(id);
+  if (table) open(table.id, table.table);
+}
+
+export function refreshAttached(): void {
+  if (!current) return;
+  current = undefined;
+  for (const listener of listeners) listener();
+}
+
+async function loadCatalog(request: CatalogRequest): Promise<void> {
+  try {
+    const { listLiveSources } = await import("./liveMountTables");
+    if (current !== request) return;
+    const sources = await listLiveSources();
+    if (current !== request) return;
+    const next = attachedCatalog(sources);
+    if (request.catalog?.empty === next.empty && JSON.stringify(request.catalog.rows) === JSON.stringify(next.rows)) return;
+    request.catalog = next;
+    for (const listener of listeners) listener();
+  } catch {
+    // A registry failure is not evidence that the workspace has no mounts.
+  } finally {
+    request.loading = false;
+  }
+}
+
+export function attachedRows(userId: string, workspaceId: string): LibraryItemRow[] {
+  const key = JSON.stringify([userId, workspaceId]);
+  if (current?.key !== key) {
+    current = { key, loading: true };
+    void loadCatalog(current);
+  }
+  return current.catalog?.rows ?? [];
+}
+
+let mounted = 0;
+let timer: ReturnType<typeof setInterval> | undefined;
+
+// Caveat: invalidateLiveMounts clears a private cache without notifying readers.
+// Settings changes can lag by one registry TTL while the Library stays mounted.
+export function watchAttachedCatalog(): () => void {
+  mounted += 1;
+  timer ??= setInterval(() => {
+    if (!current || current.loading) return;
+    current.loading = true;
+    void loadCatalog(current);
+  }, 60_000);
+  return () => {
+    mounted -= 1;
+    if (mounted) return;
+    clearInterval(timer);
+    timer = undefined;
+    current = undefined;
+  };
+}
