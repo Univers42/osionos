@@ -50,6 +50,7 @@ function fixture(
   maxBlocks = 1,
   order: WindowRequest['order'] = [['id', 'asc']],
   countNeverResolves = false,
+  filter?: unknown,
 ) {
   const requests: WindowRequest[] = [];
   const signals: AbortSignal[] = [];
@@ -58,6 +59,7 @@ function fixture(
   const source = new WindowSource({
     resource: 't',
     order,
+    filter,
     cache: new WindowBlockCache({ maxBlocks }),
     onChange: () => { changes += 1; },
     fetch(request, signal) {
@@ -230,4 +232,17 @@ test('identity order learns a free anchor and projects the first known column', 
   assert.deepEqual(requests[2].fields, ['id']);
   assert.deepEqual(requests[2].order, []);
   checkBounds(requests);
+});
+
+test('pages, counts and anchor probes carry the same filter', async () => {
+  const filter = { price: { $gte: 10 } };
+  const { source, requests } = fixture(false, 1, [], false, filter);
+  source.ensureRange(0, 0);
+  source.start();
+  await flush();
+  source.dispose();
+  assert.equal(requests[0].limit, 256);
+  assert.equal(requests[1].count, 'exact');
+  assert.equal(requests[2].offset, 1023);
+  for (const request of requests) assert.deepEqual(request.filter, filter);
 });
