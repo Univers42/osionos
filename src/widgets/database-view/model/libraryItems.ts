@@ -86,6 +86,7 @@ export async function moveLibraryPage(rowId: string, parentId: string | null, ca
 
 export function createLibrarySubItemsController(canCurate: () => boolean = libraryViewerCanCurate): ObjectDatabaseSubItemsController {
   return {
+    isRowLocked: isAttachedRow,
     fetchRows: async (recordId) => {
       if (isAttachedRow(recordId)) return attachedChildren(recordId);
       const pages = usePageStore.getState();
@@ -95,7 +96,7 @@ export function createLibrarySubItemsController(canCurate: () => boolean = libra
         .map((child) => ({ id: child._id, title: child.title || "Untitled", icon: child.icon ?? undefined, pageId: child._id }));
     },
     openRow: openLibraryItem,
-    createRow: (recordId) => createLibraryPage(recordId),
+    createRow: (recordId) => isAttachedRow(recordId) ? Promise.resolve() : createLibraryPage(recordId),
     moveRow: (rowId, parentId) => moveLibraryPage(rowId, parentId, canCurate()),
     canMoveRow: (rowId) => canCurate() && Boolean(usePageStore.getState().pageById(rowId)),
   };

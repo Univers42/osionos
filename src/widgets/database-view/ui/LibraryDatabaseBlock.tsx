@@ -15,7 +15,7 @@ import { databaseShellClass } from "../model/databaseShellClass";
 import { LIBRARY_DB_ID, mediaRowUrl } from "../model/libraryDatabaseModel";
 import { LIBRARY_DEFAULT_VIEW } from "../model/libraryViews";
 import { getLibraryDatabaseAdapter } from "../model/libraryDatabaseState";
-import { watchAttachedCatalog } from "../model/libraryAttachedDatabases";
+import { isAttachedRow, watchAttachedCatalog } from "../model/libraryAttachedDatabases";
 import { libraryItemRef } from "../model/libraryItemDetail";
 import { createLibrarySubItemsController, openLibraryItem } from "../model/libraryItems";
 import { botFileIdOfRow } from "../model/libraryBotFileRows";
@@ -46,7 +46,10 @@ const LibraryItemOpen: React.FC<{ itemId: string; onClose: () => void }> = ({ it
 /** The workspace's files as one database: real table, views, filters and sub-item tree. */
 export const LibraryDatabaseBlock: React.FC<LibraryDatabaseBlockProps> = ({ initialViewId, mode = "full", renderDatabase }) => {
   React.useEffect(watchAttachedCatalog, []);
-  const subItems = React.useMemo(() => createLibrarySubItemsController(), []);
+  const subItems = React.useMemo(() => ({
+    ...createLibrarySubItemsController(),
+    isRowLocked: isAttachedRow,
+  }), []);
   const renderPage = React.useCallback<NonNullable<ObjectDatabaseProps["renderPage"]>>(
     (pageId, _state, onClose) => {
       const mediaUrl = mediaRowUrl(pageId);

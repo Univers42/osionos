@@ -64,6 +64,20 @@ test("Library tables reuse the picker tab and its existing-page lookup", () => {
   assert.match(model("workspace-grid/model/workspaceLayout"), /openTab: [^}]*findOpenTab\(state.root, tab.pageId\);\s*if \(existing\) return focusInPane/);
 });
 
+test("Library row lock predicate covers database and table rows only", () => {
+  const block = readFileSync("src/widgets/database-view/ui/LibraryDatabaseBlock.tsx", "utf8");
+  assert.match(block, /isRowLocked:\s*isAttachedRow/);
+  const catalog = attachedCatalog([
+    { mount: { dbId: "shop", name: "Shop", engine: "sqlite" }, tables: [
+      { id: "baas:shop:orders", table: "orders", columnCount: 2 },
+    ] },
+  ]);
+  const [databaseRow, tableRow] = catalog.rows;
+  assert.equal(isAttachedRow(databaseRow.id), true);
+  assert.equal(isAttachedRow(tableRow.id), true);
+  assert.equal(isAttachedRow("page-normal"), false);
+});
+
 test("invalidateLiveMounts notifies mounted catalog subscribers", () => {
   let calls = 0;
   const stop = subscribeLiveMountCatalog(() => { calls += 1; });
