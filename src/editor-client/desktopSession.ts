@@ -2,7 +2,7 @@
 // LF11): served at app://files/index.html as the one frame of app://osionos that main pins, it asks
 // main for files by POSTs to its own origin and hears the app only from its exact parent origin.
 // Main pins one frame, so a file opens in this frame rather than in a second `?view=file` frame.
-import { EDITOR_CHANNEL, EDITOR_OPEN_TAB } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_CHANNEL, EDITOR_OPEN_TAB, EDITOR_READY } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { createDesktopFsClient, type FsAnswer } from "./desktopFsClient";
 import type { EditorSession } from "./session";
@@ -24,6 +24,7 @@ async function postFs(body: Record<string, unknown>): Promise<FsAnswer> {
 
 export function startDesktopSession(onAppMessage: (data: unknown) => boolean, onState: (state: NodeFsState) => void, onOpenFile: (key: string) => void): EditorSession {
   window.addEventListener("message", (event) => { if (isFromDesktopApp(event, window.parent)) onAppMessage(event.data); });
+  window.parent.postMessage({ type: EDITOR_READY }, DESKTOP_APP_ORIGIN);
   const tell = (message: unknown) => {
     const open = message as { type?: unknown; key?: unknown } | null;
     if (open?.type === EDITOR_OPEN_TAB && typeof open.key === "string") onOpenFile(open.key);

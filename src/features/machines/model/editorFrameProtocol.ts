@@ -15,6 +15,8 @@ export const EDITOR_TITLE = "osionos-editor/title";
 export const TERMINAL_REQUEST = "osionos.terminal-request";
 export const EDITOR_CHANNEL = "osionos-editor";
 export const EDITOR_SHOW_TERMINAL = "osionos-editor/show-terminal";
+/** The desktop files page is listening: a message posted on the frame's `load` may beat its listener. */
+export const EDITOR_READY = "osionos-editor/ready";
 
 const KEY = /^[a-z0-9]{16,32}$/;
 const MAX_TITLE = 255;
@@ -36,7 +38,8 @@ export type AppToEditor =
 export type EditorToApp =
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
-  | { type: typeof EDITOR_SHOW_TERMINAL };
+  | { type: typeof EDITOR_SHOW_TERMINAL }
+  | { type: typeof EDITOR_READY };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
@@ -97,6 +100,7 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
 export function readEditorToApp(data: unknown): EditorToApp | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_SHOW_TERMINAL) return { type: EDITOR_SHOW_TERMINAL };
+  if (data.type === EDITOR_READY) return { type: EDITOR_READY };
   if (data.type === EDITOR_OPEN_TAB) {
     return isKey(data.key) && isTitle(data.title) ? { type: EDITOR_OPEN_TAB, key: data.key, title: data.title } : null;
   }

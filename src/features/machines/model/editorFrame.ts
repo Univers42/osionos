@@ -17,7 +17,7 @@ export const EDITOR_PAGE_URL = `${LOCAL_NODE_ORIGIN}/editor/index.html`;
 
 export type EditorFramePhase = TerminalFramePhase | "idle";
 
-function appTheme(): EditorTheme {
+export function appTheme(): EditorTheme {
   const root = document.documentElement;
   const { theme, palette, accent, density, radius, uiScale } = root.dataset;
   const accentHue = root.style.getPropertyValue("--osio-accent-hue").trim() || undefined;
