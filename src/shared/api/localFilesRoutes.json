@@ -25,6 +25,7 @@
   "GET /api/databases/:id/probe",
   "GET /api/databases/:id/descriptor",
   "GET /api/databases/:id/schema",
+  "GET /api/databases/:id/changes",
   "POST /api/databases/:id/schema/ddl",
   "POST /api/databases/:id/tables/:table",
   "GET /api/databases/:id/automations",
