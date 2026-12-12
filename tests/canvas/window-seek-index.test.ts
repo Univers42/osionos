@@ -203,3 +203,81 @@ test('without seek option, request sequence matches the existing walk', async ()
   assert.equal(fetchRequests[3].offset, 768);
   assert.deepEqual(source.rowAt(4000), [4000, 'row 4000']);
 });
+
+test('empty building scans pause without disabling seek or starting a walk', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let calls = 0;
+  const { source, fetchRequests } = createFixture(5000, async () => {
+    calls += 1;
+    if (calls <= 3) return { order_index: 'building', anchors: [], scanned: 0, done: false };
+    return { anchors: makeAnchors(0, 4), scanned: 5000, done: true };
+  });
+  source.start();
+  await flush();
+  for (let expected = 1; expected <= 3; expected += 1) {
+    assert.equal(calls, expected);
+    t.mock.timers.tick(1000);
+    await flush();
+  }
+  assert.equal(calls, 4);
+  assert.deepEqual(fetchRequests, []);
+  assert.equal(source.reachableRows(), 5000);
+  source.dispose();
+});
+
+test('ready seek unlocks a deep offset and losing ready resumes from the saved anchor', async () => {
+  const requests: WindowRequest[] = [];
+  const scans: SeekIndexRequest[] = [];
+  const source = new WindowSource({
+    resource: 't', order: [], onChange() {},
+    async seek(request) {
+      scans.push(request);
+      if (scans.length === 1) return { anchors: makeAnchors(0, 1), scanned: STRIDE, done: false };
+      if (scans.length === 2) {
+        return { order_index: 'ready', anchors: [], scanned: 0, done: false, count: { n: 5000, exact: true } };
+      }
+      return { anchors: makeAnchors(STRIDE, 3), scanned: 3976, done: true };
+    },
+    async fetch(request) {
+      requests.push(request);
+      return { ...makePage(request, 5000), order_index: 'waiting' };
+    },
+  });
+  source.start();
+  await flush();
+  assert.equal(source.reachableRows(), 5000);
+  source.ensureRange(4900, 4900);
+  await flush();
+  assert.equal(requests[0].offset, 4864);
+  assert.equal(requests[0].after, undefined);
+  assert.deepEqual(source.rowAt(4900), [4900, 'row 4900']);
+  assert.notEqual(source.orderState, 'ready');
+  assert.equal(scans.length, 3);
+  assert.deepEqual(scans[2].after, ['1023']);
+  source.dispose();
+});
+
+test('building without seek polls the count instead of walking', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const requests: WindowRequest[] = [];
+  const source = new WindowSource({
+    resource: 't', order: [], onChange() {},
+    async fetch(request) {
+      requests.push(request);
+      return {
+        ...makePage(request, 5000, true),
+        order_index: requests.length < 3 ? 'building' : 'ready',
+      };
+    },
+  });
+  source.ensureRange(0, 0);
+  source.start();
+  await flush();
+  assert.equal(requests.length, 2);
+  t.mock.timers.tick(1000);
+  await flush();
+  assert.equal(requests[2].count, 'exact');
+  assert.ok(requests.every(request => request.offset !== STRIDE - 1));
+  assert.equal(source.reachableRows(), 5000);
+  source.dispose();
+});

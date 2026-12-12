@@ -100,7 +100,12 @@ test('the first block uses count none and an exact count is asked once separatel
   assert.deepEqual(source.count(), { n: 5000, exact: true });
   source.ensureRange(256, 511);
   await flush();
-  assert.equal(requests.length, 3);
+  const base = { op: 'window', resource: 't', order: [['id', 'asc']] };
+  assert.deepEqual(requests.map(request => JSON.stringify(request)), [
+    JSON.stringify({ ...base, limit: 256, count: 'none' }),
+    JSON.stringify({ ...base, limit: 1, count: 'exact', count_budget_ms: 2000, fields: ['id'] }),
+    JSON.stringify({ ...base, limit: 256, count: 'none', after: ['255'] }),
+  ]);
   assert.deepEqual(requests[2].after, ['255']);
   assert.equal(requests[2].offset, undefined);
   assert.equal(requests[2].count, 'none');
@@ -245,4 +250,36 @@ test('pages, counts and anchor probes carry the same filter', async () => {
   assert.equal(requests[1].count, 'exact');
   assert.equal(requests[2].offset, 1023);
   for (const request of requests) assert.deepEqual(request.filter, filter);
+});
+
+test('ready reads four absolute pages in scroll order and cancels stale reads', async () => {
+  const reads: { request: WindowRequest; signal: AbortSignal }[] = [];
+  let seeks = 0;
+  const source = new WindowSource({
+    resource: 't', order: [], onChange() {},
+    async seek() {
+      seeks += 1;
+      return { anchors: [], scanned: 0, done: true };
+    },
+    fetch(request, signal) {
+      if (request.count === 'exact' || request.offset === undefined) {
+        return Promise.resolve<WindowResponse>({ ...page(request, true), order_index: 'ready' });
+      }
+      reads.push({ request, signal });
+      return new Promise<WindowResponse>(() => {});
+    },
+  });
+  source.ensureRange(0, 0);
+  source.start();
+  await flush();
+  assert.equal(source.reachableRows(), 5000);
+  source.ensureRange(3840, 3850);
+  const pending = () => reads.filter(read => !read.signal.aborted).map(read => read.request.offset);
+  assert.deepEqual(pending(), [3840, 4096, 4352, 4608]);
+  source.ensureRange(2304, 2310);
+  assert.deepEqual(pending(), [2304, 2048, 1792, 1536]);
+  assert.ok(reads.every(({ request }) => request.limit === 256 && !request.after && !request.before));
+  assert.equal(seeks, 0);
+  source.dispose();
+  assert.deepEqual(pending(), []);
 });
