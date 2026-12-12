@@ -79,10 +79,12 @@ test('views and keyless tables send neither operation', async () => {
   }
 });
 
-test('empty insert uses the classic title fallback without needing an echoed row', async () => {
-  const { edits, sent } = capture();
+test('a generated key needs no values: the insert uses the classic title fallback', async () => {
+  const generated = { ...table, primary_key: ['id'] };
+  const { edits, sent } = capture(generated);
+  assert.deepEqual(edits.requiredOnInsert, []);
   assert.equal(await edits.insert(), true);
-  const { titlePropertyId } = mapLiveTable(table, 'db');
+  const { titlePropertyId } = mapLiveTable(generated, 'db');
   assert.deepEqual(sent, [{ op: 'insert', data: { [titlePropertyId]: '' } }]);
   assert.equal(edits.rowAdded, true);
 });
@@ -91,9 +93,25 @@ test('insert surfaces the router message verbatim', async () => {
   const message = 'NOT NULL constraint failed: items.qty';
   const required = { ...table, columns: [...table.columns, col('qty', 'integer', false)] };
   const edits = new WindowEdits(required, async () => ({ status: 400, body: { message } }), unchanged);
-  assert.equal(await edits.insert(), false);
+  assert.equal(await edits.insert({ code: 'a', id: '1', qty: '2' }), false);
   assert.equal(edits.error(), message);
   assert.equal(edits.rowAdded, false);
+});
+
+test('a key the engine does not generate is asked for, typed, and never sent empty', async () => {
+  const text = { ...table, primary_key: ['code'], columns: [...table.columns, col('qty', 'integer', false)] };
+  const { edits, sent } = capture(text);
+  assert.deepEqual(edits.requiredOnInsert.map(column => column.name), ['code', 'qty']);
+  assert.equal(await edits.insert(), false);
+  assert.match(edits.error() ?? '', /Enter a value for code/);
+  assert.equal(await edits.insert({ code: 'tt1', qty: 'many' }), false);
+  assert.match(edits.error() ?? '', /valid integer value for qty/);
+  assert.deepEqual(sent, []);
+  assert.equal(await edits.insert({ code: 'tt1', qty: '3' }), true);
+  assert.deepEqual(sent, [{ op: 'insert', data: { code: 'tt1', qty: 3 } }]);
+  assert.deepEqual(capture().edits.requiredOnInsert.map(column => column.name), ['code', 'id']);
+  const defaulted = { ...text, columns: text.columns.map(column => ({ ...column, default: "'x'" })) };
+  assert.deepEqual(capture(defaulted).edits.requiredOnInsert, []);
 });
 
 test('delete drops only the deleted identity from the overlay', async () => {

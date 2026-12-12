@@ -260,3 +260,12 @@ test("OR counts the NULL and negation nodes of option lists", () => {
   filters.push(condition("field", "equals", "+"));
   assert.deepEqual(planWindowQuery(input).clientSide, ["Filter exceeds 64 nodes"]);
 });
+
+test("a derived property has no engine column: search skips it, a sort on it is refused", () => {
+  const withPlace = { ...properties, __place: { id: "__place", type: "place" } } as Inputs["properties"];
+  const found = planWindowQuery({ ...plain, search: "x", properties: withPlace });
+  assert.deepEqual(found.filter, planWindowQuery({ ...plain, search: "x" }).filter);
+  assert.deepEqual(found.clientSide, []);
+  const sorted = planWindowQuery({ ...plain, properties: withPlace, sorts: [{ propertyId: "__place", direction: "asc" }] });
+  assert.match(sorted.clientSide.join(), /Cannot sort __place/);
+});
