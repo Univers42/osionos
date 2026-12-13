@@ -115,6 +115,28 @@ test("unsafe loaded integers stay read-only while exact text can step and write"
   assert.deepEqual(commitNumberText(big, 5, integer, true), { kind: "refused", reason: "not_exact" });
 });
 
+test("64-bit integers and decimals write exact digit strings when a double would round", () => {
+  const bigint = resolve({ family: "integer", min: "-9223372036854775808", max: "9223372036854775807" });
+  const decimal20 = resolve({ family: "decimal", precision: 20, scale: 6 });
+
+  assert.deepEqual(commitNumberText("9007199254740995", 5, bigint, true),
+    { kind: "write", value: "9007199254740995" });
+  assert.deepEqual(commitNumberText("42", 5, bigint, true), { kind: "write", value: 42 });
+  assert.deepEqual(commitNumberText("9223372036854775808", 5, bigint, true),
+    { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(commitNumberText("-9223372036854775808", 5, bigint, true),
+    { kind: "write", value: "-9223372036854775808" });
+  assert.deepEqual(commitNumberText("12345678901234.123456", 5, decimal20, true),
+    { kind: "write", value: "12345678901234.123456" });
+  assert.deepEqual(commitNumberText("9007199254740993", 5, real, true),
+    { kind: "refused", reason: "not_exact" });
+
+  const stepped = stepTypedNumber("9007199254740993", 1, bigint, true);
+  assert.deepEqual(stepped, { text: "9007199254740994" });
+  assert.deepEqual(commitNumberText(stepped.text, "9007199254740993", bigint, true),
+    { kind: "write", value: "9007199254740994" });
+});
+
 test("text that is not a number can be replaced, and reopening it writes nothing", () => {
   assert.equal(isLockedNumber("n/a", integer), false);
   assert.equal(isLockedNumber(2 ** 53 + 2, integer), true);

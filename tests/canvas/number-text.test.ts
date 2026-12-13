@@ -181,4 +181,7 @@ test("text → cell: keeps the cell's encoding, refuses what a number cannot hol
   assert.equal(numberTextToCell("9007199254740993", "5"), "9007199254740993");
   assert.equal(numberTextToCell("0.1234567890123456789", 1), undefined);
   assert.equal(numberTextToCell("1000000000000000000000", 1), 1e21);
+  assert.equal(numberTextToCell("9007199254740995", 5, true), "9007199254740995");
+  assert.equal(numberTextToCell("-9223372036854775808", 5, true), "-9223372036854775808");
+  assert.equal(numberTextToCell("42", 5, true), 42);
 });
