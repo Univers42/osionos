@@ -81,6 +81,38 @@ test("only the first sort is sent (wire sort is a BTreeMap)", () => {
   assert.deepEqual(clientSide, ["label:sort"]);
 });
 
+test("engines that reject sorts skip the primary-key fallback", () => {
+  for (const engine of ["dynamodb", "redis", "DynamoDB", "REDIS"]) {
+    const { params } = translateLivePageQuery({}, engine, ["id"]);
+    assert.equal(params.sort, undefined, engine);
+  }
+});
+
+test("other and missing engines default to ascending primary-key order", () => {
+  for (const engine of ["postgresql", "mongodb", "unknown", undefined]) {
+    const { params } = translateLivePageQuery({}, engine, ["id"]);
+    assert.deepEqual(params.sort, { id: "asc" }, String(engine));
+  }
+});
+
+test("no sort uses every composite primary-key column in alphabetical wire order", () => {
+  const { params } = translateLivePageQuery({}, undefined, ["tenant_id", "id"]);
+  assert.deepEqual(params.sort, { id: "asc", tenant_id: "asc" });
+});
+
+test("no sort stays unchanged when the table has no primary key", () => {
+  const { params } = translateLivePageQuery({}, undefined, []);
+  assert.equal(params.sort, undefined);
+});
+
+test("a user sort remains unchanged when primary-key fallback is available", () => {
+  const { params, clientSide } = translateLivePageQuery({
+    sort: [{ propertyId: "created_at", direction: "desc" }],
+  }, undefined, ["id"]);
+  assert.deepEqual(params.sort, { created_at: "desc" });
+  assert.deepEqual(clientSide, []);
+});
+
 test("limit clamps into the router's 1..500 window", () => {
   assert.equal(translateLivePageQuery({ limit: 0 }).params.limit, 1);
   assert.equal(translateLivePageQuery({ limit: 9999 }).params.limit, LIVE_MAX_LIMIT);
