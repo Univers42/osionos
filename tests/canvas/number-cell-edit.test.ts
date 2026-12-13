@@ -190,14 +190,12 @@ test("only editable numeric tools show step buttons", () => {
 
 const hinted = resolve({ family: "text", affinity: "text" }, { mode: "smart", hint: "integer" });
 
-test("a guessed stepper canonicalizes fitting numbers and accepts all other text verbatim", () => {
+test("a guessed number editor writes new text verbatim", () => {
   assert.equal(usesNumberEditor("text", hinted), true);
-  assert.deepEqual(stepTypedNumber("12", 1, hinted, true), { text: "13" });
-  for (const [input, value] of [
-    ["13", "13"], [" 13 ", "13"], ["1e3", "1000"], ["1.5", "1.5"], ["n/a", "n/a"], ["", ""],
-  ] as const) {
-    assert.deepEqual(commitNumberText(input, "12", hinted, true), { kind: "write", value });
+  for (const input of ["13", " 13 ", "1e3", "1.5", "n/a", "", "12.00", "007", "+7", "abc", "  "]) {
+    assert.deepEqual(commitNumberText(input, "5", hinted, true), { kind: "write", value: input });
   }
+  assert.deepEqual(commitNumberText("  ", "", hinted, true), { kind: "write", value: "  " });
   assert.deepEqual(commitNumberText("", "12", hinted, false), { kind: "write", value: "" });
   assert.deepEqual(commitNumberText("5", null, hinted, true), { kind: "write", value: "5" });
 });
@@ -211,8 +209,12 @@ test("reopening guessed text or matching its canonical form never writes", () =>
   const decimal = resolve({ family: "text", affinity: "text" }, { mode: "smart", hint: "decimal" });
   assert.deepEqual(commitNumberText("12.5", "12.50", decimal, true), { kind: "unchanged" });
   assert.deepEqual(commitNumberText("12.6", "12.50", decimal, true), { kind: "write", value: "12.6" });
-  assert.deepEqual(commitNumberText("  ", "12", hinted, true), { kind: "write", value: "" });
-  assert.deepEqual(commitNumberText("  ", "", hinted, true), { kind: "unchanged" });
+});
+
+test("stepping hinted text writes the spelling supplied by the stepper", () => {
+  const next = stepTypedNumber("007", 1, hinted, true);
+  assert.ok("text" in next);
+  assert.deepEqual(commitNumberText(next.text, "007", hinted, true), { kind: "write", value: "8" });
 });
 
 test("F1: year column enforces MySQL/MariaDB 1901–2155 + 0000 range, formats without commas", () => {
