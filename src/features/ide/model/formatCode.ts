@@ -41,6 +41,8 @@ const BROWSER_FORMAT: Record<string, { parser: string; plugins: PluginName[] }> 
   javascript: { parser: "babel", plugins: ["babel", "estree"] },
   typescript: { parser: "typescript", plugins: ["typescript", "estree"] },
   css: { parser: "css", plugins: ["postcss"] },
+  scss: { parser: "scss", plugins: ["postcss"] },
+  less: { parser: "less", plugins: ["postcss"] },
   html: { parser: "html", plugins: ["html", "babel", "estree", "postcss"] },
   json: { parser: "json", plugins: ["babel", "estree"] },
   markdown: { parser: "markdown", plugins: ["markdown"] },
