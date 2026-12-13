@@ -1,45 +1,18 @@
-// ASAP is the look of everybody who has not chosen one. "Chosen" is a stored mode,
-// palette or theme-library entry (scripts/tokens/defaultLook.mjs); the first-paint
-// block in index.html, the boot pass, the library's initial state and the
+// ASAP is the default look of every browser that was here before first visits were marked
+// (first-visit-look.test.ts covers the marked ones), until its person chooses a look.
+// "Chosen" is a stored mode, palette or theme-library entry (scripts/tokens/defaultLook.mjs);
+// the first-paint block in index.html, the boot pass, the library's initial state and the
 // appearance reset all follow that one rule.
 
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
 
 import { firstPaint, INDEX_HTML } from "./first-paint.ts";
+import { html, props, resetPage, stored } from "./page-stub.ts";
 import "./window-events.ts";
 
-const stored = new Map<string, string>();
-const localStorageStub = {
-  getItem: (key: string) => stored.get(key) ?? null,
-  setItem: (key: string, value: string) => void stored.set(key, String(value)),
-  removeItem: (key: string) => void stored.delete(key),
-  clear: () => stored.clear(),
-  key: (index: number) => [...stored.keys()][index] ?? null,
-  get length() {
-    return stored.size;
-  },
-};
-const props = new Map<string, string>();
-const html = {
-  dataset: {} as Record<string, string>,
-  style: {
-    setProperty: (name: string, value: string) => void props.set(name, value),
-    removeProperty: (name: string) => void props.delete(name),
-    getPropertyValue: (name: string) => props.get(name) ?? "",
-  },
-};
-const locationStub = { search: "", hash: "" };
-Object.assign(globalThis, {
-  window: globalThis,
-  document: { documentElement: html },
-  localStorage: localStorageStub,
-  location: locationStub,
-  matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
-});
-
 const { DEFAULT_THEME_NAME, LOOK_CHOICE_KEYS } = await import("../../scripts/tokens/defaultLook.mjs");
-const { hasExplicitLookChoice, initialActiveTheme } = await import("../../src/shared/config/defaultLook.ts");
+const { shownDefaultThemeName } = await import("../../src/shared/config/defaultLook.ts");
 const { applyCompiledTheme, applyStoredTheme, THEME_VARS_KEY } = await import("../../src/shared/config/themeApply.ts");
 const { isThemeBasePinned, isThemePalettePinned, persistPalette, setThemeMode } = await import("../../src/shared/config/theme.ts");
 const { compileTheme, parseThemeDoc } = await import("../../src/shared/config/themeDoc.ts");
@@ -54,25 +27,20 @@ const compiledAsap = compileTheme(parseThemeDoc(ASAP).doc!);
 beforeEach(() => {
   applyCompiledTheme(null);
   useThemeLibrary.setState({ themes: {}, activeTheme: DEFAULT_THEME_NAME });
-  stored.clear();
-  props.clear();
-  for (const key of Object.keys(html.dataset)) delete html.dataset[key];
-  locationStub.search = "";
+  resetPage();
 });
 
 test("a stored mode, palette or theme-library entry is an explicit choice; nothing stored is not", () => {
   assert.deepEqual(LOOK_CHOICE_KEYS, ["osionos:theme-mode", "osionos:palette", "osionos:theme-library"]);
-  assert.equal(hasExplicitLookChoice(), false);
-  assert.equal(initialActiveTheme(), "ASAP");
+  assert.equal(shownDefaultThemeName(), "ASAP");
   for (const key of LOOK_CHOICE_KEYS) {
     stored.clear();
     stored.set(key, "x");
-    assert.equal(hasExplicitLookChoice(), true, key);
-    assert.equal(initialActiveTheme(), null, key);
+    assert.equal(shownDefaultThemeName(), null, key);
   }
   stored.clear();
   stored.set("osionos:appearance", "{}");
-  assert.equal(hasExplicitLookChoice(), false, "appearance axes are not a choice of look");
+  assert.equal(shownDefaultThemeName(), "ASAP", "appearance axes are not a choice of look");
 });
 
 test("the boot pass gives a person with no choice ASAP, dark, and writes nothing to storage", () => {
@@ -151,8 +119,9 @@ test("the boot guard leaves a theme that exists, shipped or the person's own", (
   assert.equal(useThemeLibrary.getState().activeTheme, DEFAULT_THEME_NAME);
 });
 
-test("index.html paints ASAP before any module loads for a person with no choice", () => {
-  const painted = firstPaint({});
+test("index.html paints ASAP before any module loads for a person who was here before and chose no look", () => {
+  const painted = firstPaint({ "osionos:appearance": "{}" });
+  assert.deepEqual(painted.stored, { "osionos:appearance": "{}" }, "and marks nothing");
   assert.equal(painted.dataset.theme, "dark");
   assert.deepEqual(painted.vars, compiledAsap.vars);
 });

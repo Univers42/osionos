@@ -263,11 +263,13 @@ test.describe("the published pages panel", () => {
     await expect(pane.locator("table")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-    // The table scrolls INSIDE its own box; the box itself stays in the pane.
-    const box = await pane.locator("table").first().locator("xpath=..").boundingBox();
-    const paneBox = await pane.boundingBox();
-    expect(box.x + box.width, "the table box stays inside the settings pane").toBeLessThanOrEqual(
-      paneBox.x + paneBox.width + 1,
-    );
+    // The table scrolls INSIDE its own box; the box itself stays in the pane. Both edges are
+    // read in one frame: the phone detail view slides in, and two reads a frame apart put the
+    // box outside a pane that had moved on (seen once a look made that slide 420ms).
+    const { boxRight, paneRight } = await pane.evaluate((node) => ({
+      boxRight: node.querySelector("table").parentElement.getBoundingClientRect().right,
+      paneRight: node.getBoundingClientRect().right,
+    }));
+    expect(boxRight, "the table box stays inside the settings pane").toBeLessThanOrEqual(paneRight + 1);
   });
 });

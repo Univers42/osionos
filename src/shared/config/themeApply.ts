@@ -22,7 +22,7 @@
 
 import { isSafeTokenValue } from "../../../scripts/bridge-theme-rules.mjs";
 
-import { compileDefaultTheme, hasExplicitLookChoice } from "./defaultLook";
+import { compileDefaultTheme, shownDefaultThemeName } from "./defaultLook";
 import { isThemesEnabled } from "./featureFlags";
 import { PALETTES, setThemeOverrides, subscribeThemeChoice } from "./theme";
 import type { CompiledTheme } from "./themeDoc";
@@ -34,12 +34,12 @@ const VAR_NAME = /^--osio-[a-z0-9-]{1,48}$/;
 /** The properties this module wrote, so the next theme can remove what it no longer sets. */
 let applied: Record<string, string> = {};
 
-/** True while the implicit default paints: no theme was chosen and no mode or palette either. */
+/** True while the implicit default paints: the person's own choice has not replaced it (defaultLook.ts). */
 let showingImplicitDefault = false;
 
 /**
  * Writes only the properties whose value changes and removes the ones `theme` drops; null removes them all.
- * `yields` marks the implicit default, which pins nothing a person may choose.
+ * `yields` marks the implicit default, which pins nothing a person may choose and may give way to a choice.
  */
 export function applyCompiledTheme(theme: CompiledTheme | null, yields = false) {
   if (typeof document === "undefined") return;
@@ -99,14 +99,14 @@ export function isThemeSafeMode(): boolean {
  */
 export function applyStoredTheme() {
   const cached = readCompiledTheme();
-  const stored = cached ?? (hasExplicitLookChoice() ? null : compileDefaultTheme());
+  const stored = cached ?? compileDefaultTheme();
   // index.html wrote these before this module loaded; counting them as applied lets the null case remove them.
   if (stored) applied = { ...stored.vars, ...applied };
   applyCompiledTheme(isThemesEnabled() && !isThemeSafeMode() ? stored : null, cached === null);
 }
 
-// The first mode or palette a person picks is a choice of look (defaultLook.ts): the next visit
-// paints the built-in look with it, so this visit drops the default now and agrees.
+// A mode or palette a person picks may replace the default (defaultLook.ts says when): the next
+// visit then paints the built-in look with it, so this visit drops the default now and agrees.
 subscribeThemeChoice(() => {
-  if (showingImplicitDefault && hasExplicitLookChoice()) applyCompiledTheme(null);
+  if (showingImplicitDefault && shownDefaultThemeName() === null) applyCompiledTheme(null);
 });

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { Button, Input, Textarea } from '@/shared/ui';
 import { downloadText } from '@/shared/lib/download/downloadText';
 import { DEFAULT_PALETTE, updateAppearance } from '@/shared/config/theme';
-import { DEFAULT_THEME_NAME } from '@/shared/config/defaultLook';
+import { defaultThemeName } from '@/shared/config/defaultLook';
 import { useAppearance } from '@/features/theme/AppearanceControls';
 import {
   diffFromDefault,
@@ -12,32 +12,11 @@ import {
   MAX_IMPORT_CHARS,
 } from '@/features/theme/model/appearanceTransfer';
 import { resetLook } from '@/features/theme/model/resetLook';
-import { uniqueThemeName } from '@/features/theme/model/themeNaming';
+import { restoreTheme } from '@/features/theme/model/restoreTheme';
 import { resolveTheme, useThemeLibrary } from '@/features/theme/model/useThemeLibrary';
-import type { ThemeDoc } from '@/shared/config/themeDoc';
-import { stableStringify } from '@/store/sync/mergePageContent.tree';
 import type { ThemeSelection } from '@/features/theme/model/useThemeSelection';
 import { offerUndo } from '@/shared/lib/undo/undoToast';
 import { Section, SettingRow } from '../ui/settingsKit';
-
-const sameDoc = (first: ThemeDoc, second: ThemeDoc) => stableStringify(first) === stableStringify(second);
-
-/**
- * Makes an imported theme the active one: an own theme with the same content is reused, else
- * the doc is saved under a free name. Returns a warning when the library refused it.
- */
-function adoptTheme(theme: ThemeDoc): string {
-  const { themes, saveTheme, setActiveTheme } = useThemeLibrary.getState();
-  const existing = Object.values(themes).find((own) => sameDoc(own, theme));
-  if (existing) {
-    setActiveTheme(existing.name);
-    return '';
-  }
-  const name = uniqueThemeName(theme.name, Object.values(themes).map((own) => own.name));
-  const saved = saveTheme({ ...theme, name });
-  if (saved.ok) setActiveTheme(name);
-  return saved.ok ? '' : `The theme in this file was not saved: ${saved.message}`;
-}
 
 const plural = (count: number) => `${count} setting${count === 1 ? '' : 's'}`;
 
@@ -57,7 +36,7 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
     Object.keys(diffFromDefault(appearance)).length +
     (theme.palette === DEFAULT_PALETTE ? 0 : 1) +
     (theme.mode === 'system' ? 0 : 1) +
-    (activeTheme === DEFAULT_THEME_NAME ? 0 : 1);
+    (activeTheme === defaultThemeName() ? 0 : 1);
   const exported = () => exportAppearance({ appearance, palette: theme.palette, mode: theme.mode, theme: resolveTheme(activeTheme) });
   const report = (ok: string, bad = '') => {
     setMessage(ok);
@@ -76,9 +55,7 @@ export const AppearanceBackup: React.FC<{ theme: ThemeSelection }> = ({ theme })
     updateAppearance(result.appearance);
     if (result.palette) theme.selectPalette(result.palette);
     if (result.mode) theme.selectMode(result.mode);
-    const warnings = [...result.warnings];
-    if (result.theme) warnings.push(adoptTheme(result.theme));
-    else if (result.themeName) useThemeLibrary.getState().setActiveTheme(result.themeName);
+    const warnings = [...result.warnings, restoreTheme(result)];
     setText('');
     report(`Imported ${plural(result.count)}`, warnings.filter(Boolean).join(' '));
   };

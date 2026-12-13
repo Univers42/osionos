@@ -1,30 +1,36 @@
 // The app's half of the default look: the rule in scripts/tokens/defaultLook.mjs
 // read against this browser's storage, and the default theme compiled.
 
-import { DEFAULT_THEME_NAME, LOOK_CHOICE_KEYS } from "../../../scripts/tokens/defaultLook.mjs";
+import { browserDefaultTheme, shownDefaultTheme } from "../../../scripts/tokens/defaultLook.mjs";
 
 import { compileTheme, parseThemeDoc, type CompiledTheme } from "./themeDoc";
 import { SHIPPED_THEMES } from "./themes";
 
-export { DEFAULT_THEME_NAME };
-
-/** True when a mode, palette or theme-library entry is stored; blocked storage reads as no choice. */
-export function hasExplicitLookChoice(): boolean {
+/** Blocked storage reads as nothing stored. */
+function read(key: string): string | null {
   try {
-    return LOOK_CHOICE_KEYS.some((key) => globalThis.localStorage?.getItem(key) != null);
+    return globalThis.localStorage?.getItem(key) ?? null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** The theme library's active theme before it reads its own storage: the default unless a look was chosen. */
-export function initialActiveTheme(): string | null {
-  return hasExplicitLookChoice() ? null : DEFAULT_THEME_NAME;
+const ships = (name: string): boolean => SHIPPED_THEMES.some((theme) => theme.name === name);
+
+/** This browser's default theme by name, shown or not: what the appearance reset returns to. */
+export function defaultThemeName(): string {
+  return browserDefaultTheme(read, ships);
 }
 
-/** The default theme as the app applies it; null only if it stopped shipping. */
+/** The default theme's name while it still shows here, null once a choice of the person's replaced it. */
+export function shownDefaultThemeName(): string | null {
+  return shownDefaultTheme(read, ships);
+}
+
+/** The default theme as the app applies it; null when a choice replaced it, or if it stopped shipping. */
 export function compileDefaultTheme(): CompiledTheme | null {
-  const shipped = SHIPPED_THEMES.find((theme) => theme.name === DEFAULT_THEME_NAME);
+  const name = shownDefaultThemeName();
+  const shipped = SHIPPED_THEMES.find((theme) => theme.name === name);
   const doc = shipped ? parseThemeDoc(shipped).doc : null;
   return doc ? compileTheme(doc) : null;
 }

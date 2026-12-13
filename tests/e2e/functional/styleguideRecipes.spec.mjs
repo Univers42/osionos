@@ -3,6 +3,7 @@
 
 import { expect, test } from "@playwright/test";
 
+import { visitedBefore } from "../support/look.mjs";
 import { computed, openStyleguide, section, tokenValue } from "../support/styleguideHelpers.mjs";
 
 // Tailwind's shadow utilities prepend four empty ring/inset layers to a box-shadow.
@@ -18,6 +19,11 @@ async function recipeReport(page, locator, pairs) {
 }
 
 test.describe("styleguide recipes", () => {
+  // A recipe is held to its tokens in a look with no material. Liquid Glass, a first visit's
+  // default, mixes a floating layer's colour with what is behind it and adds a rim to a card,
+  // as Frosted does: tests/canvas/liquid-glass.test.ts holds that form.
+  test.beforeEach(({ page }) => visitedBefore(page));
+
   test("the overlay surface recipe computes the overlay tokens", async ({ page, baseURL }) => {
     await openStyleguide(page, baseURL);
     const sample = section(page, "Overlays").getByTestId("recipe-overlay");

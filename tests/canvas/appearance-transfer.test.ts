@@ -110,9 +110,13 @@ test("an invalid theme is dropped with a warning while the axes still import", (
   assert.match(result.warnings[0], /^The theme in this file was skipped: /);
 });
 
-test("an unknown themeName is dropped", () => {
+test("an unknown themeName is dropped with a warning, and a file that names no theme says so", () => {
   const result = importAppearance(doc({ themeName: "No Such Theme" }));
   assert.ok(result.ok);
   assert.equal(result.themeName, undefined);
-  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.warnings, ["The theme this file names is not available here; your theme was left as it is."]);
+  const plain = importAppearance(doc({}));
+  assert.ok(plain.ok);
+  assert.equal(plain.themeName, null);
+  assert.deepEqual(plain.warnings, []);
 });

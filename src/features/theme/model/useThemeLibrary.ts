@@ -26,7 +26,7 @@ import { THEME_LIMITS, themeSlug } from "../../../../scripts/bridge-theme-rules.
 import { applyCompiledTheme, persistCompiledTheme } from "@/shared/config/themeApply";
 import { compileTheme, parseThemeDoc, type ThemeDoc } from "@/shared/config/themeDoc";
 import { SHIPPED_THEMES } from "@/shared/config/themes";
-import { DEFAULT_THEME_NAME, initialActiveTheme } from "@/shared/config/defaultLook";
+import { defaultThemeName, shownDefaultThemeName } from "@/shared/config/defaultLook";
 import { subscribeThemeChoice } from "@/shared/config/theme";
 
 import { uniqueThemeName } from "./themeNaming";
@@ -97,7 +97,7 @@ export const useThemeLibrary = create<ThemeLibraryState>()(
   persist(
     (set, get) => ({
       themes: {},
-      activeTheme: initialActiveTheme(),
+      activeTheme: shownDefaultThemeName(),
       setActiveTheme: (name) => {
         const doc = resolveTheme(name);
         activate(doc);
@@ -149,11 +149,14 @@ export const useThemeLibrary = create<ThemeLibraryState>()(
   ),
 );
 
-// A person on the implicit default who picks a palette has now chosen a look, and the next
-// visit shows the built-in one (defaultLook.ts); drop the default now so this visit agrees.
+// A person on the implicit default (nothing stored here yet) who picks a mode or palette that
+// replaces it will see the built-in look on the next visit (defaultLook.ts says when); drop
+// the default now so this visit agrees. A default that pins nothing is not replaced, and
+// nothing is written for it.
 subscribeThemeChoice(() => {
   const { activeTheme, setActiveTheme } = useThemeLibrary.getState();
-  if (activeTheme === DEFAULT_THEME_NAME && globalThis.localStorage?.getItem(LIBRARY_KEY) == null) setActiveTheme(null);
+  const implicit = activeTheme === defaultThemeName() && globalThis.localStorage?.getItem(LIBRARY_KEY) == null;
+  if (implicit && shownDefaultThemeName() === null) setActiveTheme(null);
 });
 
 /** A shipped theme or one of the person's, by name in any case; null when neither exists. */

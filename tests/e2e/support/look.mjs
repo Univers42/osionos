@@ -5,3 +5,11 @@ export const pinWarmLook = (page) =>
   page.addInitScript(() => {
     try { localStorage.setItem("osionos:palette", "warm"); } catch { /* storage blocked: the spec fails on its own asserts */ }
   });
+
+// A fresh browser profile is on its first visit, so index.html marks it and its default look is
+// Liquid Glass (scripts/tokens/defaultLook.mjs). A spec that measures the ASAP default makes the
+// browser one that was here before: something stored, no look chosen.
+export const visitedBefore = (page) =>
+  page.addInitScript(() => {
+    try { if (localStorage.length === 0) localStorage.setItem("osionos:appearance", "{}"); } catch { /* storage blocked: the spec fails on its own asserts */ }
+  });
