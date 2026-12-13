@@ -26,6 +26,9 @@ export function useDesktopFilesFrame(onMessage: (message: EditorToApp) => void):
     frameRef.current?.contentWindow?.postMessage(message, DESKTOP_FILES_ORIGIN);
   }, []);
 
+  // Tells the stylesheet a files frame exists, so cards stop shadowing their neighbours (shell.css).
+  React.useEffect(() => { document.documentElement.dataset.osioFilesFrames = ""; }, []);
+
   React.useEffect(() => {
     const onWindowMessage = (event: MessageEvent) => {
       if (!isFromFilesFrame(event, frameRef.current?.contentWindow)) return;

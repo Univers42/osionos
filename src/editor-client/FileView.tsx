@@ -37,6 +37,8 @@ const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio
 
 const pathOf = (file: DiskFile) => buildVPath(DISK_SCHEME, file.root, file.rel.split("/"));
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
+// What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
+const lockOf = (armed: boolean) => ({ readOnly: !armed, readOnlyMessage: { value: "Click in the file to edit it." } });
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
 
 async function readFile(provider: DiskProvider, file: DiskFile): Promise<Loaded | "notText"> {
@@ -116,7 +118,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   React.useEffect(() => { editorHandle.current = editorRef; }, [editorRef]);
   React.useEffect(() => {
     armedRef.current = armed;
-    editorRef.current?.updateOptions({ readOnly: !armed });
+    editorRef.current?.updateOptions(lockOf(armed));
   }, [armed, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
 
@@ -128,7 +130,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
     replaceEditorText(instance, fresh.text);
-    instance.updateOptions({ readOnly: !armedRef.current });
+    instance.updateOptions(lockOf(armedRef.current));
     personEdited.current = false;
     savedVersion.current = instance.getModel()?.getAlternativeVersionId() ?? 0;
     setSaveState("saved");

@@ -26,8 +26,11 @@ export const DesktopFoldersSection: React.FC = () => {
   }, [starts, openFolderRequests, post]);
 
   return (
+    // The frame stays 1px inside its slot: at the slot's own edge the card's border and the
+    // sidebar's splitter touch it, and the frame's page takes changes only while the browser
+    // reports it unobscured (groot ADR 0099 LF31; measured on 0.6.21, flush = never armed).
     <div className="relative h-full min-h-0 w-full flex-1">
-      <iframe ref={frameRef} src={DESKTOP_FILES_PAGE} title="Folders on this computer" className="absolute inset-0 h-full w-full border-0 bg-transparent" />
+      <iframe ref={frameRef} src={DESKTOP_FILES_PAGE} title="Folders on this computer" className="absolute left-px top-px h-[calc(100%-2px)] w-[calc(100%-2px)] border-0 bg-transparent" />
     </div>
   );
 };

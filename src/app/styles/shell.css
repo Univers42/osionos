@@ -249,3 +249,16 @@ body[data-pane-resizing] [data-osio-pane] {
 [data-window-drag] :is(button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [tabindex]) {
   -webkit-app-region: no-drag;
 }
+
+/* The desktop files edition frames another origin's page in the sidebar card and in panes, and
+   that page takes typing only while the browser reports its frame unobscured (groot ADR 0099,
+   LF31). Chromium counts a neighbouring card's drop shadow as covering the frame: measured on
+   0.6.21, the sidebar card's shadow alone kept every file pane read-only, and a split pane's
+   shadow kept its neighbour read-only. So once a files frame exists (useDesktopFilesFrame sets
+   the attribute) a card's shadow stops 1px past its edge: the hairline ring stays, the spill
+   over the next card goes. The phone drawer floats over the page and keeps its shadow. */
+@media (min-width: 768px) {
+  :root[data-osio-files-frames] :is([data-osio-pane], [data-osio-sidebar-card]) {
+    clip-path: inset(-1px);
+  }
+}
