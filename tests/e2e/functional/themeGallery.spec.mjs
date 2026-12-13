@@ -58,7 +58,8 @@ test.describe("theme gallery", () => {
     await region(page).getByRole("group", { name: "Show", exact: true }).getByRole("tab", { name: "Dark" }).click();
     const cards = gallery(page).getByRole("radio");
     expect(await cards.count()).toBeGreaterThan(0);
-    for (const one of await cards.all()) await expect(one.locator('[data-theme-base="Dark"]')).toHaveCount(1);
+    // "Auto" is a theme with no base: it follows the mode, so it is a dark theme too.
+    for (const one of await cards.all()) await expect(one.locator('[data-theme-base="Dark"], [data-theme-base="Auto"]')).toHaveCount(1);
   });
 
   test("Customize on a shipped theme saves a copy and opens its editor tab", async ({ page, baseURL }) => {

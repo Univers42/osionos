@@ -60,7 +60,7 @@ function chipFailures(tokens: Tokens): string[] {
 const themesDir = new URL("../../src/shared/config/themes/", import.meta.url);
 const shipped = readdirSync(themesDir)
   .filter((file) => file.endsWith(".json"))
-  .map((file) => JSON.parse(readFileSync(new URL(file, themesDir), "utf8")) as { name: string; base: string; colors?: Record<string, string> });
+  .map((file) => JSON.parse(readFileSync(new URL(file, themesDir), "utf8")) as { name: string; base?: string; colors?: Record<string, string> });
 
 // A theme overrides tokens one by one on top of its base mode's generated palette.
 const themed = (theme: { base: string; colors?: Record<string, string> }): Tokens => ({
@@ -76,10 +76,13 @@ for (const palette of PALETTES) {
   }
 }
 
+// A theme with no base sits on the person's own mode, so it is held in both.
 for (const theme of shipped) {
-  test(`${theme.name}: every status chip reads at 4.5:1`, () => {
-    assert.deepEqual(chipFailures(themed(theme)), []);
-  });
+  for (const base of theme.base ? [theme.base] : MODES) {
+    test(`${theme.name}${theme.base ? "" : ` in ${base}`}: every status chip reads at 4.5:1`, () => {
+      assert.deepEqual(chipFailures(themed({ ...theme, base })), []);
+    });
+  }
 }
 
 // The chip must follow the tint, not the solid status fill a theme is free to recolour.

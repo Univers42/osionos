@@ -12,7 +12,10 @@
 
 // The one writer of a custom theme on <html>. Its `--osio-*` map goes on
 // <html style>, where an inline property beats every palette and accent
-// selector; the light/dark and palette it pins go through theme.ts. The map is
+// selector; the light/dark and palette it pins go through theme.ts. A theme's
+// `material` token is also mirrored to <html data-material>, which is what the
+// material's stylesheets select on (liquid-glass.css): only a value from
+// MATERIALS, compared whole, ever becomes the attribute. The map is
 // also cached for index.html, which writes it before first paint.
 // readCompiledTheme filters that cache the way index.html does, so a tampered
 // cache cannot do more than the app itself could.
@@ -23,6 +26,7 @@ import { compileDefaultTheme, hasExplicitLookChoice } from "./defaultLook";
 import { isThemesEnabled } from "./featureFlags";
 import { PALETTES, setThemeOverrides, subscribeThemeChoice } from "./theme";
 import type { CompiledTheme } from "./themeDoc";
+import { MATERIALS } from "./themeTokens";
 
 export const THEME_VARS_KEY = "osionos:theme-vars";
 const VAR_NAME = /^--osio-[a-z0-9-]{1,48}$/;
@@ -39,8 +43,11 @@ let showingImplicitDefault = false;
  */
 export function applyCompiledTheme(theme: CompiledTheme | null, yields = false) {
   if (typeof document === "undefined") return;
-  const { style } = document.documentElement;
+  const { style, dataset } = document.documentElement;
   const next = theme?.vars ?? {};
+  const material = next["--osio-material"];
+  if (material !== undefined && MATERIALS.includes(material)) dataset.material = material;
+  else delete dataset.material;
   for (const name of Object.keys(applied)) {
     if (!Object.hasOwn(next, name)) style.removeProperty(name);
   }

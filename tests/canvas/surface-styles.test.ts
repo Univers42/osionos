@@ -130,7 +130,7 @@ test("every consumer of --osio-overlay-bg is a spelling the frosted rule covers"
 
 test("the frosted rule names both covered spellings and ships translucency with its blur", () => {
   const css = readFileSync("src/app/styles/surface.css", "utf8");
-  const rule = /:root:not\(\[data-density="compact"\]\):is\(\[data-surface="frosted"\], \[data-surface="glass"\]\) :where\((.*)\)\s*\{([^}]*)\}/.exec(css);
+  const rule = /:root:not\(\[data-density="compact"\]\):is\(\[data-surface="frosted"\], \[data-surface="glass"\], \[data-material="liquid-glass"\]\) :where\((.*)\)\s*\{([^}]*)\}/.exec(css);
   assert.ok(rule, "frosted rule missing");
   assert.ok(rule[1].includes(".osio-surface-overlay") && rule[1].includes(`[class*="${COVERED[0]}"]`));
   assert.match(rule[2], /background-color:\s*color-mix/);
@@ -181,7 +181,7 @@ test("the boot table lists glass and only glass and frosted for the surface axis
 
 test("glass: the aurora sits on the shell hook, the card is translucent without a blur, fallbacks restore solid", () => {
   const css = readFileSync("src/app/styles/surface.css", "utf8");
-  assert.match(css, /\[data-surface="glass"\] \[data-osio-shell\] \{\s*background:\s*radial-gradient/);
+  assert.match(css, /:is\(\[data-surface="glass"\], \[data-material="liquid-glass"\]\) \[data-osio-shell\] \{\s*background:\s*radial-gradient/);
   assert.ok(!/animation|background-attachment/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "aurora is static");
   const card = /\[data-osio-sidebar-card\] \{\s*background-color:\s*color-mix\(in srgb, var\(--osio-bg-surface\) 76%, transparent\);\s*\}/.exec(css);
   assert.ok(card, "the card rule sets only background-color");

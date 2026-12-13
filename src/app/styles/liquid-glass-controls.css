@@ -1,0 +1,130 @@
+/* Liquid Glass, the controls: buttons, fields, the checkbox and the switch, tabs and chips.
+   The knobs (--lg-rim, --lg-well, --lg-gloss) and the three rules every selector
+   here follows are in liquid-glass.css; the short version: paint only, inset only.
+
+   A rule that sets box-shadow on something focusable ends in :not(:focus-visible): the focus
+   ring of the kit's controls is a box-shadow too, and a keyboard user must not lose it.
+   Caveat: keyed on the kit's own class and role literals (packages/osionos-ui), as surface.css
+   is. A control spelled any other way keeps its plain paint: it is never broken, only not
+   glass. liquid-glass.test.ts checks that each literal still exists in the kit. */
+
+/* The gloss is a number so it can travel: a gradient does not interpolate, a registered
+   number inside it does. Unregistered (an older browser) it still paints, without the fade. */
+@property --lg-gloss-now {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Raised glass: the filled buttons, the switch's knob, a checked box, the selected segment.
+   The gloss ends at 30% of the height, above the first line of text, so it never sits behind
+   a letter. */
+:root[data-material="liquid-glass"] :is(
+  [data-osio-button]:is([class*="bg-[var(--osio-bg-surface)]"], [class*="bg-[var(--osio-accent)]"], [class*="bg-[var(--osio-danger)]"]),
+  button[role="switch"][class*="rounded-full"] > span,
+  input[type="checkbox"].peer:is(:checked, :indeterminate) + span
+) {
+  --lg-gloss-now: var(--lg-gloss);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--lg-gloss-now)), transparent 30%);
+}
+
+:root[data-material="liquid-glass"] [data-osio-button][class*="bg-[var(--osio-bg-surface)]"]:not(:focus-visible),
+:root[data-material="liquid-glass"] input[type="checkbox"].peer:is(:checked, :indeterminate) + span {
+  box-shadow: var(--lg-rim);
+}
+
+:root[data-material="liquid-glass"] [data-osio-button]:is([class*="bg-[var(--osio-accent)]"], [class*="bg-[var(--osio-danger)]"]):not(:focus-visible),
+:root[data-material="liquid-glass"] button[role="switch"][class*="rounded-full"] > span {
+  box-shadow: var(--lg-rim), var(--osio-e1);
+}
+
+:root[data-material="liquid-glass"] [data-osio-button]:is([class*="bg-[var(--osio-accent)]"], [class*="bg-[var(--osio-danger)]"]):hover:not(:disabled, :focus-visible) {
+  box-shadow: var(--lg-rim), var(--osio-e2);
+}
+
+/* Buttons move like glass under a finger: the gloss brightens under the pointer, the press is
+   a spring. The whole transition list is restated because one declaration replaces the
+   button's own list. A chosen Press feedback (motion.css) or reduced motion (the reset at the
+   end of global.css) wins over all of it. */
+:root[data-material="liquid-glass"] :is([data-osio-button], button[class*="active:scale-[0.92]"]) {
+  transition:
+    background-color var(--osio-dur-fast) var(--osio-ease-standard),
+    border-color var(--osio-dur-fast) var(--osio-ease-standard),
+    color var(--osio-dur-fast) var(--osio-ease-standard),
+    box-shadow var(--osio-dur-base) var(--osio-ease-standard),
+    --lg-gloss-now var(--osio-dur-base) var(--osio-ease-standard),
+    scale var(--osio-dur-base) var(--osio-ease-spring);
+}
+
+:root[data-material="liquid-glass"] [data-osio-button]:hover:not(:disabled) {
+  --lg-gloss-now: var(--lg-gloss-lit);
+}
+
+:root[data-material="liquid-glass"]:not([data-press-feedback]) [data-osio-button]:active:not(:disabled, [aria-disabled="true"]) {
+  scale: 0.96;
+}
+
+/* A quiet button (ghost, an icon button) shows its edge only while pointed at. */
+:root[data-material="liquid-glass"] :is([data-osio-button]:not([class*="border-[var(--osio-control-border)]"], [class*="shadow-[var(--osio-e1)]"]), button[class*="active:scale-[0.92]"]):hover:not(:disabled, :focus-visible) {
+  box-shadow: inset 0 1px 0 var(--lg-rim-lo);
+}
+
+/* Sunk glass: a text field, a select, an unchecked box, the switch's track, the segmented
+   control's track. */
+:root[data-material="liquid-glass"] :is(
+  input[class*="border-[var(--osio-field-border)]"],
+  button[role="combobox"][class*="h-[var(--osio-field-h)]"],
+  .osio-field,
+  button[role="switch"][class*="rounded-full"],
+  [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"]
+):not(:focus-visible),
+:root[data-material="liquid-glass"] input[type="checkbox"].peer:not(:checked, :indeterminate) + span {
+  box-shadow: var(--lg-well);
+}
+
+/* The switch's knob stretches while it is held, as a drop does before it lets go. Its own
+   transition already covers scale, on the spring curve. */
+:root[data-material="liquid-glass"]:not([data-press-feedback]) button[role="switch"][class*="rounded-full"]:active:not(:disabled) > span {
+  scale: 1.16 0.9;
+}
+
+/* The tick lands with a small spring. */
+@keyframes lg-tick {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+
+:root[data-material="liquid-glass"] input[type="checkbox"].peer + span > svg {
+  animation: lg-tick var(--osio-dur-base) var(--osio-ease-spring) backwards;
+}
+
+/* What each list's lens is made of (liquid-glass.css draws it). The segmented control's
+   selected tab has always cast --osio-e1, so its lens does; the other two cast nothing. */
+:root[data-material="liquid-glass"] [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"] {
+  --lg-lens-fill: var(--osio-bg-surface);
+  --lg-lens-radius: var(--osio-radius-control);
+  --lg-lens-shadow: var(--osio-e1);
+}
+
+:root[data-material="liquid-glass"] [role="tablist"][aria-label="Activity bar"] {
+  --lg-lens-fill: var(--osio-accent-subtle);
+  --lg-lens-radius: var(--osio-radius);
+}
+
+/* Without anchor positioning nothing travels: the selected tab wears the glass itself. */
+@supports not (anchor-scope: --lg-lens) {
+  :root[data-material="liquid-glass"] :is(.osio-tab[data-active], [role="tablist"][aria-label="Activity bar"] [role="tab"][aria-selected="true"]):not(:focus-visible) {
+    box-shadow: var(--lg-rim);
+  }
+
+  :root[data-material="liquid-glass"] [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"] > [role="tab"][aria-selected="true"]:not(:focus-visible) {
+    box-shadow: var(--lg-rim), var(--osio-e1);
+  }
+}
+
+/* Small solid pieces take the lit edge only. */
+:root[data-material="liquid-glass"] :is(.osio-chip, [data-testid="launcher-trigger"]:not(:focus-visible)) {
+  box-shadow: inset 0 1px 0 var(--lg-rim-lo);
+}

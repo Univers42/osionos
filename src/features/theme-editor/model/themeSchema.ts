@@ -18,7 +18,7 @@
 import { THEME_BASES, THEME_LIMITS } from "../../../../scripts/bridge-theme-rules.mjs";
 
 import { PALETTES } from "@/shared/config/theme";
-import { THEME_TOKENS, type ThemeGroup, type ThemeToken } from "@/shared/config/themeTokens";
+import { MATERIALS, THEME_TOKENS, type ThemeGroup, type ThemeToken } from "@/shared/config/themeTokens";
 
 const GROUP_DESCRIPTIONS: Record<ThemeGroup, string> = {
   colors: "Colours: backgrounds, text, borders, accent, status, block tints, charts and code.",
@@ -33,6 +33,7 @@ function tokenSchema(token: ThemeToken, now: string) {
     description: token.description,
     markdownDescription: `${token.description} (${token.kind})\n\nNow: \`${now || "not set"}\``,
     ...(token.kind === "color" ? { format: "color-hex" } : {}),
+    ...(token.kind === "material" ? { enum: [...MATERIALS] } : {}),
   };
 }
 

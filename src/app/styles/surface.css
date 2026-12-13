@@ -59,20 +59,38 @@
    drops the whole block (opaque); reduced transparency and forced colours put both halves back.
    Ponytail: keyed on the consumer class literal; a consumer spelled any other way stays opaque
    (the unit test lists them all). Reduced transparency is read as "reduce" so a browser that
-   does not know the feature keeps frosted: it cannot signal the preference. */
+   does not know the feature keeps frosted: it cannot signal the preference.
+   The liquid-glass material (a theme's `material` token, liquid-glass.css) is the third name in
+   the list: the same consumers, the same blur. Its tint is denser and it lifts secondary text,
+   because that is what keeps 4.5:1 over a black and over a white backdrop on every palette
+   (tests/canvas/liquid-glass.test.ts; at 80% body text falls to 3.19:1). When a person on that
+   material also picks Frosted or Glass, the material's tint wins: it comes later, with the
+   same specificity. Nothing here blurs twice: no rule adds a consumer for the material. */
 @media (width > 767.98px) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"], [data-material="liquid-glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
       background-color: color-mix(in srgb, var(--osio-overlay-bg) 80%, transparent);
       -webkit-backdrop-filter: blur(20px) saturate(1.6);
       backdrop-filter: blur(20px) saturate(1.6);
     }
 
+    :root:not([data-density="compact"])[data-material="liquid-glass"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      background-color: color-mix(in srgb, var(--osio-overlay-bg) 88%, transparent);
+      --osio-fg-subtle: var(--lg-fg-subtle);
+    }
+
+    :root:not([data-density="compact"])[data-material="liquid-glass"][data-theme="dark"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      background-color: color-mix(in srgb, var(--osio-overlay-bg) 94%, transparent);
+      --osio-fg-muted: var(--lg-fg-muted);
+    }
+
     @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-      :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"], [data-material="liquid-glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
         background-color: var(--osio-overlay-bg);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
+        --osio-fg-muted: inherit;
+        --osio-fg-subtle: inherit;
       }
     }
   }
@@ -84,19 +102,21 @@
    put the plain canvas back.
    Ponytail: the 70 degree hue turn is a taste constant, not derived from the palette; a
    palette whose canvas is already tinted shows a muddier aurora. Browsers without CSS relative
-   colours keep the plain canvas (the @supports block). */
+   colours keep the plain canvas (the @supports block).
+   The liquid-glass material shows the same aurora. It does not take the see-through sidebar
+   card below: its card stays solid, like its panes. */
 @supports (color: oklch(from red l c h)) {
-  :root[data-surface="glass"] {
+  :root:is([data-surface="glass"], [data-material="liquid-glass"]) {
     --osio-aurora-a: color-mix(in srgb, var(--osio-accent) 24%, transparent);
     --osio-aurora-b: color-mix(in srgb, oklch(from var(--osio-accent) l c calc(h + 70)) 20%, transparent);
   }
 
-  :root[data-surface="glass"][data-theme="dark"] {
+  :root:is([data-surface="glass"], [data-material="liquid-glass"])[data-theme="dark"] {
     --osio-aurora-a: color-mix(in srgb, var(--osio-accent) 16%, transparent);
     --osio-aurora-b: color-mix(in srgb, oklch(from var(--osio-accent) l c calc(h + 70)) 13%, transparent);
   }
 
-  :root[data-surface="glass"] [data-osio-shell] {
+  :root:is([data-surface="glass"], [data-material="liquid-glass"]) [data-osio-shell] {
     background:
       radial-gradient(60% 55% at 10% 6%, var(--osio-aurora-a), transparent 70%),
       radial-gradient(55% 50% at 92% 16%, var(--osio-aurora-b), transparent 70%),
@@ -105,7 +125,7 @@
   }
 
   @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-    :root[data-surface="glass"] [data-osio-shell] {
+    :root:is([data-surface="glass"], [data-material="liquid-glass"]) [data-osio-shell] {
       background: var(--osio-bg-canvas);
     }
   }

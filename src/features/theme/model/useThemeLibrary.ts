@@ -29,6 +29,8 @@ import { SHIPPED_THEMES } from "@/shared/config/themes";
 import { DEFAULT_THEME_NAME, initialActiveTheme } from "@/shared/config/defaultLook";
 import { subscribeThemeChoice } from "@/shared/config/theme";
 
+import { uniqueThemeName } from "./themeNaming";
+
 export type SaveThemeResult = { ok: true } | { ok: false; message: string };
 
 interface ThemeLibraryState {
@@ -60,6 +62,29 @@ function activate(doc: ThemeDoc | null) {
 }
 
 const LIBRARY_KEY = "osionos:theme-library";
+
+type StoredLibrary = Pick<ThemeLibraryState, "themes" | "activeTheme">;
+
+/**
+ * What storage held, with a person's theme that now shares a shipped theme's slug renamed
+ * ("Liquid Glass" becomes "Liquid Glass 2"), so a theme shipped later never hides theirs.
+ * The active name follows the rename: while their theme held that slug no shipped theme
+ * did, so an active theme of that name was theirs.
+ */
+export function renameShadowedThemes(stored: StoredLibrary): StoredLibrary {
+  const shadowed = Object.keys(stored.themes ?? {}).filter((slug) => shippedBySlug(slug));
+  if (shadowed.length === 0) return stored;
+  const themes = { ...stored.themes };
+  let { activeTheme } = stored;
+  for (const slug of shadowed) {
+    const doc = themes[slug];
+    delete themes[slug];
+    const name = uniqueThemeName(doc.name, Object.values(themes).map((theme) => theme.name));
+    themes[themeSlug(name)] = { ...doc, name };
+    if (activeTheme !== null && themeSlug(activeTheme) === slug) activeTheme = name;
+  }
+  return { themes, activeTheme };
+}
 
 export const useThemeLibrary = create<ThemeLibraryState>()(
   persist(
@@ -106,7 +131,14 @@ export const useThemeLibrary = create<ThemeLibraryState>()(
     }),
     // Caveat: a refused write evicts every workspace page cache (refetched on open) and may still
     // be refused; the state then lives in memory this session and the refusal is shown once.
-    { name: LIBRARY_KEY, storage: noticingJsonStorage("Themes", setItemEvictingPageCaches) },
+    {
+      name: LIBRARY_KEY,
+      storage: noticingJsonStorage("Themes", setItemEvictingPageCaches),
+      merge: (persisted, current) => {
+        const stored = { ...current, ...(persisted as Partial<ThemeLibraryState> | undefined) };
+        return { ...stored, ...renameShadowedThemes(stored) };
+      },
+    },
   ),
 );
 

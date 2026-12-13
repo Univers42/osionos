@@ -4,10 +4,9 @@
 // appearance reset all follow that one rule.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test, { beforeEach } from "node:test";
-import vm from "node:vm";
 
+import { firstPaint, INDEX_HTML } from "./first-paint.ts";
 import "./window-events.ts";
 
 const stored = new Map<string, string>();
@@ -51,7 +50,6 @@ const { resetLook } = await import("../../src/features/theme/model/resetLook.ts"
 const ASAP = SHIPPED_THEMES.find((theme) => theme.name === DEFAULT_THEME_NAME);
 assert.ok(ASAP, "the default theme is shipped");
 const compiledAsap = compileTheme(parseThemeDoc(ASAP).doc!);
-const INDEX_HTML = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 
 beforeEach(() => {
   applyCompiledTheme(null);
@@ -153,23 +151,6 @@ test("the boot guard leaves a theme that exists, shipped or the person's own", (
   assert.equal(useThemeLibrary.getState().activeTheme, DEFAULT_THEME_NAME);
 });
 
-/** Runs index.html's head script against the given storage; returns what it wrote on <html>. */
-function firstPaint(storage: Record<string, string>) {
-  const script = [...INDEX_HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).find((body) => body.includes("default-look")) ?? "";
-  const vars: Record<string, string> = {};
-  const root = { dataset: { theme: "light", palette: "warm" } as Record<string, string>, style: { setProperty: (k: string, v: string) => void (vars[k] = v) } };
-  const memory = new Map(Object.entries(storage));
-  const context = {
-    document: { documentElement: root },
-    localStorage: { getItem: (key: string) => memory.get(key) ?? null },
-    location: { search: "" },
-    URLSearchParams,
-    window: { matchMedia: () => ({ matches: false }) },
-  };
-  vm.runInNewContext(script, context);
-  return { dataset: root.dataset, vars };
-}
-
 test("index.html paints ASAP before any module loads for a person with no choice", () => {
   const painted = firstPaint({});
   assert.equal(painted.dataset.theme, "dark");
@@ -177,7 +158,8 @@ test("index.html paints ASAP before any module loads for a person with no choice
 });
 
 test("index.html paints a chosen mode or the cached chosen theme, never ASAP over a choice", () => {
-  assert.deepEqual(firstPaint({ "osionos:theme-mode": "light" }), { dataset: { theme: "light", palette: "warm" }, vars: {} });
+  const chosenMode = firstPaint({ "osionos:theme-mode": "light" });
+  assert.deepEqual([chosenMode.dataset, chosenMode.vars], [{ theme: "light", palette: "warm" }, {}]);
   const own = { v: 1, base: "light", vars: { "--osio-bg-page": "#ffffff" } };
   assert.deepEqual(firstPaint({ "osionos:theme-library": "{}", [THEME_VARS_KEY]: JSON.stringify(own) }).vars, own.vars);
 });
