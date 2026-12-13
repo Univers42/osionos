@@ -17,12 +17,18 @@ import {
   columnToolBadge, columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
-import { mapLiveColumn } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
-import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
+import { mapLiveColumn, mapLiveTable } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
+import { textCapOf } from "../../src/shared/notion-database-sys/src/store/live/textCap.ts";
+import type { LiveColumnSchema, LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
 type Contract = NonNullable<LiveColumnSchema["contract"]>;
 const raw = { mode: "raw" } as const;
 const varchar = { family: "text", affinity: "text", max_chars: 40, loose: true } as const;
+
+const liveColumn = (overrides: Partial<LiveColumnSchema>): LiveColumnSchema => ({
+  name: "id", native_type: "integer", normalized_type: "integer", nullable: false,
+  default: null, enum_values: null, references: null, inferred: false, ...overrides,
+});
 
 function resolve(typeContract: Contract, view: ToolView = raw) {
   const tool = resolveColumnTool({ typeContract }, view);
@@ -216,14 +222,59 @@ test("identity, identity_always and unfamiliar auto values", () => {
   const identity = resolve({ family: "integer", auto: "identity" });
   assert.equal(identity.auto, true);
   assert.equal(identity.engineOnly, false);
+  assert.equal(identity.readOnly, false);
   assert.match(describeColumnTool(identity), /filled in by the database$/);
 
   const always = resolve({ family: "integer", auto: "identity_always" });
   assert.equal(always.auto, true);
   assert.equal(always.engineOnly, true);
+  assert.equal(always.readOnly, true);
   assert.equal(describeColumnTool(always), "Whole number, filled in by the database, cannot be changed");
 
   const unfamiliar = resolve({ family: "integer", auto: "something_new" } as unknown as Contract);
   assert.equal(unfamiliar.auto, false);
   assert.equal(unfamiliar.engineOnly, false);
+});
+
+test("a capped varchar title gets the text cap its contract declares", () => {
+  const schema: LiveTableSchema = {
+    name: "articles", primary_key: ["id"],
+    columns: [
+      liveColumn({}),
+      liveColumn({ name: "title", native_type: "varchar(40)", normalized_type: "text", contract: { ...varchar, enforced: true } }),
+    ],
+  };
+  const { properties } = mapLiveTable(schema, "db");
+  const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("title");
+  assert.ok(tool);
+  assert.equal(tool.kind, TOOL.text);
+  assert.equal(tool.readOnly, false);
+  assert.deepEqual(textCapOf(tool), { max: 40, hard: true });
+});
+
+test("an identity-always primary key picked as title is read only", () => {
+  const schema: LiveTableSchema = {
+    name: "counters", primary_key: ["id"],
+    columns: [
+      liveColumn({ contract: { family: "integer", affinity: "integer", auto: "identity_always" } }),
+      liveColumn({ name: "value" }),
+    ],
+  };
+  const { properties, titlePropertyId } = mapLiveTable(schema, "db");
+  assert.equal(titlePropertyId, "id");
+  const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("id");
+  assert.ok(tool);
+  assert.equal(tool.engineOnly, true);
+  assert.equal(tool.readOnly, true);
+});
+
+test("a plain text title has no tool: editable and uncapped", () => {
+  const schema: LiveTableSchema = {
+    name: "notes", primary_key: ["id"],
+    columns: [liveColumn({}), liveColumn({ name: "name", native_type: "text", normalized_type: "text" })],
+  };
+  const { properties } = mapLiveTable(schema, "db");
+  const tools = columnTools(properties, { mode: "raw", asText: new Set() });
+  assert.equal(tools.has("name"), false);
+  assert.equal(textCapOf(tools.get("name")), null);
 });
