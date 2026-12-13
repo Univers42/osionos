@@ -150,7 +150,7 @@ Put `osio-surface-overlay` on an element and remove its old `bg-*`, `border`, `r
 
 A value at its default has no attribute. The custom accent also sets an inline `--osio-accent-hue` on `<html>`.
 
-The liquid-glass material keeps three rules, held by `tests/canvas/liquid-glass.test.ts`. Its knobs are `--lg-*`, outside the `--osio-` namespace, because a theme and the cached theme `index.html` paints can set any `--osio-*` property. Its two sheets add no see-through surface, no `filter` and no `backdrop-filter`. Outside a floating layer they add no outer shadow except on a pane: the desktop files edition frames another origin's page in panes and in the sidebar card, and Chromium treats a neighbour's shadow as covering that frame, which makes the framed page read-only (`shell.css`). It does not make panes or bars see-through and it does not refract; both wait for a measurement on the desktop app (groot ADR 0101).
+The liquid-glass material keeps three rules, held by `tests/canvas/liquid-glass.test.ts`. Its knobs are `--lg-*`, outside the `--osio-` namespace, because a theme and the cached theme `index.html` paints can set any `--osio-*` property. Its two sheets add no see-through surface, no `filter` and no `backdrop-filter`. Outside a floating layer they add no outer shadow except on a pane: the desktop files edition frames another origin's page in panes and in the sidebar card, and Chromium treats a neighbour's shadow as covering that frame, which makes the framed page read-only (`shell.css`). It does not make panes or bars see-through and it does not refract; both wait for a measurement on the desktop app (groot ADR 0103).
 
 ## Spacing scale
 

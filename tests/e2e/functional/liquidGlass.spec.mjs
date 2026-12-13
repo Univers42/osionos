@@ -1,6 +1,6 @@
 // Liquid Glass in a real browser: the theme turns the material on, it is the default look of a
 // browser on its first visit and of no other, and a menu under it is blurred by one layer,
-// with the Frosted surface set as well or not (groot ADR 0101: LG10, LG12 and D3′-10).
+// with the Frosted surface set as well or not (groot ADR 0103: LG10, LG12 and D3′-10).
 //
 // Caveat: "first visit" here is an empty localStorage at the first navigation, which a fresh
 // Playwright context is. The blur count reads computed styles: it proves how many elements

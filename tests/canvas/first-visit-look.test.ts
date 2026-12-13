@@ -1,7 +1,7 @@
 // A browser whose first visit found its storage empty is marked by index.html and has Liquid
 // Glass as its default look; every other browser keeps ASAP (default-look.test.ts). These hold
 // the mark, the rule that reads it (scripts/tokens/defaultLook.mjs) and every path that
-// follows the rule, to the conditions of the first-visit ruling (groot ADR 0101, D3′).
+// follows the rule, to the conditions of the first-visit ruling (groot ADR 0103, D3′).
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

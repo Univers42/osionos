@@ -1,7 +1,7 @@
 // The liquid-glass material: a theme's `material` token becomes <html data-material> only
 // as the one known value, the stylesheets that select on it add no see-through surface, no
 // blur and no outer shadow of their own, and text on the see-through menus keeps 4.5:1 over
-// black and over white on every palette (groot ADR 0101, LG7 to LG12 and LG16).
+// black and over white on every palette (groot ADR 0103, LG7 to LG12 and LG16).
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
