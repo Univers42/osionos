@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { formatDateValue } from "../../src/shared/notion-database-sys/src/components/views/timeline/timelineDatePickerTypes.ts";
+import { formatViewerOffset } from "../../src/shared/notion-database-sys/src/store/live/temporalZone.ts";
 import {
   formatCalendarDate,
   parseCalendarDate,
@@ -67,4 +68,24 @@ test("minute edits preserve wall time, source offset and fractional precision on
     const schema = column(source.includes("T") ? "timestamptz" : "timestamp", "datetime");
     assert.equal(encodeDateValue(edited, schema), source.replace(":57:", ":58:"));
   }
+});
+
+test("F2 & F3: typed datetime/datetime_tz use 24h clock with trimmed fractions and viewer offset", () => {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = (d: Date) => `${d.getFullYear()}/${pad(d.getMonth() + 1)}/${pad(d.getDate())}`;
+
+  // Civil: 24h clock, non-zero fraction kept with trailing zeros trimmed, zero fraction dropped.
+  assert.equal(formatDateValue("2024-02-29 13:45:10.123456", { format: "Year/Month/Day", includeTime: true, typed24h: true }), "2024/02/29 13:45:10.123456");
+  assert.equal(formatDateValue("2024-02-29 13:45:10.120000", { format: "Year/Month/Day", includeTime: true, typed24h: true }), "2024/02/29 13:45:10.12");
+  assert.equal(formatDateValue("2024-02-29 13:45:10.000000", { format: "Year/Month/Day", includeTime: true, typed24h: true }), "2024/02/29 13:45:10");
+
+  // Instant: 24h clock (no AM/PM) + trimmed fraction + viewer offset helper.
+  const iso = "2024-02-29T13:45:10.123456Z";
+  const local = new Date(iso);
+  assert.equal(
+    formatDateValue(iso, { format: "Year/Month/Day", includeTime: true, typed24h: true }),
+    `${day(local)} ${pad(local.getHours())}:${pad(local.getMinutes())}:${pad(local.getSeconds())}.123456`,
+  );
+  assert.equal(formatViewerOffset(0, () => 60), "+01:00");
+  assert.equal(formatViewerOffset(0, () => -300), "-05:00");
 });

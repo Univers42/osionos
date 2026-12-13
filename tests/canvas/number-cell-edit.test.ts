@@ -24,6 +24,7 @@ import {
   commitNumberText, editableNumberText, isLockedNumber, isNumberTool, numberRefusalText, numberRuleOf,
   stepTypedNumber, usesNumberEditor,
 } from "../../src/shared/notion-database-sys/src/store/live/numberCellEdit.ts";
+import { formatCellValue } from "../../src/shared/notion-database-sys/src/utils/format.ts";
 import { validatePropertyValue } from "../../src/shared/notion-database-sys/src/store/validation.ts";
 
 type Contract = NonNullable<LiveColumnSchema["contract"]>;
@@ -211,4 +212,40 @@ test("reopening guessed text or matching its canonical form never writes", () =>
   assert.deepEqual(commitNumberText("12.6", "12.50", decimal, true), { kind: "write", value: "12.6" });
   assert.deepEqual(commitNumberText("  ", "12", hinted, true), { kind: "write", value: "" });
   assert.deepEqual(commitNumberText("  ", "", hinted, true), { kind: "unchanged" });
+});
+
+test("F1: year column enforces MySQL/MariaDB 1901–2155 + 0000 range, formats without commas", () => {
+  const mysqlYear = resolve({ family: "year" });
+  const sqliteYear = resolve({ family: "year", affinity: "integer" });
+
+  assert.deepEqual(commitNumberText("2024", 2023, mysqlYear, true), { kind: "write", value: 2024 });
+  assert.deepEqual(commitNumberText("0000", 2023, mysqlYear, true), { kind: "write", value: 0 });
+  assert.deepEqual(commitNumberText("1901", 2023, mysqlYear, true), { kind: "write", value: 1901 });
+  assert.deepEqual(commitNumberText("2155", 2023, mysqlYear, true), { kind: "write", value: 2155 });
+  assert.deepEqual(commitNumberText("1900", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(commitNumberText("2156", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(commitNumberText("2024.5", 2023, mysqlYear, true), { kind: "refused", reason: "too_many_decimals" });
+
+  assert.equal(editableNumberText(0, mysqlYear), "0000");
+  assert.deepEqual(stepTypedNumber("0000", 1, mysqlYear, true), { text: "1901" });
+  assert.deepEqual(stepTypedNumber("1901", -1, mysqlYear, true), { text: "0000" });
+
+  // SQLite advisory year keeps today's unbounded integer behaviour.
+  assert.deepEqual(commitNumberText("1800", 2023, sqliteYear, true), { kind: "write", value: 1800 });
+
+  // Hinted year on a text contract keeps text/unbounded integer behaviour.
+  const hintedYear = resolve({ family: "text" }, { mode: "smart", hint: "year" });
+  assert.deepEqual(commitNumberText("1850", "2024", hintedYear, true), { kind: "write", value: "1850" });
+  assert.deepEqual(stepTypedNumber("1850", 1, hintedYear, true), { text: "1851" });
+  assert.equal(editableNumberText("0", hintedYear), "0");
+
+  // Declared year enforces MySQL range and 0000 zero handling.
+  assert.deepEqual(commitNumberText("1850", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(commitNumberText("0", 2023, mysqlYear, true), { kind: "write", value: 0 });
+  assert.deepEqual(stepTypedNumber("0", 1, mysqlYear, true), { text: "1901" });
+  assert.deepEqual(stepTypedNumber("1901", -1, mysqlYear, true), { text: "0000" });
+
+  const yrProp = { id: "yr", name: "Year", type: "number" as const, typeContract: { family: "year" as const } };
+  assert.equal(formatCellValue(2024, yrProp, true), "2024");
+  assert.equal(formatCellValue(0, yrProp, true), "0000");
 });

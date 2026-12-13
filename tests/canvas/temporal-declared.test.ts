@@ -25,8 +25,10 @@ import {
   commitTemporal,
   declaredEmptyShape,
   newDeclaredTemporalValue,
+  NO_ZONE_ERROR,
   readTemporalCellForTool,
   usesTemporalEditor,
+  validateTemporalTextInput,
 } from "../../src/shared/notion-database-sys/src/store/live/temporalCellEdit.ts";
 import { readTemporalCell } from "../../src/shared/notion-database-sys/src/store/live/temporalEncoding.ts";
 
@@ -257,4 +259,20 @@ test("D6.6: encodeDateValue preserves fitting text, normalizes misfits, and leav
     encodeDateValue("2024-02-29T13:45:10", liveCol("date", "date", "date", "text")),
     encodeDateValue("2024-02-29T13:45:10", legacyDate),
   );
+});
+
+test("F4: explicit zone suffixes are refused on civil, date, time and year; allowed on datetime_tz and SQLite", () => {
+  for (const family of ["datetime", "date", "time", "year"] as const) {
+    const tool = resolveColumnTool(declaredProp(family), { mode: "raw" }) ?? undefined;
+    assert.equal(validateTemporalTextInput("2025-03-09T16:45:10Z", tool), NO_ZONE_ERROR);
+    assert.equal(validateTemporalTextInput("2025-03-09T16:45:10+02:00", tool), NO_ZONE_ERROR);
+    assert.equal(validateTemporalTextInput("2025-03-09T16:45:10-05:00", tool), NO_ZONE_ERROR);
+    assert.equal(validateTemporalTextInput("2025-03-09T16:45:10+0200", tool), NO_ZONE_ERROR);
+    assert.equal(validateTemporalTextInput("2025-03-09T16:45:10", tool), null);
+  }
+  const tzTool = resolveColumnTool(declaredProp("datetime_tz"), { mode: "raw" }) ?? undefined;
+  assert.equal(validateTemporalTextInput("2025-03-09T16:45:10Z", tzTool), null);
+  const sqliteTool = resolveColumnTool(declaredProp("datetime", "text"), { mode: "raw" }) ?? undefined;
+  assert.equal(validateTemporalTextInput("2025-03-09T16:45:10Z", sqliteTool), null);
+  assert.equal(validateTemporalTextInput("2025-03-09T16:45:10Z", undefined), null);
 });

@@ -159,3 +159,24 @@ test("G7 types: binary/interval/geometry/vector read-only, bigint a number, time
   assert.equal(properties.counter.type, "number"); // PG DDL creates UI numbers as bigint
   assert.equal(properties.opens_at.type, "text");
 });
+
+test("F1: non-inferred non-SQLite year column maps to number; inferred, SQLite and other unknown stay id", () => {
+  const schema: LiveTableSchema = {
+    name: "t_year",
+    primary_key: ["id"],
+    columns: [
+      col({ name: "id", native_type: "int", normalized_type: "integer", nullable: false }),
+      col({ name: "yr", native_type: "year", normalized_type: "unknown", contract: { family: "year" } }),
+      col({ name: "yr_inferred", native_type: "year", normalized_type: "unknown", inferred: true, contract: { family: "year" } }),
+      col({ name: "yr_sqlite", native_type: "year", normalized_type: "unknown", contract: { family: "year", affinity: "integer" } }),
+      col({ name: "yr_nocontract", native_type: "year", normalized_type: "unknown" }),
+      col({ name: "other_unknown", native_type: "tsvector", normalized_type: "unknown", contract: { family: "text_search" } }),
+    ],
+  };
+  const { properties } = mapLiveTable(schema, "db-y");
+  assert.equal(properties.yr.type, "number");
+  assert.equal(properties.yr_inferred.type, "id");
+  assert.equal(properties.yr_sqlite.type, "id");
+  assert.equal(properties.yr_nocontract.type, "id");
+  assert.equal(properties.other_unknown.type, "id");
+});

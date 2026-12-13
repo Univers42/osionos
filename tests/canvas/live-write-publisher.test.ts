@@ -241,3 +241,32 @@ test("rejected row creation tells the owner how to retry with valid values", asy
     setLiveWriteNotifier(null);
   }
 });
+
+test("F5: 409 cell rejection surfaces one-line server message (capped at 200) or falls back", async () => {
+  const { queue, publisher } = makePublisher(PG_SCHEMA);
+  const longMsg = `Incorrect date value:\n${"x".repeat(220)}`;
+  queue.enqueueCell("orders", "1", { qty: 10 });
+  queue.enqueueCell("orders", "2", { qty: 20 });
+  mockFetch([
+    { status: 409, body: { message: longMsg } },
+    { status: 200, body: { rows: [{ id: 1, name: "A", qty: 1 }], affected_rows: 1 } },
+    { status: 409, body: {} },
+    { status: 200, body: { rows: [{ id: 2, name: "B", qty: 2 }], affected_rows: 1 } },
+  ]);
+  const notices: string[] = [];
+  setLiveWriteNotifier(({ message }) => { notices.push(message); });
+  try {
+    await publisher.drain();
+    assert.equal(notices.length, 2);
+    assert.ok(notices[0].includes("Incorrect date value: x"));
+    assert.ok(notices[0].includes("…) — the row was reset to the server's values."));
+    const reason = notices[0].slice(notices[0].indexOf("(") + 1, notices[0].lastIndexOf(")"));
+    assert.equal(reason.length, 200);
+    assert.ok(reason.endsWith("…"));
+    assert.ok(!notices[0].includes("\n"));
+    assert.ok(notices[1].includes("(server constraint) — the row was reset to the server's values."));
+  } finally {
+    publisher.stop();
+    setLiveWriteNotifier(null);
+  }
+});
