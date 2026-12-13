@@ -14,7 +14,7 @@ import { PAGE_FILE_SUFFIX } from "../model/pageFileNames";
 import React from "react";
 
 import type { VisibleItem } from "../model/explorerRows";
-import { useExplorer } from "./explorerContext";
+import { PATH_DRAGS, useExplorer, type ExplorerDrags } from "./explorerContext";
 import { IdeInlineInput } from "./IdeInlineInput";
 import { ExplorerRowIcon } from "./ExplorerRowIcon";
 
@@ -60,23 +60,29 @@ const placed = (placement?: LinePlacement): {
 const ROW_FOCUS = "list-none rounded-[6px]";
 const RING_INSET = { outlineOffset: -2 } as const;
 
+/** Every flavour a row's dragstart writes, and nothing else: the page's id rides along only where
+ *  the tree's drags say a drop may learn it. */
+export function rowDragData(drags: ExplorerDrags, rel: string, pageId: string | undefined, trusted: boolean): Array<[string, string]> {
+  const data: Array<[string, string]> = [[EXPLORER_DRAG_MIME, drags.start(rel, trusted)]];
+  if (pageId && drags.namesPage) data.push(["text/plain", pageId]);
+  return data;
+}
+
 /** Drag source + drop target props for one row; a drop lands in the row itself
  *  when it is a folder, otherwise in its folder. */
 function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: string | undefined) {
   const { moveTo, host } = useExplorer();
+  const drags = host.drags ?? PATH_DRAGS;
   const [dragOver, setDragOver] = React.useState(false);
   const props = {
     draggable: !renaming,
     onDragStart: (event: React.DragEvent) => {
-      event.dataTransfer.setData(EXPLORER_DRAG_MIME, rel);
+      for (const [flavour, value] of rowDragData(drags, rel, pageId, event.nativeEvent.isTrusted)) event.dataTransfer.setData(flavour, value);
       event.dataTransfer.effectAllowed = "move";
-      if (pageId) {
-        event.dataTransfer.setData("text/plain", pageId);
-        host.beginDrag(pageId);
-      }
+      if (pageId && drags.namesPage) host.beginDrag(pageId);
     },
     onDragOver: (event: React.DragEvent) => {
-      if (!event.dataTransfer.types.includes(EXPLORER_DRAG_MIME)) return;
+      if (!event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) || !drags.accepts()) return;
       event.preventDefault();
       setDragOver(true);
     },
@@ -85,10 +91,10 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
       event.preventDefault();
       event.stopPropagation();
       setDragOver(false);
-      const from = event.dataTransfer.getData(EXPLORER_DRAG_MIME);
+      const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
       if (from && from !== rel) moveTo(from, dropDir);
     },
-    onDragEnd: () => host.endDrag(),
+    onDragEnd: () => { drags.end(); host.endDrag(); },
   };
   return { props, dragOver };
 }

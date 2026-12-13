@@ -18,7 +18,6 @@ import { ExplorerProvider, WORKSPACE_EXPLORER_COPY, type ExplorerCopy } from "./
 import { ExplorerDeleteConfirm, ExplorerEmpty, ExplorerError, ExplorerLoading, ExplorerNotice } from "./ExplorerStates";
 import { ExplorerToolbar } from "./ExplorerToolbar";
 import { ExplorerVirtualList } from "./ExplorerVirtualList";
-import { EXPLORER_DRAG_MIME } from "./WorkspaceExplorerRow";
 
 export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy };
 
@@ -26,7 +25,7 @@ export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: Explorer
  *  writes only through `ops`. `onOpen` gets a path: the caller maps it to a page
  *  or editor. */
 export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, ...props }) => {
-  const { tree, actions, value, rootRef, onKeyDown, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer } = useExplorerController(props);
+  const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer } = useExplorerController(props);
   const root = tree.dirs[""];
   const { pending } = actions;
   const isEmpty = root?.status === "ready" && root.rows.length === 0 && pending?.type !== "create";
@@ -37,7 +36,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
       <div
         ref={rootRef}
         onKeyDown={onKeyDown}
-        onDragOver={(event) => { if (event.dataTransfer.types.includes(EXPLORER_DRAG_MIME)) event.preventDefault(); }}
+        onDragOver={onRootDragOver}
         onDrop={onRootDrop}
         className="flex min-h-32 flex-1 flex-col"
       >

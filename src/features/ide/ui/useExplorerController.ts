@@ -19,7 +19,7 @@ import type { WorkspaceFileOps } from "../model/workspaceFileOps";
 import { parentOf } from "../model/workspacePath";
 import type { ExplorerContextValue } from "./explorerContext";
 import type { ExplorerRow, ExplorerRowKind } from "../model/explorerRows";
-import { PLAIN_EXPLORER_HOST, type ExplorerHost } from "./explorerContext";
+import { PATH_DRAGS, PLAIN_EXPLORER_HOST, type ExplorerHost } from "./explorerContext";
 import { useExplorerActions } from "./useExplorerActions";
 import { useExplorerFocus } from "./useExplorerFocus";
 import { useExplorerKeyDown } from "./useExplorerKeyDown";
@@ -147,12 +147,16 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     rootRef,
     openMenu,
   });
+  const drags = host.drags ?? PATH_DRAGS;
+  const onRootDragOver = (event: React.DragEvent): void => {
+    if (event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts()) event.preventDefault();
+  };
   const onRootDrop = (event: React.DragEvent): void => {
-    const from = event.dataTransfer.getData(EXPLORER_DRAG_MIME);
+    const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
     if (!from) return;
     event.preventDefault();
     if (parentOf(from) !== "") actions.moveTo(from, "");
   };
 
-  return { tree, actions, value, rootRef, onKeyDown, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer };
+  return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer };
 }

@@ -14,6 +14,8 @@ import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
+import { useArmGate } from "./armGate";
+import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps } from "./diskOps";
 import { keyForFile } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
@@ -85,7 +87,10 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   </StateBlock>
 );
 
-const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHost }> = ({ session, root, host }) => {
+type RootTreeProps = { session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"] };
+
+const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive }) => {
+  const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
     if (!session.desktop) return plain;
@@ -116,7 +121,19 @@ const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHos
   );
 };
 
-export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: number; epoch: number }> = ({ session, pickRequests, epoch }) => {
+type ViewProps = { session: EditorSession; pickRequests: number; epoch: number };
+
+/** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
+ *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
+export const ExplorerView: React.FC<ViewProps> = (props) => {
+  const viewRef = React.useRef<HTMLDivElement>(null);
+  const armed = useArmGate(props.session.desktop === true, viewRef);
+  const [ledger] = React.useState(() => createDragLedger());
+  React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
+  return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} /></div>;
+};
+
+const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRequests, epoch, ledger }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -137,7 +154,7 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
     return () => session.peers.removeEventListener("message", onMessage);
   }, [session.peers, loadRoots]);
 
-  const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive: (id) => id !== "" && id === active }), [active]);
+  const useIsActive = React.useCallback((id: string) => id !== "" && id === active, [active]);
 
   const update = (next: Layout) => {
     setLayout(next);
@@ -192,7 +209,7 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} host={host} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} />,
   }));
 
   return (

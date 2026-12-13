@@ -21,7 +21,26 @@ export type ExplorerHost = {
   beginDrag(pageId: string): void;
   endDrag(): void;
   PageGlyph?: ComponentType<{ pageId: string }>;
+  /** How a dragged row is named to a drop. Absent: by its path, as the app's own tree does. */
+  drags?: ExplorerDrags;
 };
+
+/** What a row's drag carries and which drops this tree takes. The app's tree names a row by its
+ *  path and its page; a tree framed by another origin (the folders of this computer) must hand
+ *  out neither, so it swaps this for a ledger that carries a one-time token (groot ADR 0099). */
+export type ExplorerDrags = {
+  /** Whether the drag also names the row's page in text/plain, for a drop on a pane. */
+  namesPage: boolean;
+  /** The value a row's dragstart puts under EXPLORER_DRAG_MIME. `trusted`: a person's own gesture. */
+  start(rel: string, trusted: boolean): string;
+  /** Whether a drag now over this tree may be dropped on it. */
+  accepts(): boolean;
+  /** The row a drop carrying `value` moves, or null when this tree does not take it. */
+  claim(value: string): string | null;
+  end(): void;
+};
+
+export const PATH_DRAGS: ExplorerDrags = { namesPage: true, start: (rel) => rel, accepts: () => true, claim: (value) => value || null, end: () => undefined };
 
 const useNeverActive = (): boolean => false;
 const noDrag = (): void => undefined;
