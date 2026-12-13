@@ -11,6 +11,8 @@ export type FsAnswer = { status: number; body: Record<string, unknown> };
 export interface DesktopFsDeps {
   post(body: Record<string, unknown>): Promise<FsAnswer>;
   onState(state: NodeFsState): void;
+  /** Main serves a bounded number of files frames (ruling 2026-12-13, LF28): true while it has no place for this one. */
+  onCrowded?(crowded: boolean): void;
   /** Waits before a retry after a network failure; injected so tests do not sleep. */
   later?: (run: () => void) => void;
 }
@@ -27,7 +29,8 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
   let session: Promise<string>;
 
   async function hello(): Promise<string> {
-    const { body } = await deps.post({ op: "hello" });
+    const { status, body } = await deps.post({ op: "hello" });
+    deps.onCrowded?.(status === 429);
     if (typeof body.session !== "string") throw fsError("PermissionDenied", undefined, "the files host refused this frame");
     return body.session;
   }

@@ -1,6 +1,7 @@
 // The app's side of the desktop files edition's folder frame (ruling 2026-12-11 local folders, LF2,
-// LF11, LF24): the section exists only when the desktop app says its local folders are on, it frames
-// exactly the one page main pins, and it hears only that frame, at exactly the files origin.
+// LF11, LF24; 2026-12-13 disk file tabs): the section exists only when the desktop app says its local
+// folders are on, the Explorer and each file tab frame exactly the one page main serves, and each
+// hears only its own frame, at exactly the files origin.
 import assert from "node:assert/strict";
 import test from "node:test";
 

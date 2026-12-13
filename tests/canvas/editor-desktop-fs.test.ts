@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createDesktopFsClient, type FsAnswer } from "../../src/editor-client/desktopFsClient.ts";
-import { isFromDesktopApp } from "../../src/editor-client/desktopSession.ts";
+import { editorViewOf, isFromDesktopApp } from "../../src/editor-client/desktopSession.ts";
 import { isFsError } from "../../src/features/ide/vfs/errors.ts";
 import type { NodeFsState, WatchMessage } from "../../src/features/ide/vfs/nodeFsClient.ts";
 
@@ -145,4 +145,38 @@ test("LF11: the page hears only its own parent, at exactly app://osionos", () =>
   assert.equal(isFromDesktopApp({ origin: "app://files", source: parent }, parent), false);
   assert.equal(isFromDesktopApp({ origin: "app://osionos.evil", source: parent }, parent), false);
   assert.equal(isFromDesktopApp({ origin: "null", source: parent }, parent), false);
+});
+
+test("a desktop frame shows the folders until the app names a file, whatever its query says", () => {
+  assert.equal(editorViewOf(true, null, null), "explorer");
+  assert.equal(editorViewOf(true, "file", null), "explorer");
+  assert.equal(editorViewOf(true, null, "abcdefghij0123456789"), "file");
+});
+
+test("the node's page still reads its view from the query", () => {
+  assert.equal(editorViewOf(false, "file", null), "file");
+  assert.equal(editorViewOf(false, "explorer", "abcdefghij0123456789"), "explorer");
+  assert.equal(editorViewOf(false, null, null), "explorer");
+});
+
+test("LF28: a hello main has no place for says crowded, and the retry that gets in clears it", async () => {
+  const crowded: boolean[] = [];
+  const waits: Array<() => void> = [];
+  let hellos = 0;
+  const client = createDesktopFsClient({
+    post: (body) => {
+      if (body.op !== "hello") return new Promise(() => {});
+      hellos += 1;
+      return Promise.resolve(hellos === 1 ? { status: 429, body: { error: "busy" } } : { status: 200, body: { ok: true, session: "s2" } });
+    },
+    onState: () => {},
+    onCrowded: (value) => crowded.push(value),
+    later: (run) => waits.push(run),
+  });
+  await settle();
+  assert.deepEqual(crowded, [true]);
+  waits.shift()?.();
+  await settle();
+  assert.deepEqual(crowded, [true, false]);
+  client.close();
 });
