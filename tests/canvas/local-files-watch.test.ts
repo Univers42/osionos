@@ -29,6 +29,31 @@ test("re-lists the workspace and re-reads only the loaded bodies it names", asyn
   assert.deepEqual(refetched, [LOADED]);
 });
 
+test("a folder that stopped being a workspace takes its pages out of the store and asks for nothing", async () => {
+  usePageStore.setState({
+    pages: { ws: [page(LOADED, [])], kept: [{ ...page(UNLOADED), workspaceId: "kept" }] },
+    pagesIndex: { [LOADED]: { workspaceId: "ws", index: 0 }, [UNLOADED]: { workspaceId: "kept", index: 0 } },
+    activePage: { id: LOADED, workspaceId: "ws", kind: "page" },
+  } as never);
+  const calls = await withBridge(() => ({ body: [] }), async () => {
+    applyPagesChanged({ workspaceId: "ws", changed: [], removed: [], membership: "detached" });
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  const state = usePageStore.getState();
+  assert.deepEqual(Object.keys(state.pages), ["kept"]);
+  assert.equal(state.pageById(LOADED), undefined);
+  assert.equal(state.activePage, null);
+  assert.deepEqual(calls.filter((c) => c.url.includes("/api/pages")), []);
+});
+
+test("a folder that became a workspace is listed and its pages read", async () => {
+  const calls = await withBridge(() => ({ body: [] }), async () => {
+    applyPagesChanged({ workspaceId: "fresh", changed: [], removed: [], membership: "attached" });
+    await new Promise((r) => setTimeout(r, 10));
+  });
+  assert.ok(calls.some((c) => new URL(c.url).pathname + new URL(c.url).search === "/api/pages/all?workspaceId=fresh"));
+});
+
 test("does nothing without the desktop bridge, and unsubscribes with it", () => {
   Reflect.deleteProperty(globalThis, "osionosDesktop");
   assert.doesNotThrow(() => watchLocalFiles()());

@@ -2,10 +2,10 @@
 // using the same tree as the cloud workspace. It runs on the node's own page, so the app sees a
 // frame and a file's base name when it opens a tab, never a listing or a path (F1).
 import { TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
-import { Folder, FolderPlus, SquareTerminal, X } from "lucide-react";
+import { Folder, FolderPlus, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
-import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { WorkspaceExplorer } from "../features/ide/ui/WorkspaceExplorer";
@@ -14,13 +14,14 @@ import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
-import { createDiskOps } from "./diskOps";
+import { askingToEdit, createDiskOps } from "./diskOps";
 import { keyForFile } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import type { EditorSession } from "./session";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
-type Root = { id: string; label: string; path?: string; missing?: boolean };
+/** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). */
+type Root = { id: string; label: string; path?: string; missing?: boolean; workspace?: boolean };
 type Layout = Record<string, { collapsed?: boolean; weight?: number }>;
 
 const LAYOUT_KEY = "osionos.machine-explorer";
@@ -76,6 +77,16 @@ function askTerminal(session: EditorSession, path: string): void {
   session.peers.postMessage({ type: "open-terminal", path });
 }
 
+// Why main did not open a folder as a workspace, in words (groot ADR 0100, LF39-LF41). Declining
+// main's own box is the person's answer, not a refusal to explain.
+function workspaceRefusal(reason: string, folder: string): string | null {
+  if (reason === "declined") return null;
+  if (reason === "overlap") return `“${folder}” contains or sits inside another workspace folder, so it cannot be a workspace too.`;
+  if (reason === "too_large") return `“${folder}” holds too many files to open as a workspace. Open a smaller folder inside it.`;
+  if (reason === "busy") return "Another question from ASAP is still open. Answer it, then try again.";
+  return `“${folder}” could not be opened as a workspace.`;
+}
+
 const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   <StateBlock icon={Folder} title="Folder not found" actions={<Button size="sm" onClick={onRemove}>Remove</Button>}>
     <p>It was moved, renamed or deleted on this computer.</p>
@@ -83,12 +94,23 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
 );
 
 const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHost }> = ({ session, root, host }) => {
-  const { ops } = React.useMemo(() => createDiskOps(session.client, root.id), [session.client, root.id]);
+  const ops = React.useMemo(() => {
+    const { ops: plain } = createDiskOps(session.client, root.id);
+    if (!session.desktop) return plain;
+    // The files edition serves a folder read-only until its owner says otherwise in main's own box.
+    return askingToEdit(plain, () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false));
+  }, [session.client, session.desktop, root.id]);
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
 
   const openFile = React.useCallback((rel: string) => {
-    session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
-  }, [session.link, root.id]);
+    const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
+    if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return asText();
+    // A page the store does not serve (a linked file, one past the folder's cap) still opens as text.
+    session.client.request("pageOf", { root: root.id, rel }).then((answer) => {
+      if (typeof answer.pageId === "string") session.link.tell({ type: EDITOR_OPEN_PAGE, pageId: answer.pageId });
+      else asText();
+    }, asText);
+  }, [session.link, session.client, root.id, root.workspace]);
 
   const openTerminal = React.useCallback((rel: string) => {
     if (root.path === undefined) return;
@@ -110,6 +132,7 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
+  const [notice, setNotice] = React.useState<string | null>(null);
   const active = useActiveFile(session.peers);
 
   const loadRoots = React.useCallback(() => {
@@ -158,6 +181,15 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
     void session.client.request("removeRoot", { root: root.id }).then(loadRoots);
   };
 
+  // Main asks in its own box and decides; this page learns only whether the folder is a workspace now.
+  const openAsWorkspace = (root: Root) => {
+    setNotice(null);
+    session.client.request("asWorkspace", { root: root.id }).then(
+      (answer) => { if (typeof answer.refused === "string") setNotice(workspaceRefusal(answer.refused, nameOf(root.label))); loadRoots(); },
+      () => setNotice(workspaceRefusal("failed", nameOf(root.label))),
+    );
+  };
+
   const sections: ExplorerStackSection[] = roots.map((root) => ({
     id: root.id,
     title: nameOf(root.label),
@@ -168,6 +200,7 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
     actions: (
       <>
         {root.path !== undefined && <IconButton size="xs" label="Open in terminal" onClick={() => { askTerminal(session, root.path as string); session.link.tell({ type: EDITOR_SHOW_TERMINAL }); }}><SquareTerminal size={14} /></IconButton>}
+        {session.desktop && !root.missing && !root.workspace && <IconButton size="xs" label="Open as workspace" onClick={() => openAsWorkspace(root)}><NotebookText size={14} /></IconButton>}
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
@@ -181,6 +214,12 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
         onToggle={(id) => update({ ...layout, [id]: { ...layout[id], collapsed: !(layout[id]?.collapsed === true) } })}
         onResize={(upperId, upperWeight, lowerId, lowerWeight) => update({ ...layout, [upperId]: { ...layout[upperId], weight: upperWeight }, [lowerId]: { ...layout[lowerId], weight: lowerWeight } })}
       />
+      {notice !== null && (
+        <div role="status" className="flex shrink-0 items-start gap-2 border-t border-[var(--osio-border-default)] px-2 py-1.5 text-xs text-[var(--osio-fg-default)]">
+          <span className="min-w-0 flex-1">{notice}</span>
+          <IconButton size="xs" label="Dismiss" onClick={() => setNotice(null)}><X size={12} /></IconButton>
+        </div>
+      )}
       <div className="flex h-7 shrink-0 items-center justify-end border-t border-[var(--osio-border-default)] px-1">
         <IconButton size="xs" label="Add a folder" onClick={() => setPicking(true)}><FolderPlus size={14} /></IconButton>
       </div>

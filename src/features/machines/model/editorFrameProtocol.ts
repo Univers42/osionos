@@ -2,7 +2,9 @@
 // disk, F1): the app's half of the rule that no app code holds a path, a listing or file content.
 // Past the terminal's credential messages, the app may ask to show a file by an opaque key, ask for
 // the picker, and send its theme. The page may name a file's base name and whether it has unsaved
-// changes. Each reader takes unknown input and answers null for anything else, so a new message
+// changes, and, in the desktop files edition, the id of a page the local page API already serves
+// (groot ADR 0100, LF45): an id is not a path, and the app opens it only if its own store knows it.
+// Each reader takes unknown input and answers null for anything else, so a new message
 // type is a change here, not a stray handler somewhere.
 
 export const EDITOR_OPEN = "osionos-editor/open";
@@ -10,6 +12,7 @@ export const EDITOR_PICK = "osionos-editor/pick";
 export const EDITOR_THEME = "osionos-editor/theme";
 export const EDITOR_OPEN_TAB = "osionos-editor/open-tab";
 export const EDITOR_TITLE = "osionos-editor/title";
+export const EDITOR_OPEN_PAGE = "osionos-editor/open-page";
 /** The node-origin pages' own channel: secrets, folder lists, "Open in terminal". */
 /** Where "Open in terminal" leaves its path for a terminal page that is still loading. */
 export const TERMINAL_REQUEST = "osionos.terminal-request";
@@ -19,6 +22,8 @@ export const EDITOR_SHOW_TERMINAL = "osionos-editor/show-terminal";
 export const EDITOR_READY = "osionos-editor/ready";
 
 const KEY = /^[a-z0-9]{16,32}$/;
+// A page id as the local page API serves it: a UUID, or one with the mark of a duplicated file.
+const PAGE_ID = /^[0-9a-f-]{36}(~copy-[0-9a-f]{8})?$/;
 const MAX_TITLE = 255;
 const THEME_ATTRIBUTES = ["theme", "palette", "accent", "density", "radius", "uiScale"] as const;
 const THEME_VALUE = /^[a-z0-9-]{1,32}$/;
@@ -38,6 +43,7 @@ export type AppToEditor =
 export type EditorToApp =
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
+  | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
   | { type: typeof EDITOR_SHOW_TERMINAL }
   | { type: typeof EDITOR_READY };
 
@@ -103,6 +109,9 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   if (data.type === EDITOR_READY) return { type: EDITOR_READY };
   if (data.type === EDITOR_OPEN_TAB) {
     return isKey(data.key) && isTitle(data.title) ? { type: EDITOR_OPEN_TAB, key: data.key, title: data.title } : null;
+  }
+  if (data.type === EDITOR_OPEN_PAGE) {
+    return typeof data.pageId === "string" && PAGE_ID.test(data.pageId) ? { type: EDITOR_OPEN_PAGE, pageId: data.pageId } : null;
   }
   if (data.type === EDITOR_TITLE) {
     return isKey(data.key) && isTitle(data.title) && typeof data.dirty === "boolean"

@@ -343,6 +343,8 @@ export function canWritePage(
   // The server's own verdict, ahead of every local rule: a page this session was
   // refused on stays read-only even though the membership still grants the write.
   if (context.refusedPageIds?.has(page._id)) return false;
+  // The desktop refuses every write to a file it would change on the way through (ADR 0100, LF43).
+  if (page.fileReadOnly) return false;
   const member = memberFor(context, page.workspaceId);
   // C557: the page owner keeps the write only while still a member of the workspace —
   // except in the marketplace, which has no members and is governed by ownership alone.

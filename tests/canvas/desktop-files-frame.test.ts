@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { DESKTOP_FILES_ORIGIN, DESKTOP_FILES_PAGE, hasDesktopLocalFolders, isFromFilesFrame } from "../../src/features/machines/model/desktopFilesFrame.ts";
-import { EDITOR_READY, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
+import { EDITOR_OPEN_PAGE, EDITOR_READY, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
 
 test("the frame is exactly the files host's index page, with no query", () => {
   assert.equal(DESKTOP_FILES_ORIGIN, "app://files");
@@ -32,4 +32,13 @@ test("the app hears only its own frame, at exactly the files origin", () => {
 test("the frame's ready message reads as ready, and nothing else rides on it", () => {
   assert.deepEqual(readEditorToApp({ type: EDITOR_READY, path: "/home" }), { type: EDITOR_READY });
   assert.equal(readEditorToApp({ type: "osionos-editor/readyx" }), null);
+});
+
+test("LF45: the frame may name a page by a served id and by nothing else", () => {
+  const pageId = "0d15c5a0-0000-4000-8000-0000000000a1";
+  assert.deepEqual(readEditorToApp({ type: EDITOR_OPEN_PAGE, pageId, path: "/home/x.omd" }), { type: EDITOR_OPEN_PAGE, pageId });
+  assert.deepEqual(readEditorToApp({ type: EDITOR_OPEN_PAGE, pageId: `${pageId}~copy-0a1b2c3d` }), { type: EDITOR_OPEN_PAGE, pageId: `${pageId}~copy-0a1b2c3d` });
+  for (const bad of ["", "tpl:welcome", "../x", "/Users/me/notes.omd", `${pageId}/../x`, `${pageId}~copy-XYZ`, pageId.toUpperCase(), 7, null]) {
+    assert.equal(readEditorToApp({ type: EDITOR_OPEN_PAGE, pageId: bad }), null, String(bad));
+  }
 });

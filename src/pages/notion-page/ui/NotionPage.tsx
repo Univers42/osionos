@@ -28,6 +28,7 @@ import { LoadingPane } from "@/shared/ui";
 import { PageBody } from "./PageBody";
 import { PageBodyUnavailable } from "./PageBodyUnavailable";
 import { usePageBodyLoad } from "../model/usePageBodyLoad";
+import { FileReadOnlyNotice } from "@/features/page-file/ui/FileReadOnlyNotice";
 import { PageConflictBanner } from "@/features/page-file/ui/PageConflictBanner";
 import { usePageHeaderBarProps } from "@/entities/page/model/usePageHeaderBarProps";
 import { PageHeader } from "./PageHeader";
@@ -201,6 +202,7 @@ export const OsionosPage: React.FC<OsionosPageProps> = ({ pageId, activePageRef,
         {/* Surfaced sandbox divergence (ADR-001 §7). Code pages own theirs inside
             CodeFileView, so only the block editor shows this one. */}
         {body.state === "ready" && shell.surface !== "code" && <PageConflictBanner pageId={pageId} />}
+        {body.state === "ready" && <FileReadOnlyNotice pageId={pageId} />}
         {body.state === "ready" && <PageBody pageId={pageId} locked={readOnly} />}
         {body.state === "loading" && <LoadingPane label="Loading page" className="py-16" />}
         {(body.state === "failed" || body.state === "signed-out") && (

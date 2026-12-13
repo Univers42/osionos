@@ -1,17 +1,20 @@
 // The Explorer's "This computer" section in the desktop files edition: one frame of the page main
 // serves at app://files, which lists the folders the person picked. The app never sees a path or a
 // listing; it sends the theme and the Open folder request, and opens a tab in the body for the file
-// the frame names by an opaque key and a base name.
+// the frame names by an opaque key and a base name, or for a page of a folder opened as a workspace,
+// named by the id the page API already serves it under.
 import React from "react";
 
 import { DESKTOP_FILES_PAGE } from "../model/desktopFilesFrame";
-import { EDITOR_OPEN_TAB, EDITOR_PICK, type EditorToApp } from "../model/editorFrameProtocol";
+import { openDiskPage } from "../model/diskPageTab";
+import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_PICK, type EditorToApp } from "../model/editorFrameProtocol";
 import { useMachineExplorer } from "../model/machineExplorerStore";
 import { openMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 
 const onMessage = (message: EditorToApp): void => {
   if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title);
+  else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
 };
 
 export const DesktopFoldersSection: React.FC = () => {
