@@ -25,6 +25,8 @@ import {
   isLiveDatabaseId,
   parseLiveDatabaseId,
 } from "@/shared/notion-database-sys/src/store/live/liveTypes";
+import { columnViewStore } from "@/shared/notion-database-sys/src/store/live/columnViewStore";
+import type { ColumnMode } from "@/shared/notion-database-sys/src/store/live/columnTool";
 import { setLiveWriteNotifier } from "@/shared/notion-database-sys/src/store/live/liveNotice";
 import { setLiveColumnStyle } from "@/shared/notion-database-sys/src/store/live/liveSchemaMapper";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
@@ -77,18 +79,22 @@ const liveAdapterCache = new Map<string, ObjectDatabaseAdapter>();
  * restarts on mount reconciles any drift. Busted on `persistState` so a user's
  * own edit is never re-shown from a pre-edit snapshot.
  */
+// Caveat: even a fresh snapshot has the wrong column types after a mode flip.
 const REVISIT_TTL_MS = 30_000;
-const stateCache = new Map<string, { state: unknown; at: number }>();
+const stateCache = new Map<string, { state: unknown; at: number; mode: ColumnMode }>();
 
 function withRevisitCache(adapter: ObjectDatabaseAdapter, databaseId: string): ObjectDatabaseAdapter {
   return new Proxy(adapter, {
     get(target, prop, receiver) {
       if (prop === "loadState" || prop === "loadFreshState") {
         return async () => {
+          const mode = columnViewStore.get(databaseId).mode;
           const hit = stateCache.get(databaseId);
-          if (prop === "loadState" && hit && Date.now() - hit.at < REVISIT_TTL_MS) return hit.state;
+          if (prop === "loadState" && hit?.mode === mode && Date.now() - hit.at < REVISIT_TTL_MS) return hit.state;
           const state = await (target.loadState as () => Promise<unknown>)();
-          stateCache.set(databaseId, { state, at: Date.now() });
+          if (columnViewStore.get(databaseId).mode === mode) {
+            stateCache.set(databaseId, { state, mode, at: Date.now() });
+          }
           return state;
         };
       }
