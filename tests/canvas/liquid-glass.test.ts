@@ -4,10 +4,11 @@
 // black and over white on every palette (groot ADR 0101, LG7 to LG12 and LG16).
 
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test, { beforeEach } from "node:test";
 
+import { appSources } from "./app-sources.ts";
 import { firstPaint } from "./first-paint.ts";
 import { html, resetPage } from "./page-stub.ts";
 import { readAppFile } from "./tokens-css.ts";
@@ -118,7 +119,11 @@ function declarations(): { selector: string; property: string; value: string }[]
 /** A shadow list split at its top-level commas. */
 const layers = (value: string): string[] => value.split(/,(?![^()]*\))/).map((layer) => layer.trim());
 
-test("the material's sheets blur nothing, hide nothing and never name a pane or the sidebar card", () => {
+test("the material's sheets declare no filter and no backdrop-filter, hide nothing and never name a pane or the sidebar card", () => {
+  // The one blur they feed is the floating layers' entrance, through the property motion.css's
+  // own menu transitions set; it lasts the entrance and reduced motion drops it.
+  const blurs = declarations().filter((entry) => /blur\(/.test(entry.value)).map((entry) => entry.property);
+  assert.deepEqual(blurs, ["--osio-overlay-from-filter"]);
   for (const css of sheets) {
     assert.ok(!/backdrop-filter|(^|[\s;{])filter\s*:/.test(css), "no filter and no backdrop-filter");
     assert.ok(!/data-osio-pane|data-osio-sidebar-card/.test(css), "panes and the sidebar card are left alone");
@@ -127,6 +132,13 @@ test("the material's sheets blur nothing, hide nothing and never name a pane or 
   }
   const opacity = declarations().filter((entry) => entry.property === "opacity");
   assert.deepEqual(opacity.map((entry) => entry.selector), ["from"], "opacity only inside the tick's keyframe");
+});
+
+// A stacking context on a list holds the fixed menus inside it under the list's neighbours:
+// while the lens isolated the activity bar, the rail's Home menu opened under the sidebar.
+test("no rule of the material makes a stacking context at rest", () => {
+  const trapping = declarations().filter((entry) => ["isolation", "z-index", "contain", "will-change", "mix-blend-mode"].includes(entry.property));
+  assert.deepEqual(trapping, []);
 });
 
 test("no --osio-* property reaches a filter in any stylesheet a theme could override", () => {
@@ -162,17 +174,28 @@ test("every shadow the material adds is inset, or one the plain look already cas
   assert.ok(deeper.some((entry) => entry.startsWith("--osio-pane-shadow")) && deeper.some((entry) => entry.includes(":hover")));
 });
 
-function sources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (name === "node_modules" || name === "styles" || name === "notion-database-sys") return [];
-    if (statSync(path).isDirectory()) return sources(path);
-    return /\.tsx?$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-}
+// Caveat: a text match on each selector's tail. It holds the shape every rule here uses (the
+// guard last, on the subject) and would miss a guard written some other equivalent way.
+test("a shadow on anything that can take focus stands down for the focus ring's own inset tint", () => {
+  const subjects = declarations()
+    .filter((entry) => entry.property === "box-shadow")
+    .flatMap((entry) => entry.selector.split(/,(?![^()]*\))(?=\s*:root)/).map((selector) => selector.trim()));
+  assert.ok(subjects.length >= 12, `only ${subjects.length} shadow rules found`);
+  // Not focusable: the lens (a pseudo-element), the switch's knob and the checkbox's box (spans).
+  const exempt = /(?:::before|[>+] span)$/;
+  const guarded = /:not\((?:[^()]|\([^()]*\))*:focus-visible\)$/;
+  assert.deepEqual(subjects.filter((selector) => !exempt.test(selector) && !guarded.test(selector)), []);
+});
+
+test("a stored library with an entry the rename cannot read comes back as stored", () => {
+  const nameless = { themes: { "liquid-glass": { colors: {} }, mine: { name: "Mine" } }, activeTheme: "Mine" } as never;
+  assert.equal(renameShadowedThemes(nameless), nameless);
+  const notADoc = { themes: { "liquid-glass": null }, activeTheme: null } as never;
+  assert.equal(renameShadowedThemes(notADoc), notADoc);
+});
 
 test("every class and hook the material's selectors name still exists in the app or the kit", () => {
-  const code = [...sources("src"), ...sources("packages/osionos-ui/src")].map((file) => readFileSync(file, "utf8")).join("\n") + readAppFile("src/app/styles/recipes.css") + readAppFile("src/app/styles/menu-recipes.css") + readAppFile("src/app/styles/motion.css");
+  const code = [...appSources("src"), ...appSources("packages/osionos-ui/src")].map((file) => readFileSync(file, "utf8")).join("\n") + readAppFile("src/app/styles/recipes.css") + readAppFile("src/app/styles/menu-recipes.css") + readAppFile("src/app/styles/motion.css");
   const css = sheets.join("\n");
   const literals = new Set([...css.matchAll(/\[class\*="([^"]+)"\]/g)].map((match) => match[1]));
   const hooks = new Set([...css.matchAll(/\[(data-(?:osio-button|osio-popover|modal-overlay|drop-list|drag-source|drop-shift|settling|active|testid)|aria-label)(?:="([^"]+)")?\]/g)].map((match) => match[2] ?? match[1]));

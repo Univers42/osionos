@@ -70,20 +70,27 @@ type StoredLibrary = Pick<ThemeLibraryState, "themes" | "activeTheme">;
  * ("Liquid Glass" becomes "Liquid Glass 2"), so a theme shipped later never hides theirs.
  * The active name follows the rename: while their theme held that slug no shipped theme
  * did, so an active theme of that name was theirs.
+ * Storage is not typed: a library with an entry this cannot read (no name, not a theme) is
+ * returned as stored. Failing here would fail the store's hydration, and the next save would
+ * then write the empty library over the person's themes.
  */
 export function renameShadowedThemes(stored: StoredLibrary): StoredLibrary {
-  const shadowed = Object.keys(stored.themes ?? {}).filter((slug) => shippedBySlug(slug));
-  if (shadowed.length === 0) return stored;
-  const themes = { ...stored.themes };
-  let { activeTheme } = stored;
-  for (const slug of shadowed) {
-    const doc = themes[slug];
-    delete themes[slug];
-    const name = uniqueThemeName(doc.name, Object.values(themes).map((theme) => theme.name));
-    themes[themeSlug(name)] = { ...doc, name };
-    if (activeTheme !== null && themeSlug(activeTheme) === slug) activeTheme = name;
+  try {
+    const shadowed = Object.keys(stored.themes ?? {}).filter((slug) => shippedBySlug(slug));
+    if (shadowed.length === 0) return stored;
+    const themes = { ...stored.themes };
+    let { activeTheme } = stored;
+    for (const slug of shadowed) {
+      const doc = themes[slug];
+      delete themes[slug];
+      const name = uniqueThemeName(doc.name, Object.values(themes).map((theme) => theme.name));
+      themes[themeSlug(name)] = { ...doc, name };
+      if (activeTheme !== null && themeSlug(activeTheme) === slug) activeTheme = name;
+    }
+    return { themes, activeTheme };
+  } catch {
+    return stored;
   }
-  return { themes, activeTheme };
 }
 
 export const useThemeLibrary = create<ThemeLibraryState>()(

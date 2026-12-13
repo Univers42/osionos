@@ -20,11 +20,12 @@
      these is a theme's to set.
    - Nothing here is see-through and nothing sets a backdrop-filter, an opacity, a filter or a
      transform at rest.
-   - Outside a floating layer no rule adds or enlarges an OUTER shadow on anything but a pane.
-     The desktop files edition frames another origin's page in panes and in the sidebar card,
-     that page takes typing only while Chromium reports its frame unobscured, and Chromium
-     counts a neighbour's shadow as covering it (shell.css, groot ADR 0099 LF31). A pane's own
-     shadow is clipped there; a rim, a gloss and a well are inset and cover nothing.
+   - Outside a floating layer no rule adds an OUTER shadow, and two deepen one that was there:
+     a pane's own, and a filled button's while the pointer is on it. The desktop files edition
+     frames another origin's page in panes and in the sidebar card, that page takes typing only
+     while Chromium reports its frame unobscured, and Chromium counts a neighbour's shadow as
+     covering it (shell.css, groot ADR 0099 LF31). A pane's own shadow is clipped there; a
+     rim, a gloss and a well are inset and cover nothing.
    tests/canvas/liquid-glass.test.ts holds the last two.
    Caveat: the alphas are taste constants looked at on the Calm palette, light and dark; the
    test proves text contrast on every palette, not that every palette looks good. */
@@ -88,17 +89,15 @@
 }
 
 /* The lit top edge of a floating layer, drawn as its border so the layer's shadow token
-   (which Depth remaps) is left alone. */
-:root[data-material="liquid-glass"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"], [data-osio-popover], [data-modal-overlay] > [role="dialog"]) {
+   (which Depth remaps) is left alone. Only while the person has not chosen Borders: None and
+   Strong set the layer's border token, and a border the rim repainted would ignore them. */
+:root[data-material="liquid-glass"]:not([data-borders]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"], [data-osio-popover], [data-modal-overlay] > [role="dialog"]) {
   border-top-color: var(--lg-rim-hi);
 }
 
-/* Rows inside a floating layer: the pointed and the keyboard-active row are a pill with a
-   lit edge. The slash menu's keyboard-active row keeps its accent bar beside it. */
-:root[data-material="liquid-glass"] .osio-menu-item {
-  border-radius: var(--osio-radius-sm);
-}
-
+/* Rows inside a floating layer: the pointed and the keyboard-active row take a lit edge, on
+   the corner the kit gives every row. The slash menu's keyboard-active row keeps its accent
+   bar beside it. */
 :root[data-material="liquid-glass"] .osio-menu-item:is(:hover, [data-active="true"]):not(:disabled, [aria-disabled="true"], [aria-selected="true"], :focus-visible) {
   box-shadow: inset 0 1px 0 var(--lg-rim-lo);
 }
@@ -109,7 +108,7 @@
 
 /* A card that rests inside a pane (osio-surface-panel, the kit Card): the rim on the shadow
    it already has. */
-:root[data-material="liquid-glass"] :is(.osio-surface-panel, [class*="rounded-[var(--osio-radius-panel)]"][class*="bg-[var(--osio-bg-surface)]"][class*="shadow-[var(--osio-e1)]"]) {
+:root[data-material="liquid-glass"] :is(.osio-surface-panel, [class*="rounded-[var(--osio-radius-panel)]"][class*="bg-[var(--osio-bg-surface)]"][class*="shadow-[var(--osio-e1)]"]):not(:focus-visible) {
   box-shadow: var(--lg-rim), var(--osio-e1);
 }
 
@@ -121,6 +120,10 @@
    --lg-lens-fill (and may set --lg-lens-shadow) in liquid-glass-controls.css.
    A tab strip in the middle of a drag opts out: dragged tabs move by transform, which an
    anchor does not follow.
+   The list is not made a stacking context (no isolation, no z-index): the rail's Home menu
+   is a fixed layer inside the activity bar, and a context there put it under the sidebar
+   (measured: nine browser specs could not click it). The pill is the list's first positioned
+   box instead, and every tab is positioned, so the tabs paint over it in tree order.
    Caveat: needs CSS anchor positioning with anchor-scope (Chromium 131, Safari 26); elsewhere
    the selected tab keeps its own paint and nothing travels. A list with two selected tabs
    would put the pill on the last one. */
@@ -131,8 +134,15 @@
     [role="tablist"][aria-label="Activity bar"]
   ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"])) {
     position: relative;
-    isolation: isolate;
     anchor-scope: --lg-lens;
+  }
+
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"])) :is(.osio-tab, [role="tab"]) {
+    position: relative;
   }
 
   :root[data-material="liquid-glass"] :is(
@@ -159,7 +169,6 @@
   ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"]))::before {
     content: "";
     position: absolute;
-    z-index: -1;
     position-anchor: --lg-lens;
     inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
     border-radius: var(--lg-lens-radius, var(--osio-radius-chip));
