@@ -124,6 +124,17 @@ export function resolveTheme(name: string | null): ThemeDoc | null {
   return shippedBySlug(slug) ?? useThemeLibrary.getState().themes[slug] ?? null;
 }
 
+/**
+ * The boot guard (App mount, after applyStoredTheme has counted what index.html painted): a
+ * stored active theme that no longer exists gives way to the built-in look, and its cached
+ * variables go with it. Without it a rollback that withdraws a shipped theme keeps painting
+ * that theme from the cache on every visit, with nothing in Settings to turn it off.
+ */
+export function dropMissingActiveTheme(): void {
+  const { activeTheme, setActiveTheme } = useThemeLibrary.getState();
+  if (activeTheme !== null && resolveTheme(activeTheme) === null) setActiveTheme(null);
+}
+
 /** Every theme a person can pick: the shipped ones first, then theirs by name. */
 export function listThemes(): ThemeDoc[] {
   const own = Object.values(useThemeLibrary.getState().themes).sort((first, second) => first.name.localeCompare(second.name));

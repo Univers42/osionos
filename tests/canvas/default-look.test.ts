@@ -45,7 +45,7 @@ const { applyCompiledTheme, applyStoredTheme, THEME_VARS_KEY } = await import(".
 const { isThemeBasePinned, isThemePalettePinned, persistPalette, setThemeMode } = await import("../../src/shared/config/theme.ts");
 const { compileTheme, parseThemeDoc } = await import("../../src/shared/config/themeDoc.ts");
 const { SHIPPED_THEMES } = await import("../../src/shared/config/themes/index.ts");
-const { useThemeLibrary } = await import("../../src/features/theme/model/useThemeLibrary.ts");
+const { dropMissingActiveTheme, useThemeLibrary } = await import("../../src/features/theme/model/useThemeLibrary.ts");
 const { resetLook } = await import("../../src/features/theme/model/resetLook.ts");
 
 const ASAP = SHIPPED_THEMES.find((theme) => theme.name === DEFAULT_THEME_NAME);
@@ -123,6 +123,34 @@ test("the appearance reset returns to ASAP and caches it for the next first pain
   assert.equal(useThemeLibrary.getState().activeTheme, "ASAP");
   assert.deepEqual(JSON.parse(stored.get(THEME_VARS_KEY) ?? "null"), { v: 1, ...compiledAsap });
   assert.equal(props.get("--osio-bg-canvas"), compiledAsap.vars["--osio-bg-canvas"]);
+});
+
+test("a stored active theme that no longer exists gives way to the built-in look at boot, cache included", () => {
+  const withdrawn = { v: 1, base: "light", vars: { "--osio-bg-page": "#fefefe", "--osio-radius-pane": "22px" } };
+  stored.set(THEME_VARS_KEY, JSON.stringify(withdrawn));
+  stored.set("osionos:theme-library", JSON.stringify({ state: { themes: {}, activeTheme: "Withdrawn Theme" }, version: 0 }));
+  useThemeLibrary.setState({ activeTheme: "Withdrawn Theme" });
+  for (const [name, value] of Object.entries(withdrawn.vars)) props.set(name, value);
+  applyStoredTheme();
+  assert.equal(props.get("--osio-radius-pane"), "22px", "the boot pass still trusts the cache");
+  dropMissingActiveTheme();
+  assert.equal(props.size, 0);
+  assert.equal(stored.has(THEME_VARS_KEY), false);
+  assert.equal(useThemeLibrary.getState().activeTheme, null);
+  assert.equal(JSON.parse(stored.get("osionos:theme-library") ?? "{}").state.activeTheme, null);
+});
+
+test("the boot guard leaves a theme that exists, shipped or the person's own", () => {
+  const own = { name: "Mine", base: "light" as const, colors: { "bg-page": "#fafafa" } };
+  useThemeLibrary.setState({ themes: { mine: own }, activeTheme: "Mine" });
+  stored.set(THEME_VARS_KEY, JSON.stringify({ v: 1, base: "light", vars: { "--osio-bg-page": "#fafafa" } }));
+  applyStoredTheme();
+  dropMissingActiveTheme();
+  assert.equal(useThemeLibrary.getState().activeTheme, "Mine");
+  assert.equal(props.get("--osio-bg-page"), "#fafafa");
+  useThemeLibrary.setState({ themes: {}, activeTheme: DEFAULT_THEME_NAME });
+  dropMissingActiveTheme();
+  assert.equal(useThemeLibrary.getState().activeTheme, DEFAULT_THEME_NAME);
 });
 
 /** Runs index.html's head script against the given storage; returns what it wrote on <html>. */
