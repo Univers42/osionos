@@ -126,12 +126,12 @@ test("forgetting a machine still in use says so in a fixed line", () => {
   assert.equal(forgetFailure(new ApiError("x", 500, "API_ERROR")), "ASAP could not forget this machine. Try again.");
 });
 
-test("polling is quick while a machine is not ready and slow once all are", () => {
+test("polling is quick only while a machine's state can change on its own", () => {
   const ready = { id: ID, label: "a", state: "ready" as const, route: "LAN", routes: ["LAN"], notes: [] };
   assert.equal(nextPollDelay([]), 30_000);
   assert.equal(nextPollDelay([ready]), 30_000);
-  assert.equal(nextPollDelay([ready, { ...ready, id: OTHER, state: "connecting" as const }]), 5_000);
-  assert.equal(nextPollDelay([{ ...ready, state: "needs-key" as const }]), 5_000);
+  for (const state of ["connecting", "offline", "key-changed"] as const) assert.equal(nextPollDelay([ready, { ...ready, id: OTHER, state }]), 5_000, state);
+  for (const state of ["needs-key", "no-sftp", "no-ssh", "unsupported"] as const) assert.equal(nextPollDelay([{ ...ready, state }]), 30_000, state);
 });
 
 test("a frame is scoped to a machine only by a UUID", () => {

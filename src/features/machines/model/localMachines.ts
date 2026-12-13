@@ -147,11 +147,14 @@ export const forgetFailure = (error: unknown): string =>
     ? "Databases attached from this machine still use it. Detach them in Settings, then forget it."
     : "ASAP could not forget this machine. Try again.";
 
-// Caveat: 5 s while any machine is not ready and 30 s otherwise are guesses, not measurements. A
-// machine that drops between two slow polls shows as ready for up to 30 s (window focus refetches
-// sooner), and a list with a machine that stays offline polls every 5 s for as long as it is open.
+// Caveat: 5 s while a machine is in a state the desktop leaves on its own and 30 s otherwise are
+// guesses, not measurements. A machine that drops between two slow polls shows as ready for up to
+// 30 s (window focus refetches sooner), and a list with a machine that stays offline polls every
+// 5 s for as long as it is open. The states that wait for the person (Connect) poll slowly: the
+// answer to Connect patches the row at once.
 const QUICK_POLL_MS = 5_000;
 const SLOW_POLL_MS = 30_000;
+const CHANGES_ON_ITS_OWN: readonly MachineState[] = ["connecting", "offline", "key-changed"];
 
 export const nextPollDelay = (machines: readonly LocalMachine[]): number =>
-  machines.some((machine) => machine.state !== "ready") ? QUICK_POLL_MS : SLOW_POLL_MS;
+  machines.some((machine) => CHANGES_ON_ITS_OWN.includes(machine.state)) ? QUICK_POLL_MS : SLOW_POLL_MS;
