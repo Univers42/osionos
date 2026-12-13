@@ -4,7 +4,7 @@
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
 // In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
 // and only text the person typed while armed is ever sent to the disk.
-import { FileWarning } from "lucide-react";
+import { FileWarning, NotebookText } from "lucide-react";
 import React from "react";
 
 import { languageForFileName } from "../features/ide/model/ideLanguages";
@@ -25,6 +25,8 @@ import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { createDiskOps } from "./diskOps";
 import { fileForKey, type DiskFile } from "./fileKeys";
+import { openAsPage } from "./pageOfFile";
+import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { SAVE_WORDS, SaveNotice, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
@@ -70,7 +72,12 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const flavor = previewFlavorOf(baseOf(file.rel), language.id);
   // Stable per file: the preview restarts its text whenever this function changes.
   const readInitialText = React.useCallback(() => loaded.text, [loaded.text]);
-  const preview = useMarkdownPreview(flavor, readInitialText, gated && flavor === "omd" ? "split" : "code");
+  // The desktop shows a document as the document first; Code and Split are a choice it remembers.
+  const [openingMode] = React.useState(() => (gated && flavor !== null ? rememberedPreviewMode() : "code"));
+  const preview = useMarkdownPreview(flavor, readInitialText, openingMode);
+  React.useEffect(() => { if (gated && flavor !== null) rememberPreviewMode(preview.mode); }, [gated, flavor, preview.mode]);
+  const [pageNotice, setPageNotice] = React.useState<string | null>(null);
+  const editAsPage = React.useCallback(() => { void openAsPage(session, file).then(setPageNotice); }, [session, file]);
   const previewText = preview.onText;
   const onText = React.useCallback((text: string) => {
     if (armedRef.current) personEdited.current = true;
@@ -172,6 +179,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
       <SaveNotice state={saveState} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
+      {pageNotice !== null && <button type="button" role="status" title="Dismiss" onClick={() => setPageNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{pageNotice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}
         mode={preview.mode}
@@ -185,6 +193,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
         <span className="min-w-0 flex-1 truncate" title={file.rel}>{file.rel}</span>
         <span role="status">{SAVE_WORDS[saveState]}</span>
         <span>Ln {status.line}, Col {status.col}</span>
+        {gated && flavor === "omd" && <button type="button" className={BAR_BTN} title="Write in the document itself, as a page of this folder" onClick={editAsPage}><NotebookText size={12} aria-hidden /> Edit as page</button>}
         {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
         <span>{language.label}</span>
       </div>

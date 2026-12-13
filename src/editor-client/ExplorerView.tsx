@@ -5,7 +5,7 @@ import { TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol
 import { Folder, FolderPlus, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
-import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { WorkspaceExplorer } from "../features/ide/ui/WorkspaceExplorer";
@@ -17,6 +17,7 @@ import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { askingToEdit, createDiskOps } from "./diskOps";
 import { keyForFile } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
+import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
@@ -35,6 +36,7 @@ const DISK_COPY: ExplorerCopy = {
 };
 
 const nameOf = (label: string): string => label.split("/").filter(Boolean).at(-1) ?? label;
+const quoted = (root: Root): string => `“${nameOf(root.label)}”`;
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
 
 function readLayout(): Layout {
@@ -77,16 +79,6 @@ function askTerminal(session: EditorSession, path: string): void {
   session.peers.postMessage({ type: "open-terminal", path });
 }
 
-// Why main did not open a folder as a workspace, in words (groot ADR 0100, LF39-LF41). Declining
-// main's own box is the person's answer, not a refusal to explain.
-function workspaceRefusal(reason: string, folder: string): string | null {
-  if (reason === "declined") return null;
-  if (reason === "overlap") return `“${folder}” contains or sits inside another workspace folder, so it cannot be a workspace too.`;
-  if (reason === "too_large") return `“${folder}” holds too many files to open as a workspace. Open a smaller folder inside it.`;
-  if (reason === "busy") return "Another question from ASAP is still open. Answer it, then try again.";
-  return `“${folder}” could not be opened as a workspace.`;
-}
-
 const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   <StateBlock icon={Folder} title="Folder not found" actions={<Button size="sm" onClick={onRemove}>Remove</Button>}>
     <p>It was moved, renamed or deleted on this computer.</p>
@@ -105,12 +97,8 @@ const RootTree: React.FC<{ session: EditorSession; root: Root; host: ExplorerHos
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
     if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return asText();
-    // A page the store does not serve (a linked file, one past the folder's cap) still opens as text.
-    session.client.request("pageOf", { root: root.id, rel }).then((answer) => {
-      if (typeof answer.pageId === "string") session.link.tell({ type: EDITOR_OPEN_PAGE, pageId: answer.pageId });
-      else asText();
-    }, asText);
-  }, [session.link, session.client, root.id, root.workspace]);
+    void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
+  }, [session, root.id, root.workspace]);
 
   const openTerminal = React.useCallback((rel: string) => {
     if (root.path === undefined) return;
@@ -185,8 +173,8 @@ export const ExplorerView: React.FC<{ session: EditorSession; pickRequests: numb
   const openAsWorkspace = (root: Root) => {
     setNotice(null);
     session.client.request("asWorkspace", { root: root.id }).then(
-      (answer) => { if (typeof answer.refused === "string") setNotice(workspaceRefusal(answer.refused, nameOf(root.label))); loadRoots(); },
-      () => setNotice(workspaceRefusal("failed", nameOf(root.label))),
+      (answer) => { if (typeof answer.refused === "string") setNotice(workspaceRefusal(answer.refused, quoted(root))); loadRoots(); },
+      () => setNotice(workspaceRefusal("unavailable", quoted(root))),
     );
   };
 

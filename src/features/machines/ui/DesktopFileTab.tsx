@@ -4,12 +4,15 @@
 import React from "react";
 
 import { DESKTOP_FILES_PAGE } from "../model/desktopFilesFrame";
-import { EDITOR_OPEN, EDITOR_TITLE, type EditorToApp } from "../model/editorFrameProtocol";
+import { openDiskPage } from "../model/diskPageTab";
+import { EDITOR_OPEN, EDITOR_OPEN_PAGE, EDITOR_TITLE, type EditorToApp } from "../model/editorFrameProtocol";
 import { markMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 
 const onMessage = (message: EditorToApp): void => {
   if (message.type === EDITOR_TITLE) markMachineFile(message.key, message.title, message.dirty);
+  // "Edit as page" on an .omd file: the app opens only a page its own store knows (ADR 0100 LF45).
+  else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
 };
 
 export const DesktopFileTab: React.FC<{ fileKey: string }> = ({ fileKey }) => {
