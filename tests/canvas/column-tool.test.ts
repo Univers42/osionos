@@ -211,3 +211,19 @@ test("smart tools show guesses while raw and Show as text keep the declared tool
   }
   assert.equal(columnToolBadge(resolve({ family: "text" }, { mode: "smart", hint: "year" })), "year");
 });
+
+test("identity, identity_always and unfamiliar auto values", () => {
+  const identity = resolve({ family: "integer", auto: "identity" });
+  assert.equal(identity.auto, true);
+  assert.equal(identity.engineOnly, false);
+  assert.match(describeColumnTool(identity), /filled in by the database$/);
+
+  const always = resolve({ family: "integer", auto: "identity_always" });
+  assert.equal(always.auto, true);
+  assert.equal(always.engineOnly, true);
+  assert.equal(describeColumnTool(always), "Whole number, filled in by the database, cannot be changed");
+
+  const unfamiliar = resolve({ family: "integer", auto: "something_new" } as unknown as Contract);
+  assert.equal(unfamiliar.auto, false);
+  assert.equal(unfamiliar.engineOnly, false);
+});

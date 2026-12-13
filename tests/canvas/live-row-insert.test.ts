@@ -91,3 +91,49 @@ test("classic live New bypasses the workspace page and template callbacks", () =
   assert.match(actions, /canCreate && !mount && \(templates/);
   assert.doesNotMatch(live, /openPage|onOpenPage|onNewPage|addPage/);
 });
+
+test("auto contract skips required check even when heuristic would require it", () => {
+  const withAuto = {
+    name: "items",
+    primary_key: ["id", "tenant"],
+    columns: [
+      column("id", {
+        normalized_type: "text",
+        nullable: false,
+        contract: { family: "text", auto: "identity" },
+      }),
+      column("tenant", { normalized_type: "text", nullable: false }),
+    ],
+  };
+  assert.deepEqual(requiredOnInsert(withAuto).map(c => c.name), ["tenant"]);
+
+  const withoutContract = {
+    ...withAuto,
+    columns: [
+      column("id", { normalized_type: "text", nullable: false }),
+      column("tenant", { normalized_type: "text", nullable: false }),
+    ],
+  };
+  assert.deepEqual(requiredOnInsert(withoutContract).map(c => c.name), ["id", "tenant"]);
+});
+
+test("identity_always columns are omitted from insert fields and payload", () => {
+  const t = table([
+    column("id", {
+      normalized_type: "integer",
+      nullable: false,
+      contract: { family: "integer", auto: "identity_always" },
+    }),
+    column("seq", {
+      normalized_type: "integer",
+      nullable: false,
+      contract: { family: "integer", auto: "identity" },
+    }),
+    column("title", { nullable: false }),
+  ]);
+  assert.deepEqual(liveInsertColumns(t).map(c => c.name), ["seq", "title"]);
+  assert.deepEqual(requiredOnInsert(t).map(c => c.name), ["title"]);
+  const payload = liveInsertData(t, { id: "99", title: "Hello" });
+  assert.deepEqual(payload, { title: "Hello" });
+  assert.equal(Object.hasOwn(payload, "id"), false);
+});
