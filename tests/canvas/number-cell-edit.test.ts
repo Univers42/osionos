@@ -16,6 +16,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { NumberStepInput } from "../../src/shared/notion-database-sys/src/components/views/table/cellRenderers/NumberStepInput.tsx";
+import { startHoldRepeat } from "../../src/shared/notion-database-sys/src/components/views/table/cellRenderers/useHoldRepeat.ts";
 import {
   resolveColumnTool, type ColumnTool, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
@@ -67,8 +68,8 @@ test("shown as text removes numeric constraints", () => {
   assert.equal(numberRuleOf(real, true).scale, null);
   assert.deepEqual(numberRuleOf(shown, false), { scale: null, min: null, max: null, nullable: false });
   const year = resolve({ family: "year", min: "1", max: "9999" });
-  assert.deepEqual(numberRuleOf(year, true), { scale: 0, min: "1", max: "9999", nullable: true });
-  assert.deepEqual(commitNumberText("0", 5, year, true), { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(numberRuleOf(year, true), { scale: 0, min: "1", max: "9999", nullable: true, allowZero: true });
+  assert.deepEqual(commitNumberText("0", 5, year, true), { kind: "write", value: 0 });
 });
 
 test("only a deliberate nullable clear writes null", () => {
@@ -215,21 +216,27 @@ test("reopening guessed text or matching its canonical form never writes", () =>
 });
 
 test("F1: year column enforces MySQL/MariaDB 1901–2155 + 0000 range, formats without commas", () => {
-  const mysqlYear = resolve({ family: "year" });
+  for (const mysqlYear of [resolve({ family: "year" }), resolve({ family: "year", min: "1901", max: "2155" })]) {
+    assert.deepEqual(commitNumberText("2024", 2023, mysqlYear, true), { kind: "write", value: 2024 });
+    for (const input of ["0", "00", "0000"]) {
+      assert.deepEqual(commitNumberText(input, 2023, mysqlYear, true), { kind: "write", value: 0 });
+    }
+    assert.deepEqual(commitNumberText("1901", 2023, mysqlYear, true), { kind: "write", value: 1901 });
+    assert.deepEqual(commitNumberText("2155", 2023, mysqlYear, true), { kind: "write", value: 2155 });
+    assert.deepEqual(commitNumberText("1900", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+    assert.deepEqual(commitNumberText("2156", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+    assert.deepEqual(commitNumberText("2024.5", 2023, mysqlYear, true), { kind: "refused", reason: "too_many_decimals" });
+
+    assert.deepEqual(commitNumberText("1850", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
+    assert.equal(numberRefusalText("out_of_range", numberRuleOf(mysqlYear, true)),
+      "Enter 0000 or a year between 1901 and 2155.");
+    assert.equal(editableNumberText(0, mysqlYear), "0000");
+    assert.deepEqual(stepTypedNumber("0000", 1, mysqlYear, true), { text: "1901" });
+    assert.deepEqual(stepTypedNumber("0000", -1, mysqlYear, true), { text: "1901" });
+    assert.deepEqual(stepTypedNumber("1901", -1, mysqlYear, true), { reason: "out_of_range" });
+  }
+
   const sqliteYear = resolve({ family: "year", affinity: "integer" });
-
-  assert.deepEqual(commitNumberText("2024", 2023, mysqlYear, true), { kind: "write", value: 2024 });
-  assert.deepEqual(commitNumberText("0000", 2023, mysqlYear, true), { kind: "write", value: 0 });
-  assert.deepEqual(commitNumberText("1901", 2023, mysqlYear, true), { kind: "write", value: 1901 });
-  assert.deepEqual(commitNumberText("2155", 2023, mysqlYear, true), { kind: "write", value: 2155 });
-  assert.deepEqual(commitNumberText("1900", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
-  assert.deepEqual(commitNumberText("2156", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
-  assert.deepEqual(commitNumberText("2024.5", 2023, mysqlYear, true), { kind: "refused", reason: "too_many_decimals" });
-
-  assert.equal(editableNumberText(0, mysqlYear), "0000");
-  assert.deepEqual(stepTypedNumber("0000", 1, mysqlYear, true), { text: "1901" });
-  assert.deepEqual(stepTypedNumber("1901", -1, mysqlYear, true), { text: "0000" });
-
   // SQLite advisory year keeps today's unbounded integer behaviour.
   assert.deepEqual(commitNumberText("1800", 2023, sqliteYear, true), { kind: "write", value: 1800 });
 
@@ -239,13 +246,52 @@ test("F1: year column enforces MySQL/MariaDB 1901–2155 + 0000 range, formats w
   assert.deepEqual(stepTypedNumber("1850", 1, hintedYear, true), { text: "1851" });
   assert.equal(editableNumberText("0", hintedYear), "0");
 
-  // Declared year enforces MySQL range and 0000 zero handling.
-  assert.deepEqual(commitNumberText("1850", 2023, mysqlYear, true), { kind: "refused", reason: "out_of_range" });
-  assert.deepEqual(commitNumberText("0", 2023, mysqlYear, true), { kind: "write", value: 0 });
-  assert.deepEqual(stepTypedNumber("0", 1, mysqlYear, true), { text: "1901" });
-  assert.deepEqual(stepTypedNumber("1901", -1, mysqlYear, true), { text: "0000" });
-
   const yrProp = { id: "yr", name: "Year", type: "number" as const, typeContract: { family: "year" as const } };
   assert.equal(formatCellValue(2024, yrProp, true), "2024");
   assert.equal(formatCellValue(0, yrProp, true), "0000");
+});
+
+test("either arrow starts empty declared and Smart years at the current year", () => {
+  const view = { mode: "smart", hint: "year" } as const;
+  const years = [resolve({ family: "year" }), resolve({ family: "text" }, view), resolve(contract, view)];
+  for (const year of years) {
+    assert.deepEqual(stepTypedNumber("", 1, year, true, 2037), { text: "2037" });
+    assert.deepEqual(stepTypedNumber("", -1, year, true, 2037), { text: "2037" });
+  }
+});
+
+test("empty numbers start at the allowed value nearest zero and refuse a step past the bound", () => {
+  const unsigned = resolveColumnTool({
+    nativeType: "INT UNSIGNED", typeContract: { family: "integer", min: "5" },
+  }, { mode: "raw" });
+  assert.ok(unsigned);
+  for (const direction of [1, -1] as const) {
+    assert.deepEqual(stepTypedNumber("", direction, integer, false), { text: "0" });
+    assert.deepEqual(stepTypedNumber("", direction, unsigned, true), { text: "5" });
+    assert.deepEqual(stepTypedNumber("", direction, resolve({ ...contract, max: "-2" }), true), { text: "-2" });
+  }
+  assert.deepEqual(stepTypedNumber("5", -1, unsigned, true), { reason: "out_of_range" });
+});
+
+test("holding steps immediately, waits 400 ms, then repeats every 60 ms until refusal", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let calls = 0;
+  startHoldRepeat(() => ++calls < 4);
+  assert.equal(calls, 1);
+  for (const [elapsed, expected] of [[399, 1], [1, 2], [59, 2], [1, 3], [60, 4], [600, 4]] as const) {
+    t.mock.timers.tick(elapsed);
+    assert.equal(calls, expected);
+  }
+});
+
+test("release cancels both the initial delay and active repeats", t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const delay of [100, 400]) {
+    const step = t.mock.fn(() => true);
+    const release = startHoldRepeat(step);
+    t.mock.timers.tick(delay);
+    release();
+    t.mock.timers.tick(600);
+    assert.equal(step.mock.callCount(), delay === 100 ? 1 : 2);
+  }
 });
