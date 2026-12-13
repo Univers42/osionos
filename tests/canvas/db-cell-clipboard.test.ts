@@ -124,6 +124,29 @@ test("planClear empties writable cells only", () => {
   ]);
 });
 
+test("planClear writes null only for nullable live checkboxes", () => {
+  const cols = [
+    prop("optional", "checkbox", { nullable: true }),
+    prop("required", "checkbox", { nullable: false }),
+    prop("local", "checkbox"),
+  ];
+  assert.deepEqual(planClear(range(0, 0, 0, 2), [page("r1")], cols), [
+    { pageId: "r1", propId: "optional", value: null },
+    { pageId: "r1", propId: "required", value: false },
+    { pageId: "r1", propId: "local", value: false },
+  ]);
+});
+
+test("planPaste clears an empty cell in a block to null for a nullable live checkbox", () => {
+  const cols = ["a", "b", "c"].map(id => prop(id, "checkbox", { nullable: true }));
+  const rows = [page("r1", { b: true })];
+  assert.deepEqual(planPaste([["yes", "", "no"]], range(0, 0, 0, 2), rows, cols), [
+    { pageId: "r1", propId: "a", value: true },
+    { pageId: "r1", propId: "b", value: null },
+    { pageId: "r1", propId: "c", value: false },
+  ]);
+});
+
 test("a copied range round-trips through spreadsheet text", () => {
   const db = { id: "db", titlePropertyId: "name", properties: {} } as unknown as DatabaseSchema;
   const rows = [page("r1", { status: "o1", t: "a\tb" }), page("r2", { status: "o2", t: 'say "hi"' })];
