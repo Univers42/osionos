@@ -61,6 +61,7 @@
     "packages/*/tests",
     "packages/*/bench",
     "packages/*/scripts",
+    "packages/*/site",
     "packages/*/playground",
     "packages/*/dist",
     "packages/*/coverage",
