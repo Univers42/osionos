@@ -14,7 +14,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  columnToolBadge, columnTools, describeColumnTool, FAMILIES, offersTextToggle, resolveColumnTool, TOOL,
+  cachedColumnHints, columnToolBadge, columnToolFor, columnTools, describeColumnTool,
+  FAMILIES, offersTextToggle, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import { mapLiveColumn, mapLiveTable } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
@@ -297,4 +298,34 @@ test("a plain text title has no tool: editable and uncapped", () => {
   const tools = columnTools(properties, { mode: "raw", asText: new Set() });
   assert.equal(tools.has("name"), false);
   assert.equal(textCapOf(tools.get("name")), null);
+});
+
+test("columnToolFor matches the grid tool using cached hints in Smart, Raw, and Show as text", () => {
+  const properties = {
+    year: { id: "year", name: "Year", type: "text", nativeType: "TEXT", typeContract: { family: "text" } },
+  } as const;
+  const hints = new Map<string, FamilyName>([["year", "year"]]);
+  const smartView = { mode: "smart", asText: new Set<string>() } as const;
+  const gridSmart = columnTools(properties, smartView, hints).get("year");
+  const screenSmart = columnToolFor(properties.year, smartView, cachedColumnHints(properties));
+  assert.ok(gridSmart);
+  assert.equal(screenSmart, gridSmart);
+  assert.equal(screenSmart?.hinted, true);
+  assert.equal(screenSmart?.kind, TOOL.year);
+
+  const rawView = { mode: "raw", asText: new Set<string>() } as const;
+  const gridRaw = columnTools(properties, rawView, hints).get("year");
+  const screenRaw = columnToolFor(properties.year, rawView, cachedColumnHints(properties));
+  assert.equal(screenRaw, gridRaw);
+  assert.equal(screenRaw?.kind, TOOL.text);
+  assert.equal(screenRaw?.hinted, false);
+
+  const asTextView = { mode: "smart", asText: new Set(["year"]) } as const;
+  const gridAsText = columnTools(properties, asTextView, hints).get("year");
+  const screenAsText = columnToolFor(properties.year, asTextView, cachedColumnHints(properties));
+  assert.equal(screenAsText, gridAsText);
+  assert.equal(screenAsText?.kind, TOOL.text);
+  assert.equal(screenAsText?.shownAsText, true);
+  assert.equal(screenAsText?.hinted, false);
+  assert.equal(offersTextToggle(properties.year, screenAsText ?? null, true), true);
 });
