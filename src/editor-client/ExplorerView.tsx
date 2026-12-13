@@ -16,7 +16,7 @@ import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps, tellingMoves } from "./diskOps";
+import { askingToEdit, createDiskOps, tellingMoves, wordingMoves } from "./diskOps";
 import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
@@ -98,7 +98,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
     if (!session.desktop) return tellingMoves(plain, onMoved);
     const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
     // The files edition serves a folder read-only until its owner says otherwise in main's own box.
-    return askingToEdit(tellingMoves(plain, onMoved, move), () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false));
+    return wordingMoves(askingToEdit(tellingMoves(plain, onMoved, move), () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false)));
   }, [session.client, session.desktop, session.peers, root.id]);
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
 

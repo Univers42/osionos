@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { PAGE_FILE_SUFFIX } from "../model/pageFileNames";
+import { parentOf } from "../model/workspacePath";
 import React from "react";
 
 import type { VisibleItem } from "../model/explorerRows";
@@ -92,7 +93,7 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
       event.stopPropagation();
       setDragOver(false);
       const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
-      if (from && from !== rel) moveTo(from, dropDir);
+      if (from && from !== rel && parentOf(from) !== dropDir) moveTo(from, dropDir);
     },
     onDragEnd: () => { drags.end(); host.endDrag(); },
   };

@@ -1,6 +1,6 @@
 // A root's file operations, for the tree. The same core the cloud workspace uses, over the disk.
 import { createDiskProvider, DISK_SCHEME, type DiskProvider } from "../features/ide/vfs/diskProvider";
-import { isFsError } from "../features/ide/vfs/errors";
+import { isFsError, type FsErrorCode } from "../features/ide/vfs/errors";
 import type { MountTable } from "../features/ide/vfs/types";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { parseVPath } from "../features/ide/vfs/vpath";
@@ -43,6 +43,33 @@ export function tellingMoves(ops: WorkspaceFileOps, onMoved: (from: string, to: 
     async move(rel, targetDir) {
       await (send ? send(rel, targetDir) : ops.move(rel, targetDir));
       onMoved(rel, targetDir === "" ? baseOf(rel) : `${targetDir}/${baseOf(rel)}`);
+    },
+  };
+}
+
+// What the tree says after "Could not move …:", per code the desktop's move op answers.
+const MOVE_REFUSALS: Partial<Record<FsErrorCode, string>> = {
+  AlreadyExists: "that folder already has something with this name.",
+  ReadOnly: "this folder is read-only, or the item is a page, which stays where it is.",
+  PermissionDenied: "this item or that folder is protected (.git, or a folder that is open on its own).",
+  Unsupported: "a folder cannot move into itself, and nothing moves from one disk to another.",
+  TooLarge: "the folder holds too much to check before a move (more than 10 000 items).",
+  NotFound: "it is no longer there.",
+  NotADirectory: "the destination is not a folder.",
+  Interrupted: "another question is still open. Answer it, then move again.",
+};
+
+/** The same ops, where a refused move says why in a sentence instead of the wire's code. */
+export function wordingMoves(ops: WorkspaceFileOps): WorkspaceFileOps {
+  return {
+    ...ops,
+    async move(rel, targetDir) {
+      try {
+        await ops.move(rel, targetDir);
+      } catch (error) {
+        const said = isFsError(error) ? MOVE_REFUSALS[error.code] : undefined;
+        throw said === undefined ? error : new Error(said, { cause: error });
+      }
     },
   };
 }
