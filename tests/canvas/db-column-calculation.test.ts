@@ -25,11 +25,11 @@ test("counts treat empty strings, nulls and empty lists as empty", () => {
   assert.equal(calculateColumn("percent_not_empty", []), pct(0), "no rows is 0 %, not NaN");
 });
 
-test("numeric calculations skip non-numbers", () => {
-  const values = [3, null, 1, "7", 10, Number.NaN, 2];
-  assert.equal(calculateColumn("sum", values), n(16));
-  assert.equal(calculateColumn("average", values), n(4));
-  assert.equal(calculateColumn("median", values), n(2.5));
+test("numeric calculations count canonical number strings and skip non-numbers", () => {
+  const values = [3, null, 1, "7", 10, Number.NaN, 2, "abc"];
+  assert.equal(calculateColumn("sum", values), n(23));
+  assert.equal(calculateColumn("average", values), n(4.6));
+  assert.equal(calculateColumn("median", values), n(3));
   assert.equal(calculateColumn("min", values), n(1));
   assert.equal(calculateColumn("max", values), n(10));
   assert.equal(calculateColumn("range", values), n(9));
@@ -72,4 +72,18 @@ test("a large column stays well under a frame", () => {
   const t0 = performance.now();
   for (const fn of ["sum", "median", "count_unique", "percent_empty"] as const) calculateColumn(fn, values);
   assert.ok(performance.now() - t0 < 200, "4 calculations over 100k rows");
+});
+
+test("a large mixed column stays well under a frame", () => {
+  const values = Array.from({ length: 100_000 }, (_, i) => (i % 1000 === 0 ? String(i) : i % 7 ? i : null));
+  const t0 = performance.now();
+  for (const fn of ["sum", "median", "count_unique", "percent_empty"] as const) calculateColumn(fn, values);
+  assert.ok(performance.now() - t0 < 200, "4 calculations over 100k mixed rows");
+});
+
+test("numeric calculations include number strings and show exact min/max endpoints", () => {
+  const values = [1, "2.5", "9007199254740993"];
+  assert.equal(calculateColumn("count_values", values), n(3));
+  assert.equal(calculateColumn("min", values), n(1));
+  assert.equal(calculateColumn("max", values), "9007199254740993");
 });

@@ -198,3 +198,12 @@ test("compareValues: empties last both ways, antisymmetric, direction flips", ()
   assert.ok(compareValues("TR-2", "TR-10", "asc") < 0, "numeric collation");
   assert.ok(compareValues(new Date(2025, 0, 1), new Date(2026, 0, 1), "asc") < 0);
 });
+
+test("exact numstring filters do not round beyond 2^53", () => {
+  assert.equal(match("9007199254740992", "equals", "9007199254740993"), false);
+  assert.equal(match("9007199254740993", "equals", "9007199254740993"), true);
+  assert.equal(match("9007199254740993", "greater_than", 9007199254740992), true);
+  assert.equal(match("9007199254740992", "less_than", "9007199254740993"), true);
+  assert.equal(match("12345678901234.123456", "greater_than", "12345678901234.123455"), true);
+  assert.equal(match("12345678901234.123455", "equals", "12345678901234.123456"), false);
+});

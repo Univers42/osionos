@@ -16,6 +16,7 @@ import test from "node:test";
 import {
   cellNumberText,
   compareNumberText,
+  isCanonicalNumberText,
   numberTextToCell,
   parseNumberText,
   stepNumberText,
@@ -184,4 +185,13 @@ test("text → cell: keeps the cell's encoding, refuses what a number cannot hol
   assert.equal(numberTextToCell("9007199254740995", 5, true), "9007199254740995");
   assert.equal(numberTextToCell("-9223372036854775808", 5, true), "-9223372036854775808");
   assert.equal(numberTextToCell("42", 5, true), 42);
+});
+
+test("isCanonicalNumberText: true only for canonical decimal strings", () => {
+  for (const ok of ["7", "-2.5", "12345678901234.123456"]) {
+    assert.equal(isCanonicalNumberText(ok), true);
+  }
+  for (const bad of ["007", "1e3", "1.50", "", 7]) {
+    assert.equal(isCanonicalNumberText(bad), false);
+  }
 });

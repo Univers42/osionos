@@ -71,3 +71,24 @@ test("exact integer sort compares by numeric length and text", () => {
     ["-9007199254740993", 5, "9007199254740992", "9007199254740993"],
   );
 });
+
+// Caveat: wall-clock timing on a shared machine.
+test("sorting 100 000 plain numbers with compareValues stays under 150 ms", () => {
+  const values = Array.from({ length: 100_000 }, (_, i) => (i * 2654435761) % 100_000);
+  const t0 = performance.now();
+  values.sort((a, b) => compareValues(a, b, "asc"));
+  assert.ok(performance.now() - t0 < 150, "sort 100k plain numbers");
+  assert.equal(values[0], 0);
+});
+
+test("exact decimal and mixed numstring sort preserves numeric order without altering text strings", () => {
+  const values: unknown[] = ["-2.5", "10.25", "9.5", -3, "12345678901234.123456", "12345678901234.123455"];
+  assert.deepEqual(
+    values.sort((a, b) => compareValues(a, b, "asc")),
+    [-3, "-2.5", "9.5", "10.25", "12345678901234.123455", "12345678901234.123456"],
+  );
+  assert.ok(compareValues("9007199254740993", 9007199254740992, "asc") > 0);
+  // Non-canonical text ("007", "1e3") keeps localeCompare numeric collation rather than exact number parsing.
+  assert.ok(compareValues("007", "008", "asc") < 0);
+  assert.ok(compareValues("1e3", "2", "asc") < 0);
+});
