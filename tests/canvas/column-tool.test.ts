@@ -14,10 +14,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  columnToolBadge, columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
+  columnToolBadge, columnTools, describeColumnTool, FAMILIES, offersTextToggle, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import { mapLiveColumn, mapLiveTable } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
+import { commitNumberText } from "../../src/shared/notion-database-sys/src/store/live/numberCellEdit.ts";
 import { textCapOf } from "../../src/shared/notion-database-sys/src/store/live/textCap.ts";
 import type { LiveColumnSchema, LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
@@ -136,12 +137,30 @@ test("smart hints respect explicit text mode and memoise each view independently
   assert.equal(year?.hinted, true);
   assert.equal(text?.kind, TOOL.text);
   assert.equal(text?.hinted, false);
+  assert.equal(text?.shownAsText, true);
+  assert.equal(offersTextToggle({ type: "text" }, plain, false), false);
+  assert.equal(offersTextToggle({ type: "text" }, year, false), true);
+  assert.equal(offersTextToggle({ type: "text" }, text, true), true);
   assert.ok(Object.isFrozen(year));
   assert.notEqual(plain, year);
   assert.equal(resolveColumnTool(property, { ...smart }), year);
   const date = resolveColumnTool(property, { ...smart, hint: "date" });
   assert.notEqual(date, year);
   assert.equal(date?.kind, TOOL.date);
+});
+
+test("Show as text respects loose numbers and excludes relations", () => {
+  const view = { ...raw, asText: true };
+  const numeric = { family: "decimal", affinity: "numeric", loose: true } as const;
+  const loose = resolve(numeric, view);
+  const strict = resolve({ family: "integer" }, view);
+  assert.deepEqual(commitNumberText("abc", 1, loose, false), { kind: "write", value: "abc" });
+  assert.deepEqual(commitNumberText(" 012 ", 1, loose, false), { kind: "write", value: " 012 " });
+  const refused = { kind: "refused", reason: "not_a_number" };
+  assert.deepEqual(commitNumberText("abc", 1, strict, false), refused);
+  assert.deepEqual(commitNumberText("abc", 1, resolve(numeric), false), refused);
+  assert.equal(offersTextToggle({ type: "number" }, strict, true), true);
+  assert.equal(offersTextToggle({ type: "relation" }, resolve(numeric), false), false);
 });
 
 test("smart hints leave boolean, date and binary tools alone", () => {
