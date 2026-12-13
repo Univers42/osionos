@@ -244,3 +244,15 @@ test("raw mode closed from the page menu drops the kept draft; reopened, it show
   await expect(textarea(page)).toHaveValue("Intro");
   await expect(rawView(page).getByText("●")).toHaveCount(0);
 });
+
+// Before 2026-12-14 the console registered Markdown alone: a fence named a language Monaco did
+// not know yet, and the block's comment and string kept one color.
+test("a fenced block in the console is colored in the language it names", async ({ page, baseURL }) => {
+  test.setTimeout(240_000);
+  await openRaw(page, baseURL);
+  await advanced(page).click();
+  await expect(consoleEditor(page)).toBeVisible({ timeout: MONACO_TIMEOUT });
+  await replaceConsoleText(page, 'Plain words\n\n```bash\n# raw-note\necho "raw-s"\n```');
+  const colorOf = (piece) => consoleEditor(page).locator(".view-line > span > span").filter({ hasText: piece }).first().evaluate((run) => getComputedStyle(run).color);
+  await expect.poll(async () => new Set([await colorOf(/Plain/), await colorOf(/raw-note/), await colorOf(/raw-s/)]).size, { timeout: 60_000 }).toBe(3);
+});
