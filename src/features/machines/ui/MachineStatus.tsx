@@ -7,7 +7,7 @@ import React from "react";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import { Button } from "@/shared/ui";
 
-import { machineStateCopy, type LocalMachine, type MachineState, type MachineStateCopy } from "../model/localMachines";
+import { machineNoteLines, machineStateCopy, type LocalMachine, type MachineState, type MachineStateCopy } from "../model/localMachines";
 import { reconnectMachine } from "../model/useLocalMachines";
 import { ForgetMachineButton } from "./ForgetMachineButton";
 
@@ -29,14 +29,25 @@ export const MachineStatusDot: React.FC<{ state: MachineState }> = ({ state }) =
   );
 };
 
+export const MachineNotes: React.FC<{ machine: LocalMachine }> = ({ machine }) => {
+  const lines = machineNoteLines(machine);
+  if (lines.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-0.5 px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">
+      {lines.map((line) => <p key={line} className="break-words">{line}</p>)}
+    </div>
+  );
+};
+
 export const MachineStatePanel: React.FC<{ machine: LocalMachine }> = ({ machine }) => {
   const copy = machineStateCopy(machine.state, onMac());
   return (
     <div role="status" className="flex w-full flex-col items-start gap-2 overflow-y-auto p-3 text-sm text-[var(--osio-fg-muted)]">
       <p className="break-words">{copy.line}</p>
       {copy.macLine && <p className="break-words">{copy.macLine}</p>}
-      {copy.action === "retry" && <Button size="sm" onClick={() => void reconnectMachine(machine)}>Retry</Button>}
-      {copy.action === "forget" && <ForgetMachineButton machine={machine} variant="text" />}
+      <MachineNotes machine={machine} />
+      {copy.connect && <Button size="sm" onClick={() => void reconnectMachine(machine)}>{copy.connect}</Button>}
+      {copy.forget && <ForgetMachineButton machine={machine} variant="text" />}
     </div>
   );
 };

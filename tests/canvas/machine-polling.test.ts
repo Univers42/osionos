@@ -6,7 +6,7 @@ import test from "node:test";
 import type { LocalMachine } from "../../src/features/machines/model/localMachines.ts";
 import { startMachinePolling, type MachineListAnswer, type MachineListUpdate } from "../../src/features/machines/model/machinePolling.ts";
 
-const machine = (state: LocalMachine["state"]): LocalMachine => ({ id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", label: "Studio", state, route: null, routes: ["LAN"] });
+const machine = (state: LocalMachine["state"]): LocalMachine => ({ id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", label: "Studio", state, route: null, routes: ["LAN"], notes: [] });
 
 function harness(answers: Array<MachineListAnswer | Promise<MachineListAnswer>>) {
   const timers: Array<{ run: () => void; ms: number; cancelled: boolean }> = [];

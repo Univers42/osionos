@@ -6,7 +6,7 @@ import test from "node:test";
 import { useLocalMachinesStore } from "../../src/features/machines/model/localMachinesStore.ts";
 import type { LocalMachine } from "../../src/features/machines/model/localMachines.ts";
 
-const A: LocalMachine = { id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", label: "Studio", state: "offline", route: null, routes: ["Wi-Fi", "LAN"] };
+const A: LocalMachine = { id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", label: "Studio", state: "offline", route: null, routes: ["Wi-Fi", "LAN"], notes: [] };
 const B: LocalMachine = { ...A, id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d", label: "Pi" };
 
 test("nothing is served until the desktop answers", () => {

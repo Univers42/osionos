@@ -100,7 +100,7 @@ export const AddLocalMachineModal: React.FC<{ onClose: () => void }> = ({ onClos
         </div>
         <LocalMachineRouteRows rows={draft.routes} problems={problems.routes} onChange={(routes) => form.update({ routes })} onAction={form.act} />
         {form.pending && <p role="status" className={hintClass}>Confirm in the two boxes ASAP shows.</p>}
-        {form.failure && <p role="alert" className={errorClass}>{form.failure}</p>}
+        {form.failure && <p role="alert" className={`${errorClass} whitespace-pre-line break-words`}>{form.failure}</p>}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" tone="primary" disabled={form.pending}>{form.pending ? "Waiting…" : "Add machine"}</Button>

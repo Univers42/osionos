@@ -14,7 +14,7 @@ import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
 import { openMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
-import { MachineStatePanel } from "./MachineStatus";
+import { MachineNotes, MachineStatePanel } from "./MachineStatus";
 
 const onMessage = (message: EditorToApp): void => {
   if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title);
@@ -43,5 +43,13 @@ const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
   );
 };
 
-export const DesktopFoldersSection: React.FC<{ machine?: LocalMachine }> = ({ machine }) =>
-  machine && machine.state !== "ready" ? <MachineStatePanel machine={machine} /> : <FilesFrame machine={machine} />;
+export const DesktopFoldersSection: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
+  if (!machine) return <FilesFrame />;
+  if (machine.state !== "ready") return <MachineStatePanel machine={machine} />;
+  return (
+    <div className="flex h-full min-h-0 w-full flex-col">
+      <MachineNotes machine={machine} />
+      <FilesFrame machine={machine} />
+    </div>
+  );
+};

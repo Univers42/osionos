@@ -6,7 +6,7 @@ import { ApiError } from "@osionos/http-gate";
 import { MAX_ROUTES } from "./addLocalMachineForm";
 import { isMachineScope } from "./desktopFilesFrame";
 
-export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp"] as const;
+export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp", "unsupported"] as const;
 export type MachineState = (typeof MACHINE_STATES)[number];
 
 export interface LocalMachine {
@@ -15,6 +15,8 @@ export interface LocalMachine {
   state: MachineState;
   route: string | null;
   routes: string[];
+  /** Routes that answered as another machine; the desktop skips them (ruling MS36). */
+  notes: string[];
 }
 
 export interface MachineStateCopy {
@@ -22,7 +24,9 @@ export interface MachineStateCopy {
   tone: "success" | "warning" | "danger";
   line: string | null;
   macLine: string | null;
-  action: "retry" | "forget" | null;
+  /** Label of the Connect button, null when the state offers none. */
+  connect: string | null;
+  forget: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -40,11 +44,18 @@ const readRoutes = (value: unknown): string[] =>
 const readRoute = (value: unknown, routes: readonly string[]): string | null =>
   typeof value === "string" && routes.includes(value) ? value : null;
 
+// Anything but the one literal is dropped: the note is a code, never text to show.
+const readNotes = (value: unknown, routes: readonly string[]): string[] => {
+  if (!Array.isArray(value)) return [];
+  const named = value.filter(isRecord).filter((note) => note.note === "not-this-machine" && typeof note.route === "string" && routes.includes(note.route));
+  return [...new Set(named.map((note) => note.route as string))].slice(0, MAX_ROUTES);
+};
+
 function readMachine(row: unknown): LocalMachine | null {
   if (!isRecord(row) || row.kind !== "ssh" || !isMachineScope(row.id)) return null;
   if (typeof row.label !== "string" || row.label.trim() === "") return null;
   const routes = readRoutes(row.routes);
-  return { id: row.id, label: row.label, state: readState(row.state), route: readRoute(row.route, routes), routes };
+  return { id: row.id, label: row.label, state: readState(row.state), route: readRoute(row.route, routes), routes, notes: readNotes(row.notes, routes) };
 }
 
 export function parseLocalMachines(body: unknown): LocalMachine[] {
@@ -57,19 +68,29 @@ export const connectAnswer = (body: unknown, routes: readonly string[]): Pick<Lo
   route: readRoute(isRecord(body) ? body.route : undefined, routes),
 });
 
+const CONNECT = "Connect";
 const STATE_COPY: Record<MachineState, Omit<MachineStateCopy, "macLine">> = {
-  ready: { status: "Connected", tone: "success", line: null, action: null },
-  connecting: { status: "Connecting", tone: "warning", line: "Connecting…", action: null },
-  offline: { status: "Offline", tone: "danger", line: "Can't reach this machine on any of its routes.", action: "retry" },
+  ready: { status: "Connected", tone: "success", line: null, connect: null, forget: false },
+  connecting: { status: "Connecting", tone: "warning", line: "Connecting…", connect: null, forget: false },
+  // Only offline retries on its own, so only it says "now"; the states below wait for Connect.
+  offline: { status: "Offline", tone: "danger", line: "Can't reach this machine on any of its routes.", connect: "Connect now", forget: false },
   "needs-key": {
     status: "Needs your key",
     tone: "warning",
-    line: "This machine does not accept your SSH key yet. Add your public key (~/.ssh/id_ed25519.pub on this computer) to ~/.ssh/authorized_keys on it.",
-    action: "retry",
+    line: "This machine does not accept your SSH key yet. Add your public key (~/.ssh/id_ed25519.pub on this computer) to ~/.ssh/authorized_keys on it. Then press Connect.",
+    connect: CONNECT,
+    forget: false,
   },
-  "key-changed": { status: "Identity changed", tone: "danger", line: "This machine's identity changed. Forget it and add it again if you expect that.", action: "forget" },
-  "no-ssh": { status: "No ssh client", tone: "danger", line: "This computer has no ssh client.", action: null },
-  "no-sftp": { status: "No file access", tone: "danger", line: "This machine does not offer file access over SSH.", action: null },
+  "key-changed": {
+    status: "Identity changed",
+    tone: "danger",
+    line: "None of this machine's addresses answered as the machine you added. ASAP keeps checking. If you reinstalled or replaced it, forget it and add it again.",
+    connect: CONNECT,
+    forget: true,
+  },
+  "no-ssh": { status: "No ssh client", tone: "danger", line: "This computer has no ssh client.", connect: null, forget: false },
+  "no-sftp": { status: "No file access", tone: "danger", line: "This machine does not offer file access over SSH. Press Connect after enabling it.", connect: CONNECT, forget: false },
+  unsupported: { status: "Not supported", tone: "danger", line: "ASAP can't connect to machines from this computer's data folder.", connect: null, forget: false },
 };
 
 const MAC_KEY_LINE = "If your key has a passphrase, run ssh-add --apple-use-keychain first.";
@@ -79,14 +100,37 @@ export const machineStateCopy = (state: MachineState, isMac: boolean): MachineSt
   macLine: isMac && state === "needs-key" ? MAC_KEY_LINE : null,
 });
 
-// The desktop's error code arrives as ApiError.message (http-gate reads body.error first). The 502
-// answer's per-route list is a top-level field http-gate drops, so the unreachable line cannot name
-// the routes; it stays one fixed line until the desktop nests that list under `details`.
+// Notes show only where the machine is, or may become, the one the owner added.
+const NOTE_STATES: readonly MachineState[] = ["ready", "connecting", "key-changed"];
+
+export const machineNoteLines = (machine: LocalMachine): string[] =>
+  NOTE_STATES.includes(machine.state) ? machine.notes.map((route) => `${route} answered as another machine and is skipped.`) : [];
+
+const ROUTE_NAME_MAX = 40;
+const ROUTE_RESULT_LINE = { unreachable: "no answer", timeout: "timed out" } as const;
+
+// The 502 answer's per-route results (ApiError.details.routes): the names are the ones the owner just
+// typed, shown as text; the desktop's own words are never read.
+export function unreachableRoutes(error: unknown): string[] {
+  const routes = error instanceof ApiError && isRecord(error.details) ? error.details.routes : undefined;
+  if (!Array.isArray(routes)) return [];
+  const lines: string[] = [];
+  for (const route of routes) {
+    if (!isRecord(route) || typeof route.name !== "string" || route.name === "" || route.name.length > ROUTE_NAME_MAX) continue;
+    if (route.result !== "unreachable" && route.result !== "timeout") continue;
+    lines.push(`${route.name}: ${ROUTE_RESULT_LINE[route.result]}`);
+  }
+  return lines.slice(0, MAX_ROUTES);
+}
+
+const UNREACHABLE_LINE = "ASAP could not reach this machine on any route.";
+
+// The desktop's error code arrives as ApiError.message (http-gate reads body.error first). A failure
+// is one string; the unreachable one carries a line per route, split on newlines when shown.
 const ADD_FAILURES: Record<string, string> = {
   "403:system_declined": "You declined this machine in ASAP's box, so nothing was added.",
   "409:routes_disagree": "These routes reach different computers. Keep only the routes to this machine.",
   "409:system_exists": "This machine is already in the Explorer.",
-  "502:unreachable": "No route reached this machine. Check that it is on and accepts SSH, then try again.",
 };
 const ADD_REFUSED = "ASAP refused these details. Check the name, user, port and addresses.";
 const ADD_FAILED = "ASAP could not add this machine. Try again.";
@@ -94,6 +138,7 @@ const ADD_FAILED = "ASAP could not add this machine. Try again.";
 export function addFailure(error: unknown): string {
   if (!(error instanceof ApiError)) return ADD_FAILED;
   if (error.status === 422) return ADD_REFUSED;
+  if (error.status === 502 && error.message === "unreachable") return [UNREACHABLE_LINE, ...unreachableRoutes(error)].join("\n");
   return ADD_FAILURES[`${error.status}:${error.message}`] ?? ADD_FAILED;
 }
 
