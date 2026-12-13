@@ -1,0 +1,160 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   column-tool.test.ts                                :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/06/09 12:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/06/09 12:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
+  type FamilyName, type ToolKind, type ToolView,
+} from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
+import { mapLiveColumn } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
+import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
+
+type Contract = NonNullable<LiveColumnSchema["contract"]>;
+const raw = { mode: "raw" } as const;
+const varchar = { family: "text", affinity: "text", max_chars: 40, loose: true } as const;
+
+function resolve(typeContract: Contract, view: ToolView = raw) {
+  const tool = resolveColumnTool({ typeContract }, view);
+  assert.ok(tool);
+  return tool;
+}
+
+test("family ids match the router", () => {
+  assert.deepEqual(FAMILIES, [
+    "unknown", "text", "integer", "float", "decimal", "money", "boolean", "date",
+    "time", "datetime", "datetime_tz", "year", "interval", "json", "xml", "uuid",
+    "objectid", "enum", "set", "array", "binary", "bits", "geometry", "network",
+    "range", "text_search", "vector", "composite", "collection",
+  ]);
+});
+
+test("each declared family selects its editor", () => {
+  const expected: Record<FamilyName, ToolKind> = {
+    unknown: TOOL.text, text: TOOL.text, integer: TOOL.integer, float: TOOL.float,
+    decimal: TOOL.decimal, money: TOOL.decimal, boolean: TOOL.toggle, date: TOOL.date,
+    time: TOOL.time, datetime: TOOL.datetime, datetime_tz: TOOL.datetime, year: TOOL.year,
+    interval: TOOL.text, json: TOOL.json, xml: TOOL.text, uuid: TOOL.text, objectid: TOOL.text,
+    enum: TOOL.choice, set: TOOL.choice, array: TOOL.json, binary: TOOL.opaque, bits: TOOL.text,
+    geometry: TOOL.opaque, network: TOOL.text, range: TOOL.text, text_search: TOOL.opaque,
+    vector: TOOL.opaque, composite: TOOL.text, collection: TOOL.opaque,
+  };
+  for (const family of FAMILIES) {
+    const tool = resolve({ family });
+    assert.equal(tool.family, family);
+    assert.equal(tool.kind, expected[family], family);
+    assert.equal(tool.readOnly, expected[family] === TOOL.opaque);
+  }
+});
+
+test("missing and unfamiliar contracts have distinct fallbacks", () => {
+  assert.equal(resolveColumnTool({ nativeType: "TEXT" }, raw), null);
+  const tool = resolve({ family: "hyperloglog" });
+  assert.equal(tool.family, "unknown");
+  assert.equal(tool.kind, TOOL.text);
+  assert.equal(tool.declared, "");
+});
+
+test("varchar distinguishes declared and enforced lengths", () => {
+  const tool = resolveColumnTool({ nativeType: " VARCHAR(40) ", typeContract: varchar }, raw);
+  assert.ok(tool);
+  assert.equal(tool.declared, "varchar(40)");
+  assert.equal(tool.kind, TOOL.text);
+  assert.equal(tool.maxChars, 40);
+  assert.equal(tool.hardCap, false);
+  assert.equal(describeColumnTool(tool), "Text, up to 40 characters (not enforced by the database)");
+  const strict = resolve({ ...varchar, enforced: true });
+  assert.equal(strict.hardCap, true);
+  assert.equal(describeColumnTool(strict), "Text, up to 40 characters");
+});
+
+test("decimal preserves scale", () => {
+  const tool = resolve({ family: "decimal", affinity: "numeric", precision: 10, scale: 2, loose: true });
+  assert.equal(tool.kind, TOOL.decimal);
+  assert.equal(tool.scale, 2);
+  assert.equal(describeColumnTool(tool), "Decimal number, 2 decimals");
+});
+
+test("rowid preserves exact signed 64-bit bounds", () => {
+  const tool = resolve({
+    family: "integer", affinity: "integer", loose: true, auto: "rowid",
+    min: "-9223372036854775808", max: "9223372036854775807",
+  });
+  assert.equal(tool.kind, TOOL.integer);
+  assert.equal(tool.scale, 0);
+  assert.equal(tool.auto, true);
+  assert.equal(tool.min, "-9223372036854775808");
+  assert.equal(tool.max, "9223372036854775807");
+  assert.equal(describeColumnTool(tool), "Whole number, filled in by the database");
+});
+
+test("STRING warns about numeric affinity", () => {
+  const tool = resolveColumnTool({
+    nativeType: "STRING", typeContract: { family: "text", affinity: "numeric", loose: true },
+  }, raw);
+  assert.ok(tool);
+  assert.equal(tool.kind, TOOL.text);
+  assert.equal(tool.coerced, true);
+  assert.equal(describeColumnTool(tool), "Text, stored as a number when it looks like one");
+  assert.equal(resolve({ family: "text", affinity: "text" }).coerced, false);
+});
+
+test("opaque values stay read only even in text mode", () => {
+  for (const asText of [false, true]) {
+    const tool = resolve({ family: "binary", affinity: "blob" }, { mode: "smart", asText });
+    assert.equal(tool.kind, TOOL.opaque);
+    assert.equal(tool.readOnly, true);
+  }
+});
+
+test("smart hints respect explicit text mode and memoise each view independently", () => {
+  const property = { nativeType: "TEXT", typeContract: { family: "text" } };
+  const smart = { mode: "smart", hint: "year" } as const;
+  const plain = resolveColumnTool(property, { mode: "raw", hint: "year" });
+  const year = resolveColumnTool(property, smart);
+  const text = resolveColumnTool(property, { ...smart, asText: true });
+  assert.equal(plain?.kind, TOOL.text);
+  assert.equal(plain?.hinted, false);
+  assert.equal(year?.kind, TOOL.year);
+  assert.equal(year?.family, "text");
+  assert.equal(year?.hinted, true);
+  assert.equal(text?.kind, TOOL.text);
+  assert.equal(text?.hinted, false);
+  assert.ok(Object.isFrozen(year));
+  assert.notEqual(plain, year);
+  assert.equal(resolveColumnTool(property, { ...smart }), year);
+  const date = resolveColumnTool(property, { ...smart, hint: "date" });
+  assert.notEqual(date, year);
+  assert.equal(date?.kind, TOOL.date);
+});
+
+test("smart hints leave boolean, date and binary tools alone", () => {
+  for (const family of ["boolean", "date", "binary"]) {
+    const tool = resolve({ family }, { mode: "smart", hint: "year" });
+    assert.equal(tool.hinted, false);
+    assert.equal(tool.kind, resolve({ family }).kind);
+  }
+});
+
+test("mapping preserves native type and only attaches a supplied contract", () => {
+  const column: LiveColumnSchema = {
+    name: "name", native_type: "VARCHAR(40)", normalized_type: "text", nullable: false,
+    default: null, enum_values: null, references: null, inferred: false,
+  };
+  const mapped = mapLiveColumn({ ...column, contract: varchar }, "db");
+  assert.equal(mapped.nativeType, column.native_type);
+  assert.equal(mapped.typeContract, varchar);
+  const legacy = mapLiveColumn(column, "db");
+  assert.equal(legacy.nativeType, column.native_type);
+  assert.equal("typeContract" in legacy, false);
+});
