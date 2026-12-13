@@ -9,6 +9,7 @@ import {
   cellCopyText, copyRange, parsePastedValue, parseTsv, planClear, planPaste, toTsv,
 } from "../../src/shared/notion-database-sys/src/components/views/table/gridClipboard.ts";
 import { clearValueFor, rangeBetween } from "../../src/shared/notion-database-sys/src/components/views/table/gridKeyboard.ts";
+import { resolveColumnTool, type ColumnTool } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import type { DatabaseSchema, Page, SchemaProperty } from "../../src/shared/notion-database-sys/src/types/database.ts";
 
 const prop = (id: string, type: string, extra: Partial<SchemaProperty> = {}) =>
@@ -129,4 +130,56 @@ test("a copied range round-trips through spreadsheet text", () => {
   const source = { pages: { r1: rows[0], r2: rows[1] }, databases: { db } };
   const text = copyRange(range(0, 1, 0, 1), rows, [STATUS, prop("t", "text")], source);
   assert.deepEqual(parseTsv(text), [["Done", "a\tb"], ["To do", 'say "hi"']]);
+});
+
+const toolFor = (typeContract: NonNullable<SchemaProperty["typeContract"]>, nativeType = ""): ColumnTool => {
+  const tool = resolveColumnTool({ nativeType, typeContract }, { mode: "raw" });
+  assert.ok(tool);
+  return tool;
+};
+
+test("planPaste obeys column tools: bigint exact, range check, hard cap, read-only, and no-tool fallback", () => {
+  const cols = [
+    prop("big", "number"),
+    prop("tiny", "number"),
+    prop("cap", "text"),
+    prop("ro", "text"),
+    prop("ident", "number"),
+    prop("plain", "number"),
+  ];
+  const tools = new Map<string, ColumnTool>([
+    ["big", toolFor({ family: "integer", min: "-9223372036854775808", max: "9223372036854775807" }, "BIGINT")],
+    ["tiny", toolFor({ family: "integer", min: "0", max: "255" }, "TINYINT UNSIGNED")],
+    ["cap", toolFor({ family: "text", max_chars: 5, enforced: true }, "VARCHAR(5)")],
+    ["ro", toolFor({ family: "binary" }, "BYTEA")],
+    ["ident", toolFor({ family: "integer", auto: "identity_always" }, "BIGINT")],
+  ]);
+  const rows = [page("r1", { big: "1", tiny: 10, cap: "ok", ro: "bin", ident: 1, plain: 0 })];
+
+  // 19-digit integer stays exact string; out-of-range, over-cap, readOnly, and identity are skipped; no-tool parses as before.
+  const refused = planPaste([["9223372036854775807", "300", "toolong", "new", "99", "42"]], range(0, 0, 0, 5), rows, cols, tools);
+  assert.deepEqual(refused, [
+    { pageId: "r1", propId: "big", value: "9223372036854775807" },
+    { pageId: "r1", propId: "plain", value: 42 },
+  ]);
+
+  // Within-cap text and in-range number are written.
+  const accepted = planPaste([["100", "255", "exact"]], range(0, 0, 0, 2), rows, cols, tools);
+  assert.deepEqual(accepted, [
+    { pageId: "r1", propId: "big", value: "100" },
+    { pageId: "r1", propId: "tiny", value: 255 },
+    { pageId: "r1", propId: "cap", value: "exact" },
+  ]);
+});
+
+test("planClear skips read-only and engine-only tool columns", () => {
+  const cols = [prop("t", "text"), prop("ro", "text"), prop("ident", "number")];
+  const tools = new Map<string, ColumnTool>([
+    ["ro", toolFor({ family: "binary" }, "BYTEA")],
+    ["ident", toolFor({ family: "integer", auto: "identity_always" }, "BIGINT")],
+  ]);
+  const rows = [page("r1", { t: "hi", ro: "bin", ident: 1 })];
+  assert.deepEqual(planClear(range(0, 0, 0, 2), rows, cols, tools), [
+    { pageId: "r1", propId: "t", value: "" },
+  ]);
 });
