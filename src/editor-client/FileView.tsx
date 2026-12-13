@@ -24,7 +24,7 @@ import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { createDiskOps } from "./diskOps";
-import { fileForKey, type DiskFile } from "./fileKeys";
+import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { SAVE_WORDS, SaveNotice, type SaveState } from "./SaveNotice";
@@ -68,7 +68,8 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
   const language = languageForFileName(baseOf(file.rel));
-  const uri = pathOf(file).uri;
+  // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
+  const [uri] = React.useState(() => pathOf(file).uri);
   const flavor = previewFlavorOf(baseOf(file.rel), language.id);
   // Stable per file: the preview restarts its text whenever this function changes.
   const readInitialText = React.useCallback(() => loaded.text, [loaded.text]);
@@ -205,23 +206,50 @@ const Message: React.FC<{ title: string; children?: React.ReactNode }> = ({ titl
   <div className="flex h-full items-center justify-center bg-[var(--osio-code-bg)]"><StateBlock icon={FileWarning} title={title} tone="code">{children}</StateBlock></div>
 );
 
-export const FileView: React.FC<{ session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch }) => {
-  const file = React.useMemo(() => (fileKey ? fileForKey(fileKey) : null), [fileKey]);
-  const provider = React.useMemo(() => (file ? createDiskOps(session.client, file.root).provider : null), [session.client, file]);
-  const [load, setLoad] = React.useState<Load>({ kind: "loading" });
-
+/** Where the tab's file is now. The key never changes; its meaning does when the tree moves the file (LF68). */
+function usePlace(fileKey: string | null, peers: BroadcastChannel): DiskFile | null {
+  const [held, setHeld] = React.useState(() => ({ key: fileKey, file: fileKey ? fileForKey(fileKey) : null }));
+  // Adjusting state while rendering: another key is another file, read before the first paint.
+  if (held.key !== fileKey) setHeld({ key: fileKey, file: fileKey ? fileForKey(fileKey) : null });
   React.useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type !== FILES_MOVED) return;
+      setHeld((now) => {
+        const next = now.key ? fileForKey(now.key) : null;
+        return next?.root === now.file?.root && next?.rel === now.file?.rel ? now : { key: now.key, file: next };
+      });
+    };
+    peers.addEventListener("message", onMessage);
+    return () => peers.removeEventListener("message", onMessage);
+  }, [peers]);
+  return held.key === fileKey ? held.file : null;
+}
+
+export const FileView: React.FC<{ session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch }) => {
+  const file = usePlace(fileKey, session.peers);
+  const rootId = file?.root;
+  const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
+  const [load, setLoad] = React.useState<Load>({ kind: "loading" });
+  const place = React.useRef(file);
+  React.useEffect(() => {
+    place.current = file;
+    if (file) session.peers.postMessage({ type: "active-file", id: `${file.root}:${file.rel}` });
+  }, [file, session.peers]);
+
+  // Keyed by the tab's key, not by where its file is: a move is the same file, and reading it
+  // again here would drop whatever the person has typed and not saved yet.
+  React.useEffect(() => {
+    const file = place.current;
     if (!file || !provider) return undefined;
     let current = true;
     setLoad({ kind: "loading" });
-    session.peers.postMessage({ type: "active-file", id: `${file.root}:${file.rel}` });
     // A socket knows only the roots it has listed, and this frame opens files without a tree.
     session.client.request("roots", {}).then(() => readFile(provider, file)).then(
       (loaded) => { if (current) setLoad(loaded === "notText" ? { kind: "notText" } : { kind: "ready", loaded }); },
       (error: unknown) => { if (current) setLoad(failureOf(error)); },
     );
     return () => { current = false; };
-  }, [file, provider, session.client, session.peers, epoch]);
+  }, [fileKey, provider, session.client, epoch]);
 
   if (!fileKey || !file) return <Message title="Open this file from the Explorer"><p>This tab no longer knows its file.</p></Message>;
   if (load.kind === "loading") return null;

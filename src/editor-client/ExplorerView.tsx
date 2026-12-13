@@ -16,8 +16,8 @@ import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps } from "./diskOps";
-import { keyForFile } from "./fileKeys";
+import { askingToEdit, createDiskOps, tellingMoves } from "./diskOps";
+import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
@@ -93,10 +93,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
-    if (!session.desktop) return plain;
+    // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
+    const onMoved = (from: string, to: string) => { moveFiles(root.id, from, to); session.peers.postMessage({ type: FILES_MOVED }); };
+    if (!session.desktop) return tellingMoves(plain, onMoved);
+    const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
     // The files edition serves a folder read-only until its owner says otherwise in main's own box.
-    return askingToEdit(plain, () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false));
-  }, [session.client, session.desktop, root.id]);
+    return askingToEdit(tellingMoves(plain, onMoved, move), () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false));
+  }, [session.client, session.desktop, session.peers, root.id]);
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
 
   const openFile = React.useCallback((rel: string) => {

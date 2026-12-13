@@ -29,5 +29,20 @@ export function askingToEdit(ops: WorkspaceFileOps, allow: () => Promise<boolean
       await make(...args);
     }
   };
-  return { ...ops, createFile: asking(ops.createFile), createDir: asking(ops.createDir) };
+  return { ...ops, createFile: asking(ops.createFile), createDir: asking(ops.createDir), move: asking(ops.move) };
+}
+
+const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
+
+/** The same ops, where a row moved into another folder is told to `onMoved` with its new place.
+ *  `send`: the desktop's own move op, where main alone builds the target from the folder and the
+ *  row's name (ruling 2026-12-13 amendment E, LF65); absent, the ops' own move is used. */
+export function tellingMoves(ops: WorkspaceFileOps, onMoved: (from: string, to: string) => void, send?: (rel: string, toDir: string) => Promise<void>): WorkspaceFileOps {
+  return {
+    ...ops,
+    async move(rel, targetDir) {
+      await (send ? send(rel, targetDir) : ops.move(rel, targetDir));
+      onMoved(rel, targetDir === "" ? baseOf(rel) : `${targetDir}/${baseOf(rel)}`);
+    },
+  };
 }

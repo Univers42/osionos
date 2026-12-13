@@ -8,6 +8,9 @@ const MAX_KEYS = 200;
 
 export type DiskFile = { root: string; rel: string };
 
+/** Said on the frames' own channel after `moveFiles`: every file tab reads its key again. */
+export const FILES_MOVED = "files-moved";
+
 function read(): Record<string, DiskFile> {
   try {
     return JSON.parse(localStorage.getItem(STORE) ?? "{}") as Record<string, DiskFile>;
@@ -25,13 +28,34 @@ export function keyForFile(file: DiskFile): string {
   if (known) return known;
   const key = newKey();
   const kept = Object.entries(keys).slice(-(MAX_KEYS - 1));
-  try {
-    localStorage.setItem(STORE, JSON.stringify({ ...Object.fromEntries(kept), [key]: file }));
-  } catch { /* storage blocked: the tab still opens now */ }
+  write({ ...Object.fromEntries(kept), [key]: file });
   memory.set(key, file);
   return key;
 }
 
+function write(keys: Record<string, DiskFile>): void {
+  try {
+    localStorage.setItem(STORE, JSON.stringify(keys));
+  } catch { /* storage blocked: this document's own keys still hold for this load */ }
+}
+
 const memory = new Map<string, DiskFile>();
+
+const movedRel = (rel: string, from: string, to: string): string | null => {
+  if (rel === from) return to;
+  return rel.startsWith(`${from}/`) ? `${to}${rel.slice(from.length)}` : null;
+};
+
+/** After `from` moved to `to` inside `root`: every key of that file, or of a file under that
+ *  folder, now means its new place, so an open tab follows its file and a save can never land
+ *  on whatever takes the old place (ruling 2026-12-13 amendment E, LF68). */
+export function moveFiles(root: string, from: string, to: string): void {
+  const follow = (file: DiskFile): DiskFile => {
+    const rel = file.root === root ? movedRel(file.rel, from, to) : null;
+    return rel === null ? file : { root, rel };
+  };
+  for (const [key, file] of memory) memory.set(key, follow(file));
+  write(Object.fromEntries(Object.entries(read()).map(([key, file]) => [key, follow(file)])));
+}
 
 export const fileForKey = (key: string): DiskFile | null => read()[key] ?? memory.get(key) ?? null;
