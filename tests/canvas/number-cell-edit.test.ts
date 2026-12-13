@@ -1,0 +1,187 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   number-cell-edit.test.ts                           :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/06/09 12:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/06/09 12:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { NumberStepInput } from "../../src/shared/notion-database-sys/src/components/views/table/cellRenderers/NumberStepInput.tsx";
+import {
+  resolveColumnTool, type ColumnTool, type ToolView,
+} from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
+import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
+import {
+  commitNumberText, editableNumberText, isLockedNumber, isNumberTool, numberRefusalText, numberRuleOf,
+  stepTypedNumber, usesNumberEditor,
+} from "../../src/shared/notion-database-sys/src/store/live/numberCellEdit.ts";
+import { validatePropertyValue } from "../../src/shared/notion-database-sys/src/store/validation.ts";
+
+type Contract = NonNullable<LiveColumnSchema["contract"]>;
+
+function resolve(typeContract: Contract, view: ToolView = { mode: "raw" }) {
+  const tool = resolveColumnTool({ typeContract }, view);
+  assert.ok(tool);
+  return tool;
+}
+
+const contract = { family: "integer", affinity: "integer" } as const;
+const integer = resolve(contract);
+const decimal2 = resolve({ family: "decimal", affinity: "numeric", precision: 10, scale: 2 });
+const real = resolve({ family: "float", affinity: "real" });
+const shown = resolve({ ...contract, min: "1", max: "10" }, { mode: "raw", asText: true });
+const big = "9007199254740993";
+
+test("the number editor follows both the property type and the tool", () => {
+  for (const tool of [integer, decimal2, real, resolve({ family: "year" })]) {
+    assert.equal(isNumberTool(tool), true);
+    assert.equal(usesNumberEditor("number", tool), true);
+    assert.equal(usesNumberEditor("text", tool), true);
+  }
+  assert.equal(usesNumberEditor("number", shown), true);
+  for (const tool of [resolve({ family: "text" }), shown, undefined]) {
+    assert.equal(isNumberTool(tool), false);
+    assert.equal(usesNumberEditor("text", tool), false);
+  }
+  for (const type of ["title", "relation", "checkbox"]) {
+    assert.equal(usesNumberEditor(type, integer), false);
+  }
+  for (const tool of [undefined, resolve({ family: "boolean" }), resolve({ family: "date" })]) {
+    assert.equal(usesNumberEditor("number", tool), false);
+  }
+});
+
+test("shown as text removes numeric constraints", () => {
+  assert.equal(numberRuleOf(integer, true).scale, 0);
+  assert.equal(numberRuleOf(decimal2, true).scale, 2);
+  assert.equal(numberRuleOf(real, true).scale, null);
+  assert.deepEqual(numberRuleOf(shown, false), { scale: null, min: null, max: null, nullable: false });
+  const year = resolve({ family: "year", min: "1", max: "9999" });
+  assert.deepEqual(numberRuleOf(year, true), { scale: 0, min: "1", max: "9999", nullable: true });
+  assert.deepEqual(commitNumberText("0", 5, year, true), { kind: "refused", reason: "out_of_range" });
+});
+
+test("only a deliberate nullable clear writes null", () => {
+  assert.deepEqual(commitNumberText("", 5, integer, true), { kind: "write", value: null });
+  assert.deepEqual(commitNumberText("", 5, integer, false), { kind: "refused", reason: "required" });
+  for (const input of ["-", "1e", "1,5", "12abc", "٣", "0x10"]) {
+    assert.deepEqual(commitNumberText(input, 5, integer, true), { kind: "refused", reason: "not_a_number" });
+  }
+  assert.deepEqual(commitNumberText("1.5", 5, integer, true), { kind: "refused", reason: "too_many_decimals" });
+  assert.deepEqual(stepTypedNumber("abc", 1, integer, true), { reason: "not_a_number" });
+});
+
+test("integer writes normalize whitespace, exponents and negative zero", () => {
+  assert.deepEqual(commitNumberText(" 12 ", 5, integer, true), { kind: "write", value: 12 });
+  assert.deepEqual(commitNumberText("1e3", 5, integer, true), { kind: "write", value: 1000 });
+  const zero = commitNumberText("-0", 5, integer, true);
+  assert.ok(zero.kind === "write" && Object.is(zero.value, 0));
+});
+
+test("equivalent text is unchanged even when existing data breaks the rule", () => {
+  for (const input of ["5", " 5 ", "5.0"]) {
+    assert.deepEqual(commitNumberText(input, 5, integer, true), { kind: "unchanged" });
+  }
+  for (const previous of [null, ""]) {
+    assert.deepEqual(commitNumberText("", previous, integer, false), { kind: "unchanged" });
+  }
+  assert.deepEqual(commitNumberText("0.125", 0.125, decimal2, true), { kind: "unchanged" });
+  assert.deepEqual(stepTypedNumber("0.125", 1, decimal2, true), { text: "0.135" });
+  assert.deepEqual(commitNumberText("0.135", 0.125, decimal2, true),
+    { kind: "refused", reason: "too_many_decimals" });
+});
+
+test("unsafe loaded integers stay read-only while exact text can step and write", () => {
+  assert.equal(editableNumberText("", integer), null);
+  assert.equal(editableNumberText("abc", integer), undefined);
+  assert.equal(typeof editableNumberText(1e300, real), "string");
+  assert.equal(editableNumberText(2 ** 53 + 2, integer), undefined);
+  assert.deepEqual(commitNumberText("7", 2 ** 53 + 2, integer, true), { kind: "unchanged" });
+  assert.equal(editableNumberText(big, integer), big);
+  assert.deepEqual(stepTypedNumber(big, 1, integer, true), { text: "9007199254740994" });
+  assert.deepEqual(commitNumberText("9007199254740995", big, integer, true),
+    { kind: "write", value: "9007199254740995" });
+  assert.deepEqual(commitNumberText(big, 5, integer, true), { kind: "refused", reason: "not_exact" });
+});
+
+test("text that is not a number can be replaced, and reopening it writes nothing", () => {
+  assert.equal(isLockedNumber("n/a", integer), false);
+  assert.equal(isLockedNumber(2 ** 53 + 2, integer), true);
+  assert.deepEqual(commitNumberText("n/a", "n/a", integer, true), { kind: "unchanged" });
+  assert.deepEqual(commitNumberText("n/b", "n/a", integer, true), { kind: "refused", reason: "not_a_number" });
+  assert.deepEqual(commitNumberText("12", "n/a", integer, true), { kind: "write", value: "12" });
+  assert.deepEqual(commitNumberText("", "n/a", integer, true), { kind: "write", value: null });
+});
+
+test("twenty local steps produce one exact commit in the previous encoding", () => {
+  let text = editableNumberText(0.1, decimal2);
+  assert.ok(typeof text === "string");
+  for (let i = 0; i < 20; i++) {
+    const next = stepTypedNumber(text, 1, decimal2, true);
+    assert.ok("text" in next);
+    text = next.text;
+  }
+  assert.equal(text, "0.30");
+  const result = commitNumberText(text, 0.1, decimal2, true);
+  assert.ok(result.kind === "write");
+  assert.equal(result.value, 0.3);
+  assert.deepEqual(commitNumberText(text, "0.10", decimal2, true), { kind: "write", value: "0.30" });
+});
+
+test("refusal messages explain the applicable column rule", () => {
+  const whole = numberRuleOf(integer, false);
+  const decimal = numberRuleOf(decimal2, true);
+  assert.equal(numberRefusalText("not_a_number", whole), "Enter a whole number, for example 12.");
+  assert.equal(numberRefusalText("not_a_number", decimal), "Enter a number, for example 12.5.");
+  assert.equal(numberRefusalText("too_many_decimals", whole), "This column holds whole numbers only.");
+  assert.equal(numberRefusalText("too_many_decimals", decimal), "This column keeps at most 2 decimals.");
+  assert.equal(numberRefusalText("too_many_decimals", { ...decimal, scale: 1 }), "This column keeps at most 1 decimal.");
+  assert.equal(numberRefusalText("out_of_range", { ...whole, min: "1", max: "5" }), "Enter a number between 1 and 5.");
+  assert.equal(numberRefusalText("out_of_range", { ...whole, min: "1" }), "Enter a number of at least 1.");
+  assert.equal(numberRefusalText("out_of_range", { ...whole, max: "5" }), "Enter a number of at most 5.");
+  assert.equal(numberRefusalText("required", whole), "This column cannot be empty.");
+  assert.equal(numberRefusalText("not_exact", whole), "This number has more digits than can be saved exactly from here.");
+});
+
+test("validation preserves inexact text only for contract numbers", () => {
+  const plain = { id: "n", name: "Count", type: "number" } as const;
+  const live = { ...plain, typeContract: contract };
+  assert.deepEqual(validatePropertyValue(big, live), { ok: true, value: big });
+  assert.deepEqual(validatePropertyValue("12", live), { ok: true, value: 12 });
+  assert.deepEqual(validatePropertyValue(big, plain), { ok: true, value: Number(big) });
+});
+
+function markup(value: number | string, tool: ColumnTool) {
+  return renderToStaticMarkup(React.createElement(NumberStepInput, {
+    value, tool, nullable: true, label: "Count", tableRef: React.createRef<HTMLDivElement>(),
+    onChange: () => assert.fail("unexpected write"), onStop: () => assert.fail("unexpected stop"),
+  }));
+}
+
+test("only editable numeric tools show step buttons", () => {
+  const html = markup(5, integer);
+  assert.equal(html.match(/<input/g)?.length, 1);
+  assert.match(html, /role="spinbutton"/);
+  assert.match(html, /value="5"/);
+  assert.equal(html.match(/<button/g)?.length, 2);
+  assert.match(html, /aria-label="Increase"/);
+  assert.match(html, /aria-label="Decrease"/);
+  const unsafe = markup(2 ** 53 + 2, integer);
+  assert.match(unsafe, /<input[^>]*readonly/i);
+  assert.doesNotMatch(unsafe, /<button/);
+  const words = markup("n/a", integer);
+  assert.match(words, /value="n\/a"/);
+  assert.doesNotMatch(words, /readonly/i);
+  const plain = markup(5, shown);
+  assert.match(plain, /<input[^>]*type="text"/);
+  assert.doesNotMatch(plain, /<button/);
+});
