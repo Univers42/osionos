@@ -36,10 +36,11 @@ export const LocalMachineRouteRows: React.FC<Props> = ({ rows, problems, onChang
             <li key={row.key} className="space-y-1">
               <span className="text-xs text-[var(--osio-fg-muted)]">{index === 0 ? "Tried first" : `Then, if that fails (${index + 1})`}</span>
               <div className="flex flex-wrap items-center gap-1">
-                <Select aria-label={`Kind of ${named}`} value={row.kind} onChange={(event) => edit(index, { kind: event.target.value as RouteKind })} className="w-28 shrink-0">
+                <Select id={`route-kind-${row.key}`} aria-label={`Kind of ${named}`} value={row.kind} onChange={(event) => edit(index, { kind: event.target.value as RouteKind })} className="w-28 shrink-0">
                   {ROUTE_KINDS.map((kind) => <option key={kind} value={kind}>{kind}</option>)}
                 </Select>
                 <Input
+                  id={`route-host-${row.key}`}
                   aria-label={`Address of ${named}`}
                   aria-invalid={problem ? true : undefined}
                   aria-describedby={problem ? problemId : undefined}
