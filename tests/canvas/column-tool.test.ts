@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
+  columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import { mapLiveColumn } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
@@ -157,4 +157,31 @@ test("mapping preserves native type and only attaches a supplied contract", () =
   const legacy = mapLiveColumn(column, "db");
   assert.equal(legacy.nativeType, column.native_type);
   assert.equal("typeContract" in legacy, false);
+});
+
+test("table tools retain declared labels and reuse equal views", () => {
+  const column: LiveColumnSchema = {
+    name: "count", native_type: "INTEGER", normalized_type: "integer", nullable: false,
+    default: null, enum_values: null, references: null, inferred: false,
+  };
+  const properties = {
+    count: mapLiveColumn({ ...column, contract: { family: "integer", affinity: "integer" } }, "db"),
+    binary: mapLiveColumn({ ...column, name: "binary", native_type: "BLOB", contract: { family: "binary" } }, "db"),
+    text: mapLiveColumn({ ...column, name: "text", native_type: "TEXT", contract: { family: "text" } }, "db"),
+    legacy: mapLiveColumn({ ...column, name: "legacy" }, "db"),
+  };
+  const asText = new Set(Object.keys(properties));
+  const tools = columnTools(properties, { mode: "smart", asText });
+  assert.equal(tools.size, 3);
+  assert.equal(tools.has("legacy"), false);
+  const count = tools.get("count");
+  assert.ok(count);
+  assert.equal(count.kind, TOOL.text);
+  assert.equal(count.shownAsText, true);
+  assert.equal(describeColumnTool(count), "Whole number, shown as text");
+  assert.equal(tools.get("binary")?.kind, TOOL.opaque);
+  assert.equal(tools.get("binary")?.shownAsText, false);
+  assert.equal(tools.get("text")?.shownAsText, false);
+  const again = columnTools(properties, { mode: "smart", asText: new Set(asText) });
+  for (const [id, tool] of tools) assert.equal(again.get(id), tool);
 });
