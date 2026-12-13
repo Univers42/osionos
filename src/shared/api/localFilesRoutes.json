@@ -32,5 +32,9 @@
   "GET /api/ai/local/provider",
   "PUT /api/ai/local/provider",
   "DELETE /api/ai/local/provider",
-  "POST /api/ai/local/chat"
+  "POST /api/ai/local/chat",
+  "GET /api/systems",
+  "POST /api/systems",
+  "POST /api/systems/:id/connect",
+  "DELETE /api/systems/:id"
 ]

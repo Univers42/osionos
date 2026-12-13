@@ -12,9 +12,9 @@ import { createCapabilityReader } from "./capabilityReader";
  * own GET /api/capabilities 404 once per session.
  */
 
-export type BridgeCapability = "recs" | "publish" | "mediaSign" | "h6Attach";
+export type BridgeCapability = "recs" | "publish" | "mediaSign" | "h6Attach" | "h6Machines";
 
-const NAMES: readonly BridgeCapability[] = ["recs", "publish", "mediaSign", "h6Attach"];
+const NAMES: readonly BridgeCapability[] = ["recs", "publish", "mediaSign", "h6Attach", "h6Machines"];
 
 const reader = createCapabilityReader(NAMES, {
   // No bridge configured (an offline build): nothing to ask, and a relative URL would 404 on the app.

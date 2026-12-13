@@ -20,6 +20,16 @@ test("matches the served list by method and path, page ids included", () => {
   assert.equal(servedLocally("GET", "/api/databases/d-1/probe"), true);
 });
 
+test("the machines the Explorer adds over SSH are listed, added, connected and forgotten locally", () => {
+  const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+  assert.equal(servedLocally("GET", "/api/systems"), true);
+  assert.equal(servedLocally("POST", "/api/systems"), true);
+  assert.equal(servedLocally("POST", `/api/systems/${ID}/connect`), true);
+  assert.equal(servedLocally("DELETE", `/api/systems/${ID}`), true);
+  assert.equal(servedLocally("GET", `/api/systems/${ID}`), false);
+  assert.equal(servedLocally("DELETE", "/api/systems"), false);
+});
+
 test("in the files edition, an unserved route is a 404 that never reaches the network", async () => {
   const seen: string[] = [];
   const inner = async (input: string, init?: RequestInit) => { seen.push(`${init?.method ?? "GET"} ${input}`); return new Response("{}"); };

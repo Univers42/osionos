@@ -11,6 +11,8 @@ export type ExplorerStackSection = {
   icon: React.ReactNode;
   /** Muted text after the title, such as where a folder lives. */
   detail?: string;
+  /** After the detail, inside the header button: a state the section's body depends on. */
+  status?: React.ReactNode;
   /** Sits at the right of the header, outside its button. Shown on hover and on focus. */
   actions?: React.ReactNode;
   collapsed: boolean;
@@ -93,6 +95,7 @@ const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onT
         <span aria-hidden="true" className="flex shrink-0 items-center opacity-80">{section.icon}</span>
         <span className="truncate">{section.title}</span>
         {section.detail && <span className="min-w-0 truncate text-[var(--osio-fg-subtle)]">{section.detail}</span>}
+        {section.status}
       </button>
       {section.actions && (
         <div className="flex shrink-0 items-center gap-0.5 osio-reveal opacity-0 transition-opacity duration-[var(--osio-dur-fast)] group-hover/section:opacity-100 group-focus-within/section:opacity-100 [@media(hover:none)]:opacity-100">

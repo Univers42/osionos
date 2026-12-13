@@ -12,7 +12,7 @@ import { frameAllow } from "@/shared/lib/dom/frameAllow";
 import { EDITOR_PAGE_URL, useEditorFrame } from "../model/editorFrame";
 import { NODE_FRAME_PERMISSIONS } from "../model/machineWindow";
 import { openMachineFile } from "../model/machineFileTab";
-import { useMachineExplorer } from "../model/machineExplorerStore";
+import { MACHINE_SECTION, useMachineExplorer } from "../model/machineExplorerStore";
 import { terminalFramePanel } from "../model/terminalFrame";
 import { localNetwork } from "../model/terminalFrameStore";
 import { RememberComputerChoice } from "./RememberComputerChoice";
@@ -20,7 +20,7 @@ import { RememberComputerChoice } from "./RememberComputerChoice";
 export const MachineExplorerSection: React.FC<{ collapsed: boolean }> = ({ collapsed }) => {
   const used = useMachineExplorer((state) => state.used);
   const markUsed = useMachineExplorer((state) => state.markUsed);
-  const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests);
+  const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests[MACHINE_SECTION] ?? 0);
   const openTerminal = useWorkbenchDockOpener();
   const asked = React.useRef(false);
   const [allowed, setAllowed] = React.useState(false);

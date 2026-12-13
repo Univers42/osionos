@@ -5,12 +5,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DESKTOP_FILES_ORIGIN, DESKTOP_FILES_PAGE, hasDesktopLocalFolders, isFromFilesFrame } from "../../src/features/machines/model/desktopFilesFrame.ts";
+import { DESKTOP_FILES_ORIGIN, DESKTOP_FILES_PAGE, desktopFilesPage, hasDesktopLocalFolders, isFromFilesFrame } from "../../src/features/machines/model/desktopFilesFrame.ts";
 import { EDITOR_OPEN_PAGE, EDITOR_READY, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
 
 test("the frame is exactly the files host's index page, with no query", () => {
   assert.equal(DESKTOP_FILES_ORIGIN, "app://files");
   assert.equal(DESKTOP_FILES_PAGE, "app://files/index.html");
+  assert.equal(desktopFilesPage(), DESKTOP_FILES_PAGE);
+});
+
+test("MS26: a machine's section frames the same page, scoped by the machine's id in the query", () => {
+  const id = "3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b";
+  assert.equal(desktopFilesPage(id), `app://files/index.html?machine=${id}`);
 });
 
 test("the section exists only when the desktop bridge says local folders are on", () => {

@@ -2,17 +2,22 @@
 // computer. Each is a section of one stack, so either can fold or take the height while the files
 // opened from it stay in their tabs. The full desktop app reaches its disk through its own explorer
 // (verdict F16); the files edition offers the section only when its main serves the folder frame
-// (ruling 2026-12-11 local folders, LF24), and its workspace needs no "Cloud" label.
+// (ruling 2026-12-11 local folders, LF24), and its workspace needs no "Cloud" label. When that main
+// also serves machines (h6Machines), each computer added over SSH is one more section after this
+// computer's, with "Add a machine" below the stack; without it the stack is the two sections only.
 import { Cloud, FolderOpen, Laptop } from "lucide-react";
 import React from "react";
 
 import { ExplorerStack, type ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
 import { hasLocalTerminal } from "@/features/ide/model/localPty";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
-import { CLOUD_SECTION, MACHINE_SECTION, useMachineExplorer } from "@/features/machines/model/machineExplorerStore";
+import { CLOUD_SECTION, MACHINE_SECTION, sectionCollapsed, sectionWeight, useMachineExplorer } from "@/features/machines/model/machineExplorerStore";
+import { useLocalMachinesStore } from "@/features/machines/model/localMachinesStore";
+import { useLocalMachinePolling } from "@/features/machines/model/useLocalMachines";
 import { hasDesktopLocalFolders } from "@/features/machines/model/desktopFilesFrame";
 import { DesktopFoldersSection } from "@/features/machines/ui/DesktopFoldersSection";
 import { MachineExplorerSection } from "@/features/machines/ui/MachineExplorerSection";
+import { AddLocalMachineRow, localMachineSection } from "@/features/machines/ui/localMachineSections";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { openMachineFolder } from "../../model/panelFocus";
 
@@ -24,6 +29,9 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
   const toggle = useMachineExplorer((state) => state.toggle);
   const resize = useMachineExplorer((state) => state.resize);
   const desktopFolders = IS_LOCAL_FILES_EDITION && hasDesktopLocalFolders();
+  useLocalMachinePolling(desktopFolders);
+  const machinesServed = useLocalMachinesStore((state) => state.served) && desktopFolders;
+  const machines = useLocalMachinesStore((state) => state.machines);
   if (hasLocalTerminal() || (IS_LOCAL_FILES_EDITION && !desktopFolders)) return <>{children}</>;
 
   const sections: ExplorerStackSection[] = [
@@ -32,8 +40,8 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
       title: cloudName,
       detail: IS_LOCAL_FILES_EDITION ? undefined : "Cloud",
       icon: <Cloud size={14} />,
-      collapsed: collapsed[CLOUD_SECTION],
-      weight: weight[CLOUD_SECTION],
+      collapsed: sectionCollapsed(collapsed, CLOUD_SECTION),
+      weight: sectionWeight(weight, CLOUD_SECTION),
       children: <div className="flex min-h-0 w-full flex-1 flex-col">{children}</div>,
     },
     {
@@ -45,10 +53,18 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
           <FolderOpen size={14} aria-hidden="true" />
         </IconButton>
       ),
-      collapsed: collapsed[MACHINE_SECTION],
-      weight: weight[MACHINE_SECTION],
-      children: desktopFolders ? <DesktopFoldersSection /> : <MachineExplorerSection collapsed={collapsed[MACHINE_SECTION]} />,
+      collapsed: sectionCollapsed(collapsed, MACHINE_SECTION),
+      weight: sectionWeight(weight, MACHINE_SECTION),
+      children: desktopFolders ? <DesktopFoldersSection /> : <MachineExplorerSection collapsed={sectionCollapsed(collapsed, MACHINE_SECTION)} />,
     },
   ];
-  return <ExplorerStack sections={sections} onToggle={(id) => toggle(id as typeof CLOUD_SECTION)} onResize={(upperId, upperWeight, lowerId, lowerWeight) => resize(upperId as typeof CLOUD_SECTION, upperWeight, lowerId as typeof CLOUD_SECTION, lowerWeight)} />;
+  if (machinesServed) sections.push(...machines.map((machine) => localMachineSection(machine, { collapsed, weight })));
+  const stack = <ExplorerStack sections={sections} onToggle={toggle} onResize={resize} />;
+  if (!machinesServed) return stack;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {stack}
+      <AddLocalMachineRow />
+    </div>
+  );
 };

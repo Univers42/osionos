@@ -1,0 +1,115 @@
+// Machines the files edition reaches over SSH (contract h6Machines). Pure: the reader keeps only the
+// fields the Explorer shows, every state and refusal reads as a line written here, never the desktop's
+// own text (ruling MS25), and no answer carries a host, user or key so none is kept.
+import { ApiError } from "@osionos/http-gate";
+
+import { MAX_ROUTES } from "./addLocalMachineForm";
+
+export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp"] as const;
+export type MachineState = (typeof MACHINE_STATES)[number];
+
+export interface LocalMachine {
+  id: string;
+  label: string;
+  state: MachineState;
+  route: string | null;
+  routes: string[];
+}
+
+export interface MachineStateCopy {
+  status: string;
+  tone: "success" | "warning" | "danger";
+  line: string | null;
+  macLine: string | null;
+  action: "retry" | "forget" | null;
+}
+
+const MACHINE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const isMachineScope = (value: unknown): value is string => typeof value === "string" && MACHINE_ID.test(value);
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+// An unknown state reads as connecting: the Explorer keeps polling quickly instead of showing a frame
+// the desktop may refuse.
+const readState = (value: unknown): MachineState =>
+  MACHINE_STATES.find((state) => state === value) ?? "connecting";
+
+const readRoutes = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? [...new Set(value.filter((name): name is string => typeof name === "string" && name.trim() !== ""))].slice(0, MAX_ROUTES)
+    : [];
+
+const readRoute = (value: unknown, routes: readonly string[]): string | null =>
+  typeof value === "string" && routes.includes(value) ? value : null;
+
+function readMachine(row: unknown): LocalMachine | null {
+  if (!isRecord(row) || row.kind !== "ssh" || !isMachineScope(row.id)) return null;
+  if (typeof row.label !== "string" || row.label.trim() === "") return null;
+  const routes = readRoutes(row.routes);
+  return { id: row.id, label: row.label, state: readState(row.state), route: readRoute(row.route, routes), routes };
+}
+
+export function parseLocalMachines(body: unknown): LocalMachine[] {
+  if (!isRecord(body) || !Array.isArray(body.systems)) return [];
+  return body.systems.map(readMachine).filter((machine): machine is LocalMachine => machine !== null);
+}
+
+export const connectAnswer = (body: unknown, routes: readonly string[]): Pick<LocalMachine, "state" | "route"> => ({
+  state: readState(isRecord(body) ? body.state : undefined),
+  route: readRoute(isRecord(body) ? body.route : undefined, routes),
+});
+
+const STATE_COPY: Record<MachineState, Omit<MachineStateCopy, "macLine">> = {
+  ready: { status: "Connected", tone: "success", line: null, action: null },
+  connecting: { status: "Connecting", tone: "warning", line: "Connecting…", action: null },
+  offline: { status: "Offline", tone: "danger", line: "Can't reach this machine on any of its routes.", action: "retry" },
+  "needs-key": {
+    status: "Needs your key",
+    tone: "warning",
+    line: "This machine does not accept your SSH key yet. Add your public key (~/.ssh/id_ed25519.pub on this computer) to ~/.ssh/authorized_keys on it.",
+    action: "retry",
+  },
+  "key-changed": { status: "Identity changed", tone: "danger", line: "This machine's identity changed. Forget it and add it again if you expect that.", action: "forget" },
+  "no-ssh": { status: "No ssh client", tone: "danger", line: "This computer has no ssh client.", action: null },
+  "no-sftp": { status: "No file access", tone: "danger", line: "This machine does not offer file access over SSH.", action: null },
+};
+
+const MAC_KEY_LINE = "If your key has a passphrase, run ssh-add --apple-use-keychain first.";
+
+export const machineStateCopy = (state: MachineState, isMac: boolean): MachineStateCopy => ({
+  ...STATE_COPY[state],
+  macLine: isMac && state === "needs-key" ? MAC_KEY_LINE : null,
+});
+
+// The desktop's error code arrives as ApiError.message (http-gate reads body.error first). The 502
+// answer's per-route list is a top-level field http-gate drops, so the unreachable line cannot name
+// the routes; it stays one fixed line until the desktop nests that list under `details`.
+const ADD_FAILURES: Record<string, string> = {
+  "403:system_declined": "You declined this machine in ASAP's box, so nothing was added.",
+  "409:routes_disagree": "These routes reach different computers. Keep only the routes to this machine.",
+  "409:system_exists": "This machine is already in the Explorer.",
+  "502:unreachable": "No route reached this machine. Check that it is on and accepts SSH, then try again.",
+};
+const ADD_REFUSED = "ASAP refused these details. Check the name, user, port and addresses.";
+const ADD_FAILED = "ASAP could not add this machine. Try again.";
+
+export function addFailure(error: unknown): string {
+  if (!(error instanceof ApiError)) return ADD_FAILED;
+  if (error.status === 422) return ADD_REFUSED;
+  return ADD_FAILURES[`${error.status}:${error.message}`] ?? ADD_FAILED;
+}
+
+export const forgetFailure = (error: unknown): string =>
+  error instanceof ApiError && error.status === 409 && error.message === "system_in_use"
+    ? "Databases attached from this machine still use it. Detach them in Settings, then forget it."
+    : "ASAP could not forget this machine. Try again.";
+
+// Caveat: 5 s while any machine is not ready and 30 s otherwise are guesses, not measurements. A
+// machine that drops between two slow polls shows as ready for up to 30 s (window focus refetches
+// sooner), and a list with a machine that stays offline polls every 5 s for as long as it is open.
+const QUICK_POLL_MS = 5_000;
+const SLOW_POLL_MS = 30_000;
+
+export const nextPollDelay = (machines: readonly LocalMachine[]): number =>
+  machines.some((machine) => machine.state !== "ready") ? QUICK_POLL_MS : SLOW_POLL_MS;
