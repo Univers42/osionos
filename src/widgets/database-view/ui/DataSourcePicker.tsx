@@ -32,9 +32,13 @@ export const DataSourcePicker: React.FC<DataSourcePickerProps> = ({ current, onP
 
   React.useEffect(() => {
     let active = true;
-    listLiveSources().then((catalog) => {
-      if (active) setSources(catalog);
-    });
+    listLiveSources()
+      .then((catalog) => {
+        if (active) setSources(catalog);
+      })
+      .catch(() => {
+        if (active) setSources([]);
+      });
     return () => {
       active = false;
     };

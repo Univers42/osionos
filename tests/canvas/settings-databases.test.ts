@@ -89,7 +89,7 @@ test("the attach panel exposes a delayed wait status and disables pending fields
   assert.match(panel, /role="status"/);
   assert.match(panel, /attachWaitMessage\(/);
   assert.match(panel, /ATTACH_WAIT_DELAY_MS = 400/);
-  assert.match(panel, /disabled=\{busy\}/);
+  assert.match(panel, /disabled=\{busy \|\| disabled\}/);
 });
 
 test("parseAttachedDatabases keeps only id, engine, name, createdAt — never a DSN", () => {

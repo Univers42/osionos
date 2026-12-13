@@ -9,6 +9,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { lockedErrorMessage } from "@/shared/api/keychainLock";
 import type { LibraryItemRow } from "./libraryDatabaseModel";
 import type { LiveSourceMount, LiveSourceTable } from "./liveMountTables";
 import { subscribeLiveMountCatalog } from "./liveMountCatalog";
@@ -42,9 +43,13 @@ type Catalog = ReturnType<typeof attachedCatalog>;
 
 // Caveat: only the current viewer's catalog is retained. Switching workspaces
 // discards even a successful read, so returning may briefly hide attached rows.
-interface CatalogRequest { key: string; catalog?: Catalog; loading: boolean }
+interface CatalogRequest { key: string; catalog?: Catalog; lockedMessage?: string; loading: boolean }
 let current: CatalogRequest | undefined;
 const listeners = new Set<() => void>();
+
+export function lockedAttachedMessage(): string | null {
+  return current?.lockedMessage ?? null;
+}
 
 export function subscribeAttached(listener: () => void): () => void {
   const notify = () => listener();
@@ -90,7 +95,16 @@ async function loadCatalog(request: CatalogRequest): Promise<void> {
     if (request.catalog?.empty === next.empty && JSON.stringify(request.catalog.rows) === JSON.stringify(next.rows)) return;
     request.catalog = next;
     for (const listener of listeners) listener();
-  } catch {
+  } catch (error) {
+    const locked = lockedErrorMessage(error);
+    if (locked !== null) {
+      request.lockedMessage = locked;
+      if (timer) {
+        clearInterval(timer);
+        timer = undefined;
+      }
+      for (const listener of listeners) listener();
+    }
     // A registry failure is not evidence that the workspace has no mounts.
   } finally {
     request.loading = false;
@@ -121,11 +135,13 @@ export function watchAttachedCatalog(): () => void {
     current.loading = true;
     void loadCatalog(current);
   });
-  timer ??= setInterval(() => {
-    if (!current || current.loading) return;
-    current.loading = true;
-    void loadCatalog(current);
-  }, 60_000);
+  if (!current?.lockedMessage) {
+    timer ??= setInterval(() => {
+      if (!current || current.loading || current.lockedMessage) return;
+      current.loading = true;
+      void loadCatalog(current);
+    }, 60_000);
+  }
   return () => {
     offInvalidation();
     mounted -= 1;

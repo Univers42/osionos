@@ -18,26 +18,10 @@ import {
   type LocalProvider,
 } from "@/features/ai/api/localProvider";
 import { PROVIDER_PRESETS, presetOf } from "./providerPresets";
-import { ApiError } from "@/shared/api/client";
+import { localProviderError, localProviderPanelState } from "./localProviderModel";
 import { Button, Input, Select } from "@/shared/ui";
 import { ChoiceCard } from "./aiConnectionControls";
 import { FIELD_LABEL, MCP_TEXT_DANGER_SM, MCP_TEXT_MUTED_SM } from "./aiPanelClasses";
-
-function providerError(error: unknown): string {
-  if (error instanceof ApiError) {
-    switch (error.code) {
-      case "key_required":
-        return "Enter the provider's API key.";
-      case "declined":
-        return "You declined the provider in the confirmation dialog.";
-      case "confirm_pending":
-        return "A confirmation dialog is already open.";
-      case "invalid_provider":
-        return "That URL or model is not accepted: use https, or http only for localhost.";
-    }
-  }
-  return error instanceof Error ? error.message : "The AI provider request failed.";
-}
 
 export const LocalAiProviderSection: React.FC = () => {
   const fieldId = useId();
@@ -60,7 +44,7 @@ export const LocalAiProviderSection: React.FC = () => {
         setBaseUrl(saved.baseUrl ?? "");
         setModel(saved.model ?? "");
       } catch (failure) {
-        if (active) setError(providerError(failure));
+        if (active) setError(localProviderError(failure));
       } finally {
         if (active) setBusy(false);
       }
@@ -94,7 +78,7 @@ export const LocalAiProviderSection: React.FC = () => {
       setBaseUrl(saved.baseUrl ?? "");
       setModel(saved.model ?? "");
     } catch (failure) {
-      setError(providerError(failure));
+      setError(localProviderError(failure));
     } finally {
       setBusy(false);
     }
@@ -111,7 +95,7 @@ export const LocalAiProviderSection: React.FC = () => {
       setModel("");
       setApiKey("");
     } catch (failure) {
-      setError(providerError(failure));
+      setError(localProviderError(failure));
     } finally {
       setBusy(false);
     }
@@ -120,6 +104,7 @@ export const LocalAiProviderSection: React.FC = () => {
   const keyHint = preset.local
     ? " (optional)"
     : provider?.configured ? " (leave empty to keep the saved one)" : "";
+  const panel = localProviderPanelState(provider, busy);
 
   return (
     <ChoiceCard
@@ -127,23 +112,26 @@ export const LocalAiProviderSection: React.FC = () => {
       hint="When you save, the desktop app shows a confirmation dialog."
       action={
         <span className="flex items-center gap-2">
-          <Button tone="primary" onClick={() => void saveProvider()} disabled={busy}>
+          <Button tone="primary" onClick={() => void saveProvider()} disabled={panel.saveDisabled}>
             Save
           </Button>
           {provider?.configured ? (
-            <Button tone="danger" onClick={() => void forgetProvider()} disabled={busy}>
+            <Button tone="danger" onClick={() => void forgetProvider()} disabled={panel.removeDisabled}>
               Forget
             </Button>
           ) : null}
         </span>
       }
     >
+      {panel.lockedMessage ? (
+        <p role="status" className={MCP_TEXT_DANGER_SM}>{panel.lockedMessage}</p>
+      ) : null}
       {provider?.configured ? (
         <p role="status" className={MCP_TEXT_MUTED_SM}>
           Connected: {presetOf(provider.wire, provider.baseUrl).label} · {provider.model}
         </p>
       ) : null}
-      <fieldset disabled={busy} className="min-w-0 space-y-3">
+      <fieldset disabled={panel.saveDisabled} className="min-w-0 space-y-3">
         <div>
           <label htmlFor={`${fieldId}-preset`} className={FIELD_LABEL}>Provider</label>
           <Select
@@ -178,7 +166,7 @@ export const LocalAiProviderSection: React.FC = () => {
           />
         </div>
       </fieldset>
-      {error ? <p role="alert" className={MCP_TEXT_DANGER_SM}>{error}</p> : null}
+      {error && error !== panel.lockedMessage ? <p role="alert" className={MCP_TEXT_DANGER_SM}>{error}</p> : null}
       {provider?.configured && provider.sealed === false ? (
         <p className={MCP_TEXT_DANGER_SM}>
           This system has no keychain, so the key is stored in a file only this user account can read.

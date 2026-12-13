@@ -14,6 +14,8 @@ export interface LocalProvider {
   model: string | null;
   /** False when the system has no keychain: the key is then a plain file only this user can read. */
   sealed: boolean;
+  /** True when the desktop keychain refused to open the saved AI key for this launch. */
+  locked?: boolean;
 }
 
 export interface LocalProviderInput {

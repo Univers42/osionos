@@ -17,7 +17,11 @@ import { Button } from "@/shared/ui";
 import { folderAttachSummary } from "./databaseAttach";
 import { attachFolder } from "./databasesApi";
 
-export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boolean }> = ({ onAttached, compact = false }) => {
+export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boolean; disabled?: boolean }> = ({
+  onAttached,
+  compact = false,
+  disabled = false,
+}) => {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ role: "status" | "alert"; message: string } | null>(null);
 
@@ -47,7 +51,7 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boole
           <p className="min-w-0 truncate text-sm font-medium">
             Attach a folder of SQLite files
           </p>
-          <Button type="button" className="shrink-0 whitespace-nowrap" disabled={busy} onClick={() => void chooseFolder()}>
+          <Button type="button" className="shrink-0 whitespace-nowrap" disabled={busy || disabled} onClick={() => void chooseFolder()}>
             {busy ? "Waiting for your answer…" : "Choose folder…"}
           </Button>
         </div>
@@ -56,7 +60,7 @@ export const AttachFolderRow: React.FC<{ onAttached: () => void; compact?: boole
         title="Attach a folder of SQLite files"
         description="Pick a folder; every SQLite database directly inside it is attached. You confirm the list in a system dialog."
         action={
-          <Button type="button" disabled={busy} onClick={() => void chooseFolder()}>
+          <Button type="button" disabled={busy || disabled} onClick={() => void chooseFolder()}>
             {busy ? "Waiting for your answer…" : "Choose folder…"}
           </Button>
         }

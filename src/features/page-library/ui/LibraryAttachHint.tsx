@@ -9,15 +9,22 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { AttachFolderRow } from "@/features/settings/databases/AttachFolderRow";
 import { invalidateLiveMounts } from "@/widgets/database-view/model/liveMountCatalog";
-import { refreshAttached } from "@/widgets/database-view/model/libraryAttachedDatabases";
+import { lockedAttachedMessage, refreshAttached, subscribeAttached } from "@/widgets/database-view/model/libraryAttachedDatabases";
 
 export const LibraryAttachHint: React.FC = () => {
+  const [lockedMessage, setLockedMessage] = useState<string | null>(() => lockedAttachedMessage());
+  useEffect(() => subscribeAttached(() => setLockedMessage(lockedAttachedMessage())), []);
+
   return (
     <div className="px-[clamp(6px,3cqw,36px)]">
-      <AttachFolderRow compact onAttached={() => { invalidateLiveMounts(); refreshAttached(); }} />
+      {lockedMessage ? (
+        <p role="status" className="pb-2 text-sm text-osio-fg-muted">{lockedMessage}</p>
+      ) : (
+        <AttachFolderRow compact onAttached={() => { invalidateLiveMounts(); refreshAttached(); }} />
+      )}
     </div>
   );
 };

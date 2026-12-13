@@ -26,6 +26,7 @@
  */
 
 import { api, getActivePageJwt, API_BASE } from "@/shared/api/client";
+import { lockedErrorMessage } from "@/shared/api/keychainLock";
 import { parseMounts, type LiveMountInfo } from "./liveMountParse";
 
 export type { LiveMountInfo } from "./liveMountParse";
@@ -35,6 +36,9 @@ const TENANT_ID = (((import.meta.env ?? {}) as Record<string, string | undefined
 
 const CACHE_TTL_MS = 60_000;
 let mountsCache: { value: LiveMountInfo[]; expiresAt: number } | null = null;
+// Caveat: latched for the rest of the launch; only a full page reload clears it
+// because the desktop shell never unlocks the keychain mid-session.
+let lockedFailure: Error | null = null;
 const mountsListeners = new Set<() => void>();
 
 export function subscribeLiveMountCatalog(listener: () => void): () => void {
@@ -71,11 +75,20 @@ export function invalidateLiveMounts(): void {
 /** Every registered database for the tenant. Online: registry via the bridge is
  *  authoritative and throws on failure (no mock fallback). Offline: env mounts. */
 export async function listLiveMounts(): Promise<LiveMountInfo[]> {
+  if (lockedFailure) throw lockedFailure;
   if (mountsCache && mountsCache.expiresAt > Date.now()) return mountsCache.value;
   if (!API_BASE) return envFallbackMounts(); // truly offline (no bridge URL)
-  const registryMounts = await fetchRegistryMounts(); // throws on registry error
-  if (registryMounts.length > 0) {
-    mountsCache = { value: registryMounts, expiresAt: Date.now() + CACHE_TTL_MS };
+  try {
+    const registryMounts = await fetchRegistryMounts(); // throws on registry error
+    if (registryMounts.length > 0) {
+      mountsCache = { value: registryMounts, expiresAt: Date.now() + CACHE_TTL_MS };
+    }
+    return registryMounts;
+  } catch (error) {
+    const locked = lockedErrorMessage(error);
+    if (locked !== null) {
+      lockedFailure = error instanceof Error ? error : Object.assign(new Error(locked), { status: 503, code: "locked" });
+    }
+    throw error;
   }
-  return registryMounts;
 }

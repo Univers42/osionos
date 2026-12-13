@@ -67,10 +67,11 @@ const ReadOnlyNotice: React.FC = () => (
 
 interface AttachFormProps {
   workspaceId: string;
+  disabled?: boolean;
   onAttached: () => void;
 }
 
-const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
+const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, disabled = false, onAttached }) => {
   const ids = { engine: useId(), name: useId(), dsn: useId(), dsnHint: useId() };
   const [engine, setEngine] = useState(ENGINES[0].id);
   const [name, setName] = useState("");
@@ -123,7 +124,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
         title={<label htmlFor={ids.engine}>Engine</label>}
         description="Only these engines can be attached."
         action={
-          <Select id={ids.engine} name="engine" value={engine} disabled={busy} onChange={(event) => setEngine(event.target.value)}>
+          <Select id={ids.engine} name="engine" value={engine} disabled={busy || disabled} onChange={(event) => setEngine(event.target.value)}>
             {ENGINES.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.label}</option>)}
           </Select>
         }
@@ -131,7 +132,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
       <SettingRow
         title={<label htmlFor={ids.name}>Name</label>}
         description={`How the database appears in the browser, up to ${NAME_MAX} characters.`}
-        action={<Input id={ids.name} name="database-name" value={name} maxLength={NAME_MAX} placeholder="sales-replica" autoComplete="off" disabled={busy} onChange={(event) => setName(event.target.value)} />}
+        action={<Input id={ids.name} name="database-name" value={name} maxLength={NAME_MAX} placeholder="sales-replica" autoComplete="off" disabled={busy || disabled} onChange={(event) => setName(event.target.value)} />}
       />
       <SettingRow
         stack
@@ -148,7 +149,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
             maxLength={DSN_MAX}
             placeholder={placeholder}
             aria-describedby={ids.dsnHint}
-            disabled={busy}
+            disabled={busy || disabled}
             className="w-[min(560px,80vw)] font-mono"
             onChange={(event) => setDsn(event.target.value)}
           />
@@ -157,7 +158,7 @@ const AttachForm: React.FC<AttachFormProps> = ({ workspaceId, onAttached }) => {
       <SettingRow
         danger={Boolean(error)}
         title={error ? <span role="alert">{error}</span> : <span role="status">{notice ?? "Ready to attach."}</span>}
-        action={<Button type="submit" tone="primary" disabled={busy}>{busy ? "Attaching…" : "Attach database"}</Button>}
+        action={<Button type="submit" tone="primary" disabled={busy || disabled}>{busy ? "Attaching…" : "Attach database"}</Button>}
       />
       {busy && showAttachWait && (
         <p role="status" aria-live="polite" className="mt-2 text-sm text-osio-fg-muted">
@@ -234,6 +235,7 @@ const AttachedList: React.FC<AttachedListProps> = ({ databases, onChanged }) => 
 export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId }) => {
   const [status, setStatus] = useState<PanelStatusState>("loading");
   const [error, setError] = useState<string | null>(null);
+  const [lockedMessage, setLockedMessage] = useState<string | null>(null);
   const [databases, setDatabases] = useState<AttachedDatabase[]>([]);
 
   const [revision, setRevision] = useState(0);
@@ -246,10 +248,18 @@ export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId
     void listAttached(workspaceId).then((outcome) => {
       if (!live) return;
       if (outcome.kind === "ok") {
+        setLockedMessage(null);
         setDatabases(outcome.value);
         setStatus("ready");
         return;
       }
+      if (outcome.kind === "locked") {
+        setLockedMessage(outcome.message);
+        setError(null);
+        setStatus("ready");
+        return;
+      }
+      setLockedMessage(null);
       setError(outcome.kind === "disabled" ? "Attaching databases is not available on this server." : outcome.message);
       setStatus("error");
     });
@@ -258,18 +268,23 @@ export const DatabasesPanel: React.FC<{ workspaceId?: string }> = ({ workspaceId
 
   if (!workspaceId) return <EmptyState icon={<Database size={16} />} title="Open a workspace first" hint="Databases attach to a workspace." />;
 
+  const locked = Boolean(lockedMessage);
+
   return (
     <div className="flex flex-col gap-8">
       <Section title="Attach database" anchor="attach-database" description="Connect a database you already run so the workspace can read it.">
+        {lockedMessage && <p role="status" className="text-sm text-osio-fg-muted">{lockedMessage}</p>}
         {IS_LOCAL_FILES_EDITION ? <LocalNotice /> : <ReadOnlyNotice />}
-        {IS_LOCAL_FILES_EDITION && <AttachFolderRow onAttached={onAttached} />}
-        <AttachForm workspaceId={workspaceId} onAttached={onAttached} />
+        {IS_LOCAL_FILES_EDITION && <AttachFolderRow onAttached={onAttached} disabled={locked} />}
+        <AttachForm workspaceId={workspaceId} disabled={locked} onAttached={onAttached} />
       </Section>
-      <Section title="Attached databases">
-        <PanelStatus status={status} error={error} onRetry={() => { setStatus("loading"); reload(); }}>
-          <AttachedList databases={databases} onChanged={reload} />
-        </PanelStatus>
-      </Section>
+      {!locked && (
+        <Section title="Attached databases">
+          <PanelStatus status={status} error={error} onRetry={() => { setStatus("loading"); reload(); }}>
+            <AttachedList databases={databases} onChanged={reload} />
+          </PanelStatus>
+        </Section>
+      )}
     </div>
   );
 };

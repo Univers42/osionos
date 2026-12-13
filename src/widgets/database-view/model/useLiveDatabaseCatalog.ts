@@ -25,12 +25,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { API_BASE } from "@/shared/api/client";
+import { lockedErrorMessage } from "@/shared/api/keychainLock";
 import { listLiveSources, type LiveSourceMount } from "./liveMountTables";
 
 /** The bridge transport is configured iff the app has a base URL (VITE_API_URL). */
 const BRIDGE_CONFIGURED = Boolean(API_BASE);
 
-export type CatalogStatus = "loading" | "ready" | "empty" | "unconfigured" | "error";
+export type CatalogStatus = "loading" | "ready" | "empty" | "unconfigured" | "locked" | "error";
 
 export interface LiveDatabaseCatalog {
   status: CatalogStatus;
@@ -58,6 +59,13 @@ export function useLiveDatabaseCatalog(): LiveDatabaseCatalog {
       })
       .catch((cause: unknown) => {
         if (!alive) return;
+        const locked = lockedErrorMessage(cause);
+        if (locked !== null) {
+          setMounts([]);
+          setError(locked);
+          setStatus("locked");
+          return;
+        }
         // A registry failure is an ERROR, not "empty" — surface it so we never
         // pretend the partial mock set is the real database list.
         setMounts([]);

@@ -157,6 +157,10 @@ export const DatabasesPanel: React.FC = () => {
               e.g. <code className="text-[var(--osio-fg-muted)]">https://bridge.example.com</code>) and rebuild.
             </p>
           </div>
+        ) : status === "locked" ? (
+          <p role="status" className="px-4 py-10 text-center text-xs text-osio-fg-muted">
+            {error}
+          </p>
         ) : status === "error" ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
             <AlertTriangle size={24} strokeWidth={1.5} className="text-[var(--osio-danger)]" />

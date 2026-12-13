@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { useCallback, useState } from "react";
+import { lockedErrorMessage } from "@/shared/api/keychainLock";
 import { runSqlRo, type SqlRoResult } from "../api/sqlRoClient";
 
 interface SqlRunState {
@@ -29,7 +30,8 @@ export function useSqlRun() {
     try {
       setState({ running: false, result: await runSqlRo(dbId, sql), error: null });
     } catch (error) {
-      setState({ running: false, result: null, error: error instanceof Error ? error.message : "Query failed." });
+      const message = lockedErrorMessage(error) ?? (error instanceof Error ? error.message : "Query failed.");
+      setState({ running: false, result: null, error: message });
     }
   }, []);
 

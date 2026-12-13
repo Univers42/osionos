@@ -16,9 +16,14 @@
 
 import { bridgeServes } from "@/shared/api/bridgeCapabilities";
 import { ApiError, api, getActivePageJwt } from "@/shared/api/client";
+import { lockedErrorMessage } from "@/shared/api/keychainLock";
 import { parseAttachedDatabases, parseFolderAttach, type FolderAttachResult, type AttachInput, type AttachedDatabase, type ProbeResult } from "./databaseAttach";
 
-export type DatabasesOutcome<T> = { kind: "ok"; value: T } | { kind: "disabled" } | { kind: "error"; message: string };
+export type DatabasesOutcome<T> =
+  | { kind: "ok"; value: T }
+  | { kind: "disabled" }
+  | { kind: "locked"; message: string }
+  | { kind: "error"; message: string };
 
 const jwt = (): string | undefined => getActivePageJwt() ?? undefined;
 
@@ -28,11 +33,13 @@ export function folderAttachConflictReason(error: unknown): string {
     return reason || "The folder dialog could not be opened.";
   }
   const result = failure(error);
-  return result.kind === "error" ? result.message : "Attaching databases is not available.";
+  return result.kind === "error" || result.kind === "locked" ? result.message : "Attaching databases is not available.";
 }
 
 /** Bridge messages are fixed strings (it never relays upstream text), so they are safe to show. */
-function failure(error: unknown): { kind: "disabled" } | { kind: "error"; message: string } {
+function failure(error: unknown): { kind: "disabled" } | { kind: "locked"; message: string } | { kind: "error"; message: string } {
+  const locked = lockedErrorMessage(error);
+  if (locked !== null) return { kind: "locked", message: locked };
   if (error instanceof ApiError && error.status === 404 && error.code !== "not_found") return { kind: "disabled" };
   return { kind: "error", message: error instanceof Error && error.message ? error.message : "The request failed." };
 }
