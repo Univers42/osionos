@@ -17,9 +17,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { NumberStepInput } from "../../src/shared/notion-database-sys/src/components/views/table/cellRenderers/NumberStepInput.tsx";
 import { startHoldRepeat } from "../../src/shared/notion-database-sys/src/components/views/table/cellRenderers/useHoldRepeat.ts";
-import {
-  resolveColumnTool, type ColumnTool, type ToolView,
-} from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
+import { resolveColumnTool, type ColumnTool, type ToolView } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 import {
   commitNumberText, editableNumberText, isLockedNumber, isNumberTool, numberRefusalText, numberRuleOf,
@@ -54,9 +52,7 @@ test("the number editor follows both the property type and the tool", () => {
     assert.equal(isNumberTool(tool), false);
     assert.equal(usesNumberEditor("text", tool), false);
   }
-  for (const type of ["title", "relation", "checkbox"]) {
-    assert.equal(usesNumberEditor(type, integer), false);
-  }
+  for (const type of ["title", "relation", "checkbox"]) assert.equal(usesNumberEditor(type, integer), false);
   for (const tool of [undefined, resolve({ family: "boolean" }), resolve({ family: "date" })]) {
     assert.equal(usesNumberEditor("number", tool), false);
   }
@@ -87,6 +83,12 @@ test("integer writes normalize whitespace, exponents and negative zero", () => {
   assert.deepEqual(commitNumberText("1e3", 5, integer, true), { kind: "write", value: 1000 });
   const zero = commitNumberText("-0", 5, integer, true);
   assert.ok(zero.kind === "write" && Object.is(zero.value, 0));
+});
+
+test("NUMERIC(10,2) refuses overflow and accepts its exact maximum", () => {
+  const commit = (input: string) => commitNumberText(input, "0.00", decimal2, true);
+  assert.deepEqual(commit("123456789012.5"), { kind: "refused", reason: "out_of_range" });
+  assert.deepEqual(commit("99999999.99"), { kind: "write", value: "99999999.99" });
 });
 
 test("equivalent text is unchanged even when existing data breaks the rule", () => {
@@ -155,9 +157,7 @@ test("twenty local steps produce one exact commit in the previous encoding", () 
     text = next.text;
   }
   assert.equal(text, "0.30");
-  const result = commitNumberText(text, 0.1, decimal2, true);
-  assert.ok(result.kind === "write");
-  assert.equal(result.value, 0.3);
+  assert.deepEqual(commitNumberText(text, 0.1, decimal2, true), { kind: "write", value: 0.3 });
   assert.deepEqual(commitNumberText(text, "0.10", decimal2, true), { kind: "write", value: "0.30" });
 });
 

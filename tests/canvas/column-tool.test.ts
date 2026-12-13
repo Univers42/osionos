@@ -20,7 +20,7 @@ import {
 import { mapLiveColumn, mapLiveTable } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
 import { commitNumberText } from "../../src/shared/notion-database-sys/src/store/live/numberCellEdit.ts";
 import { textCapOf } from "../../src/shared/notion-database-sys/src/store/live/textCap.ts";
-import type { LiveColumnSchema, LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
+import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
 type Contract = NonNullable<LiveColumnSchema["contract"]>;
 const raw = { mode: "raw" } as const;
@@ -87,9 +87,24 @@ test("varchar distinguishes declared and enforced lengths", () => {
 
 test("decimal preserves scale", () => {
   const tool = resolve({ family: "decimal", affinity: "numeric", precision: 10, scale: 2, loose: true });
-  assert.equal(tool.kind, TOOL.decimal);
-  assert.equal(tool.scale, 2);
+  assert.deepEqual([tool.kind, tool.scale], [TOOL.decimal, 2]);
+  assert.deepEqual([tool.min, tool.max], ["-99999999.99", "99999999.99"]);
   assert.equal(describeColumnTool(tool), "Decimal number, 2 decimals");
+});
+
+test("decimal bounds fill only missing limits for supported precision and scale", () => {
+  const bounds = (options: Partial<Contract>) => {
+    const { min, max } = resolve({ family: "decimal", ...options });
+    return [min, max];
+  };
+  assert.deepEqual(bounds({ precision: 5, scale: 5 }), ["-0.99999", "0.99999"]);
+  assert.deepEqual(bounds({ precision: 3, scale: 0 }), ["-999", "999"]);
+  const limit = "9".repeat(35) + "." + "9".repeat(30);
+  assert.deepEqual(bounds({ precision: 65, scale: 30 }), ["-" + limit, limit]);
+  assert.deepEqual(bounds({ precision: 10, scale: 2, min: "0" }), ["0", "99999999.99"]);
+  for (const options of [{ scale: 2 }, { precision: 5, scale: 7 }, { precision: 5, scale: -2 }]) {
+    assert.deepEqual(bounds(options), [null, null]);
+  }
 });
 
 test("rowid preserves exact signed 64-bit bounds", () => {
@@ -172,10 +187,7 @@ test("smart hints leave boolean, date and binary tools alone", () => {
 });
 
 test("mapping preserves native type and only attaches a supplied contract", () => {
-  const column: LiveColumnSchema = {
-    name: "name", native_type: "VARCHAR(40)", normalized_type: "text", nullable: false,
-    default: null, enum_values: null, references: null, inferred: false,
-  };
+  const column = liveColumn({ name: "name", native_type: "VARCHAR(40)", normalized_type: "text" });
   const mapped = mapLiveColumn({ ...column, contract: varchar }, "db");
   assert.equal(mapped.nativeType, column.native_type);
   assert.equal(mapped.typeContract, varchar);
@@ -185,10 +197,7 @@ test("mapping preserves native type and only attaches a supplied contract", () =
 });
 
 test("table tools retain declared labels and reuse equal views", () => {
-  const column: LiveColumnSchema = {
-    name: "count", native_type: "INTEGER", normalized_type: "integer", nullable: false,
-    default: null, enum_values: null, references: null, inferred: false,
-  };
+  const column = liveColumn({ name: "count", native_type: "INTEGER" });
   const properties = {
     count: mapLiveColumn({ ...column, contract: { family: "integer", affinity: "integer" } }, "db"),
     binary: mapLiveColumn({ ...column, name: "binary", native_type: "BLOB", contract: { family: "binary" } }, "db"),
@@ -255,15 +264,14 @@ test("identity, identity_always and unfamiliar auto values", () => {
   assert.equal(unfamiliar.engineOnly, false);
 });
 
+function mapTitleTable(name: string, ...columns: LiveColumnSchema[]) {
+  return mapLiveTable({ name, primary_key: ["id"], columns }, "db");
+}
+
 test("a capped varchar title gets the text cap its contract declares", () => {
-  const schema: LiveTableSchema = {
-    name: "articles", primary_key: ["id"],
-    columns: [
-      liveColumn({}),
-      liveColumn({ name: "title", native_type: "varchar(40)", normalized_type: "text", contract: { ...varchar, enforced: true } }),
-    ],
-  };
-  const { properties } = mapLiveTable(schema, "db");
+  const { properties } = mapTitleTable("articles", liveColumn({}),
+    liveColumn({ name: "title", native_type: "varchar(40)", normalized_type: "text", contract: { ...varchar, enforced: true } }),
+  );
   const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("title");
   assert.ok(tool);
   assert.equal(tool.kind, TOOL.text);
@@ -272,14 +280,10 @@ test("a capped varchar title gets the text cap its contract declares", () => {
 });
 
 test("an identity-always primary key picked as title is read only", () => {
-  const schema: LiveTableSchema = {
-    name: "counters", primary_key: ["id"],
-    columns: [
-      liveColumn({ contract: { family: "integer", affinity: "integer", auto: "identity_always" } }),
-      liveColumn({ name: "value" }),
-    ],
-  };
-  const { properties, titlePropertyId } = mapLiveTable(schema, "db");
+  const { properties, titlePropertyId } = mapTitleTable("counters",
+    liveColumn({ contract: { family: "integer", affinity: "integer", auto: "identity_always" } }),
+    liveColumn({ name: "value" }),
+  );
   assert.equal(titlePropertyId, "id");
   const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("id");
   assert.ok(tool);
@@ -288,11 +292,8 @@ test("an identity-always primary key picked as title is read only", () => {
 });
 
 test("a plain text title has no tool: editable and uncapped", () => {
-  const schema: LiveTableSchema = {
-    name: "notes", primary_key: ["id"],
-    columns: [liveColumn({}), liveColumn({ name: "name", native_type: "text", normalized_type: "text" })],
-  };
-  const { properties } = mapLiveTable(schema, "db");
+  const name = liveColumn({ name: "name", native_type: "text", normalized_type: "text" });
+  const { properties } = mapTitleTable("notes", liveColumn({}), name);
   const tools = columnTools(properties, { mode: "raw", asText: new Set() });
   assert.equal(tools.has("name"), false);
   assert.equal(textCapOf(tools.get("name")), null);
