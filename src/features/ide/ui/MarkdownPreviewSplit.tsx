@@ -36,13 +36,13 @@ const TABS: ReadonlyArray<{ mode: RawLayoutMode; label: string; Icon: typeof Cod
 ];
 
 /**
- * Opens on the code: the preview is one shortcut away (Ctrl+Shift+V, Cmd+Shift+V on a Mac).
+ * Opens on the code unless told otherwise: the preview is one shortcut away (Ctrl+Shift+V, Cmd+Shift+V on a Mac).
  * Caveat: when a rename turns the preview on (or another file opens in this view), the
  * preview restarts from the store's text, which trails the editor by its save debounce;
  * the next keystroke or model rebuild brings it level.
  */
-export function useMarkdownPreview(flavor: PreviewFlavor | null, readInitialText: () => string) {
-  const [view, setView] = React.useState<PreviewView>({ mode: "code", returnTo: "code" });
+export function useMarkdownPreview(flavor: PreviewFlavor | null, readInitialText: () => string, initialMode: RawLayoutMode = "code") {
+  const [view, setView] = React.useState<PreviewView>({ mode: initialMode, returnTo: initialMode === "preview" ? "code" : initialMode });
   const [source, setSource] = React.useState(readInitialText);
   const [origin, setOrigin] = React.useState({ flavor, readInitialText });
   if (origin.flavor !== flavor || origin.readInitialText !== readInitialText) {

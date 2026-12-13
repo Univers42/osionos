@@ -2,7 +2,9 @@
 // the page store, the bridge or a language server: the disk stays on the disk (F2). A save carries
 // the hash of what was loaded, so a file changed by the terminal beside it is a choice for the
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
-import { FileWarning, TriangleAlert } from "lucide-react";
+// In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
+// and only text the person typed while armed is ever sent to the disk.
+import { FileWarning } from "lucide-react";
 import React from "react";
 
 import { languageForFileName } from "../features/ide/model/ideLanguages";
@@ -19,10 +21,11 @@ import { collectBytes, textToBytes } from "../features/ide/vfs/bytes";
 import { buildVPath } from "../features/ide/vfs/vpath";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { Button } from "@osionos/ui/atoms/Button";
 import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
+import { useArmGate } from "./armGate";
 import { createDiskOps } from "./diskOps";
 import { fileForKey, type DiskFile } from "./fileKeys";
+import { SAVE_WORDS, SaveNotice, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
@@ -50,16 +53,27 @@ function failureOf(error: unknown): Load {
 
 const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded }> = ({ session, provider, file, fileKey, loaded }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
+  const rootRef = React.useRef<HTMLDivElement>(null);
   const hash = React.useRef(loaded.hash);
   const savedVersion = React.useRef(0);
+  const gated = session.desktop === true;
+  const armed = useArmGate(gated, rootRef);
+  const armedRef = React.useRef(armed);
+  // True once the buffer holds a change made while armed; text that never passed the gate is never saved.
+  const personEdited = React.useRef(false);
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
-  const [saveState, setSaveState] = React.useState<"saved" | "saving" | "conflict" | "failed">("saved");
+  const [saveState, setSaveState] = React.useState<SaveState>("saved");
   const language = languageForFileName(baseOf(file.rel));
   const uri = pathOf(file).uri;
   const flavor = previewFlavorOf(baseOf(file.rel), language.id);
   // Stable per file: the preview restarts its text whenever this function changes.
   const readInitialText = React.useCallback(() => loaded.text, [loaded.text]);
-  const preview = useMarkdownPreview(flavor, readInitialText);
+  const preview = useMarkdownPreview(flavor, readInitialText, gated && flavor === "omd" ? "split" : "code");
+  const previewText = preview.onText;
+  const onText = React.useCallback((text: string) => {
+    if (armedRef.current) personEdited.current = true;
+    previewText?.(text);
+  }, [previewText]);
 
   const announce = React.useCallback((dirty: boolean) => {
     session.link.tell({ type: EDITOR_TITLE, key: fileKey, title: baseOf(file.rel), dirty });
@@ -67,6 +81,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
   const write = React.useCallback(async (text: string, expect: string) => {
+    if (gated && !personEdited.current) return;
     const bytes = textToBytes(text);
     setSaveState("saving");
     try {
@@ -76,9 +91,10 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       setSaveState("saved");
       announce(false);
     } catch (error) {
-      setSaveState(error instanceof DiskConflict ? "conflict" : "failed");
+      if (error instanceof DiskConflict) setSaveState("conflict");
+      else setSaveState(isFsError(error) && error.code === "ReadOnly" ? "readOnly" : "failed");
     }
-  }, [provider, file.rel, announce]);
+  }, [gated, provider, file.rel, announce]);
 
   const editorRef = useMonacoEditor(hostRef, {
     pageId: fileKey,
@@ -86,7 +102,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     monacoId: language.monacoId,
     uri,
     readInitialText,
-    onText: preview.onText,
+    onText,
     onSave: (text) => { void write(text, hash.current); },
     onStatus: (next) => {
       setStatus(next);
@@ -98,6 +114,10 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     onFormat: () => undefined,
   });
   React.useEffect(() => { editorHandle.current = editorRef; }, [editorRef]);
+  React.useEffect(() => {
+    armedRef.current = armed;
+    editorRef.current?.updateOptions({ readOnly: !armed });
+  }, [armed, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
 
   const takeDisk = React.useCallback(async () => {
@@ -105,7 +125,11 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     const instance = editorHandle.current?.current;
     if (!fresh || fresh === "notText" || !instance) return;
     hash.current = fresh.hash;
+    // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
+    instance.updateOptions({ readOnly: false });
     replaceEditorText(instance, fresh.text);
+    instance.updateOptions({ readOnly: !armedRef.current });
+    personEdited.current = false;
     savedVersion.current = instance.getModel()?.getAlternativeVersionId() ?? 0;
     setSaveState("saved");
     announce(false);
@@ -128,17 +152,24 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     return () => { gone = true; stop?.(); };
   }, [provider, file, editorRef, takeDisk]);
 
-  const words = { saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", failed: "Could not save" }[saveState];
+  // The desktop never saves blind (LF35): keeping mine means saving over the disk as it is now.
+  const keepMine = React.useCallback(async () => {
+    const text = editorHandle.current?.current?.getValue() ?? "";
+    if (!gated) return write(text, "any");
+    const fresh = await readFile(provider, file).catch(() => null);
+    if (!fresh || fresh === "notText") return setSaveState("failed");
+    return write(text, fresh.hash);
+  }, [gated, write, provider, file]);
+
+  // Main asks the person in its own box; only their yes there makes the folder take saves.
+  const allowEdits = React.useCallback(async () => {
+    const answer = await session.client.request("allowEdits", { root: file.root }).catch(() => null);
+    if (answer?.allowEdits === true) await write(editorHandle.current?.current?.getValue() ?? "", hash.current);
+  }, [session.client, file.root, write]);
+
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      {saveState === "conflict" && (
-        <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-sm">
-          <TriangleAlert size={14} aria-hidden="true" className="shrink-0 text-[var(--osio-warning,var(--osio-danger))]" />
-          <span className="min-w-0 flex-1">This file changed on this computer after you opened it.</span>
-          <Button size="sm" onClick={() => void write(editorRef.current?.getValue() ?? "", "any")}>Keep mine</Button>
-          <Button size="sm" onClick={() => void takeDisk()}>Take the disk</Button>
-        </div>
-      )}
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
+      <SaveNotice state={saveState} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
       <MarkdownPreviewSplit
         flavor={flavor}
         mode={preview.mode}
@@ -150,7 +181,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       </MarkdownPreviewSplit>
       <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
         <span className="min-w-0 flex-1 truncate" title={file.rel}>{file.rel}</span>
-        <span role="status">{words}</span>
+        <span role="status">{SAVE_WORDS[saveState]}</span>
         <span>Ln {status.line}, Col {status.col}</span>
         {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
         <span>{language.label}</span>
