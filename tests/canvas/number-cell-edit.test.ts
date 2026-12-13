@@ -185,3 +185,30 @@ test("only editable numeric tools show step buttons", () => {
   assert.match(plain, /<input[^>]*type="text"/);
   assert.doesNotMatch(plain, /<button/);
 });
+
+const hinted = resolve({ family: "text", affinity: "text" }, { mode: "smart", hint: "integer" });
+
+test("a guessed stepper canonicalizes fitting numbers and accepts all other text verbatim", () => {
+  assert.equal(usesNumberEditor("text", hinted), true);
+  assert.deepEqual(stepTypedNumber("12", 1, hinted, true), { text: "13" });
+  for (const [input, value] of [
+    ["13", "13"], [" 13 ", "13"], ["1e3", "1000"], ["1.5", "1.5"], ["n/a", "n/a"], ["", ""],
+  ] as const) {
+    assert.deepEqual(commitNumberText(input, "12", hinted, true), { kind: "write", value });
+  }
+  assert.deepEqual(commitNumberText("", "12", hinted, false), { kind: "write", value: "" });
+  assert.deepEqual(commitNumberText("5", null, hinted, true), { kind: "write", value: "5" });
+});
+
+test("reopening guessed text or matching its canonical form never writes", () => {
+  for (const [input, previous] of [
+    ["12", "12"], [" 12 ", " 12 "], ["", null], [" 12 ", "12"], ["n/a", "n/a"], ["12", 12],
+  ] as const) {
+    assert.deepEqual(commitNumberText(input, previous, hinted, true), { kind: "unchanged" });
+  }
+  const decimal = resolve({ family: "text", affinity: "text" }, { mode: "smart", hint: "decimal" });
+  assert.deepEqual(commitNumberText("12.5", "12.50", decimal, true), { kind: "unchanged" });
+  assert.deepEqual(commitNumberText("12.6", "12.50", decimal, true), { kind: "write", value: "12.6" });
+  assert.deepEqual(commitNumberText("  ", "12", hinted, true), { kind: "write", value: "" });
+  assert.deepEqual(commitNumberText("  ", "", hinted, true), { kind: "unchanged" });
+});

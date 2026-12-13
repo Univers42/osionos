@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
+  columnToolBadge, columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
 import { mapLiveColumn } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
@@ -184,4 +184,30 @@ test("table tools retain declared labels and reuse equal views", () => {
   assert.equal(tools.get("text")?.shownAsText, false);
   const again = columnTools(properties, { mode: "smart", asText: new Set(asText) });
   for (const [id, tool] of tools) assert.equal(again.get(id), tool);
+});
+
+test("smart tools show guesses while raw and Show as text keep the declared tool", () => {
+  const properties = {
+    amount: { id: "amount", name: "Amount", type: "text", nativeType: "TEXT", typeContract: { family: "text" } },
+  } as const;
+  const asText = new Set<string>();
+  for (const [family, label] of [["integer", "Whole number"], ["year", "Year"], ["decimal", "Decimal number"]] as const) {
+    const hints = new Map<string, FamilyName>([["amount", family]]);
+    const smart = columnTools(properties, { mode: "smart", asText }, hints).get("amount");
+    assert.ok(smart);
+    assert.equal(smart.kind, TOOL[family]);
+    assert.equal(smart.hinted, true);
+    assert.equal(smart.family, "text");
+    assert.equal(columnToolBadge(smart), `text · ${label.toLowerCase()}`);
+    assert.equal(describeColumnTool(smart), `${label}, guessed from the values`);
+    const declared = columnTools(properties, { mode: "raw", asText }, hints).get("amount");
+    assert.ok(declared);
+    assert.equal(declared.kind, TOOL.text);
+    assert.equal(declared.hinted, false);
+    assert.equal(columnToolBadge(declared), "text");
+    assert.equal(describeColumnTool(declared), "Text");
+    const plain = columnTools(properties, { mode: "smart", asText: new Set(["amount"]) }, hints);
+    assert.equal(plain.get("amount")?.kind, TOOL.text);
+  }
+  assert.equal(columnToolBadge(resolve({ family: "text" }, { mode: "smart", hint: "year" })), "year");
 });
