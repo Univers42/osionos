@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { fileExtension, indentsWithTabs, languageById, languageForFileName } from "../../src/features/ide/model/ideLanguages.ts";
-import { codeBlockOf, createCodeFileBlock } from "../../src/features/ide/model/codeFile.ts";
+import { codeBlockOf, createCodeFileBlock, languageOfCodeFile } from "../../src/features/ide/model/codeFile.ts";
 import type { PageEntry } from "../../src/entities/page/model/types.ts";
 
 test("fileExtension: dotfiles, paths, multi-dot, no extension", () => {
@@ -59,4 +59,19 @@ test("indentsWithTabs: make needs tabs, gofmt and 42's norm write them, everythi
   for (const name of ["app.py", "index.ts", "README.md", "Makefile.md", "notes.omd", "main.cpp"]) {
     assert.equal(indentsWithTabs(name), false, name);
   }
+});
+
+// The language stored in a code page is what its name meant on the day the file was made. Beta's
+// Makefiles held "plaintext" and stayed uncolored after the editor learned Makefiles (2026-12-14).
+test("a code page takes the language of its name, not the one stored when it was made", () => {
+  const page = (title: string, language: string, content = ""): PageEntry => ({
+    _id: "p", title, workspaceId: "w1", surface: "code", content: [{ ...createCodeFileBlock(title, content), language }],
+  });
+  assert.equal(languageOfCodeFile(page("Makefile", "plaintext")).id, "makefile");
+  assert.equal(languageOfCodeFile(page("theme.scss", "css")).id, "scss");
+  assert.equal(languageOfCodeFile(page("devil", "plaintext", "#!/usr/bin/env bash\nset -eu\n")).id, "shell");
+  assert.equal(languageOfCodeFile(page("notes", "python")).id, "python"); // a name that says nothing keeps what is stored
+  assert.equal(languageOfCodeFile(page("notes.txt", "plaintext")).id, "plaintext");
+  assert.equal(languageOfCodeFile({ _id: "p", title: "main.go", workspaceId: "w1" }).id, "go"); // content not loaded yet
+  assert.equal(languageOfCodeFile(undefined).id, "plaintext");
 });

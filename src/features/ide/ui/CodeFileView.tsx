@@ -17,8 +17,7 @@ import { LoadingPane, Tooltip } from "@/shared/ui";
 import { useUserStore } from "@/features/auth";
 import { usePageStore } from "@/store/usePageStore";
 import { EnvFileStatus } from "@/features/variables/ui/EnvFileStatus";
-import { codeBlockOf, createCodeFileBlock } from "../model/codeFile";
-import { languageById, languageForFileName } from "../model/ideLanguages";
+import { codeBlockOf, createCodeFileBlock, languageOfCodeFile } from "../model/codeFile";
 import { useCodeRunner } from "../model/useCodeRunner";
 import { canFormat, formatCode } from "../model/formatCode";
 import { pagePathOf } from "../model/pagePathOf";
@@ -77,8 +76,8 @@ export const CodeFileView: React.FC<{ pageId: string }> = ({ pageId }) => {
   }, [contentLoaded, page, block, pageId]);
 
   const blockId = block?.id;
-  const languageId = block?.language ?? (page ? languageForFileName(page.title).id : "plaintext");
-  const lang = languageById(languageId);
+  const lang = languageOfCodeFile(page);
+  const languageId = lang.id;
   const flavor = previewFlavorOf(page?.title ?? "", lang.id);
 
   const hostRef = React.useRef<HTMLDivElement | null>(null);
