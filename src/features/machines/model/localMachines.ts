@@ -4,6 +4,7 @@
 import { ApiError } from "@osionos/http-gate";
 
 import { MAX_ROUTES } from "./addLocalMachineForm";
+import { isMachineScope } from "./desktopFilesFrame";
 
 export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp"] as const;
 export type MachineState = (typeof MACHINE_STATES)[number];
@@ -23,10 +24,6 @@ export interface MachineStateCopy {
   macLine: string | null;
   action: "retry" | "forget" | null;
 }
-
-const MACHINE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-export const isMachineScope = (value: unknown): value is string => typeof value === "string" && MACHINE_ID.test(value);
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 

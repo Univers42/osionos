@@ -6,8 +6,9 @@ import test from "node:test";
 
 import { ApiError } from "@osionos/http-gate";
 import {
-  MACHINE_STATES, addFailure, connectAnswer, forgetFailure, isMachineScope, machineStateCopy, nextPollDelay, parseLocalMachines,
+  MACHINE_STATES, addFailure, connectAnswer, forgetFailure, machineStateCopy, nextPollDelay, parseLocalMachines,
 } from "../../src/features/machines/model/localMachines.ts";
+import { isMachineScope } from "../../src/features/machines/model/desktopFilesFrame.ts";
 
 const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
 const OTHER = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";

@@ -32,6 +32,8 @@ export type EditorSession<Peers extends PeerChannel = BroadcastChannel> = {
   peers: Peers;
   /** The desktop files edition: main's native picker, no terminal, no paths. */
   desktop?: true;
+  /** A desktop frame scoped to a machine added over SSH (MS26); absent for this computer. */
+  machine?: string;
 };
 
 export type EditorSessionDeps<Peers extends PeerChannel> = Omit<TerminalAppLinkDeps, "readyAsks"> & {

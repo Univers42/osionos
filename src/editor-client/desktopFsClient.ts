@@ -15,6 +15,8 @@ export interface DesktopFsDeps {
   onCrowded?(crowded: boolean): void;
   /** Waits before a retry after a network failure; injected so tests do not sleep. */
   later?: (run: () => void) => void;
+  /** A machine added over SSH (MS26): named in every hello so main scopes the session to it. */
+  machine?: string;
 }
 
 type FsEvent = { op?: unknown; watch?: unknown; names?: unknown };
@@ -29,7 +31,7 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
   let session: Promise<string>;
 
   async function hello(): Promise<string> {
-    const { status, body } = await deps.post({ op: "hello" });
+    const { status, body } = await deps.post(deps.machine ? { op: "hello", machine: deps.machine } : { op: "hello" });
     deps.onCrowded?.(status === 429);
     if (typeof body.session !== "string") throw fsError("PermissionDenied", undefined, "the files host refused this frame");
     return body.session;

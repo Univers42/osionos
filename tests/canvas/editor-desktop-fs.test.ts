@@ -6,13 +6,13 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createDesktopFsClient, type FsAnswer } from "../../src/editor-client/desktopFsClient.ts";
-import { editorViewOf, isFromDesktopApp } from "../../src/editor-client/desktopSession.ts";
+import { editorViewOf, isFromDesktopApp, opensFolderNatively } from "../../src/editor-client/desktopSession.ts";
 import { isFsError } from "../../src/features/ide/vfs/errors.ts";
 import type { NodeFsState, WatchMessage } from "../../src/features/ide/vfs/nodeFsClient.ts";
 
 type Body = Record<string, unknown>;
 
-function fakeHost(reply: (body: Body) => FsAnswer = () => ({ status: 200, body: { ok: true } })) {
+function fakeHost(reply: (body: Body) => FsAnswer = () => ({ status: 200, body: { ok: true } }), machine?: string) {
   const calls: Body[] = [];
   const polls: Array<(answer: FsAnswer | Error) => void> = [];
   const states: NodeFsState[] = [];
@@ -29,7 +29,7 @@ function fakeHost(reply: (body: Body) => FsAnswer = () => ({ status: 200, body: 
     }
     return Promise.resolve(reply(body));
   };
-  const client = createDesktopFsClient({ post, onState: (state) => states.push(state), later: (run) => waits.push(run) });
+  const client = createDesktopFsClient({ post, onState: (state) => states.push(state), later: (run) => waits.push(run), machine });
   return { client, calls, polls, states, waits };
 }
 
@@ -179,4 +179,29 @@ test("LF28: a hello main has no place for says crowded, and the retry that gets 
   await settle();
   assert.deepEqual(crowded, [true, false]);
   client.close();
+});
+
+const MACHINE = "3f2b8c1e-5a4d-4e6f-9b7a-1c2d3e4f5a6b";
+
+test("MS26: a machine's frame names its machine in every hello, and in nothing else", async () => {
+  const host = fakeHost(() => ({ status: 200, body: { ok: true, roots: [] } }), MACHINE);
+  await host.client.request("roots", {});
+  assert.deepEqual(host.calls[0], { op: "hello", machine: MACHINE });
+  assert.deepEqual(host.calls[2], { op: "roots", session: "s1" });
+  host.polls[0]({ status: 200, body: { error: "Interrupted" } });
+  await settle();
+  assert.deepEqual(host.calls.filter((call) => call.op === "hello"), [{ op: "hello", machine: MACHINE }, { op: "hello", machine: MACHINE }]);
+});
+
+test("MS26: this computer's frame says hello exactly as before, with no machine key", async () => {
+  const host = fakeHost();
+  await settle();
+  assert.deepEqual(host.calls[0], { op: "hello" });
+  assert.equal(Object.hasOwn(host.calls[0], "machine"), false);
+});
+
+test("this computer's frame opens a folder in main's native box; a machine's frame in its own picker", () => {
+  assert.equal(opensFolderNatively({ desktop: true }), true);
+  assert.equal(opensFolderNatively({ desktop: true, machine: MACHINE }), false);
+  assert.equal(opensFolderNatively({}), false, "the node's page has its own picker too");
 });

@@ -15,6 +15,7 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
+import { opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, wordingMoves } from "./diskOps";
 import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
@@ -164,13 +165,15 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* the layout just resets */ }
   };
 
-  // The files edition asks main for its native picker; the page never browses the disk itself.
+  // This computer's frame in the files edition asks main for its native picker and never browses the
+  // disk itself; a machine's frame browses that machine in FolderPicker, which main's box cannot show (MS26).
+  const native = opensFolderNatively(session);
   React.useEffect(() => {
-    if (!picking || !session.desktop) return;
+    if (!picking || !native) return;
     void session.client.request("chooseRoot", {}).then((answer) => { if (answer.root) loadRoots(); }, () => undefined).finally(() => setPicking(false));
-  }, [picking, session, loadRoots]);
+  }, [picking, native, session, loadRoots]);
 
-  if (picking && session.desktop) return null;
+  if (picking && native) return null;
   if (picking) return <FolderPicker client={session.client} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
