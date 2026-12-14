@@ -74,7 +74,7 @@ test("P6: the light of a press falls only where the host's text is darker than i
 test("P6: the library's own press light takes light labels under 4.5:1, and under the rule no label loses contrast to a press", () => {
   const strength = { light: Number(/\n {2}strength: ([\d.]+),/.exec(engine)?.[1]), dark: Number(/\n {2}strengthDark: ([\d.]+),/.exec(engine)?.[1]) };
   assert.ok(strength.light > 0 && strength.dark > 0, "the engine's LIGHT strengths are read");
-  const tones = { default: ["--osio-bg-surface", "--osio-fg-default"], primary: ["--osio-accent", "--osio-accent-fg"], danger: ["--osio-danger", "--osio-accent-fg"] };
+  const tones = { default: ["--osio-bg-surface", "--osio-fg-default"], primary: ["--osio-accent", "--osio-accent-fg"], danger: ["--osio-danger", "--osio-danger-fg"] };
   const luminanceRank = (colour: string) => leastContrast(colour, ["#000000"]).ratio;
   const fell: { where: string; mode: string; tone: string; lit: number }[] = [];
   for (const { name, mode, tokens } of tokenSets) {
