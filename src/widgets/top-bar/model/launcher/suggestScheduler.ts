@@ -23,7 +23,7 @@ export interface SuggestTimer {
   clear(handle: unknown): void;
 }
 
-const realTimer: SuggestTimer = {
+export const realTimer: SuggestTimer = {
   set: (run, ms) => setTimeout(run, ms),
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
 };

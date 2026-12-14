@@ -66,6 +66,5 @@ test("LS40: the candidate is the typed text plus the guess, one space between wo
 test("LS44: no provider, auth and rate-limit answers stop the session; a quota waits; the rest drop", () => {
   for (const code of ["no_provider", "provider_auth", "provider_rate_limited", "guess_stopped"]) assert.equal(guessFailure(code), "stop", code);
   assert.equal(guessFailure("guess_quota"), "quota");
-  assert.equal(guessFailure("guess_off"), "off");
-  for (const code of ["too_slow", "aborted", "provider_error", "provider_unreachable", "invalid_guess", "whatever"]) assert.equal(guessFailure(code), "drop", code);
+  for (const code of ["guess_off", "too_slow", "aborted", "provider_error", "provider_unreachable", "invalid_guess", "whatever"]) assert.equal(guessFailure(code), "drop", code);
 });

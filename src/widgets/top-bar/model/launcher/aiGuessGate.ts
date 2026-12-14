@@ -48,13 +48,13 @@ export function guessCandidate(typed: string, guess: string): string | null {
   return added.trim() ? typed + added : null;
 }
 
-export type GuessFailure = "stop" | "quota" | "off" | "drop";
+export type GuessFailure = "stop" | "quota" | "drop";
 
 const STOPS: ReadonlySet<string> = new Set(["no_provider", "provider_auth", "provider_rate_limited", "guess_stopped"]);
 
-/** LS44: what a failed guess means for the rest of the session. */
+/** LS44: what a failed guess means for the rest of the session. A `guess_off` is main refusing
+ *  on the device, so it only drops: nothing left the machine and the toggle is read per open. */
 export function guessFailure(code: string): GuessFailure {
   if (STOPS.has(code)) return "stop";
-  if (code === "guess_quota") return "quota";
-  return code === "guess_off" ? "off" : "drop";
+  return code === "guess_quota" ? "quota" : "drop";
 }
