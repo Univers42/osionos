@@ -37,6 +37,12 @@ export const opensFolderNatively = (session: Pick<EditorSession, "desktop" | "ma
 /** A machine's main refuses hidden folders (MS22), so only this computer's picker offers them. */
 export const offersHiddenFolders = (session: Pick<EditorSession, "machine">): boolean => session.machine === undefined;
 
+const LOCAL_EMPTY = { title: "No folder open", body: "Open a project from this computer to edit and run it here. Your files stay on this computer.", action: "Open folder" };
+const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse it here. It opens read-only.", action: "Show a folder" };
+
+/** A machine's folders are browsed, not opened to edit and run, so its frame's empty state says so. */
+export const emptyFoldersCopy = (session: Pick<EditorSession, "machine">): typeof LOCAL_EMPTY => (session.machine === undefined ? LOCAL_EMPTY : MACHINE_EMPTY);
+
 export function startDesktopSession(onAppMessage: (data: unknown) => boolean, onState: (state: NodeFsState) => void, onCrowded: (crowded: boolean) => void): EditorSession {
   window.addEventListener("message", (event) => { if (isFromDesktopApp(event, window.parent)) onAppMessage(event.data); });
   window.parent.postMessage({ type: EDITOR_READY }, DESKTOP_APP_ORIGIN);

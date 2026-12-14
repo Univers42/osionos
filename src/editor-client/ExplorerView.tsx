@@ -15,7 +15,7 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
-import { offersHiddenFolders, opensFolderNatively } from "./desktopSession";
+import { emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, wordingMoves } from "./diskOps";
 import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
@@ -177,13 +177,10 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
   if (picking) return <FolderPicker client={session.client} hiddenFolders={offersHiddenFolders(session)} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
+    const copy = emptyFoldersCopy(session);
     return (
-      <StateBlock
-        icon={Folder}
-        title="No folder open"
-        actions={<Button size="sm" tone="primary" onClick={() => setPicking(true)}>Open folder</Button>}
-      >
-        <p>Open a project from this computer to edit and run it here. Your files stay on this computer.</p>
+      <StateBlock icon={Folder} title={copy.title} actions={<Button size="sm" tone="primary" onClick={() => setPicking(true)}>{copy.action}</Button>}>
+        <p>{copy.body}</p>
       </StateBlock>
     );
   }
