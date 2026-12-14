@@ -15,12 +15,15 @@
 // reaches the rows. An alias ranks first on an exact match (rank.ts), so it may
 // never target or shadow a destructive command (ruling HC39).
 
+import { isSearchTemplate } from "@/shared/lib/webTab";
+
 import type { PaletteCommand } from "../commands";
 import { isQuicklinkTemplate } from "./quicklinks";
 
 export interface LauncherAlias { alias: string; commandId: string }
 export interface Quicklink { id: string; name: string; keyword: string; template: string }
-export interface LauncherPrefs { aliases: LauncherAlias[]; quicklinks: Quicklink[] }
+/** `searchEngine` is the web search template (ADR 0109 BD7); absent means the default engine. */
+export interface LauncherPrefs { aliases: LauncherAlias[]; quicklinks: Quicklink[]; searchEngine?: string }
 
 type AliasTarget = Pick<PaletteCommand, "id" | "label" | "destructive">;
 
@@ -106,6 +109,15 @@ function readList<T>(raw: unknown, read: (item: unknown) => T | null, max: numbe
   return kept;
 }
 
+export const REFUSED_ENGINE = "The web search engine was refused because it is not an https address with {query} in it.";
+
+function readSearchEngine(raw: unknown, notices: string[]): { searchEngine?: string } {
+  if (raw === undefined || raw === null) return {};
+  if (typeof raw === "string" && isSearchTemplate(raw)) return { searchEngine: raw };
+  notices.push(REFUSED_ENGINE);
+  return {};
+}
+
 /** The prefs in `raw`, shape-checked; every dropped entry leaves a notice. */
 export function normaliseLauncherPrefs(raw: unknown): { prefs: LauncherPrefs; notices: string[] } {
   const notices: string[] = [];
@@ -114,6 +126,7 @@ export function normaliseLauncherPrefs(raw: unknown): { prefs: LauncherPrefs; no
     prefs: {
       aliases: readList(raw.aliases, readAlias, MAX_ALIASES, "alias", notices),
       quicklinks: readList(raw.quicklinks, readQuicklink, MAX_QUICKLINKS, "quicklink", notices),
+      ...readSearchEngine(raw.searchEngine, notices),
     },
     notices,
   };
@@ -125,9 +138,15 @@ export function unionByKey<T>(local: readonly T[], server: readonly T[], key: (i
   return [...local, ...server.filter((item) => !seen.has(key(item)))];
 }
 
+// The engine is one value, not a list, so there is nothing to union: the account copy wins,
+// which is how a choice made on another device arrives here.
+// Caveat: an engine saved here while the bridge refused the write is replaced by the account's
+// engine at the next sync; it is kept only when the account has none.
 export function mergeLauncherPrefs(local: LauncherPrefs, server: LauncherPrefs): LauncherPrefs {
+  const searchEngine = server.searchEngine ?? local.searchEngine;
   return {
     aliases: unionByKey(local.aliases, server.aliases, (alias) => alias.alias.toLowerCase()).slice(0, MAX_ALIASES),
     quicklinks: unionByKey(local.quicklinks, server.quicklinks, (link) => link.id).slice(0, MAX_QUICKLINKS),
+    ...(searchEngine === undefined ? {} : { searchEngine }),
   };
 }
