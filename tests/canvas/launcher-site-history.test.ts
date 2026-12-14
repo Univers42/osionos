@@ -72,6 +72,8 @@ function fakeBridge(stored: SiteVisit[]) {
     snapshot: async () => { calls.snapshot += 1; return [...stored]; },
     onVisit: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     clear: async () => { stored.length = 0; },
+    user: async () => true,
+    forget: async () => undefined,
   };
   return { bridge, calls, emit: (entry: SiteVisit) => listeners.forEach((listener) => listener(entry)) };
 }

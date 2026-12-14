@@ -27,6 +27,10 @@ export interface SiteHistoryBridge {
   snapshot(): Promise<SiteVisit[]>;
   onVisit(listener: (visit: SiteVisit) => void): () => void;
   clear(): Promise<void>;
+  /** Whose file main records into; null records nothing. False when main refused the id. */
+  user(id: string | null): Promise<boolean>;
+  /** Deletes a signed-out account's file (LS15). */
+  forget(id: string): Promise<void>;
 }
 
 type HistoryScope = { osionosDesktop?: { browsingHistory?: SiteHistoryBridge } };
