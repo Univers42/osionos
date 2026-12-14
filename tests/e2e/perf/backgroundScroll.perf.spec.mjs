@@ -11,32 +11,13 @@
 
 import { expect, test } from "@playwright/test";
 
-import { PERF_USE, bootApp, summarize, writeReport } from "./perfHarness.mjs";
+import { PERF_USE, bootApp, scrollFrames, summarize, writeReport } from "./perfHarness.mjs";
 import { openPageMenuPanel } from "../../browser/core/app.mjs";
 
 test.use(PERF_USE);
 
 const SPEC = "background-scroll";
 const FRAMES = 300;
-
-function scrollFrames(frames) {
-  const scroller = [...document.querySelectorAll("#osio-main .osionos-page")].find((el) => el.checkVisibility());
-  if (!scroller) throw new Error("no visible page scroller");
-  return new Promise((resolve) => {
-    const deltas = [];
-    let last = performance.now();
-    let step = 40;
-    const tick = (now) => {
-      deltas.push(now - last);
-      last = now;
-      if (scroller.scrollTop + scroller.clientHeight + step >= scroller.scrollHeight || scroller.scrollTop + step < 0) step = -step;
-      scroller.scrollTop += step;
-      if (deltas.length < frames) requestAnimationFrame(tick);
-      else resolve({ deltas: deltas.slice(1), range: scroller.scrollHeight - scroller.clientHeight });
-    };
-    requestAnimationFrame(tick);
-  });
-}
 
 const PHOTO_FILL = "radial-gradient(circle at 20% 30%, #e06c4a, transparent 40%), radial-gradient(circle at 80% 70%, #3a7bd5, transparent 45%), linear-gradient(135deg, #1f2d3d, #c9a227 50%, #2e8b57)";
 

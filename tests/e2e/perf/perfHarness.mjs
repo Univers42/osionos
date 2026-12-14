@@ -117,6 +117,29 @@ export async function measureFloor(page, runs = RUNS) {
   return measureToPaint(page, () => page.keyboard.press("ScrollLock"), { runs });
 }
 
+/**
+ * In page: moves the visible page scroller 40 px per frame for `frames` frames, turning round at
+ * either end, and returns the rAF-to-rAF intervals (the first one dropped) with the scroll range.
+ */
+export function scrollFrames(frames) {
+  const scroller = [...document.querySelectorAll("#osio-main .osionos-page")].find((el) => el.checkVisibility());
+  if (!scroller) throw new Error("no visible page scroller");
+  return new Promise((resolve) => {
+    const deltas = [];
+    let last = performance.now();
+    let step = 40;
+    const tick = (now) => {
+      deltas.push(now - last);
+      last = now;
+      if (scroller.scrollTop + scroller.clientHeight + step >= scroller.scrollHeight || scroller.scrollTop + step < 0) step = -step;
+      scroller.scrollTop += step;
+      if (deltas.length < frames) requestAnimationFrame(tick);
+      else resolve({ deltas: deltas.slice(1), range: scroller.scrollHeight - scroller.clientHeight });
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
 /** Reads a `timed()` store action's samples as microseconds. */
 export async function readStoreMicros(page, name) {
   const ms = await page.evaluate((n) => globalThis.__perfDurations(n), name);
