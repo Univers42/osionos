@@ -24,7 +24,7 @@ const StatusBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 /** A web tab restored from storage, or one whose view the desktop closed to save memory
- *  (ADR 0109 BD14, WM2, WM3): nothing loads until this is pressed. */
+ *  (ADR 0110 BD14, WM2, WM3): nothing loads until this is pressed. */
 export const LoadPrompt: React.FC<{ host: string; onLoad: () => void }> = ({ host, onLoad }) => (
   <StatusBox>
     <p>This web tab is not loaded.</p>

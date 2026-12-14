@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The web tab's one seam (ADR 0109): the desktop shows the page in a native view over the
+// The web tab's one seam (ADR 0110): the desktop shows the page in a native view over the
 // pane's placeholder, a plain browser in an iframe. The pane talks to this interface only, so
 // it never asks which one it got beyond the mode it labels.
 import type { ViewRect } from "@/shared/lib/dom/nativeViewSlot";

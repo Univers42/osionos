@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The web tab (ADR 0109): a toolbar over the page, which is the desktop's native view placed
+// The web tab (ADR 0110): a toolbar over the page, which is the desktop's native view placed
 // over a slot, or a sandboxed iframe in a plain browser.
 import React, { useEffect, useRef, useState } from "react";
 

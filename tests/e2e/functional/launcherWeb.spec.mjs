@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// ADR 0109 through the launcher on the web build: a typed address opens a web tab whose frame
+// ADR 0110 through the launcher on the web build: a typed address opens a web tab whose frame
 // carries the pinned sandbox, and words offer "Search the web" without taking Enter from a page.
 // The framed site and the search window are both intercepted: no external site is reached.
 

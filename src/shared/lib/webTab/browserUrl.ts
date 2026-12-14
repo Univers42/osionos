@@ -9,7 +9,7 @@
 /*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
-// What a web tab may load (ADR 0109 BD3; contract: docs/superpowers/specs/2026-11-20-simple-browser-
+// What a web tab may load (ADR 0110 BD3; contract: docs/superpowers/specs/2026-11-20-simple-browser-
 // design.md "Address rules"). This is the page's copy of groot's apps/osionos-electron/desktop-browser-
 // url.js; both answer browser-url-cases.json, which is the same file byte for byte. Main checks again
 // before a view sees a URL, so this copy decides what the page offers, never what loads.

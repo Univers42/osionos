@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// ADR 0109: the engine the web search row and the address bar use. Five fixed engines, or a
+// ADR 0110: the engine the web search row and the address bar use. Five fixed engines, or a
 // custom template that passes BD7. A custom template that reached this device by sync is not
 // used until its owner saw its host here once (BD9); the fixed five never ask.
 import { displayHost } from "@/shared/lib/embed";

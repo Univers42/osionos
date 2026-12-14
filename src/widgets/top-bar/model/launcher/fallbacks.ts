@@ -14,7 +14,7 @@
 // The rows that close the root search list once text is typed (spec §L5,
 // ruling LC19–LC20): the calculator answer, then Ask Binocle, Search the web,
 // Search messages and Create page. Search the web follows Ask, so it never takes
-// Enter from a local row (ADR 0109 BD8), and nothing reaches the web while typing. Create page is last and Ask always precedes it, so Enter
+// Enter from a local row (ADR 0110 BD8), and nothing reaches the web while typing. Create page is last and Ask always precedes it, so Enter
 // never creates a page by default. The calculator row leads only once the
 // page results are in and none matched, so "2026-12-05" + Enter still opens
 // the page with that title.

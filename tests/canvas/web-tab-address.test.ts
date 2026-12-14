@@ -9,7 +9,7 @@
 /*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
-// ADR 0109 BD3, BD7, BM1, BM2: the page's copy of the web tab's address rules. The cases are the
+// ADR 0110 BD3, BD7, BM1, BM2: the page's copy of the web tab's address rules. The cases are the
 // desktop's fixture (apps/osionos-electron/test/fixtures/browser-url-cases.json), copied byte for
 // byte, so the page and main answer every row the same way.
 import assert from "node:assert/strict";

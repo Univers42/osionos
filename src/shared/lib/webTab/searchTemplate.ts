@@ -9,7 +9,7 @@
 /*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
-// ADR 0109 BD7: a search template turns typed text that is not an address into a web-tab URL.
+// ADR 0110 BD7: a search template turns typed text that is not an address into a web-tab URL.
 import { MAX_URL, hasUnsafeText, parseUrl } from "./browserUrl";
 import { isPrivateAddress } from "./privateAddress";
 

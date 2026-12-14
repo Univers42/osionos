@@ -85,7 +85,7 @@ function checkAutomation(entry) {
 
 const CHECKS = { aliases: checkAlias, quicklinks: checkQuicklink, automations: checkAutomation };
 
-// The web search engine (ADR 0109 BD7) is one template, not a list. The bridge checks its
+// The web search engine (ADR 0110 BD7) is one template, not a list. The bridge checks its
 // shape only; the app and the desktop refuse a private host again before any search.
 function checkSearchEngine(value) {
 	const template = text(value, 2048, 'The web search engine');

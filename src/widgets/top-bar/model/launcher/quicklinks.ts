@@ -14,7 +14,7 @@
 // percent-encoded before it lands in the URL, and the result opens only when the
 // URL parser reads an http(s) scheme, so no template or query reaches a
 // javascript:, data: or vbscript: URL. There is no bridge redirect route. On the
-// desktop the http(s) URL opens in a web tab instead (ADR 0109 D5).
+// desktop the http(s) URL opens in a web tab instead (ADR 0110 D5).
 
 const PLACEHOLDER = /\{query\}/g;
 const SAFE_PROTOCOLS = new Set(["http:", "https:"]);

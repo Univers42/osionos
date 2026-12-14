@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's "Open <address>" row (ADR 0109): which text gets it, and when it leads.
+// The launcher's "Open <address>" row (ADR 0110): which text gets it, and when it leads.
 import assert from "node:assert/strict";
 import test from "node:test";
 

@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 // A native view the desktop's main process lays over a DOM placeholder (the terminal, groot ADR
-// 0097; the web tab, ADR 0109 BD12). The native view draws above every DOM element (spike U4), so
+// 0097; the web tab, ADR 0110 BD12). The native view draws above every DOM element (spike U4), so
 // anything the page draws over the slot (palette, menu, dialog, backdrop, toast) would be hidden
 // under it: the view hides instead. This is the one occlusion detector both views share.
 export type ViewRect = { x: number; y: number; width: number; height: number };

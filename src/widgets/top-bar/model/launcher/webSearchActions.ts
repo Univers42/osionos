@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's Search the web row wired to the chosen engine (ADR 0109). The row says what
+// The launcher's Search the web row wired to the chosen engine (ADR 0110). The row says what
 // will happen; these only do it and say, in one line, when it could not be done.
 import { allowSearchTemplate, currentWebSearch, searchEngineHost } from "@/shared/lib/webTab";
 import { openWebSearch } from "@/widgets/workspace-grid/model/webTabActions";

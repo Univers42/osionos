@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's web tab commands (ADR 0109). The actions come in from sources.ts so this
+// The launcher's web tab commands (ADR 0110). The actions come in from sources.ts so this
 // list stays data: opening a tab is the workspace grid's job, not the launcher's.
 
 import type { PaletteCommand } from "../commands";
