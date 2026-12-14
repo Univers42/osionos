@@ -16,6 +16,7 @@ export { DEFAULT_SEARCH_TEMPLATE, fillSearchTemplate, isSearchTemplate } from ".
 export { browserBackend, chooseBrowserBackend, desktopBrowserBridge, onBrowserChord, webTabMode } from "./browserBackend";
 export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, ProblemKind } from "./browserBackend";
 export { createWebBackend } from "./webBackend";
+export { lastBrowserState } from "./lastBrowserState";
 export { SEARCH_ENGINES, isFixedSearchEngine, searchEngineHost } from "./searchEngines";
 export type { SearchEngine, WebSearchOffer } from "./searchEngines";
 export { allowSearchTemplate, chooseSearchEngine, chosenSearchEngine, currentWebSearch, typedSearchTemplate } from "./searchEngineChoice";

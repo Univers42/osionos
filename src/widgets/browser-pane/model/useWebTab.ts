@@ -14,7 +14,7 @@
 // the tab's stored url and title kept in step so a restart restores where the page went.
 import { useCallback, useEffect, useState } from "react";
 
-import { browserBackend, forgetWebTabIntent, isSearchIntent, normalizeBrowserUrl, typedSearchTemplate, webTabIntent, type BrowserBackend, type BrowserState, type OpenResult } from "@/shared/lib/webTab";
+import { browserBackend, forgetWebTabIntent, isSearchIntent, lastBrowserState, normalizeBrowserUrl, typedSearchTemplate, webTabIntent, type BrowserBackend, type BrowserState, type OpenResult } from "@/shared/lib/webTab";
 import { ensureClosedWebTabWatch, useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 
 import { openRefusalMessage, paneView, startWebTab, type PaneView, type WebTabRef } from "./browserPaneView";
@@ -30,7 +30,7 @@ export interface WebTab {
 }
 
 function useBackendState(backend: BrowserBackend, tabId: string): BrowserState | null {
-  const [state, setState] = useState<BrowserState | null>(null);
+  const [state, setState] = useState<BrowserState | null>(() => lastBrowserState(tabId));
   useEffect(() => backend.onState((next) => { if (next.tabId === tabId) setState(next); }), [backend, tabId]);
   return state;
 }

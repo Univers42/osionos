@@ -16,6 +16,7 @@
 import type { ViewRect } from "@/shared/lib/dom/nativeViewSlot";
 import { appForbiddenOrigins } from "@/shared/lib/embed";
 import type { AddressRefusal } from "./browserUrl";
+import { rememberingStates } from "./lastBrowserState";
 import { createWebBackend, searchByOpen } from "./webBackend";
 
 export type BrowserAction = "back" | "forward" | "reload" | "stop" | "external" | "focus";
@@ -79,12 +80,12 @@ function desktopBackend(bridge: DesktopBrowserBridge): BrowserBackend {
 
 export function chooseBrowserBackend(scope?: BridgeScope): BrowserBackend {
   const bridge = desktopBrowserBridge(scope);
-  if (bridge) return desktopBackend(bridge);
-  return createWebBackend({
+  if (bridge) return rememberingStates(desktopBackend(bridge));
+  return rememberingStates(createWebBackend({
     forbiddenOrigins: appForbiddenOrigins(),
     appProtocol: globalThis.location?.protocol ?? "https:",
     openWindow: (url, target, features) => globalThis.open?.(url, target, features),
-  });
+  }));
 }
 
 // One per page: the iframe backend keeps each tab's address, so every pane must share it.

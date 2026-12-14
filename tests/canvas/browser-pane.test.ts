@@ -11,7 +11,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { EMBED_REFERRER_POLICY, THIRD_PARTY_SANDBOX } from "@/shared/lib/embed";
-import type { BrowserBackend, BrowserState, OpenResult } from "@/shared/lib/webTab";
+import { chooseBrowserBackend, forgetWebTabIntent, lastBrowserState, markWebTabIntent, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type OpenResult } from "@/shared/lib/webTab";
 import { chordAction, openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
 import { BrowserPane } from "@/widgets/browser-pane/ui/BrowserPane";
 import { LoadPrompt, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
@@ -113,4 +113,38 @@ test("BD12: the pane reuses the shared slot detector and has no hit test of its 
   const sources = files(fileURLToPath(new URL("../../src/widgets/browser-pane/", import.meta.url))).map((file) => readFileSync(file, "utf8"));
   assert.ok(sources.some((source) => /import \{[^}]*\bwatchNativeViewSlot\b[^}]*\} from "@\/shared\/lib\/dom\/nativeViewSlot"/.test(source)));
   assert.equal(sources.some((source) => source.includes("elementFromPoint")), false);
+});
+
+// A bridge whose state stream the test drives, as main's browser:state does.
+function drivenBridge(calls: string[]): { bridge: DesktopBrowserBridge; emit: (state: BrowserState) => void } {
+  let listener: (state: BrowserState) => void = noop;
+  const bridge: DesktopBrowserBridge = {
+    open: (tabId, text) => { calls.push(`open ${tabId}`); return Promise.resolve<OpenResult>({ ok: true, url: text }); },
+    place: noop, act: noop, onChord: () => noop,
+    close: (tabId) => { calls.push(`close ${tabId}`); },
+    onState: (next) => { listener = next; return noop; },
+  };
+  return { bridge, emit: (state) => listener(state) };
+}
+
+test("a web tab mounted again over a view main still holds shows the page, not Load, and opens nothing", () => {
+  const calls: string[] = [];
+  const { bridge, emit } = drivenBridge(calls);
+  const backend = chooseBrowserBackend({ osionosDesktop: { browser: bridge } });
+  const moved: WorkspaceTab = { ...tab, tabId: "tab-moved", pageId: "__web__:tab-moved" };
+  markWebTabIntent("tab-moved", "load");
+  forgetWebTabIntent("tab-moved");
+  emit(live({ tabId: "tab-moved" }));
+  for (const mount of ["first", "second"]) {
+    const html = renderToStaticMarkup(React.createElement(BrowserPane, { tab: moved }));
+    assert.equal(/>Load example\.com</.test(html), false, mount);
+  }
+  // The intent was spent on the first mount, so a later mount has nothing to open.
+  assert.equal(startWebTab(backend, moved, webTabIntent("tab-moved")), null);
+  assert.deepEqual(calls, []);
+  emit(live({ tabId: "tab-moved", live: false }));
+  assert.match(renderToStaticMarkup(React.createElement(BrowserPane, { tab: moved })), />Load example\.com</);
+  backend.close("tab-moved");
+  assert.equal(lastBrowserState("tab-moved"), null);
+  assert.deepEqual(calls, ["close tab-moved"]);
 });
