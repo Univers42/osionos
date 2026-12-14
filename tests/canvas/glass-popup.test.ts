@@ -13,8 +13,8 @@ const record = readFileSync(`${kit}/VENDOR.md`, "utf8");
 const code = popup.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 const css = readFileSync("src/app/styles/liquid-glass-popup.css", "utf8");
 
-test("G4-4: P7 and P8 are recorded and marked in the file", () => {
-  for (const patch of ["P7", "P8"]) {
+test("G4-4: P7, P8 and P9 are recorded and marked in the file", () => {
+  for (const patch of ["P7", "P8", "P9"]) {
     assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
     assert.ok(popup.includes(`osionos ${patch}`), `${patch} is marked`);
   }
@@ -28,6 +28,10 @@ test("P7: the popup injects no stylesheet; its CSS is the app's own file", () =>
 test("P8: the jolt moves in tenth-of-a-pixel steps and rests below half a step", () => {
   assert.ok(popup.includes("Math.round(recoil.x * 32) / 32"));
   assert.equal(popup.match(/Math\.abs\(recoil\.x\) < 1 \/ 64/g)?.length, 2);
+});
+
+test("P9: the card under a menu is 82 % tint (78 % dark) over a 16 blur", () => {
+  assert.match(popup, /const CARD = \{ tint: 0\.82, darkTint: 0\.78, dark: \[0, 0, 0\] as Rgb, blur: 16,/);
 });
 
 test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set", () => {

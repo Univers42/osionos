@@ -14,8 +14,8 @@
 /* osionos P7 (G4-8): without WebGL2 the surface is the app's own overlay, so its text keeps the menus' contrast on every theme. */
 [data-glass-popup][data-glass-off]{background:var(--osio-overlay-bg);border:1px solid var(--osio-overlay-border);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:var(--glass-out,0)}
-[data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap)) / var(--glass-fade)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
-[data-glass-popup] :is([role=option],[role=menuitem],[data-glass-item])[data-disabled]{--glass-base:.4}
+[data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap)) / var(--glass-fade)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
+[data-glass-popup] :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[data-glass-item]):is([data-disabled],[aria-disabled=true]){--glass-base:.4}
 [data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
 [data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
 [data-glass-popup][data-glass-off]:is([data-starting-style],[data-ending-style]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:0}
@@ -41,8 +41,13 @@
 [data-glass-popup]:not([data-glass-off])[data-ending-style]>[data-glass-hold]{animation:none}
 }
 
-/* osionos P7: a panel the glass draws drops the CSS panel's own edge and drop; the glass has its own. */
-[data-glass-popup]:not([data-glass-off]) {
+/* osionos P7: a panel the glass draws drops the CSS panel's own ground, edge and drop; the glass
+   has its own. The material's frosted overlay (liquid-glass-surfaces.css) reaches (0,4,0) with
+   its dark rule, so :root is repeated to outrank it. */
+:root:root:root [data-glass-popup]:not([data-glass-off]) {
+  background: transparent;
   border-color: transparent;
   box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
