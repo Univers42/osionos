@@ -18,12 +18,12 @@ const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Ob
 
 test("a row offers Cut, Copy, Paste and Duplicate between create and rename", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
+  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "makeReadOnly"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
 
 test("the empty area and a folder header offer Paste after create", () => {
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste", "makeReadOnly"]);
 });
 
 test("edits off: Copy still works, Cut, Paste and Duplicate say why they wait", () => {
@@ -116,6 +116,6 @@ const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<
 
 test("the desktop menu names the clip items the way VS Code does", () => {
   const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, root: { kind: "local", readOnly: false }, os: "linux", clip: noClip, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
-  assert.deepEqual(menuItems(render("a.md")), ["Open", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete"]);
-  assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer"]);
+  assert.deepEqual(menuItems(render("a.md")), ["Open", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make read-only"]);
+  assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
 });

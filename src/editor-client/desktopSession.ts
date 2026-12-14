@@ -41,7 +41,7 @@ const LOCAL_EMPTY = { title: "No folder open", body: "Open a project from this c
 /** On the desktop, main's own box confirms a delete (MW15), so the frame draws no question of its own. */
 export const confirmsDeleteInFrame = (session: Pick<EditorSession, "desktop">): boolean => session.desktop !== true;
 
-const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse it here. It opens read-only until you allow edits.", action: "Show a folder" };
+const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse and edit it here. Make it read-only from its menu.", action: "Show a folder" };
 
 /** Where a file tab's missing file was: a machine's tab also loses its file when the machine is forgotten. */
 export const fileGoneCopy = (session: Pick<EditorSession, "machine">): string =>

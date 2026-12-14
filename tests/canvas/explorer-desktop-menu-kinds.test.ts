@@ -14,26 +14,26 @@ const open = { held: null, edits: true } as const;
 
 test("a file on this computer: Open, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
-    ["open", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete"]);
+    ["open", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
 });
 
 test("a folder on this computer has no Open: a click already expands it", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
 });
 
 test("the empty area and a folder header add Collapse Folders, and no Rename or Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "paste", "copyPath", "copyRelPath", "collapse"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "paste", "copyPath", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
 test("a machine's folder keeps Copy Relative Path only: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
-  assert.deepEqual(items, ["open", "newFile", "newFolder", "copyRelPath", "rename", "delete"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "copyRelPath", "collapse"]);
+  assert.deepEqual(items, ["open", "newFile", "newFolder", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
-test("a Windows folder is read-only: no create, cut, paste, rename, delete or Allow edits; Copy and the host items stay", () => {
+test("a Windows folder is read-only: no create, cut, paste, rename, delete or edits switch; Copy and the host items stay", () => {
   for (const edits of [true, false]) {
     assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, held: null, edits, root: WINDOWS })),
       ["open", "reveal", "openTerminal", "copy", "copyPath", "copyRelPath"]);
