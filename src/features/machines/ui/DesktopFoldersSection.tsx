@@ -1,7 +1,7 @@
 // The Explorer's "This computer" section in the desktop files edition, and each machine's section:
 // one frame of the page main serves at app://files, which lists the folders the person picked. A
 // machine's frame carries its id in the query, and a machine that is not ready shows its state's
-// fixed line instead of a frame main would refuse. The app never sees a path or a listing; it sends
+// fixed line instead of a frame main would refuse (a frame already shown stays through a reconnect). The app never sees a path or a listing; it sends
 // the theme and the Open folder request, and opens a tab in the body for the file the frame names
 // by an opaque key and a base name, or for a page of a folder opened as a workspace, named by the
 // id the page API already serves it under.
@@ -14,7 +14,8 @@ import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
 import { openMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
-import { MachineNotes, MachineStatePanel } from "./MachineStatus";
+import { machineFrameView } from "../model/machineFrameView";
+import { MachineNotes, MachineStateLine, MachineStatePanel } from "./MachineStatus";
 
 const onMessage = (message: EditorToApp): void => {
   if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title);
@@ -43,13 +44,19 @@ const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
   );
 };
 
-export const DesktopFoldersSection: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
-  if (!machine) return <FilesFrame />;
-  if (machine.state !== "ready") return <MachineStatePanel machine={machine} />;
+const MachineFolders: React.FC<{ machine: LocalMachine }> = ({ machine }) => {
+  const [shown, setShown] = React.useState(false);
+  const view = machineFrameView(machine.state, shown);
+  if (shown !== (view !== "status")) setShown(view !== "status");
+  if (view === "status") return <MachineStatePanel machine={machine} />;
   return (
     <div className="flex h-full min-h-0 w-full flex-col">
+      {view === "frame-with-status" && <MachineStateLine machine={machine} />}
       <MachineNotes machine={machine} />
       <FilesFrame machine={machine} />
     </div>
   );
 };
+
+export const DesktopFoldersSection: React.FC<{ machine?: LocalMachine }> = ({ machine }) =>
+  machine ? <MachineFolders machine={machine} /> : <FilesFrame />;

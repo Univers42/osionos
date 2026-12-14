@@ -39,6 +39,12 @@ export const MachineNotes: React.FC<{ machine: LocalMachine }> = ({ machine }) =
   );
 };
 
+/** The state's line above a frame kept through a reconnect (F14). */
+export const MachineStateLine: React.FC<{ machine: LocalMachine }> = ({ machine }) => {
+  const copy = machineStateCopy(machine.state, false);
+  return <p role="status" className="shrink-0 break-words px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">{copy.line ?? copy.status}</p>;
+};
+
 export const MachineStatePanel: React.FC<{ machine: LocalMachine }> = ({ machine }) => {
   const copy = machineStateCopy(machine.state, onMac());
   return (
