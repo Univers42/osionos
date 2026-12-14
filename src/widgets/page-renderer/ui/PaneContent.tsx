@@ -96,7 +96,7 @@ const PaneContentImpl: React.FC<PaneContentProps> = ({ tab, paneId, chrome }) =>
     return (
       <ErrorBoundary>
         <Suspense fallback={<LoadingPane />}>
-          <LazyMachineFileTab fileKey={tab.fileKey ?? ""} />
+          <LazyMachineFileTab fileKey={tab.fileKey ?? ""} machine={tab.machine} />
         </Suspense>
       </ErrorBoundary>
     );

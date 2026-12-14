@@ -8,7 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DESKTOP_FILES_PAGE } from "@/features/machines/model/desktopFilesFrame";
-import { markMachineFile, openMachineFile } from "@/features/machines/model/machineFileTab";
+import { fileFrameTitle, markMachineFile, openMachineFile } from "@/features/machines/model/machineFileTab";
 import { DesktopFileTab } from "@/features/machines/ui/DesktopFileTab";
 import { collectPanes } from "@/widgets/workspace-grid/model/layoutTree";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
@@ -39,4 +39,21 @@ test("the pane frames exactly the files page, with no query and no key in its ma
   assert.match(html, new RegExp(`<iframe[^>]* src="${DESKTOP_FILES_PAGE}"`));
   assert.equal(html.includes(KEY), false);
   assert.equal(html.includes("?"), false);
+});
+
+test("F15: a file tab names the machine its file is on, and this computer's keeps its title", () => {
+  const machine = "0b1e4c2a-6f3d-4e8b-9a71-5c2d8e0f4b13";
+  const listed = [{ id: machine, label: "build box" }];
+  assert.equal(fileFrameTitle(undefined, listed), "File on this computer");
+  assert.equal(fileFrameTitle(machine, listed), "File on build box");
+  assert.equal(fileFrameTitle(machine, []), "File on another computer");
+});
+
+test("a file opened from a machine's section remembers the machine on its tab", () => {
+  const machine = "0b1e4c2a-6f3d-4e8b-9a71-5c2d8e0f4b13";
+  openMachineFile("machinefile0123456789", "remote.c", machine);
+  openMachineFile("localfile00123456789", "local.c");
+  const byTitle = Object.fromEntries(fileTabs().map((tab) => [tab.title, tab]));
+  assert.equal(byTitle["remote.c"].machine, machine);
+  assert.equal("machine" in byTitle["local.c"], false);
 });

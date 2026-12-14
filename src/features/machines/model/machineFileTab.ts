@@ -6,8 +6,16 @@ import { genId } from "@/widgets/workspace-grid/model/layoutTree";
 const UNSAVED_MARK = "● ";
 const tabPageId = (key: string): string => `machine-file:${key}`;
 
-export function openMachineFile(key: string, title: string): void {
-  useWorkspaceLayout.getState().openTab({ tabId: genId("tab"), pageId: tabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key });
+export function openMachineFile(key: string, title: string, machine?: string): void {
+  useWorkspaceLayout.getState().openTab({ tabId: genId("tab"), pageId: tabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
+}
+
+// A restored tab can name a machine before the list is read, or one since forgotten: it then
+// says only that the file is elsewhere, never this computer.
+export function fileFrameTitle(machine: string | undefined, machines: readonly { id: string; label: string }[]): string {
+  if (machine === undefined) return "File on this computer";
+  const label = machines.find((listed) => listed.id === machine)?.label;
+  return label ? `File on ${label}` : "File on another computer";
 }
 
 export function markMachineFile(key: string, title: string, dirty: boolean): void {

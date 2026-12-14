@@ -17,12 +17,14 @@ import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 import { machineFrameView } from "../model/machineFrameView";
 import { MachineNotes, MachineStateLine, MachineStatePanel } from "./MachineStatus";
 
-const onMessage = (message: EditorToApp): void => {
-  if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title);
+// A file opened from a machine's frame carries the machine, so its tab names where the file is.
+const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
+  if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title, machineId);
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
 };
 
 const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
+  const onMessage = React.useMemo(() => onMessageFrom(machine?.id), [machine?.id]);
   const { frameRef, starts, post } = useDesktopFilesFrame(onMessage);
   const sectionId = machine ? machineSectionId(machine.id) : MACHINE_SECTION;
   const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests[sectionId] ?? 0);

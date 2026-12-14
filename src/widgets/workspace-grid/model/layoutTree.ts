@@ -25,6 +25,8 @@ export interface WorkspaceTab {
   viewId?: string;
   /** For `kind: "machine-file"`: an opaque key; the path stays on the node's own page. */
   fileKey?: string;
+  /** For a `machine-file` tab from a machine added over SSH: its id; absent for this computer. */
+  machine?: string;
   /** Source URL for `kind: "embed"` tabs (Mail/Calendar iframe apps). */
   url?: string;
 }

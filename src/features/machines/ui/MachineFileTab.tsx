@@ -39,5 +39,5 @@ const ConnectorFileTab: React.FC<{ fileKey: string }> = ({ fileKey }) => {
   );
 };
 
-export const MachineFileTab: React.FC<{ fileKey: string }> = ({ fileKey }) =>
-  hasDesktopLocalFolders() ? <DesktopFileTab fileKey={fileKey} /> : <ConnectorFileTab fileKey={fileKey} />;
+export const MachineFileTab: React.FC<{ fileKey: string; machine?: string }> = ({ fileKey, machine }) =>
+  hasDesktopLocalFolders() ? <DesktopFileTab fileKey={fileKey} machine={machine} /> : <ConnectorFileTab fileKey={fileKey} />;
