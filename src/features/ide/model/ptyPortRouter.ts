@@ -97,7 +97,7 @@ export function servePtyToFrame(control: PortLike, api: LocalPtyApi, self: unkno
 
   async function create(req: number, cols: number, rows: number) {
     creating += 1;
-    let id: string | null;
+    let id: Awaited<ReturnType<LocalPtyApi["create"]>>;
     try {
       id = await api.create(cols, rows);
     } catch {
@@ -109,12 +109,14 @@ export function servePtyToFrame(control: PortLike, api: LocalPtyApi, self: unkno
     creating -= 1;
     if (stopped) {
       // The panel unmounted while the desktop was starting this one: nobody will ever see it.
-      if (id) api.kill(id);
+      if (typeof id === "string") api.kill(id);
       return;
     }
-    if (!id || owned.has(id)) {
+    if (typeof id !== "string" || owned.has(id)) {
       settleEarly();
-      reply({ op: "created", req, id: null });
+      // Only a full window is "refused" (eight open); a refused ticket is a failure to start.
+      const full = id === null || typeof id !== "object" || id.why === "terminal-full";
+      reply(full ? { op: "created", req, id: null } : { op: "created", req, id: null, failed: true });
       return;
     }
     const entry: Owned = { req, offExit: () => {} };

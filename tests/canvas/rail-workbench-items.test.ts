@@ -21,3 +21,8 @@ test("every workbench panel has one rail item, in panel order", () => {
     WORKBENCH_PANELS.map((panel) => ({ kind: "panel", panel })),
   );
 });
+
+test("Issues is offered outside the files edition (WB1)", () => {
+  const issues = RAIL_GROUPS.flatMap((group) => group.items).find((item) => item.id === "issues");
+  assert.equal(issues?.isAvailable?.() ?? true, true);
+});

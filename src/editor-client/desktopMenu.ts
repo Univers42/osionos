@@ -1,6 +1,7 @@
-// What the desktop tree's right-click menu offers (ruling disk-file-tabs LF60). Nothing here needs a
-// path to leave the frame, so there is no Copy path or Reveal (F1). Cut, Copy, Paste and Duplicate
-// name a root and a rel to main, which holds the clip itself (machines-writes MW21).
+// What the desktop tree's right-click menu offers (rulings disk-file-tabs LF60, workbench WB3), as one
+// table: an item is one row. Reveal, Copy Path and Open in Integrated Terminal are run by main from
+// root + rel, so no absolute path ever enters the frame (LF25). Cut, Copy, Paste and Duplicate name a
+// root and a rel to main, which holds the clip itself (machines-writes MW21).
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -8,8 +9,51 @@ export const HELD = {
   readOnly: "Edits are off for this folder. Choose Allow edits… to turn them on.",
 } as const;
 
-export type DesktopMenuItemId = "newFile" | "newFolder" | "cut" | "copy" | "paste" | "duplicate" | "rename" | "delete" | "allowEdits";
-export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; disabled: boolean; reason?: string };
+export type DesktopMenuItemId =
+  | "open" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits";
+export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
+/** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
+export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
+export type MenuOs = "mac" | "windows" | "linux";
+type MenuAt = { row: boolean; file?: boolean; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
+
+/** The items main runs from root + rel; they write nothing on disk, so the arm and edits gates do not hold them. */
+export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath"];
+
+const REVEAL_LABEL: Record<MenuOs, string> = {
+  mac: "Reveal in Finder",
+  windows: "Reveal in File Explorer",
+  linux: "Open Containing Folder",
+};
+
+export function osOfAgent(agent: string): MenuOs {
+  if (/Macintosh|Mac OS X/.test(agent)) return "mac";
+  return /Windows/.test(agent) ? "windows" : "linux";
+}
+
+/** `held`: true waits for the arm gate and edits; "arm" only for the arm gate, for an item that writes nothing. */
+type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true | "arm" };
+const local = (at: Required<MenuAt>) => at.root.kind === "local";
+const writable = (at: Required<MenuAt>) => !at.root.readOnly;
+
+const ROWS: Row[] = [
+  { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
+  { id: "newFile", group: 0, label: () => "New file", shows: writable },
+  { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
+  { id: "reveal", group: 1, label: (at) => REVEAL_LABEL[at.os], shows: local },
+  { id: "openTerminal", group: 1, label: () => "Open in Integrated Terminal", shows: local },
+  { id: "cut", group: 2, label: () => "Cut", shows: (at) => at.row && local(at) && writable(at), held: true },
+  { id: "copy", group: 2, label: () => "Copy", shows: (at) => at.row && local(at), held: "arm" },
+  { id: "paste", group: 2, label: () => "Paste", shows: (at) => local(at) && writable(at), held: true },
+  { id: "duplicate", group: 2, label: () => "Duplicate", shows: (at) => at.row && local(at) && writable(at), held: true },
+  { id: "copyPath", group: 3, label: () => "Copy Path", shows: local },
+  { id: "copyRelPath", group: 3, label: () => "Copy Relative Path", shows: () => true },
+  { id: "rename", group: 4, label: () => "Rename", shows: (at) => at.row && writable(at), held: true },
+  { id: "delete", group: 4, label: () => "Delete", shows: (at) => at.row && writable(at), held: true },
+  { id: "collapse", group: 5, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
+  { id: "allowEdits", group: 5, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
+];
 
 /** The arm gate is checked first: a frame nobody clicked says so before it says the folder is read-only. */
 export function heldReason(state: { armed: boolean; edits: boolean }): string | null {
@@ -17,25 +61,21 @@ export function heldReason(state: { armed: boolean; edits: boolean }): string | 
   return state.edits ? null : HELD.readOnly;
 }
 
-const gate = (held: string | null) => (held === null ? { disabled: false } : { disabled: true, reason: held });
+function agentOs(): MenuOs {
+  return typeof navigator === "undefined" ? "linux" : osOfAgent(navigator.userAgent);
+}
 
-/** A row gets create, the clip items, rename and delete; the empty area and a folder header get
- *  create and Paste. Create is never held (LF60). Copy writes nothing, so it waits only for the arm
- *  gate; every other item waits for edits too. `edits` off adds the way to turn them on. */
-export function desktopMenuItems(at: { row: boolean; held: string | null; edits: boolean }): DesktopMenuItem[] {
-  const gated = gate(at.held);
-  const items: DesktopMenuItem[] = [
-    { id: "newFile", label: "New file", disabled: false },
-    { id: "newFolder", label: "New folder", disabled: false },
-  ];
-  const paste: DesktopMenuItem = { id: "paste", label: "Paste", ...gated };
-  if (at.row) {
-    const copy = gate(at.held === HELD.unarmed ? HELD.unarmed : null);
-    items.push({ id: "cut", label: "Cut", ...gated }, { id: "copy", label: "Copy", ...copy }, paste, { id: "duplicate", label: "Duplicate", ...gated });
-    items.push({ id: "rename", label: "Rename", ...gated }, { id: "delete", label: "Delete", ...gated });
-  } else items.push(paste);
-  if (!at.edits) items.push({ id: "allowEdits", label: "Allow edits…", disabled: false });
-  return items;
+/** A row gets its own items; the empty area and a folder header get create, the host items, Paste
+ *  and Collapse. Create and the host items are never held (LF60); Copy writes nothing, so it waits
+ *  only for the arm gate. `edits` off adds the way to turn them on,
+ *  which main asks its owner about. */
+export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
+  const full: Required<MenuAt> = { ...at, file: at.file ?? false, root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };
+  return ROWS.filter((row) => row.shows(full)).map((row) => {
+    const item: DesktopMenuItem = { id: row.id, label: row.label(full), group: row.group, disabled: false };
+    const reason = row.held === "arm" && full.held !== HELD.unarmed ? null : full.held;
+    return row.held && reason !== null ? { ...item, disabled: true, reason } : item;
+  });
 }
 
 /** A key inside the open menu: the index to focus next, "close", or null for a key it does not use. */
@@ -54,7 +94,8 @@ export function menuKeyStep(key: string, index: number, count: number): number |
 export const MENU_EDGE = 8;
 
 /**
- * Where the menu sits for a press at `at`: at the pointer, kept MENU_EDGE inside the window. Sized by
+ * Where the menu sits for a press at `at`: at the pointer, kept MENU_EDGE inside the window, and no
+ * taller than the window so a long menu in a short frame scrolls instead of being cut off. Sized by
  * its layout box, not getBoundingClientRect: the layout effect runs under the pop-in's first frame,
  * scale(0.98), and the scaled rect left the menu 3-4 px from the edge instead of 8 (packaged smoke).
  */

@@ -14,7 +14,7 @@ const WIRE_ERRORS = new Set<FsErrorCode>([
 // text ever reaches a screen.
 const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
-  "no-atomic-replace", "name", "server-read-only",
+  "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name",
 ]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person.

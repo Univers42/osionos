@@ -12,14 +12,14 @@ import type { CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
 import { EDITOR_CHANNEL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { cdCommand } from "./cdCommand";
-import { ITerminalGroupService, IWorkbenchLayoutService, getService, initialize } from "@codingame/monaco-vscode-api";
+import { ITerminalGroupService, ITerminalService, IWorkbenchLayoutService, getService, initialize } from "@codingame/monaco-vscode-api";
 import "@codingame/monaco-vscode-theme-defaults-default-extension";
 import { SimpleTerminalBackend, SimpleTerminalProcess } from "@codingame/monaco-vscode-terminal-service-override";
 import { Parts, attachPart, onPartVisibilityChange } from "@codingame/monaco-vscode-views-service-override";
 import { Emitter } from "@codingame/monaco-vscode-api/vscode/vs/base/common/event";
 import { ProcessPropertyType } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
 import { createLocalPtyProcess } from "../features/ide/model/localPtyProcess";
-import type { LocalPtyApi } from "../features/ide/model/localPty";
+import { ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
 import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPortRouter";
 import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
 import { terminalModeServices, terminalWorkbenchOptions } from "./services";
@@ -160,11 +160,24 @@ function onHandoff(event: MessageEvent) {
 // would hand a frame, so the shell path past this point is the framed one, unchanged.
 // WHY no focus: the keyboard enters the view only by the owner's click, key chord or a show the
 // desktop allows (ADR 0097 TP6); the page taking it at start would be a fourth way.
+// Open in Integrated Terminal (groot ADR 0109 WB14): main sends an opaque ticket, the next shell
+// carries it and starts in the folder main resolved. Before the panel is up, the shell it starts
+// first takes the ticket; after, the ticket opens a new terminal. Neither takes focus (TP6).
 function startInView(api: LocalPtyApi) {
+  const view = ticketedPtyApi(api);
+  let panelUp = false;
+  api.onOpen?.((ticket) => {
+    view.hold(ticket);
+    if (panelUp) void openHeldTerminal().catch(showFailure);
+  });
   const channel = new MessageChannel();
-  const router = servePtyToFrame(channel.port1, api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
+  const router = servePtyToFrame(channel.port1, view.api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
   window.addEventListener("message", (event) => router.offer(event));
-  void start(ptyApiOverPort(channel.port2), {}, false).catch(showFailure);
+  void start(ptyApiOverPort(channel.port2), {}, false).then(() => { panelUp = true; }, showFailure);
+}
+async function openHeldTerminal() {
+  const terminals = await getService(ITerminalService);
+  terminals.setActiveInstance(await terminals.createTerminal());
 }
 const viewApi = (window as { osionosTerminal?: LocalPtyApi }).osionosTerminal;
 if (location.protocol === "app:") {

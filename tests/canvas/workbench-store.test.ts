@@ -42,6 +42,10 @@ test("an older payload without the position fields sanitizes to the bottom dock 
   assert.equal(old.dockHeight, 300);
 });
 
+test("a stored Output tab, a tab the panel no longer has (WB2), loads as the terminal tab", () => {
+  assert.equal(sanitizePersisted({ dockOpen: true, dockTab: "output" }, 1000).dockTab, "terminal");
+});
+
 test("dockPosition keeps the three known values and falls back to bottom for anything else", () => {
   for (const position of ["bottom", "left", "right"]) assert.equal(sanitizePersisted({ dockPosition: position }, 1000).dockPosition, position);
   for (const bogus of ["top", "", "RIGHT", 1, null, {}]) assert.equal(sanitizePersisted({ dockPosition: bogus }, 1000).dockPosition, "bottom");

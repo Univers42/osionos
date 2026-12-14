@@ -23,7 +23,7 @@ import {
 // --- DOCK_TABS ---
 
 test("DOCK_TABS has correct order", () => {
-  assert.deepStrictEqual(DOCK_TABS, ["terminal", "problems", "output", "debug", "ports"]);
+  assert.deepStrictEqual(DOCK_TABS, ["terminal", "problems", "debug", "ports"]);
 });
 
 test("DOCK_MIN_HEIGHT is 120", () => {
@@ -145,8 +145,9 @@ test("isDockTab: valid problems returns true", () => {
   assert.strictEqual(isDockTab("problems"), true);
 });
 
-test("isDockTab: valid output returns true", () => {
-  assert.strictEqual(isDockTab("output"), true);
+// WB2: Output left the dock; a stored "output" is read as the terminal by the store, not as a tab.
+test("isDockTab: output is no longer a tab", () => {
+  assert.strictEqual(isDockTab("output"), false);
 });
 
 test("isDockTab: valid ports returns true", () => {

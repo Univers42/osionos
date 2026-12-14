@@ -36,7 +36,6 @@ export interface WorkbenchViewActionMap {
   toggleDockMaximized: () => void;
   toggleStatusBar: () => void;
   openProblems: () => void;
-  openOutput: () => void;
   openPorts: () => void;
   isDockOpen: () => boolean;
   isDockMaximized: () => boolean;
@@ -75,7 +74,6 @@ export function panelPositionItems(current: () => DockPosition, setPosition: (po
 export function workbenchViewItems(actions: WorkbenchViewActionMap): MenuAction[] {
   return [
     { id: "view.problems", label: "Problems", run: actions.openProblems },
-    { id: "view.output", label: "Output", run: actions.openOutput },
     { id: "view.ports", label: "Ports", run: actions.openPorts, separatorAfter: true },
   ];
 }

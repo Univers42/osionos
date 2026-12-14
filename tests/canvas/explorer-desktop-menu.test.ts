@@ -6,7 +6,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
+import { DesktopRowMenu, menuRunners } from "@/editor-client/DesktopRowMenu";
 import { HELD, clampedMenuPlace, desktopMenuItems, heldReason, menuKeyStep } from "@/editor-client/desktopMenu";
 import type { ClipActions } from "@/editor-client/diskClip";
 import { createDragLedger } from "@/editor-client/diskDrags";
@@ -20,10 +20,13 @@ import { pendingStarter } from "@/features/ide/ui/explorerPending";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
+// LF60 is about the write items; the host items around them are explorer-desktop-menu-kinds.test.ts.
+const WRITES = new Set(["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits"]);
+const writeIds = (items: { id: string }[]) => ids(items).filter((id) => WRITES.has(id));
 
 test("a row offers New file, New folder, the clip items, Rename and Delete, all enabled while armed with edits on", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
+  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
 
@@ -37,7 +40,7 @@ test("unarmed: rename and delete show disabled with the reason, and create stays
 test("edits off: rename and delete say so, and Allow edits reaches main's box", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: false }), edits: false });
   const byId = Object.fromEntries(items.map((item) => [item.id, item]));
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits"]);
+  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits"]);
   assert.deepEqual([byId.rename?.reason, byId.allowEdits?.disabled], [HELD.readOnly, false]);
 });
 
@@ -46,15 +49,16 @@ test("the gate's reason comes first: an unarmed frame says click before it says 
   assert.equal(heldReason({ armed: true, edits: true }), null);
 });
 
-test("the empty area and the folder header offer only New file, New folder and Paste", () => {
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
+test("the empty area and the folder header offer create and Paste but never Rename or Delete", () => {
+  assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
+  assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
 });
 
-test("no item needs a path to leave the frame", () => {
+test("a machine's folder is offered no Cut, Copy, Paste or Duplicate: main's clip runs on this computer's folders", () => {
   for (const row of [true, false]) for (const edits of [true, false]) for (const armed of [true, false]) {
-    const labels = desktopMenuItems({ row, held: heldReason({ armed, edits }), edits }).map((item) => item.label);
-    assert.deepEqual(labels.filter((label) => /path|reveal|terminal/i.test(label)), []);
+    const root = { kind: "machine", readOnly: false } as const;
+    const labels = desktopMenuItems({ row, held: heldReason({ armed, edits }), edits, root }).map((item) => item.label);
+    assert.deepEqual(labels.filter((label) => /duplicate|^cut$|^copy$|paste/i.test(label)), []);
   }
 });
 
@@ -122,16 +126,19 @@ test("Backspace deletes only where the tree asks for it (the desktop); the web k
 const request = (kind: "dir" | "page", rel = "notes/a.md"): ExplorerMenuRequest => ({
   rel, kind, pageId: undefined, x: 10, y: 20,
   rename: () => undefined, remove: () => undefined, restoreFocus: () => undefined, create: () => undefined,
+  open: () => undefined, collapseAll: () => undefined,
 });
+const LINUX = { root: { kind: "local", readOnly: false }, os: "linux" } as const;
 
 const clip: ClipActions = { copy: async () => undefined, cut: async () => undefined, paste: async () => undefined, duplicate: async () => undefined };
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names each item, and a held item is aria-disabled and points at its reason", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, clip, onClipFailed: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
   assert.match(html, /role="menu"/);
   assert.match(html, /aria-label="Close menu"/);
-  assert.deepEqual(menuItems(html), ["New file", "New folder", "Cut", "Copy", "Paste", "Duplicate", "Rename", "Delete"]);
+  assert.deepEqual(menuItems(html), ["Open", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete"]);
+  assert.equal(html.match(/role="separator"/g)?.length, 4);
   assert.equal(html.match(/aria-disabled="true"/g)?.length, 6);
   const described = html.match(/aria-describedby="([^"]+)"/);
   assert.ok(described);
@@ -139,9 +146,17 @@ test("the desktop menu names each item, and a held item is aria-disabled and poi
 });
 
 test("the desktop menu of an open, armed folder has nothing disabled", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, clip, onClipFailed: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
-  assert.deepEqual(menuItems(html), ["New file", "New folder", "Paste"]);
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
+  assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer"]);
   assert.doesNotMatch(html, /aria-disabled/);
+});
+
+test("each item reaches its runner: the host items go to main by id, Open and Collapse stay in the tree", () => {
+  const calls: string[] = [];
+  const at = { ...request("page"), open: () => calls.push("open"), collapseAll: () => calls.push("collapse"), create: (kind: string) => calls.push(`create:${kind}`) };
+  const run = menuRunners(at, { clip, onClipFailed: () => undefined, onHost: (id) => calls.push(`host:${id}`), onAllowEdits: () => calls.push("allow") });
+  for (const id of ["open", "newFile", "reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "allowEdits"] as const) run[id]();
+  assert.deepEqual(calls, ["open", "create:file", "host:reveal", "host:openTerminal", "host:copyPath", "host:copyRelPath", "collapse", "allow"]);
 });
 
 test("the web tree's menu is unchanged: Rename and Delete, plus Open in Terminal on a folder", () => {
@@ -161,11 +176,10 @@ test("the menu clamps by its laid-out size, not the pop-in's scaled first frame"
   assert.deepEqual(clampedMenuPlace({ x: 20, y: 30 }, menu, { innerWidth: 1280, innerHeight: 800 }), { left: 20, top: 30, maxHeight: 784 });
 });
 
-test("a menu taller than its frame stays inside it and scrolls, never past the frame's bottom", () => {
-  // Measured in the packaged app: nine items made a 224x400 menu in a 258x306 files frame; it sat
-  // at top 8 and ran 102 px past the frame's bottom, so "Allow edits…" was out of reach.
-  const menu = { offsetWidth: 224, offsetHeight: 400 };
-  const place = clampedMenuPlace({ x: 40, y: 125 }, menu, { innerWidth: 258, innerHeight: 306 });
+test("a menu taller than its frame starts at the top edge and scrolls inside the frame", () => {
+  // Measured in the packaged app: the ten-item row menu is 224x473 in a 258x306 Explorer frame.
+  const menu = { offsetWidth: 224, offsetHeight: 473 };
+  const place = clampedMenuPlace({ x: 41, y: 184 }, menu, { innerWidth: 258, innerHeight: 306 });
   assert.deepEqual(place, { left: 26, top: 8, maxHeight: 290 });
   assert.ok(place.top + place.maxHeight <= 306 - 8);
 });

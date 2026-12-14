@@ -29,7 +29,6 @@ test("terminalMenuAction: new with dock closed returns reattach", () => {
 
 test("terminalMenuAction: new with dock open on problems returns reattach", () => {
   assert.equal(terminalMenuAction("new", { dockOpen: true, dockTab: "problems" }), "reattach");
-  assert.equal(terminalMenuAction("new", { dockOpen: true, dockTab: "output" }), "reattach");
   assert.equal(terminalMenuAction("new", { dockOpen: true, dockTab: "ports" }), "reattach");
 });
 
@@ -45,27 +44,26 @@ function recordingActions(calls: string[], state = { dock: false, status: false,
     isDockMaximized: () => state.maximized,
     toggleStatusBar: () => calls.push("toggleStatusBar"),
     openProblems: () => calls.push("openProblems"),
-    openOutput: () => calls.push("openOutput"),
     openPorts: () => calls.push("openPorts"),
     isDockOpen: () => state.dock,
     isStatusBarVisible: () => state.status,
   };
 }
 
-test("workbenchViewItems: returns the three dock-tab rows in order, the toggles live under Appearance", () => {
+test("workbenchViewItems: returns the two dock-tab rows in order, the toggles live under Appearance", () => {
   const items = workbenchViewItems(recordingActions([]));
-  assert.deepEqual(items.map((i) => i.id), ["view.problems", "view.output", "view.ports"]);
+  assert.deepEqual(items.map((i) => i.id), ["view.problems", "view.ports"]);
 });
 
 test("workbenchViewItems: each item calls its injected action exactly once", () => {
   const calls: string[] = [];
   for (const item of workbenchViewItems(recordingActions(calls))) item.run();
-  assert.deepEqual(calls, ["openProblems", "openOutput", "openPorts"]);
+  assert.deepEqual(calls, ["openProblems", "openPorts"]);
 });
 
 test("workbenchViewItems: one separator closes the dock-tab group", () => {
   const items = workbenchViewItems(recordingActions([]));
-  assert.deepEqual(items.map((i) => i.separatorAfter === true), [false, false, true]);
+  assert.deepEqual(items.map((i) => i.separatorAfter === true), [false, true]);
 });
 
 test("workbenchAppearanceItems: Panel and Status bar keep their old ids, Panel carries ⌃J, Maximize panel sits between", () => {

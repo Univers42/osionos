@@ -35,12 +35,12 @@ export type FakePort = ReturnType<typeof fakePort>;
 
 /** The preload's pty. Each create answers with the next of `created`: an id, null (refused) or an
  *  Error (failed). */
-export function fakePty(created: Array<string | null | Error> = ["p1"]) {
+export function fakePty(created: Array<string | null | Error | { why: string }> = ["p1"]) {
   const calls: Call[] = [];
   const exits = new Map<string, Set<(code: number) => void>>();
   const api: LocalPtyApi = {
-    create: async (cols, rows) => {
-      calls.push(["create", cols, rows]);
+    create: async (cols, rows, ticket?: string) => {
+      calls.push(ticket === undefined ? ["create", cols, rows] : ["create", cols, rows, ticket]);
       const next = created.shift() ?? null;
       if (next instanceof Error) throw next;
       return next;

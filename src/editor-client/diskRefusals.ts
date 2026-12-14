@@ -1,10 +1,12 @@
-// What the files frame says when main refuses a write (writes contract, `why`). One table, keyed by
+// What the files frame says when main refuses a write or a host action (writes contract, `why`; ADR 0109). One table, keyed by
 // `code:why` (the reason, whatever the op), by `op:code` (a code whose meaning depends on the op) and
 // by `code`. Every line is fixed here; nothing is built from what a server sent.
 import { isFsError } from "../features/ide/vfs/errors";
 import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
+/** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
+export type HostOp = "reveal" | "copyPath" | "openTerminal";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -18,6 +20,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "Unsupported:no-atomic-replace": "That machine cannot replace a file safely, so saving over a file is off. New files and folders still work.",
   "Unsupported:name": "That machine takes names of plain text up to 255 bytes, and this one is not.",
   "ReadOnly:server-read-only": "That machine only lets this key read. Give the key write access there to edit.",
+  "Unsupported:machine": "This folder is on another machine, so there is nothing on this computer to reveal, copy the path of or open a terminal in.",
+  "PermissionDenied:unsafe-name": "This name holds a control character, so ASAP will not copy it as a path.",
 
   "move:AlreadyExists": "That folder already has something with this name.",
   "move:ReadOnly": "This folder is read-only, or the item is a page, which stays where it is.",
@@ -40,6 +44,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
   "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
   "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
+  "openTerminal:PermissionDenied": "The terminal could not open here. Open the panel and try again.",
 
   AlreadyExists: "Something with this name is already there.",
   ReadOnly: "This folder is read-only.",
@@ -54,7 +59,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
 };
 
 /** The line for a refusal of `op`, or undefined when the error is not a refusal this table words. */
-export function refusalLine(op: DiskWrite, error: unknown): string | undefined {
+export function refusalLine(op: DiskWrite | HostOp, error: unknown): string | undefined {
   if (!isFsError(error)) return undefined;
   const byWhy = error.detail === undefined ? undefined : REFUSALS[`${error.code}:${error.detail}`];
   return byWhy ?? REFUSALS[`${op}:${error.code}`] ?? REFUSALS[error.code];

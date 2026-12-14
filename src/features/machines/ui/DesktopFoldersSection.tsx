@@ -9,18 +9,22 @@ import React from "react";
 
 import { desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
-import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_PICK, type EditorToApp } from "../model/editorFrameProtocol";
+import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, type EditorToApp } from "../model/editorFrameProtocol";
 import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
 import { openMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 import { machineFrameView } from "../model/machineFrameView";
 import { MachineNotes, MachineStateLine, MachineStatePanel } from "./MachineStatus";
+import { useWorkbenchStore } from "@/widgets/workbench/model/workbenchStore";
 
 // A file opened from a machine's frame carries the machine, so its tab names where the file is.
-const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
+// Show-terminal only opens the dock: main already queued the shell by ticket (ADR 0109 WB13), so a
+// new dock terminal here would start a second one.
+export const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
   if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title, machineId);
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
+  else if (message.type === EDITOR_SHOW_TERMINAL) useWorkbenchStore.getState().openDock("terminal");
 };
 
 const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
