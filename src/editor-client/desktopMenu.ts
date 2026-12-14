@@ -62,5 +62,6 @@ export function clampedMenuPlace(at: { x: number; y: number }, menu: { offsetWid
   return {
     left: Math.max(MENU_EDGE, Math.min(at.x, view.innerWidth - menu.offsetWidth - MENU_EDGE)),
     top: Math.max(MENU_EDGE, Math.min(at.y, view.innerHeight - menu.offsetHeight - MENU_EDGE)),
+    maxHeight: view.innerHeight - 2 * MENU_EDGE,
   };
 }
