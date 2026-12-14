@@ -27,7 +27,7 @@ import { createDiskOps } from "./diskOps";
 import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, type SaveState } from "./SaveNotice";
+import { SAVE_WORDS, SaveNotice, afterAllowEdits, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
@@ -90,6 +90,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
+  const locked = React.useRef(false);
   const write = React.useCallback(async (text: string, expect: string) => {
     if (gated && !personEdited.current) return;
     const bytes = textToBytes(text);
@@ -102,7 +103,8 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       announce(false);
     } catch (error) {
       if (error instanceof DiskConflict) setSaveState("conflict");
-      else setSaveState(isFsError(error) && error.code === "ReadOnly" ? "readOnly" : "failed");
+      else if (isFsError(error) && error.code === "ReadOnly") setSaveState(locked.current ? "locked" : "readOnly");
+      else setSaveState("failed");
     }
   }, [gated, provider, file.rel, announce]);
 
@@ -173,8 +175,12 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
 
   // Main asks the person in its own box; only their yes there makes the folder take saves.
   const allowEdits = React.useCallback(async () => {
-    const answer = await session.client.request("allowEdits", { root: file.root }).catch(() => null);
-    if (answer?.allowEdits === true) await write(editorHandle.current?.current?.getValue() ?? "", hash.current);
+    const next = afterAllowEdits(await session.client.request("allowEdits", { root: file.root }).catch((error: unknown) => error));
+    if (next === "save") await write(editorHandle.current?.current?.getValue() ?? "", hash.current);
+    if (next === "locked") {
+      locked.current = true;
+      setSaveState("locked");
+    }
   }, [session.client, file.root, write]);
 
   return (
