@@ -93,8 +93,9 @@ test("D6.1: usesTemporalEditor accepts declared temporal families in raw and sma
   const advisoryDate = resolveColumnTool(declaredProp("date", "text"), { mode: "raw" }) ?? undefined;
   assert.ok(advisoryDate);
   assert.equal(advisoryDate.advisory, true);
-  assert.equal(usesTemporalEditor("date", advisoryDate, null), false);
-  assert.equal(usesTemporalEditor("date", advisoryDate, "2024-02-29"), false);
+  assert.equal(usesTemporalEditor("date", advisoryDate, null), true);
+  assert.equal(usesTemporalEditor("date", advisoryDate, "2024-02-29"), true);
+  assert.equal(usesTemporalEditor("date", advisoryDate, "TBD"), false);
 });
 
 test("D6.2: civil datetime round trip keeps separator, seconds, and fraction", () => {
@@ -209,7 +210,7 @@ test("D6.5: empty cell output shapes for declared temporal columns", () => {
   assert.equal(newDeclaredTemporalValue("datetime_tz", tzEmpty, picked, MINUS_FIVE), "2024-02-29T20:45:10+00:00");
 });
 
-test("D6.6: encodeDateValue preserves fitting text, normalizes misfits, and leaves legacy columns unchanged", () => {
+test("D6.6: encodeDateValue normalizes declared misfits, preserves legacy behavior and sends affinity text verbatim", () => {
   const dateCol = liveCol("date", "date", "date");
   const civilCol = liveCol("datetime", "datetime", "datetime");
   const tzCol = liveCol("datetime_tz", "datetime", "timestamptz");
@@ -246,18 +247,17 @@ test("D6.6: encodeDateValue preserves fitting text, normalizes misfits, and leav
   assert.equal(encodeDateValue("2024-02-29T13:45:10", legacyDate), "2024-02-29");
   assert.equal(encodeDateValue("not-a-date", legacyDt), "not-a-date");
 
-  // Advisory contracts (SQLite affinity) take the legacy path, identical to no contract.
   assert.equal(
     encodeDateValue("2024-02-29 13:45:10", liveCol("date", "datetime", "datetime", "numeric")),
-    encodeDateValue("2024-02-29 13:45:10", legacyDt),
+    "2024-02-29 13:45:10",
   );
   assert.equal(
     encodeDateValue("2024-02-29", liveCol("datetime", "datetime", "date", "numeric")),
-    encodeDateValue("2024-02-29", liveCol(undefined, "datetime", "date")),
+    "2024-02-29",
   );
   assert.equal(
     encodeDateValue("2024-02-29T13:45:10", liveCol("date", "date", "date", "text")),
-    encodeDateValue("2024-02-29T13:45:10", legacyDate),
+    "2024-02-29T13:45:10",
   );
 });
 
