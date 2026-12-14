@@ -61,3 +61,14 @@ test("D5: in a plain browser a quicklink still opens a new tab with noopener,nor
   assert.deepEqual(webTabs, []);
   assert.deepEqual(windows, [["https://example.com/", "_blank", "noopener,noreferrer"]]);
 });
+
+test("D5: on the desktop a quicklink the web tab refuses opens nothing and reports it", () => {
+  const webTabs: string[] = [];
+  const windows: unknown[][] = [];
+  const target = { mode: "desktop" as const, webTab: (url: string) => webTabs.push(url), open: (...args: unknown[]) => windows.push(args) };
+  assert.equal(openQuicklinkIn("https://user:pw@example.com/", target), false);
+  assert.equal(openQuicklinkIn(`https://example.com/?q=${"a".repeat(2100)}`, target), false);
+  assert.equal(openQuicklinkIn("https://example.com/", target), true);
+  assert.deepEqual(webTabs, ["https://example.com/"]);
+  assert.deepEqual(windows, []);
+});

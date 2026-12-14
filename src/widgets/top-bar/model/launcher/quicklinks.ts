@@ -15,6 +15,7 @@
 // URL parser reads an http(s) scheme, so no template or query reaches a
 // javascript:, data: or vbscript: URL. There is no bridge redirect route. On the
 // desktop the http(s) URL opens in a web tab instead (ADR 0110 D5).
+import { normalizeBrowserUrl } from "@/shared/lib/webTab";
 
 const PLACEHOLDER = /\{query\}/g;
 const SAFE_PROTOCOLS = new Set(["http:", "https:"]);
@@ -47,7 +48,14 @@ export interface QuicklinkTarget {
   open: Opener;
 }
 
-export function openQuicklinkIn(url: string, target: QuicklinkTarget): void {
-  if (target.mode === "desktop") target.webTab(url);
-  else openQuicklink(url, target.open);
+/** Opens `url` where `target` says; false when the desktop web tab refuses it (userinfo, or a
+ *  URL past its length cap), which would otherwise open an empty web tab. */
+export function openQuicklinkIn(url: string, target: QuicklinkTarget): boolean {
+  if (target.mode === "web") {
+    openQuicklink(url, target.open);
+    return true;
+  }
+  const address = normalizeBrowserUrl(url);
+  if (address) target.webTab(address);
+  return address !== null;
 }

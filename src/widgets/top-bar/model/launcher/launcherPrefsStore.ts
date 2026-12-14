@@ -88,8 +88,8 @@ export async function saveSearchEngine(template: string): Promise<{ saved: boole
 
 function openTemplate(template: string, query: string): void {
   const url = quicklinkUrl(template, query);
-  if (url) openQuicklinkIn(url, { mode: webTabMode(), webTab: openWebTab, open: (...args) => window.open(...args) });
-  else useToastStore.getState().push({ kind: "error", title: "This quicklink does not open an http or https page" });
+  const opened = url !== null && openQuicklinkIn(url, { mode: webTabMode(), webTab: openWebTab, open: (...args) => window.open(...args) });
+  if (!opened) useToastStore.getState().push({ kind: "error", title: "This quicklink does not open an http or https page" });
 }
 
 /** The user's aliases and every quicklink keyword, for the one alias check (HC39). */
