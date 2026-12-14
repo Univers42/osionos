@@ -33,7 +33,7 @@ test.describe("surface styles", () => {
     await openFreshPage(page, baseURL);
     await openSettings(page, "Appearance");
     const style = page.getByRole("group", { name: "Style" });
-    await expect(style.getByRole("radio")).toHaveCount(5);
+    await expect(style.getByRole("radio")).toHaveCount(6);
     await page.evaluate(() => {
       window.__attrWrites = 0;
       new MutationObserver((m) => (window.__attrWrites += m.length)).observe(document.documentElement, { attributes: true });

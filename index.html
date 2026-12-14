@@ -57,7 +57,7 @@
 						animatedImages: ['system', 'still'], hovercards: ['off'],
 						caretColor: ['text', 'blue', 'green', 'purple', 'red', 'orange', 'pink'],
 						caretShape: ['thick', 'block', 'underscore'], caretBlink: ['off'],
-						surface: ['frosted', 'glass'], elevation: ['flat', 'deep'], borders: ['none', 'strong'],
+						surface: ['frosted', 'glass', 'liquid'], elevation: ['flat', 'deep'], borders: ['none', 'strong'],
 						pageTransition: ['fade', 'blur', 'slide', 'scale'], overlayTransition: ['none', 'fade', 'blur', 'zoom'],
 						motionSpeed: ['slow', 'fast'], easing: ['snappy', 'smooth', 'bouncy'],
 						pressFeedback: ['none', 'squish'], dragMotion: ['line'] };
@@ -98,8 +98,13 @@
 						for (var i = 0; i < LOOK_KEYS.length; i++) if (localStorage.getItem(LOOK_KEYS[i]) !== null) chose = true;
 						if (!chose) t = DEFAULT_LOOK;
 					}
-					if (!t || t.v !== 1 || !t.vars || typeof t.vars !== 'object') return;
 					var root = document.documentElement, ds = root.dataset;
+					// The material (src/shared/config/material.ts): the theme's own, else the one the
+					// Liquid Glass surface wears on any theme that does not refuse it with "none".
+					var ok = !!t && t.v === 1 && !!t.vars && typeof t.vars === 'object';
+					var mat = ok ? t.vars['--osio-material'] : undefined;
+					if (mat === 'liquid-glass' || (ds.surface === 'liquid' && mat !== 'none')) ds.material = 'liquid-glass';
+					if (!ok) return;
 					if (t.base === 'light' || t.base === 'dark') ds.theme = t.base;
 					if (typeof t.palette === 'string' && /^[a-z-]{1,32}$/.test(t.palette)) ds.palette = t.palette;
 					for (var k in t.vars) {
@@ -108,8 +113,6 @@
 							&& (/^calc\(\d{1,3}(\.\d{1,3})?(px|rem) \* var\(--osio-radius-scale, 1\)\)$/.test(v)
 								|| !/url\(|var\(|expression\(|[;{}<>\\!@]/i.test(v))) root.style.setProperty(k, v);
 					}
-					// The theme's material (themeApply.ts mirrors the same one value, compared whole).
-					if (t.vars['--osio-material'] === 'liquid-glass') ds.material = 'liquid-glass';
 				} catch (e) {}
 			})();
 		</script>

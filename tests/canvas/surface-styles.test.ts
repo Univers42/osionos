@@ -174,9 +174,10 @@ test("glass parses, is not the default, and Aurora is one patch that activeStyle
   });
 });
 
-test("the boot table lists glass and only glass and frosted for the surface axis", () => {
+test("the boot table lists every surface but the default, and no other", () => {
   const html = readFileSync("index.html", "utf8");
-  assert.match(html, /surface:\s*\['frosted', 'glass'\]/);
+  const listed = SURFACES.filter((surface) => surface !== DEFAULT_APPEARANCE.surface).map((surface) => `'${surface}'`).join(", ");
+  assert.ok(html.includes(`surface: [${listed}]`), listed);
 });
 
 test("glass: the aurora sits on the shell hook, the card is translucent without a blur, fallbacks restore solid", () => {

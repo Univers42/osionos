@@ -13,6 +13,7 @@
 import { noticingWriter } from '@/shared/lib/storage-full/noticingWrite';
 import { CUSTOM_ACCENT, DEFAULT_APPEARANCE, parseAppearance } from "./appearance";
 import type { Appearance } from "./appearance";
+import { syncMaterial } from "./material";
 import { GENERATED_PALETTES } from "./palettes.generated";
 
 export type ThemeMode = "light" | "dark" | "system";
@@ -237,8 +238,8 @@ export function subscribeAppearance(listener: () => void): () => void {
   };
 }
 
-/** An attribute per axis on <html>, removed at its default, and the one inline hue only while
- *  the accent is custom. */
+/** An attribute per axis on <html>, removed at its default, the one inline hue only while the
+ *  accent is custom, and the material the surface may now ask for (material.ts). */
 function writeAppearanceToDom(appearance: Appearance) {
   const { dataset, style } = document.documentElement;
   for (const name of ATTRIBUTE_AXES) {
@@ -248,6 +249,7 @@ function writeAppearanceToDom(appearance: Appearance) {
   }
   if (appearance.accent === CUSTOM_ACCENT) style.setProperty("--osio-accent-hue", String(appearance.hue));
   else style.removeProperty("--osio-accent-hue");
+  syncMaterial();
 }
 
 /** Writes the appearance to <html> and makes it the live one. */

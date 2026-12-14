@@ -53,7 +53,7 @@ export type CaretShape = "bar" | "thick" | "block" | "underscore";
 export type CaretBlink = "on" | "off";
 
 /** How floating surfaces are drawn: opaque, translucent over a blur (frosted), or frosted plus a coloured canvas and a see-through sidebar (glass). */
-export const SURFACES = ["solid", "frosted", "glass"] as const;
+export const SURFACES = ["solid", "frosted", "glass", "liquid"] as const;
 export type Surface = (typeof SURFACES)[number];
 /** How far panes and menus lift off the canvas, along the e0..e5 ladder. */
 export const ELEVATIONS = ["default", "flat", "deep"] as const;

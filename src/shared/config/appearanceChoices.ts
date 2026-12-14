@@ -39,7 +39,7 @@ export const APPEARANCE_CHOICES: { readonly [K in ChoiceAxis]: AxisChoices<K> } 
   density: { label: "Density", options: [{ value: "comfortable", label: "Comfortable" }, { value: "compact", label: "Compact" }] },
   radius: { label: "Corners", options: [{ value: "sharp", label: "Sharp" }, { value: "default", label: "Default" }, { value: "round", label: "Round" }] },
   uiScale: { label: "Text size", options: [{ value: "small", label: "Small" }, { value: "default", label: "Default" }, { value: "large", label: "Large" }] },
-  surface: { label: "Surface", options: [{ value: "solid", label: "Solid" }, { value: "frosted", label: "Frosted" }, { value: "glass", label: "Glass" }] },
+  surface: { label: "Surface", options: [{ value: "solid", label: "Solid" }, { value: "frosted", label: "Frosted" }, { value: "glass", label: "Glass" }, { value: "liquid", label: "Liquid Glass" }] },
   elevation: { label: "Depth", options: [{ value: "flat", label: "Flat" }, { value: "default", label: "Default" }, { value: "deep", label: "Deep" }] },
   borders: { label: "Borders", options: [{ value: "none", label: "None" }, { value: "default", label: "Default" }, { value: "strong", label: "Strong" }] },
   caretColor: {
