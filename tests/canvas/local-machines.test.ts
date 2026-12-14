@@ -49,7 +49,8 @@ const NO_COPY = { macLine: null, connect: null, forget: false };
 const KEY_CHANGED = "None of this machine's addresses answered as the machine you added. ASAP keeps checking. If you reinstalled or replaced it, forget it and add it again.";
 
 test("every state has its fixed line, its action labels and a text equivalent of its dot", () => {
-  assert.deepEqual([...MACHINE_STATES], ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp", "unsupported"]);
+  assert.deepEqual([...MACHINE_STATES], ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp", "unsupported", "idle"]);
+  assert.deepEqual(machineStateCopy("idle", false), { ...NO_COPY, status: "Not connected", tone: "warning", line: null });
   assert.deepEqual(machineStateCopy("ready", false), { ...NO_COPY, status: "Connected", tone: "success", line: null });
   assert.deepEqual(machineStateCopy("connecting", false), { ...NO_COPY, status: "Connecting", tone: "warning", line: "Connecting…" });
   assert.deepEqual(machineStateCopy("offline", false), { ...NO_COPY, status: "Offline", tone: "danger", line: "Can't reach this machine on any of its routes.", connect: "Connect now" });
@@ -69,8 +70,9 @@ test("every state has its fixed line, its action labels and a text equivalent of
   });
 });
 
-test("unsupported is a known state, not the connecting fallback", () => {
+test("unsupported and idle are known states, not the connecting fallback", () => {
   assert.equal(parseLocalMachines({ systems: [{ id: ID, label: "Studio", kind: "ssh", state: "unsupported" }] })[0]?.state, "unsupported");
+  assert.equal(parseLocalMachines({ systems: [{ id: ID, label: "Studio", kind: "ssh", state: "idle" }] })[0]?.state, "idle");
 });
 
 test("notes keep only a listed route with the one literal note, once each, at most 6", () => {
@@ -133,7 +135,7 @@ test("polling is quick only while a machine's state can change on its own", () =
   assert.equal(nextPollDelay([]), 30_000);
   assert.equal(nextPollDelay([ready]), 30_000);
   for (const state of ["connecting", "offline", "key-changed"] as const) assert.equal(nextPollDelay([ready, { ...ready, id: OTHER, state }]), 5_000, state);
-  for (const state of ["needs-key", "no-sftp", "no-ssh", "unsupported"] as const) assert.equal(nextPollDelay([{ ...ready, state }]), 30_000, state);
+  for (const state of ["needs-key", "no-sftp", "no-ssh", "unsupported", "idle"] as const) assert.equal(nextPollDelay([{ ...ready, state }]), 30_000, state);
 });
 
 test("a frame is scoped to a machine only by a UUID", () => {

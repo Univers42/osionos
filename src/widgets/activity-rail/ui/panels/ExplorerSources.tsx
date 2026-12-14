@@ -13,13 +13,16 @@ import { hasLocalTerminal } from "@/features/ide/model/localPty";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { CLOUD_SECTION, MACHINE_SECTION, sectionCollapsed, sectionWeight, useMachineExplorer } from "@/features/machines/model/machineExplorerStore";
 import { useLocalMachinesStore } from "@/features/machines/model/localMachinesStore";
-import { useLocalMachinePolling } from "@/features/machines/model/useLocalMachines";
+import type { LocalMachine } from "@/features/machines/model/localMachines";
+import { useIdleConnects, useLocalMachinePolling } from "@/features/machines/model/useLocalMachines";
 import { hasDesktopLocalFolders } from "@/features/machines/model/desktopFilesFrame";
 import { DesktopFoldersSection } from "@/features/machines/ui/DesktopFoldersSection";
 import { MachineExplorerSection } from "@/features/machines/ui/MachineExplorerSection";
 import { AddLocalMachineRow, localMachineSection } from "@/features/machines/ui/localMachineSections";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { openMachineFolder } from "../../model/panelFocus";
+
+const NO_MACHINES: readonly LocalMachine[] = [];
 
 type Props = { cloudName: string; children: React.ReactNode };
 
@@ -32,6 +35,7 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
   useLocalMachinePolling(desktopFolders);
   const machinesServed = useLocalMachinesStore((state) => state.served) && desktopFolders;
   const machines = useLocalMachinesStore((state) => state.machines);
+  useIdleConnects(machinesServed ? machines : NO_MACHINES, collapsed);
   if (hasLocalTerminal() || (IS_LOCAL_FILES_EDITION && !desktopFolders)) return <>{children}</>;
 
   const sections: ExplorerStackSection[] = [

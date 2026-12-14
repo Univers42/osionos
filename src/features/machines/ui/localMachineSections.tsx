@@ -31,8 +31,10 @@ const MachineActions: React.FC<{ machine: LocalMachine; sectionId: string }> = (
   </>
 );
 
+// A folded section mounts no frame: the stack only hides its children, and a frame would dial (MS49).
 export function localMachineSection(machine: LocalMachine, layout: Layout): ExplorerStackSection {
   const id = machineSectionId(machine.id);
+  const collapsed = sectionCollapsed(layout.collapsed, id);
   return {
     id,
     title: machine.label,
@@ -40,9 +42,9 @@ export function localMachineSection(machine: LocalMachine, layout: Layout): Expl
     status: <MachineStatusDot state={machine.state} />,
     icon: <Server size={14} />,
     actions: <MachineActions machine={machine} sectionId={id} />,
-    collapsed: sectionCollapsed(layout.collapsed, id),
+    collapsed,
     weight: sectionWeight(layout.weight, id),
-    children: <DesktopFoldersSection machine={machine} />,
+    children: collapsed ? null : <DesktopFoldersSection machine={machine} />,
   };
 }
 

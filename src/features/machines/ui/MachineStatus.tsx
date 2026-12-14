@@ -43,7 +43,7 @@ export const MachineStatePanel: React.FC<{ machine: LocalMachine }> = ({ machine
   const copy = machineStateCopy(machine.state, onMac());
   return (
     <div role="status" className="flex w-full flex-col items-start gap-2 overflow-y-auto p-3 text-sm text-[var(--osio-fg-muted)]">
-      <p className="break-words">{copy.line}</p>
+      {copy.line && <p className="break-words">{copy.line}</p>}
       {copy.macLine && <p className="break-words">{copy.macLine}</p>}
       <MachineNotes machine={machine} />
       {copy.connect && <Button size="sm" onClick={() => void reconnectMachine(machine)}>{copy.connect}</Button>}

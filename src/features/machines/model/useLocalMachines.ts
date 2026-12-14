@@ -3,10 +3,11 @@
 // a change shows without waiting for the next tick.
 import React from "react";
 
+import { createIdleConnects } from "./idleConnects";
 import { connectLocalMachine, forgetLocalMachine, listLocalMachines } from "./localMachinesApi";
 import type { LocalMachine } from "./localMachines";
 import { useLocalMachinesStore } from "./localMachinesStore";
-import { machineSectionId, useMachineExplorer } from "./machineExplorerStore";
+import { machineSectionId, sectionCollapsed, useMachineExplorer } from "./machineExplorerStore";
 import { startMachinePolling, type MachinePoller } from "./machinePolling";
 
 let poller: MachinePoller | null = null;
@@ -45,6 +46,15 @@ export async function reconnectMachine(machine: LocalMachine): Promise<void> {
   const outcome = await connectLocalMachine(machine);
   if (outcome.kind === "ok") useLocalMachinesStore.getState().patch(machine.id, outcome.value);
   else await refreshLocalMachines();
+}
+
+// One guard for the app: two Explorers observing the same machine must still ask once.
+const idleConnects = createIdleConnects(reconnectMachine);
+
+export function useIdleConnects(machines: readonly LocalMachine[], collapsed: Record<string, boolean>): void {
+  React.useEffect(() => {
+    idleConnects.observe(machines, (id) => !sectionCollapsed(collapsed, machineSectionId(id)));
+  }, [machines, collapsed]);
 }
 
 /** Throws the fixed line on a refusal, which is what ConfirmModal shows in place. */

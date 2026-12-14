@@ -6,7 +6,7 @@ import { ApiError } from "@osionos/http-gate";
 import { MAX_ROUTES } from "./addLocalMachineForm";
 import { isMachineScope } from "./desktopFilesFrame";
 
-export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp", "unsupported"] as const;
+export const MACHINE_STATES = ["ready", "connecting", "offline", "needs-key", "key-changed", "no-ssh", "no-sftp", "unsupported", "idle"] as const;
 export type MachineState = (typeof MACHINE_STATES)[number];
 
 export interface LocalMachine {
@@ -91,6 +91,8 @@ const STATE_COPY: Record<MachineState, Omit<MachineStateCopy, "macLine">> = {
   "no-ssh": { status: "No ssh client", tone: "danger", line: "This computer has no ssh client.", connect: null, forget: false },
   "no-sftp": { status: "No file access", tone: "danger", line: "This machine does not offer file access over SSH. Press Connect after enabling it.", connect: CONNECT, forget: false },
   unsupported: { status: "Not supported", tone: "danger", line: "ASAP can't connect to machines from this computer's data folder.", connect: null, forget: false },
+  // Listing never dials (MS49): an expanded section asks for the link itself, so idle offers no action.
+  idle: { status: "Not connected", tone: "warning", line: null, connect: null, forget: false },
 };
 
 const MAC_KEY_LINE = "If your key has a passphrase, run ssh-add --apple-use-keychain first.";
