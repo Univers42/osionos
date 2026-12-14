@@ -16,7 +16,7 @@ export const TabMenu: React.FC<{ pane: PaneNode; at: TabMenuAt; onClose(): void 
       at={at}
       label="Tab actions"
       items={tabMenuItems({ tab: at.tab, pane, os: agentOs() })}
-      onRun={(id) => runTabMenuItem(id, pane.id, at.tab)}
+      onRun={(id) => void runTabMenuItem(id, pane.id, at.tab)}
       onClose={onClose}
     />,
     document.body,

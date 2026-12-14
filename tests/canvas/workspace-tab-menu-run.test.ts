@@ -18,9 +18,9 @@ const panes = () => collectPanes(useWorkspaceLayout.getState().root);
 const activePane = () => panes().find((pane) => pane.id === useWorkspaceLayout.getState().activePaneId)!;
 const tabByTitle = (title: string) => activePane().tabs.find((tab) => tab.title === title)!;
 
-test("Close Others keeps only the clicked tab", () => {
+test("Close Others keeps only the clicked tab", async () => {
   for (const name of ["a.c", "b.c", "c.c"]) openMachineFile(`${name}key0123456789012`, name);
-  runTabMenuItem("closeOthers", activePane().id, tabByTitle("b.c"));
+  await runTabMenuItem("closeOthers", activePane().id, tabByTitle("b.c"));
   assert.deepEqual(activePane().tabs.map((tab) => tab.title), ["b.c"]);
 });
 

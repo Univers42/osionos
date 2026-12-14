@@ -1,8 +1,9 @@
-// What each row of a tab's right-click menu does (WB3). A close removes from the strip without the
-// unsaved prompt, as the tab's × does; a split or a file item first makes the clicked tab the
+// What each row of a tab's right-click menu does (WB3). A close takes the tab's own × path, which
+// asks once before unsaved changes go (closeTabsAsking); a split or a file item first makes the clicked tab the
 // active one, since a split copies the active tab and a file item acts on the file shown.
 import { EDITOR_HOST, type FrameHostItem } from "@/features/machines/model/editorFrameProtocol";
 import { fileTabFrames, revealFileInExplorer } from "@/features/machines/model/frameMailboxes";
+import { closeTabsAsking } from "./closeTabsAsking";
 import { collectPanes, type WorkspaceTab } from "./layoutTree";
 import { tabsToClose, type CloseScope, type TabMenuItemId } from "./tabMenu";
 import { useWorkspaceLayout } from "./workspaceLayout";
@@ -11,15 +12,14 @@ const CLOSES: Partial<Record<TabMenuItemId, CloseScope>> = { closeOthers: "other
 const SPLITS: Partial<Record<TabMenuItemId, "row" | "column">> = { splitRight: "row", splitDown: "column" };
 const HOST_ITEMS: Partial<Record<TabMenuItemId, FrameHostItem>> = { copyPath: "copyPath", copyRelPath: "copyRelPath", reveal: "reveal" };
 
-export function runTabMenuItem(id: TabMenuItemId, paneId: string, tab: WorkspaceTab): void {
+export function runTabMenuItem(id: TabMenuItemId, paneId: string, tab: WorkspaceTab): Promise<void> | void {
   const layout = useWorkspaceLayout.getState();
   const scope = CLOSES[id];
   const split = SPLITS[id];
-  if (id === "close") return layout.closeTab(paneId, tab.tabId);
+  if (id === "close") return closeTabsAsking(paneId, [tab.tabId]);
   if (scope) {
     const pane = collectPanes(layout.root).find((each) => each.id === paneId);
-    for (const tabId of pane ? tabsToClose(pane, tab.tabId, scope) : []) useWorkspaceLayout.getState().closeTab(paneId, tabId);
-    return;
+    return closeTabsAsking(paneId, pane ? tabsToClose(pane, tab.tabId, scope) : []);
   }
   layout.setActiveTab(paneId, tab.tabId);
   if (split) return useWorkspaceLayout.getState().splitActivePane(paneId, split);
