@@ -27,7 +27,7 @@ import { createDiskOps } from "./diskOps";
 import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, afterAllowEdits, type SaveState } from "./SaveNotice";
+import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
@@ -55,7 +55,7 @@ function failureOf(error: unknown): Load {
   return { kind: "failed" };
 }
 
-const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded }> = ({ session, provider, file, fileKey, loaded }) => {
+const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean }> = ({ session, provider, file, fileKey, loaded, gone }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const hash = React.useRef(loaded.hash);
@@ -67,6 +67,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const personEdited = React.useRef(false);
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
+  const shown: SaveState = gone ? "gone" : saveState;
   const language = languageForFileName(baseOf(file.rel));
   // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
   const [uri] = React.useState(() => pathOf(file).uri);
@@ -185,7 +186,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      <SaveNotice state={saveState} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
+      <SaveNotice state={shown} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
       {pageNotice !== null && <button type="button" role="status" title="Dismiss" onClick={() => setPageNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{pageNotice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}
@@ -198,7 +199,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       </MarkdownPreviewSplit>
       <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
         <span className="min-w-0 flex-1 truncate" title={file.rel}>{file.rel}</span>
-        <span role="status">{SAVE_WORDS[saveState]}</span>
+        <span role="status">{SAVE_WORDS[shown]}</span>
         <span>Ln {status.line}, Col {status.col}</span>
         {gated && flavor === "omd" && <button type="button" className={BAR_BTN} title="Write in the document itself, as a page of this folder" onClick={editAsPage}><NotebookText size={12} aria-hidden /> Edit as page</button>}
         {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
@@ -236,6 +237,7 @@ export const FileView: React.FC<{ session: EditorSession; fileKey: string | null
   const rootId = file?.root;
   const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
   const [load, setLoad] = React.useState<Load>({ kind: "loading" });
+  const [gone, setGone] = React.useState(false);
   const place = React.useRef(file);
   React.useEffect(() => {
     place.current = file;
@@ -257,11 +259,20 @@ export const FileView: React.FC<{ session: EditorSession; fileKey: string | null
     return () => { current = false; };
   }, [fileKey, provider, session.client, epoch]);
 
+  // Main says when the roots change; the editor stays mounted so text typed and not saved survives.
+  React.useEffect(() => {
+    setGone(false);
+    if (!rootId) return undefined;
+    return session.client.onRootsChanged(() => {
+      session.client.request("roots", {}).then((answer) => setGone(isRootGone(answer, rootId)), () => undefined);
+    });
+  }, [session.client, rootId]);
+
   if (!fileKey || !file) return <Message title="Open this file from the Explorer"><p>This tab no longer knows its file.</p></Message>;
   if (load.kind === "loading") return null;
   if (load.kind === "missing") return <Message title="This file is gone"><p>It was moved or deleted on this computer.</p></Message>;
   if (load.kind === "notText") return <Message title="Binary or not UTF-8, not opened"><p>Saving it from here could damage it.</p></Message>;
   if (load.kind === "tooLarge") return <Message title="This file is too large to open here"><p>The editor opens files up to 8 MiB. The terminal can still reach it.</p></Message>;
   if (load.kind === "failed" || !provider) return <Message title="This file could not be read" />;
-  return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} />;
+  return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} />;
 };

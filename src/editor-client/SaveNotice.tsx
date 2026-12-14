@@ -6,10 +6,10 @@ import { Button } from "@osionos/ui/atoms/Button";
 
 import { isFsError } from "../features/ide/vfs/errors";
 
-export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "failed";
+export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "failed";
 
 export const SAVE_WORDS: Record<SaveState, string> = {
-  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", failed: "Could not save",
+  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", failed: "Could not save",
 };
 
 /**
@@ -19,6 +19,12 @@ export const SAVE_WORDS: Record<SaveState, string> = {
 export function afterAllowEdits(answer: unknown): "save" | "ask" | "locked" {
   if (isFsError(answer)) return answer.code === "ReadOnly" ? "locked" : "ask";
   return (answer as { allowEdits?: unknown } | null)?.allowEdits === true ? "save" : "ask";
+}
+
+/** True when a roots answer no longer lists `root`: its folder was removed or its machine forgotten. */
+export function isRootGone(answer: unknown, root: string): boolean {
+  const roots = (answer as { roots?: unknown } | null)?.roots;
+  return Array.isArray(roots) && !roots.some((listed) => (listed as { id?: unknown } | null)?.id === root);
 }
 
 const Bar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -50,6 +56,13 @@ export const SaveNotice: React.FC<{ state: SaveState; onKeepMine(): void; onTake
     return (
       <Bar>
         <span className="min-w-0 flex-1">This folder opens read-only here, so your changes are not saved.</span>
+      </Bar>
+    );
+  }
+  if (state === "gone") {
+    return (
+      <Bar>
+        <span className="min-w-0 flex-1">This file is gone from the Explorer: its folder was removed, so your changes are not saved.</span>
       </Bar>
     );
   }
