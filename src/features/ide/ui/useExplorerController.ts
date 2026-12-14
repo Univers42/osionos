@@ -45,6 +45,8 @@ export type ExplorerMenuRequest = {
   remove(): void;
   /** Restores keyboard focus to the row after the menu closes. */
   restoreFocus(): void;
+  /** Starts the inline create flow in the row's folder (the row itself when it is a folder). */
+  create(kind: "file" | "dir"): void;
 };
 
 export type ExplorerControllerProps = {
@@ -68,16 +70,24 @@ export type ExplorerControllerProps = {
   ownScroll?: boolean;
   /** False: the host confirms a delete itself (main's box on the desktop), so the tree sends it at once. */
   confirmsDelete?: boolean;
+  /** Why rename and delete wait (ruling LF60), or null when they may be sent. F2, Delete and the
+   *  menu tell it instead of starting; create is never held. */
+  writesHeld?: string | null;
+  /** Fired when the empty area or the folder header asks for its menu; absent, they have none. */
+  onAreaMenu?: (request: ExplorerMenuRequest) => void;
+  /** ⌫ deletes like Delete (the desktop). */
+  backspaceDeletes?: boolean;
 };
 
 /** Wires tree state, focus, mutations and keys into the context value the rows
  *  read plus the root-level handlers. No JSX: WorkspaceExplorer only lays out. */
-export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, confirmsDelete = true }: ExplorerControllerProps) {
+export function useExplorerController(props: ExplorerControllerProps) {
+  const { ops, onOpen, pageIdOf, onRowMenu, onAreaMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, confirmsDelete = true } = props;
   const tree = useExplorerTree(ops, defaultExpanded, plainFiles);
   const actions = useExplorerActions({ ops, tree, onOpen, plainFiles });
   const { pending } = actions;
   // Rename and delete (key or menu) start through this setter, so a host that confirms deletes itself gets them at once.
-  const setPending = pendingStarter({ confirmsDelete }, actions);
+  const setPending = pendingStarter({ confirmsDelete, held: props.writesHeld }, actions);
   const drags = host.drags ?? PATH_DRAGS;
   const creating = pending?.type === "create" ? pending : null;
   const rows = React.useMemo(() => flattenForRender(tree.dirs, tree.expanded, creating, emptyHints), [tree.dirs, tree.expanded, creating, emptyHints]);
@@ -104,31 +114,40 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
   // otherwise focusRow would blur the just-mounted input and commit the edit.
   const restoreToken = React.useRef(0);
   const startFlow = (next: { type: "rename" | "delete"; rel: string }): void => {
-    // A delete the host confirms has no inline flow, so the menu still hands focus back to the row.
-    if (next.type === "rename" || confirmsDelete) restoreToken.current++;
-    setPending(next);
+    // A delete the host confirms has no inline flow, and a held one starts nothing, so the menu
+    // still hands focus back to the row.
+    if (setPending(next) && (next.type === "rename" || confirmsDelete)) restoreToken.current++;
+  };
+  const startCreateFrom = (dir: string) => (kind: "file" | "dir"): void => {
+    restoreToken.current++;
+    actions.startCreate(dir, kind);
   };
 
+  const menuRequest = (rel: string, kind: ExplorerRowKind, at: { x: number; y: number }, refocus: () => void): ExplorerMenuRequest => ({
+    rel,
+    kind,
+    pageId: pageIdOf?.(rel, kind),
+    x: at.x,
+    y: at.y,
+    rename: () => startFlow({ type: "rename", rel }),
+    remove: () => startFlow({ type: "delete", rel }),
+    create: startCreateFrom(kind === "dir" ? rel : parentOf(rel)),
+    restoreFocus: () => {
+      const token = ++restoreToken.current;
+      // Deferred one microtask: PageContextMenu runs onClose before action.run,
+      // so a rename/remove fired right after can still cancel this restore.
+      queueMicrotask(() => {
+        if (restoreToken.current === token) refocus();
+      });
+    },
+  });
   const openMenu = (rel: string, row: ExplorerRow, at: { x: number; y: number }): void => {
-    if (!onRowMenu) return;
-    onRowMenu({
-      rel,
-      kind: row.kind,
-      pageId: pageIdOf?.(rel, row.kind),
-      x: at.x,
-      y: at.y,
-      rename: () => startFlow({ type: "rename", rel }),
-      remove: () => startFlow({ type: "delete", rel }),
-      restoreFocus: () => {
-        const token = ++restoreToken.current;
-        // Deferred one microtask: PageContextMenu runs onClose before action.run,
-        // so a rename/remove fired right after can still cancel this restore.
-        queueMicrotask(() => {
-          if (restoreToken.current !== token) return;
-          focusRow(rel);
-        });
-      },
-    });
+    onRowMenu?.(menuRequest(rel, row.kind, at, () => focusRow(rel)));
+  };
+  /** The empty area's and the folder header's menu: create at the top. Focus goes back to
+   *  `returnTo` (the header's button) or else to the tree's tabbable row. */
+  const openAreaMenu = (at: { x: number; y: number }, returnTo?: HTMLElement | null): void => {
+    onAreaMenu?.(menuRequest("", "dir", at, () => (returnTo ? returnTo.focus() : focusRow(tabbableRel))));
   };
 
   const value: ExplorerContextValue = {
@@ -157,6 +176,7 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     setPending,
     rootRef,
     openMenu,
+    backspaceDeletes: props.backspaceDeletes,
   });
   const onRootDragOver = (event: React.DragEvent): void => {
     if (event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts()) event.preventDefault();
@@ -168,5 +188,5 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     if (parentOf(from) !== "") actions.moveTo(from, "");
   };
 
-  return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn: startNew, rows, scrollRef, virtualizer };
+  return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn: startNew, openAreaMenu, rows, scrollRef, virtualizer };
 }

@@ -12,7 +12,7 @@
 
 import React from "react";
 
-import { explorerKeyAction } from "../model/explorerKeys";
+import { explorerKeyAction, treeKeyOf } from "../model/explorerKeys";
 import type { ExplorerRow, VisibleItem } from "../model/explorerRows";
 import type { ExplorerPending, ExplorerContextValue } from "./explorerContext";
 
@@ -26,18 +26,16 @@ type Params = {
   setPending: (pending: ExplorerPending) => void;
   rootRef: React.RefObject<HTMLElement | null>;
   openMenu: ExplorerContextValue["openMenu"];
+  backspaceDeletes?: boolean;
 };
 
 /** Applies the pure key map (explorerKeys.ts) to the tree. Keys typed into the
  *  inline input or pressed on a button belong to those controls, not the tree. */
 export function useExplorerKeyDown(params: Params) {
-  const { visible, tabbableRel, expanded, setOpen, focusRow, activate, setPending, rootRef, openMenu } = params;
+  const { visible, tabbableRel, expanded, setOpen, focusRow, activate, setPending, rootRef, openMenu, backspaceDeletes = false } = params;
   return (event: React.KeyboardEvent): void => {
     if (event.target instanceof HTMLInputElement || event.target instanceof HTMLButtonElement) return;
-    // Shift+F10 is the standard keyboard equivalent of right-click; map it to
-    // "ContextMenu" before the pure key map so the same logic runs.
-    const key = event.shiftKey && event.key === "F10" ? "ContextMenu" : event.key;
-    const action = explorerKeyAction(key, visible, tabbableRel, expanded);
+    const action = explorerKeyAction(treeKeyOf(event, backspaceDeletes), visible, tabbableRel, expanded);
     if (!action) return;
     event.preventDefault();
     const { rel } = action;

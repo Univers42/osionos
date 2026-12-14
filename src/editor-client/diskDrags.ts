@@ -12,6 +12,8 @@ export interface DragLedger {
   forRoot(rootId: string): ExplorerDrags;
   /** Follows the arm gate. Each arming is told apart from the one before: only a new press re-arms. */
   setArmed(armed: boolean): void;
+  /** Read at send time, so a rename or delete is held by the gate as it is now, not as it was at render. */
+  isArmed(): boolean;
 }
 
 function randomNonce(): string {
@@ -29,6 +31,7 @@ export function createDragLedger(nonce: () => string = randomNonce): DragLedger 
       if (armed) armings += 1;
       arming = armed ? armings : null;
     },
+    isArmed: () => arming !== null,
     forRoot: (rootId) => ({
       namesPage: false,
       start(rel, trusted) {

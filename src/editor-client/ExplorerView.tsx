@@ -8,16 +8,18 @@ import React from "react";
 import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { WorkspaceExplorer } from "../features/ide/ui/WorkspaceExplorer";
+import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
 import type { ExplorerCopy, ExplorerHost } from "../features/ide/ui/explorerContext";
 import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
+import { heldReason } from "./desktopMenu";
+import { DesktopRowMenu } from "./DesktopRowMenu";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
+import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
@@ -25,8 +27,9 @@ import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
-/** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). */
-type Root = { id: string; label: string; path?: string; missing?: boolean; workspace?: boolean };
+/** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). `allowEdits`:
+ *  its owner said yes in main's own box; until then rename and delete are held (LF60). */
+type Root = { id: string; label: string; path?: string; missing?: boolean; workspace?: boolean; allowEdits?: boolean };
 type Layout = Record<string, { collapsed?: boolean; weight?: number }>;
 
 const LAYOUT_KEY = "osionos.machine-explorer";
@@ -62,7 +65,8 @@ function useActiveFile(peers: BroadcastChannel): string | null {
   return active;
 }
 
-const RowMenu: React.FC<{ request: ExplorerMenuRequest; onTerminal(): void; onClose(): void }> = ({ request, onTerminal, onClose }) => {
+/** The web tree's menu, unchanged by the desktop one (pinned in explorer-desktop-menu.test.ts). */
+export const RowMenu: React.FC<{ request: ExplorerMenuRequest; onTerminal(): void; onClose(): void }> = ({ request, onTerminal, onClose }) => {
   const item = "flex h-7 w-full items-center rounded-[var(--osio-radius-sm)] px-2 text-left text-sm hover:bg-[var(--osio-bg-hover)]";
   const act = (run: () => void) => () => { onClose(); run(); };
   return (
@@ -89,10 +93,19 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   </StateBlock>
 );
 
-type RootTreeProps = { session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"] };
+type RootTreeProps = {
+  session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
+  armed: boolean; handle(tree: ExplorerAreaHandle | null): void;
+};
 
-const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive }) => {
+const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle }) => {
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
+  // A yes heard here counts until the next roots answer, which then carries it (main's record).
+  const [granted, setGranted] = React.useState(false);
+  const askEdits = React.useCallback(() => session.client.request("allowEdits", { root: root.id }).then(
+    (answer) => { const yes = answer.allowEdits === true; if (yes) setGranted(true); return yes; },
+    () => false,
+  ), [session.client, root.id]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
     // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
@@ -102,9 +115,12 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
     const onRemoved = () => session.peers.postMessage({ type: FILES_REMOVED });
     const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
-    // The files edition serves a folder read-only until its owner says otherwise in main's own box.
-    return wordingRefusals(askingToEdit(told, () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false)));
-  }, [session.client, session.desktop, session.peers, root.id]);
+    // The files edition serves a folder read-only until its owner says otherwise in main's own box,
+    // and rename and delete leave only while LF31's gate is armed, read at send time (LF60).
+    return heldUnlessArmed(wordingRefusals(askingToEdit(told, askEdits)), ledger.isArmed);
+  }, [session.client, session.desktop, session.peers, root.id, askEdits, ledger]);
+  const edits = root.allowEdits === true || granted;
+  const held = session.desktop ? heldReason({ armed, edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
 
   const openFile = React.useCallback((rel: string) => {
@@ -123,8 +139,9 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={session.desktop ? undefined : setMenu} confirmsDelete={confirmsDeleteInFrame(session)} />
-      {menu && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
+      {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} onAllowEdits={() => void askEdits()} onClose={() => setMenu(null)} />}
     </div>
   );
 };
@@ -138,15 +155,16 @@ export const ExplorerView: React.FC<ViewProps> = (props) => {
   const armed = useArmGate(props.session.desktop === true, viewRef);
   const [ledger] = React.useState(() => createDragLedger());
   React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
-  return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} /></div>;
+  return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRequests, epoch, ledger }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, ledger, armed }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
   const [notice, setNotice] = React.useState<string | null>(null);
   const active = useActiveFile(session.peers);
+  const trees = React.useRef(new Map<string, ExplorerAreaHandle>());
 
   const loadRoots = React.useCallback(() => {
     session.client.request("roots", {}).then((answer) => setRoots(answer.roots as Root[]), () => setRoots((known) => known ?? []));
@@ -202,12 +220,21 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
     );
   };
 
+  // A collapsed section has no tree to ask, so it opens first and the menu follows its first paint.
+  // Caveat: one frame is assumed enough for the tree to mount; a slower first render drops the menu
+  // silently, and a second right-click on the now-open header opens it.
+  const openHeaderMenu = (id: string, at: { x: number; y: number }, returnTo: HTMLElement) => {
+    if (layout[id]?.collapsed === true) update({ ...layout, [id]: { ...layout[id], collapsed: false } });
+    requestAnimationFrame(() => trees.current.get(id)?.openAreaMenu(at, returnTo));
+  };
+
   const sections: ExplorerStackSection[] = roots.map((root) => ({
     id: root.id,
     title: nameOf(root.label),
     detail: root.label,
     icon: <Folder size={14} />,
     collapsed: layout[root.id]?.collapsed === true,
+    onMenu: session.desktop && !root.missing ? (at, returnTo) => openHeaderMenu(root.id, at, returnTo) : undefined,
     weight: layout[root.id]?.weight ?? 1,
     actions: (
       <>
@@ -216,7 +243,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} armed={armed} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
   }));
 
   return (

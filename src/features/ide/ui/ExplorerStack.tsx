@@ -19,6 +19,8 @@ export type ExplorerStackSection = {
   /** This section's share of the height it divides with the other open sections. */
   weight: number;
   children: React.ReactNode;
+  /** The header's right-click (and Shift+F10 on its toggle). `returnTo` gets focus back when the menu closes. */
+  onMenu?(at: { x: number; y: number }, returnTo: HTMLElement): void;
 };
 
 const MIN_WEIGHT = 0.1;
@@ -79,12 +81,28 @@ const StackSash: React.FC<{
   );
 };
 
+// Shift+F10 and the menu key are the keyboard's right-click on the header's toggle.
+const headerMenuKey = (section: ExplorerStackSection) => (event: React.KeyboardEvent<HTMLButtonElement>): void => {
+  if (!section.onMenu || !(event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) return;
+  event.preventDefault();
+  const rect = event.currentTarget.getBoundingClientRect();
+  section.onMenu({ x: rect.left + 16, y: rect.bottom }, event.currentTarget);
+};
+
 const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onToggle(): void }> = ({ section, bodyId, onToggle }) => {
   const Chevron = section.collapsed ? ChevronRight : ChevronDown;
+  const toggleRef = React.useRef<HTMLButtonElement>(null);
+  const onContextMenu = (event: React.MouseEvent): void => {
+    if (!section.onMenu || !toggleRef.current) return;
+    event.preventDefault();
+    section.onMenu({ x: event.clientX, y: event.clientY }, toggleRef.current);
+  };
   return (
-    <div className="group/section flex h-7 shrink-0 items-center gap-0.5 pr-1 hover:bg-[var(--osio-bg-hover)] focus-within:bg-[var(--osio-bg-hover)]">
+    <div onContextMenu={onContextMenu} className="group/section flex h-7 shrink-0 items-center gap-0.5 pr-1 hover:bg-[var(--osio-bg-hover)] focus-within:bg-[var(--osio-bg-hover)]">
       <button
+        ref={toggleRef}
         type="button"
+        onKeyDown={headerMenuKey(section)}
         aria-expanded={!section.collapsed}
         aria-controls={bodyId}
         title={section.detail ? `${section.title} (${section.detail})` : section.title}

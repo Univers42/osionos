@@ -77,7 +77,7 @@ export function useExplorerActions({ ops, tree, onOpen, plainFiles = false }: Pa
   };
 
   return {
-    pending, setPending, notice, dismissNotice: () => setNotice(null),
+    pending, setPending, notice, dismissNotice: () => setNotice(null), tell: setNotice,
     startCreate, submitCreate, submitRename, moveTo, confirmDelete,
   };
 }

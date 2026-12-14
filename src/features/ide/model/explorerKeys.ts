@@ -16,6 +16,14 @@ export type ExplorerKeyAction =
   | { type: "focus"; rel: string }
   | { type: "expand" | "collapse" | "activate" | "rename" | "delete" | "menu"; rel: string };
 
+/** The key the tree map reads. Shift+F10 is the standard keyboard right-click. Backspace deletes
+ *  only where the tree asks (`backspaceDeletes`: the desktop, where ⌫ is the Mac's delete key);
+ *  the web tree keeps it unmapped. */
+export function treeKeyOf(event: { key: string; shiftKey: boolean }, backspaceDeletes: boolean): string {
+  if (event.shiftKey && event.key === "F10") return "ContextMenu";
+  return backspaceDeletes && event.key === "Backspace" ? "Delete" : event.key;
+}
+
 /** WAI-ARIA tree keyboard map as a pure function of the visible list, so it is
  *  testable without a DOM. Moving items by keyboard is out of scope: drag-and-drop
  *  is the only move gesture today (rename to a new path is the keyboard route). */

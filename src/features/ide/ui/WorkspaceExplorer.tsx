@@ -19,13 +19,23 @@ import { ExplorerDeleteConfirm, ExplorerEmpty, ExplorerError, ExplorerLoading, E
 import { ExplorerToolbar } from "./ExplorerToolbar";
 import { ExplorerVirtualList } from "./ExplorerVirtualList";
 
-export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy };
+/** Lets the folder header, which sits outside the tree, open the tree's empty-area menu. */
+export type ExplorerAreaHandle = { openAreaMenu(at: { x: number; y: number }, returnTo?: HTMLElement | null): void };
+
+export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy; handle?: React.Ref<ExplorerAreaHandle> };
 
 /** The one workspace tree: lazy, keyboard-navigable (WAI-ARIA tree), reads and
  *  writes only through `ops`. `onOpen` gets a path: the caller maps it to a page
  *  or editor. */
-export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, ...props }) => {
-  const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer } = useExplorerController(props);
+export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, handle, ...props }) => {
+  const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, openAreaMenu, rows, scrollRef, virtualizer } = useExplorerController(props);
+  React.useImperativeHandle(handle, () => ({ openAreaMenu }));
+  // A row's own menu stops here first; an input keeps the native menu for its text.
+  const onAreaContextMenu = (event: React.MouseEvent): void => {
+    if (event.target instanceof HTMLInputElement) return;
+    event.preventDefault();
+    openAreaMenu({ x: event.clientX, y: event.clientY });
+  };
   const root = tree.dirs[""];
   const { pending } = actions;
   const isEmpty = root?.status === "ready" && root.rows.length === 0 && pending?.type !== "create";
@@ -51,7 +61,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
         />
         {actions.notice && <ExplorerNotice message={actions.notice} onDismiss={actions.dismissNotice} />}
         {tree.watchNotice && <ExplorerNotice message={tree.watchNotice} />}
-        <div ref={scrollRef} data-workspace-explorer-scroll className={props.ownScroll === false ? "flex-none overflow-visible" : "min-h-0 flex-1 overflow-auto"}>
+        <div ref={scrollRef} data-workspace-explorer-scroll onContextMenu={props.onAreaMenu ? onAreaContextMenu : undefined} className={props.ownScroll === false ? "flex-none overflow-visible" : "min-h-0 flex-1 overflow-auto"}>
           {(!root || root.status === "loading") && <ExplorerLoading text={copy.loading} />}
           {root?.status === "error" && <ExplorerError title={copy.errorTitle} message={root.message} onRetry={() => void tree.load("")} />}
           {isEmpty && <ExplorerEmpty title={copy.emptyTitle} onNewFile={newIn("file")} onNewFolder={newIn("dir")} />}

@@ -1,0 +1,83 @@
+// The desktop tree's right-click menu: a row's, the empty area's, or a folder header's. A held item
+// stays in the list, disabled with its reason beside it, so the owner learns why and how (LF60).
+import { Menu, MenuItem } from "@osionos/ui/primitives/Menu";
+import React from "react";
+
+import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
+import { desktopMenuItems, menuKeyStep, type DesktopMenuItemId } from "./desktopMenu";
+
+type Props = {
+  request: ExplorerMenuRequest;
+  /** Why rename and delete are held, or null when they are not. */
+  held: string | null;
+  /** The folder takes writes; false adds Allow edits… */
+  edits: boolean;
+  onAllowEdits(): void;
+  onClose(): void;
+};
+
+const EDGE = 8;
+
+function runOf(request: ExplorerMenuRequest, onAllowEdits: () => void): Record<DesktopMenuItemId, () => void> {
+  return {
+    newFile: () => request.create("file"),
+    newFolder: () => request.create("dir"),
+    rename: request.rename,
+    delete: request.remove,
+    allowEdits: onAllowEdits,
+  };
+}
+
+/** Keeps the menu inside the window: measured after layout, since its height depends on the items. */
+function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number; y: number }) {
+  const [place, setPlace] = React.useState({ left: at.x, top: at.y });
+  React.useLayoutEffect(() => {
+    const box = ref.current?.getBoundingClientRect();
+    if (!box) return;
+    setPlace({ left: Math.max(EDGE, Math.min(at.x, innerWidth - box.width - EDGE)), top: Math.max(EDGE, Math.min(at.y, innerHeight - box.height - EDGE)) });
+  }, [ref, at.x, at.y]);
+  return place;
+}
+
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, onAllowEdits, onClose }) => {
+  const menuRef = React.useRef<HTMLDivElement>(null);
+  const reasonId = React.useId();
+  const place = useClamped(menuRef, request);
+  const items = desktopMenuItems({ row: request.rel !== "", held, edits });
+  const run = runOf(request, onAllowEdits);
+  const reason = items.find((item) => item.reason !== undefined)?.reason;
+
+  const close = () => { onClose(); request.restoreFocus(); };
+  const itemsOf = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
+  React.useEffect(() => { itemsOf()[0]?.focus(); }, []);
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const all = itemsOf();
+    const step = menuKeyStep(event.key, all.indexOf(document.activeElement as HTMLButtonElement), all.length);
+    if (step === null) return;
+    event.preventDefault();
+    if (step === "close") close();
+    else all[step]?.focus();
+  };
+
+  return (
+    <>
+      <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={close} />
+      <Menu ref={menuRef} aria-label="Explorer actions" className="fixed z-[var(--osio-z-raised)] w-56" style={place} onKeyDown={onKeyDown}>
+        {items.map((item) => (
+          <MenuItem
+            key={item.id}
+            destructive={item.id === "delete"}
+            aria-disabled={item.disabled ? true : undefined}
+            aria-describedby={item.disabled ? reasonId : undefined}
+            className={item.disabled ? "cursor-not-allowed opacity-60" : undefined}
+            onClick={() => { if (item.disabled) return; close(); run[item.id](); }}
+          >
+            {item.label}
+          </MenuItem>
+        ))}
+        {reason !== undefined && <p id={reasonId} className="px-3 py-1.5 text-xs text-[var(--osio-fg-muted)]">{reason}</p>}
+      </Menu>
+    </>
+  );
+};
