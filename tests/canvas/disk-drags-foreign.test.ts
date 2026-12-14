@@ -69,13 +69,14 @@ test("MW81: a disarm mid-drag keeps the nonce; dragend none still revokes it", (
   assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
 });
 
-test("MW80: the next arming revokes a token whose dragend never came", () => {
+test("MW80/MW87: the next arming revokes a token whose dragend never came and forgets the drag", () => {
   const source = frame();
   const drags = source.forRoot(ROOT_A);
   const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
   source.ledger.setArmed(false);
   source.ledger.setArmed(true);
   assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
+  assert.equal(drags.accepts(), false, "the stale drag is no longer held");
   const sent = source.client.sent.length;
   drags.end("none");
   assert.equal(source.client.sent.length, sent, "the token is revoked once");
