@@ -14,6 +14,10 @@ const CHUNK_BYTES = 512 * 1024;
 const MAX_WATCHED_FOLDERS = 128;
 // Version control's own folders: never shown, so never opened, edited or dragged by accident.
 const HIDDEN_NAMES = new Set([".git", ".hg", ".svn"]);
+// Main's own save and transfer temps (MW7, MW20): exactly this grammar, so a user's file that only
+// resembles it (`.notes.osionos-x.tmp`) is still theirs to see.
+const MAIN_TEMP = /^\.osionos-[0-9a-f]{32}\.(tmp|part)$/;
+const isShown = (name: string): boolean => !HIDDEN_NAMES.has(name) && !MAIN_TEMP.test(name);
 
 const CAPABILITIES: FsCapabilities = {
   caseSensitivity: "sensitive", symlinks: true, hardlinks: true, atomicRename: true, watch: "native",
@@ -97,7 +101,7 @@ export function createDiskProvider(client: NodeFsClient, rootId: string): DiskPr
     async list(path) {
       const { entries } = await client.request("list", { root: rootId, rel: relOf(path) }) as unknown as { entries: ListedEntry[] };
       void watchListed(path);
-      return entries.filter((entry) => !HIDDEN_NAMES.has(entry.name));
+      return entries.filter((entry) => isShown(entry.name));
     },
     async read(path, opts?: ReadOptions) {
       if (opts?.offset !== undefined || opts?.length !== undefined) throw fsError("Unsupported", path.uri, "ranged reads are not needed by the tree");
