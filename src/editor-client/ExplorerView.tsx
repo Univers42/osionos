@@ -26,6 +26,7 @@ import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
+import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
 /** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). `allowEdits`:
@@ -150,7 +151,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   );
 };
 
-type ViewProps = { session: EditorSession; pickRequests: number; epoch: number };
+type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
 
 /** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
  *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
@@ -162,7 +163,7 @@ export const ExplorerView: React.FC<ViewProps> = (props) => {
   return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, ledger, armed }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -190,6 +191,16 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     setLayout(next);
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* the layout just resets */ }
   };
+
+  // A collapsed section has no tree to ask, so it opens first and the request follows its first paint.
+  // Caveat: one frame is assumed enough for the tree to mount; a slower first render drops the request
+  // silently (a header menu then needs a second right-click), and a reveal before the roots are listed
+  // finds no section at all.
+  const withSection = (id: string, act: (tree: ExplorerAreaHandle) => void) => {
+    if (layout[id]?.collapsed === true) update({ ...layout, [id]: { ...layout[id], collapsed: false } });
+    requestAnimationFrame(() => { const tree = trees.current.get(id); if (tree) act(tree); });
+  };
+  useRevealRequest(reveal, (root, rel) => withSection(root, (tree) => tree.reveal(rel)));
 
   // This computer's frame in the files edition asks main for its native picker and never browses the
   // disk itself; a machine's frame browses that machine in FolderPicker, which main's box cannot show (MS26).
@@ -224,12 +235,8 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     );
   };
 
-  // A collapsed section has no tree to ask, so it opens first and the menu follows its first paint.
-  // Caveat: one frame is assumed enough for the tree to mount; a slower first render drops the menu
-  // silently, and a second right-click on the now-open header opens it.
   const openHeaderMenu = (id: string, at: { x: number; y: number }, returnTo: HTMLElement) => {
-    if (layout[id]?.collapsed === true) update({ ...layout, [id]: { ...layout[id], collapsed: false } });
-    requestAnimationFrame(() => trees.current.get(id)?.openAreaMenu(at, returnTo));
+    withSection(id, (tree) => tree.openAreaMenu(at, returnTo));
   };
 
   const sections: ExplorerStackSection[] = roots.map((root) => ({

@@ -9,13 +9,15 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_OPEN, EDITOR_PICK, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
+import { runKeyedHostItem } from "./desktopHostActions";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
+import type { RevealRequest } from "./useRevealRequest";
 
 const queryView = new URLSearchParams(location.search).get("view");
 const desktop = isDesktopFilesPage(location);
@@ -27,6 +29,10 @@ const App: React.FC = () => {
   const [pickRequests, setPickRequests] = React.useState(0);
   const [fileKey, setFileKey] = React.useState<string | null>(null);
   const [crowded, setCrowded] = React.useState(false);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const [reveal, setReveal] = React.useState<RevealRequest | null>(null);
+  // Messages arrive on the session's own link, so it exists by the time one names a host item.
+  const sessionRef = React.useRef<EditorSession | null>(null);
 
   React.useEffect(() => {
     const onAppMessage = (data: unknown): boolean => {
@@ -35,14 +41,17 @@ const App: React.FC = () => {
       if (message.type === EDITOR_THEME) applyTheme(message.theme);
       else if (message.type === EDITOR_OPEN) setFileKey(message.key);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
+      else if (message.type === EDITOR_REVEAL) setReveal((last) => ({ key: message.key, n: (last?.n ?? 0) + 1 }));
+      else if (message.type === EDITOR_HOST && sessionRef.current) void runKeyedHostItem(sessionRef.current, message.key, message.item, setNotice);
       return true;
     };
     const onState = (state: NodeFsState) => {
       setConnected(state === "open");
       if (state === "open") setEpoch((count) => count + 1);
     };
-    if (desktop) setSession(startDesktopSession(onAppMessage, onState, setCrowded));
-    else void startEditorSession(onAppMessage, onState).then(setSession);
+    const keep = (started: EditorSession | null) => { sessionRef.current = started; setSession(started); };
+    if (desktop) keep(startDesktopSession(onAppMessage, onState, setCrowded));
+    else void startEditorSession(onAppMessage, onState).then(keep);
   }, []);
 
   if (session && !connected && crowded) {
@@ -55,8 +64,8 @@ const App: React.FC = () => {
     );
   }
   if (!session || !connected) return null;
-  if (editorViewOf(desktop, queryView, fileKey) === "file") return <FileView session={session} fileKey={fileKey} epoch={epoch} />;
-  return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} />;
+  if (editorViewOf(desktop, queryView, fileKey) === "file") return <FileView session={session} fileKey={fileKey} epoch={epoch} notice={notice} onNotice={setNotice} />;
+  return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} reveal={reveal} />;
 };
 
 createRoot(document.getElementById("root") as HTMLElement).render(<App />);

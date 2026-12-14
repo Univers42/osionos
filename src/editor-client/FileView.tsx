@@ -24,6 +24,7 @@ import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
+import { useFileEditorActions } from "./fileEditorActions";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
 import { usePlace } from "./fileTabPlace";
@@ -60,7 +61,10 @@ function failureOf(error: unknown): Load {
   return { kind: "failed" };
 }
 
-const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean }> = ({ session, provider, file, fileKey, loaded, gone }) => {
+// The notice line is the App's, so a tab menu's host item can answer in it as well as this editor can.
+type Notice = { notice: string | null; onNotice(line: string | null): void };
+
+const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const hash = React.useRef(loaded.hash);
@@ -85,8 +89,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const [openingMode] = React.useState(() => (gated && flavor !== null ? rememberedPreviewMode() : "code"));
   const preview = useMarkdownPreview(flavor, readInitialText, openingMode);
   React.useEffect(() => { if (gated && flavor !== null) rememberPreviewMode(preview.mode); }, [gated, flavor, preview.mode]);
-  const [pageNotice, setPageNotice] = React.useState<string | null>(null);
-  const editAsPage = React.useCallback(() => { void openAsPage(session, file).then(setPageNotice); }, [session, file]);
+  const editAsPage = React.useCallback(() => { void openAsPage(session, file).then(onNotice); }, [session, file, onNotice]);
   const previewText = preview.onText;
   const onText = React.useCallback((text: string) => {
     if (armedRef.current) personEdited.current = true;
@@ -135,6 +138,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     onFormat: () => undefined,
   });
   React.useEffect(() => { editorHandle.current = editorRef; }, [editorRef]);
+  useFileEditorActions(editorRef, { session, file, fileKey, tell: onNotice });
   React.useEffect(() => {
     armedRef.current = armed;
     editorRef.current?.updateOptions(lockOf(armed));
@@ -209,7 +213,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
       <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
-      {pageNotice !== null && <button type="button" role="status" title="Dismiss" onClick={() => setPageNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{pageNotice}</button>}
+      {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}
         mode={preview.mode}
@@ -235,7 +239,7 @@ const Message: React.FC<{ title: string; children?: React.ReactNode }> = ({ titl
   <div className="flex h-full items-center justify-center bg-[var(--osio-code-bg)]"><StateBlock icon={FileWarning} title={title} tone="code">{children}</StateBlock></div>
 );
 
-export const FileView: React.FC<{ session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch }) => {
+export const FileView: React.FC<Notice & { session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch, notice, onNotice }) => {
   const file = usePlace(fileKey, session.peers);
   const rootId = file?.root;
   const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
@@ -279,5 +283,5 @@ export const FileView: React.FC<{ session: EditorSession; fileKey: string | null
   if (load.kind === "tooLarge") return <Message title="This file is too large to open here"><p>The editor opens files up to 8 MiB. The terminal can still reach it.</p></Message>;
   if (load.kind === "interrupted") return <Message title={FILE_INTERRUPTED.title}><p>{FILE_INTERRUPTED.body}</p></Message>;
   if (load.kind === "failed" || !provider) return <Message title="This file could not be read" />;
-  return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} />;
+  return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} notice={notice} onNotice={onNotice} />;
 };
