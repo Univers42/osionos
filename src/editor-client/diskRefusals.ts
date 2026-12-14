@@ -6,7 +6,7 @@ import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
-export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open";
+export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open" | "downloadCopy";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -52,6 +52,12 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "open:too-large": "This file is too large to show from another machine (16 MiB at most), so it opens as a file.",
   "open:too-slow": "This file took more than a minute to arrive from the other machine, so it opens as a file.",
   "open:busy": "Too many files from other machines are open in web tabs. Close one, then open this again.",
+  "open:media": "Sound and video open as files for now: ASAP cannot play them in a web tab yet.",
+  "downloadCopy:busy": "A copy of this file is still being saved. Wait for it, then try again.",
+  "downloadCopy:private": "This is ASAP's own data, so no copy is saved.",
+  "downloadCopy:Interrupted": "The copy stopped before it was complete, so nothing was saved.",
+  "downloadCopy:NotFound": "This file is no longer there.",
+  "downloadCopy:IsADirectory": "This is a folder; only a file can be saved as a copy.",
   "open:NotFound": "This file is no longer there.",
   "open:Interrupted": "The other machine stopped answering, so this file opens as a file.",
   "open:PermissionDenied": "This is ASAP's own data, so it is not shown in a web tab.",

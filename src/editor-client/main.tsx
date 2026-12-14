@@ -35,6 +35,7 @@ const App: React.FC = () => {
   const [epoch, setEpoch] = React.useState(0);
   const [pickRequests, setPickRequests] = React.useState(0);
   const [fileKey, setFileKey] = React.useState<string | null>(null);
+  const [why, setWhy] = React.useState<string | null>(null);
   const [crowded, setCrowded] = React.useState(false);
   const [languagesReady, setLanguagesReady] = React.useState(!desktop);
   const [notice, setNotice] = React.useState<string | null>(null);
@@ -47,7 +48,10 @@ const App: React.FC = () => {
       const message = readAppToEditor(data);
       if (!message) return false;
       if (message.type === EDITOR_THEME) applyTheme(message.theme);
-      else if (message.type === EDITOR_OPEN) setFileKey(message.key);
+      else if (message.type === EDITOR_OPEN) {
+        setFileKey(message.key);
+        setWhy(message.why ?? null);
+      }
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
       else if (message.type === EDITOR_REVEAL) setReveal((last) => ({ key: message.key, n: (last?.n ?? 0) + 1 }));
@@ -75,7 +79,7 @@ const App: React.FC = () => {
   }
   if (!session || !connected) return null;
   if (editorViewOf(desktop, queryView, fileKey) === "file") {
-    return languagesReady ? <FileView session={session} fileKey={fileKey} epoch={epoch} notice={notice} onNotice={setNotice} /> : null;
+    return languagesReady ? <FileView session={session} fileKey={fileKey} why={why} epoch={epoch} notice={notice} onNotice={setNotice} /> : null;
   }
   return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} reveal={reveal} />;
 };

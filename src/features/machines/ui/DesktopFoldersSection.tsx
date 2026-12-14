@@ -25,7 +25,7 @@ import { openPreviewTab } from "@/widgets/workspace-grid";
 // new dock terminal here would start a second one. A preview is of this computer's files only (ADR 0112
 // LP11), so a machine's frame naming one is ignored.
 export const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
-  if (message.type === EDITOR_OPEN_TAB) (message.side ? openMachineFileToSide : openMachineFile)(message.key, message.title, machineId);
+  if (message.type === EDITOR_OPEN_TAB) (message.side ? openMachineFileToSide : openMachineFile)(message.key, message.title, machineId, message.why);
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
   else if (message.type === EDITOR_OPEN_PREVIEW && machineId === undefined) openPreviewTab(message.url, message.title, message.placement, message.file);
   else if (message.type === EDITOR_SHOW_TERMINAL) useWorkbenchStore.getState().openDock("terminal");

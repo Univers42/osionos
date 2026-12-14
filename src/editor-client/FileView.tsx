@@ -26,6 +26,7 @@ import { createDiskOps } from "./diskOps";
 import { useFileEditorActions } from "./fileEditorActions";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { RefusedNotice, downloadLine } from "./RefusedNotice";
 import { BytesView } from "./BytesView";
 import { failureOf, isMissing, pathOf, readBytes, readFile, type Load, type Loaded } from "./fileLoad";
 import { useFileReveal } from "./fileReveal";
@@ -229,7 +230,9 @@ const Message: React.FC<{ title: string; children?: React.ReactNode }> = ({ titl
   <div className="flex h-full items-center justify-center bg-[var(--osio-code-bg)]"><StateBlock icon={FileWarning} title={title} tone="code">{children}</StateBlock></div>
 );
 
-export const FileView: React.FC<Notice & { session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch, notice, onNotice }) => {
+type BodyProps = Notice & { session: EditorSession; fileKey: string | null; epoch: number };
+
+const FileBody: React.FC<BodyProps> = ({ session, fileKey, epoch, notice, onNotice }) => {
   const file = usePlace(fileKey, session.peers);
   const rootId = file?.root;
   const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
@@ -285,4 +288,23 @@ export const FileView: React.FC<Notice & { session: EditorSession; fileKey: stri
       </div>
     </div>
   );
+};
+
+// A file opened with main's reason it is not in a web tab shows that reason first (groot ADR 0113 BF44),
+// and is read only once the owner picks the editor: a refused machine file costs no read until then.
+export const FileView: React.FC<BodyProps & { why: string | null }> = ({ why, ...body }) => {
+  const file = usePlace(body.fileKey, body.session.peers);
+  const [refused, setRefused] = React.useState(why);
+  const [line, setLine] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setRefused(why);
+    setLine(null);
+  }, [why, body.fileKey]);
+  const download = React.useCallback(() => {
+    if (!file) return;
+    setLine(null);
+    void downloadLine(body.session.client, { root: file.root, rel: file.rel }).then(setLine);
+  }, [body.session.client, file]);
+  if (refused === null || !file) return <FileBody {...body} />;
+  return <RefusedNotice why={refused} name={baseOf(file.rel)} line={line} onEditor={() => setRefused(null)} onDownload={download} />;
 };

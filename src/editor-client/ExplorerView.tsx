@@ -25,7 +25,7 @@ import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
-import { openerOf } from "./filePreview";
+import { clickOpenerOf, openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
@@ -150,14 +150,15 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   };
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
   const previews = React.useMemo(() => openerOf(session, root.id, setClipNotice), [session, root.id]);
+  const clickOpens = React.useMemo(() => clickOpenerOf(session, root.id, setClipNotice), [session, root.id]);
   const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
-    const opens = session.desktop ? () => void previews(rel, "here", asText) : asText;
+    const opens = session.desktop ? () => void clickOpens(rel) : asText;
     if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return opens();
     void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
-  }, [session, root.id, root.workspace, previews]);
+  }, [session, root.id, root.workspace, clickOpens]);
 
   // To the side always opens the file's text, even a workspace's page: the page tab has no side.
   const openToSide = React.useCallback((rel: string) => {

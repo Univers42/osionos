@@ -22,7 +22,7 @@ import {
 import { fileTabFrames, revealFileInExplorer, useFrameMailbox } from "../model/frameMailboxes";
 import { useLocalMachinesStore } from "../model/localMachinesStore";
 import { dropFileDiagnostics, reportFileDiagnostics } from "../model/fileDiagnostics";
-import { fileFrameTitle, fileTabPageId, markMachineFile, takeFileReveal } from "../model/machineFileTab";
+import { fileFrameTitle, fileTabPageId, markMachineFile, takeFileReveal, takeFileWhy } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 
 // The page's "Reveal in Explorer View" names only the key; this tab knows which section lists it.
@@ -35,6 +35,8 @@ const onMessageOn = (machine: string | undefined) => (message: EditorToApp): voi
 
 export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = ({ fileKey, machine }) => {
   const [frame] = React.useState(() => Symbol("file frame"));
+  // Kept for the pane's life, so a page that restarts shows the same notice (groot ADR 0113 BF44).
+  const [why] = React.useState(() => takeFileWhy(fileKey));
   const onMessage = React.useMemo(() => onMessageOn(machine), [machine]);
   const { frameRef, starts, post } = useDesktopFilesFrame((message) => {
     if (message.type !== EDITOR_DIAGNOSTICS) onMessage(message);
@@ -44,8 +46,8 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   const reveal = useIdeRevealBus((state) => state.pending);
 
   React.useEffect(() => {
-    if (starts > 0) post({ type: EDITOR_OPEN, key: fileKey });
-  }, [starts, fileKey, post]);
+    if (starts > 0) post({ type: EDITOR_OPEN, key: fileKey, ...(why === null ? {} : { why }) });
+  }, [starts, fileKey, post, why]);
   // After the open above, so a menu request queued before the page listened finds its file shown.
   useFrameMailbox(fileTabFrames, fileKey, starts, post);
   React.useEffect(() => () => dropFileDiagnostics(frame), [frame]);
