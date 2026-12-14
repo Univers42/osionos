@@ -2,6 +2,7 @@
 // table: an item is one row. Reveal, Copy Path and Open in Integrated Terminal are run by main from
 // root + rel, so no absolute path ever enters the frame (LF25). Cut, Copy, Paste and Duplicate of
 // files are not offered: nothing runs them.
+import { agentOs, revealLabel, type HostOs } from "../shared/lib/hostOs";
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -15,22 +16,11 @@ export type DesktopMenuItemId =
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
-export type MenuOs = "mac" | "windows" | "linux";
+export type MenuOs = HostOs;
 type MenuAt = { row: boolean; file?: boolean; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
 
 /** The items main runs from root + rel; they write nothing on disk, so the arm and edits gates do not hold them. */
 export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath"];
-
-const REVEAL_LABEL: Record<MenuOs, string> = {
-  mac: "Reveal in Finder",
-  windows: "Reveal in File Explorer",
-  linux: "Open Containing Folder",
-};
-
-export function osOfAgent(agent: string): MenuOs {
-  if (/Macintosh|Mac OS X/.test(agent)) return "mac";
-  return /Windows/.test(agent) ? "windows" : "linux";
-}
 
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true };
 const local = (at: Required<MenuAt>) => at.root.kind === "local";
@@ -40,7 +30,7 @@ const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
-  { id: "reveal", group: 1, label: (at) => REVEAL_LABEL[at.os], shows: local },
+  { id: "reveal", group: 1, label: (at) => revealLabel(at.os), shows: local },
   { id: "openTerminal", group: 1, label: () => "Open in Integrated Terminal", shows: local },
   { id: "copyPath", group: 2, label: () => "Copy Path", shows: local },
   { id: "copyRelPath", group: 2, label: () => "Copy Relative Path", shows: () => true },
@@ -54,10 +44,6 @@ const ROWS: Row[] = [
 export function heldReason(state: { armed: boolean; edits: boolean }): string | null {
   if (!state.armed) return HELD.unarmed;
   return state.edits ? null : HELD.readOnly;
-}
-
-function agentOs(): MenuOs {
-  return typeof navigator === "undefined" ? "linux" : osOfAgent(navigator.userAgent);
 }
 
 /** A row gets its own items; the empty area and a folder header get create, the host items and

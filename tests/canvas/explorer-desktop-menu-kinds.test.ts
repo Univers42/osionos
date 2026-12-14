@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { HOST_ITEMS, desktopMenuItems, heldReason, osOfAgent, type MenuRoot } from "@/editor-client/desktopMenu";
+import { HOST_ITEMS, desktopMenuItems, heldReason, type MenuRoot } from "@/editor-client/desktopMenu";
+import { osOfAgent } from "@/shared/lib/hostOs";
 
 const LOCAL: MenuRoot = { kind: "local", readOnly: false };
 const MACHINE: MenuRoot = { kind: "machine", readOnly: false };
