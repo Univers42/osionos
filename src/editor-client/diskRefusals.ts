@@ -4,7 +4,7 @@
 import { isFsError } from "../features/ide/vfs/errors";
 import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
-export type DiskWrite = "create" | "rename" | "move" | "delete" | "save";
+export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -33,6 +33,13 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "delete:Conflict": "This changed while ASAP was asking, so nothing was deleted. Try again.",
   "delete:TooLarge": "The folder holds too much to check before it is deleted.",
   "save:TooLarge": "This file is too large to save here.",
+  // The engine answers NotFound for an empty clip and for a source gone since it was copied.
+  "paste:NotFound": "Nothing to paste: copy or cut something first, or what was copied is gone.",
+  "paste:Conflict": "What was copied has changed since it was copied, so nothing was pasted. Copy it again.",
+  "duplicate:Conflict": "This changed while ASAP was copying it, so nothing was duplicated. Try again.",
+  "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
+  "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
+  "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
 
   AlreadyExists: "Something with this name is already there.",
   ReadOnly: "This folder is read-only.",

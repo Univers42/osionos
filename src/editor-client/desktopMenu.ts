@@ -1,5 +1,6 @@
 // What the desktop tree's right-click menu offers (ruling disk-file-tabs LF60). Nothing here needs a
-// path to leave the frame, so there is no Copy path, Reveal, Duplicate, Cut, Copy or Paste (F1).
+// path to leave the frame, so there is no Copy path or Reveal (F1). Cut, Copy, Paste and Duplicate
+// name a root and a rel to main, which holds the clip itself (machines-writes MW21).
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -7,7 +8,7 @@ export const HELD = {
   readOnly: "Edits are off for this folder. Choose Allow edits… to turn them on.",
 } as const;
 
-export type DesktopMenuItemId = "newFile" | "newFolder" | "rename" | "delete" | "allowEdits";
+export type DesktopMenuItemId = "newFile" | "newFolder" | "cut" | "copy" | "paste" | "duplicate" | "rename" | "delete" | "allowEdits";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; disabled: boolean; reason?: string };
 
 /** The arm gate is checked first: a frame nobody clicked says so before it says the folder is read-only. */
@@ -16,17 +17,23 @@ export function heldReason(state: { armed: boolean; edits: boolean }): string | 
   return state.edits ? null : HELD.readOnly;
 }
 
-/** A row gets create, rename and delete; the empty area and a folder header get create only. Create
- *  is never held (LF60). `edits` off adds the way to turn them on, which main asks its owner about. */
+const gate = (held: string | null) => (held === null ? { disabled: false } : { disabled: true, reason: held });
+
+/** A row gets create, the clip items, rename and delete; the empty area and a folder header get
+ *  create and Paste. Create is never held (LF60). Copy writes nothing, so it waits only for the arm
+ *  gate; every other item waits for edits too. `edits` off adds the way to turn them on. */
 export function desktopMenuItems(at: { row: boolean; held: string | null; edits: boolean }): DesktopMenuItem[] {
+  const gated = gate(at.held);
   const items: DesktopMenuItem[] = [
     { id: "newFile", label: "New file", disabled: false },
     { id: "newFolder", label: "New folder", disabled: false },
   ];
+  const paste: DesktopMenuItem = { id: "paste", label: "Paste", ...gated };
   if (at.row) {
-    const gated = at.held === null ? { disabled: false } : { disabled: true, reason: at.held };
+    const copy = gate(at.held === HELD.unarmed ? HELD.unarmed : null);
+    items.push({ id: "cut", label: "Cut", ...gated }, { id: "copy", label: "Copy", ...copy }, paste, { id: "duplicate", label: "Duplicate", ...gated });
     items.push({ id: "rename", label: "Rename", ...gated }, { id: "delete", label: "Delete", ...gated });
-  }
+  } else items.push(paste);
   if (!at.edits) items.push({ id: "allowEdits", label: "Allow edits…", disabled: false });
   return items;
 }

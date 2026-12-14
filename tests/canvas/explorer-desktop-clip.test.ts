@@ -1,0 +1,119 @@
+// Copy, cut, paste and duplicate in the desktop tree (machines-writes MW21-MW32): the menu offers
+// them where VS Code does, copy waits only for the arm gate, a write waits for edits too, and
+// every action reaches main in the wire's exact shape with each refusal worded here.
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
+import { HELD, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
+import { clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
+import { wireError, type NodeFsClient } from "@/features/ide/vfs/nodeFsClient";
+import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
+
+const ids = (items: { id: string }[]) => items.map((item) => item.id);
+const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Object.fromEntries(items.map((item) => [item.id, item]));
+
+test("a row offers Cut, Copy, Paste and Duplicate between create and rename", () => {
+  const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
+  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
+  assert.deepEqual(items.filter((item) => item.disabled), []);
+});
+
+test("the empty area and a folder header offer Paste after create", () => {
+  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
+});
+
+test("edits off: Copy still works, Cut, Paste and Duplicate say why they wait", () => {
+  const items = byId(desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: false }), edits: false }));
+  assert.equal(items.copy?.disabled, false);
+  for (const id of ["cut", "paste", "duplicate"]) assert.deepEqual([items[id]?.disabled, items[id]?.reason], [true, HELD.readOnly]);
+});
+
+test("unarmed: Copy waits for a click like every other item that reaches main", () => {
+  const items = byId(desktopMenuItems({ row: true, held: heldReason({ armed: false, edits: true }), edits: true }));
+  for (const id of ["cut", "copy", "paste", "duplicate"]) assert.deepEqual([items[id]?.disabled, items[id]?.reason], [true, HELD.unarmed]);
+});
+
+test("a paste on a folder goes into it, on a file beside it, on the empty area at the top", () => {
+  assert.deepEqual([pasteDirOf("dir", "notes"), pasteDirOf("page", "notes/a.md"), pasteDirOf("code", "a.ts"), pasteDirOf("dir", "")], ["notes", "notes", "", ""]);
+});
+
+test("Cmd on a Mac and Ctrl elsewhere: C, X, V and D; Shift, Alt or the other modifier leave it alone", () => {
+  const key = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "shiftKey" | "altKey", boolean>>) => ({ key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...mods });
+  assert.deepEqual(["c", "x", "v", "d"].map((letter) => clipKeyOf(key(letter, { metaKey: true }), true)), ["copy", "cut", "paste", "duplicate"]);
+  assert.deepEqual(["C", "x"].map((letter) => clipKeyOf(key(letter, { ctrlKey: true }), false)), ["copy", "cut"]);
+  assert.deepEqual([
+    clipKeyOf(key("c", { ctrlKey: true }), true), clipKeyOf(key("c", { metaKey: true }), false),
+    clipKeyOf(key("c", { metaKey: true, shiftKey: true }), true), clipKeyOf(key("v", { ctrlKey: true, altKey: true }), false),
+    clipKeyOf(key("c", {}), false),
+  ], [null, null, null, null, null]);
+});
+
+function recordingClient(answer: (op: string) => Record<string, unknown> | Error) {
+  const sent: Array<[string, Record<string, unknown>]> = [];
+  const client = {
+    request: async (op: string, fields: Record<string, unknown>) => {
+      sent.push([op, fields]);
+      const said = answer(op);
+      if (said instanceof Error) throw said;
+      return said;
+    },
+  } as unknown as NodeFsClient;
+  return { sent, client };
+}
+
+const open = { isArmed: () => true, edits: () => true };
+
+test("each action reaches main in the wire's exact shape", async () => {
+  const { sent, client } = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/a copy.md", kept: [] }));
+  const clip = createClipActions(client, "r1", open);
+  await clip.copy("a.md");
+  await clip.cut("b.md");
+  await clip.paste("notes");
+  await clip.duplicate("a.md");
+  assert.deepEqual(sent, [
+    ["clip", { root: "r1", rel: "a.md", mode: "copy" }],
+    ["clip", { root: "r1", rel: "b.md", mode: "cut" }],
+    ["paste", { root: "r1", toDir: "notes" }],
+    ["duplicate", { root: "r1", rel: "a.md" }],
+  ]);
+});
+
+test("a Cancel in main's box is not a failure", async () => {
+  const { client } = recordingClient(() => ({ ok: true, pasted: false }));
+  await createClipActions(client, "r1", open).paste("");
+});
+
+test("a paste with nothing held says so in a sentence, and a changed source asks for a new copy", async () => {
+  const empty = recordingClient(() => wireError("NotFound"));
+  await assert.rejects(createClipActions(empty.client, "r1", open).paste(""), { message: /^Nothing to paste/ });
+  const changed = recordingClient(() => wireError("Conflict"));
+  await assert.rejects(createClipActions(changed.client, "r1", open).paste(""), { message: /changed since it was copied/ });
+});
+
+test("a held action sends nothing: copy needs the click, a write needs edits too", async () => {
+  const { sent, client } = recordingClient(() => ({ ok: true }));
+  const unarmed = createClipActions(client, "r1", { isArmed: () => false, edits: () => true });
+  await assert.rejects(unarmed.copy("a.md"), { message: HELD.unarmed });
+  const readOnly = createClipActions(client, "r1", { isArmed: () => true, edits: () => false });
+  await assert.rejects(readOnly.paste(""), { message: HELD.readOnly });
+  await assert.rejects(readOnly.cut("a.md"), { message: HELD.readOnly });
+  await assert.rejects(readOnly.duplicate("a.md"), { message: HELD.readOnly });
+  await readOnly.copy("a.md");
+  assert.deepEqual(sent.map(([op]) => op), ["clip"]);
+});
+
+const request = (rel: string, kind: "dir" | "page" = "page"): ExplorerMenuRequest => ({
+  rel, kind, pageId: undefined, x: 10, y: 20,
+  rename: () => undefined, remove: () => undefined, restoreFocus: () => undefined, create: () => undefined,
+});
+const noClip: ClipActions = { copy: async () => undefined, cut: async () => undefined, paste: async () => undefined, duplicate: async () => undefined };
+const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
+
+test("the desktop menu names the clip items the way VS Code does", () => {
+  const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, clip: noClip, onAllowEdits: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
+  assert.deepEqual(menuItems(render("a.md")), ["New file", "New folder", "Cut", "Copy", "Paste", "Duplicate", "Rename", "Delete"]);
+  assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Paste"]);
+});

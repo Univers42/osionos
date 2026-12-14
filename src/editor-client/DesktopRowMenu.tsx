@@ -5,6 +5,7 @@ import React from "react";
 
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { clampedMenuPlace, desktopMenuItems, menuKeyStep, type DesktopMenuItemId } from "./desktopMenu";
+import { pasteDirOf, type ClipActions } from "./diskClip";
 
 type Props = {
   request: ExplorerMenuRequest;
@@ -12,14 +13,22 @@ type Props = {
   held: string | null;
   /** The folder takes writes; false adds Allow edits… */
   edits: boolean;
+  /** Main's clip for this root (MW21); a refusal comes back as its sentence through onClipFailed. */
+  clip: ClipActions;
+  onClipFailed(line: string): void;
   onAllowEdits(): void;
   onClose(): void;
 };
 
-function runOf(request: ExplorerMenuRequest, onAllowEdits: () => void): Record<DesktopMenuItemId, () => void> {
+function runOf(request: ExplorerMenuRequest, clip: ClipActions, onClipFailed: (line: string) => void, onAllowEdits: () => void): Record<DesktopMenuItemId, () => void> {
+  const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
   return {
     newFile: () => request.create("file"),
     newFolder: () => request.create("dir"),
+    cut: () => told(clip.cut(request.rel)),
+    copy: () => told(clip.copy(request.rel)),
+    paste: () => told(clip.paste(pasteDirOf(request.kind, request.rel))),
+    duplicate: () => told(clip.duplicate(request.rel)),
     rename: request.rename,
     delete: request.remove,
     allowEdits: onAllowEdits,
@@ -35,12 +44,12 @@ function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number
   return place;
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, onAllowEdits, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, clip, onClipFailed, onAllowEdits, onClose }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
   const place = useClamped(menuRef, request);
   const items = desktopMenuItems({ row: request.rel !== "", held, edits });
-  const run = runOf(request, onAllowEdits);
+  const run = runOf(request, clip, onClipFailed, onAllowEdits);
   const reason = items.find((item) => item.reason !== undefined)?.reason;
 
   const close = () => { onClose(); request.restoreFocus(); };

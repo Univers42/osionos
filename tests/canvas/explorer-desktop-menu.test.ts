@@ -8,6 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
 import { HELD, clampedMenuPlace, desktopMenuItems, heldReason, menuKeyStep } from "@/editor-client/desktopMenu";
+import type { ClipActions } from "@/editor-client/diskClip";
 import { createDragLedger } from "@/editor-client/diskDrags";
 import { heldUnlessArmed } from "@/editor-client/diskOps";
 import { RowMenu } from "@/editor-client/ExplorerView";
@@ -20,9 +21,9 @@ import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerControlle
 
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 
-test("a row offers New file, New folder, Rename and Delete, all enabled while armed with edits on", () => {
+test("a row offers New file, New folder, the clip items, Rename and Delete, all enabled while armed with edits on", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "rename", "delete"]);
+  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
 
@@ -36,7 +37,7 @@ test("unarmed: rename and delete show disabled with the reason, and create stays
 test("edits off: rename and delete say so, and Allow edits reaches main's box", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: false }), edits: false });
   const byId = Object.fromEntries(items.map((item) => [item.id, item]));
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "rename", "delete", "allowEdits"]);
+  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits"]);
   assert.deepEqual([byId.rename?.reason, byId.allowEdits?.disabled], [HELD.readOnly, false]);
 });
 
@@ -45,15 +46,15 @@ test("the gate's reason comes first: an unarmed frame says click before it says 
   assert.equal(heldReason({ armed: true, edits: true }), null);
 });
 
-test("the empty area and the folder header offer only New file and New folder", () => {
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "allowEdits"]);
+test("the empty area and the folder header offer only New file, New folder and Paste", () => {
+  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
 });
 
 test("no item needs a path to leave the frame", () => {
   for (const row of [true, false]) for (const edits of [true, false]) for (const armed of [true, false]) {
     const labels = desktopMenuItems({ row, held: heldReason({ armed, edits }), edits }).map((item) => item.label);
-    assert.deepEqual(labels.filter((label) => /path|reveal|duplicate|cut|copy|paste|terminal/i.test(label)), []);
+    assert.deepEqual(labels.filter((label) => /path|reveal|terminal/i.test(label)), []);
   }
 });
 
@@ -123,22 +124,23 @@ const request = (kind: "dir" | "page", rel = "notes/a.md"): ExplorerMenuRequest 
   rename: () => undefined, remove: () => undefined, restoreFocus: () => undefined, create: () => undefined,
 });
 
+const clip: ClipActions = { copy: async () => undefined, cut: async () => undefined, paste: async () => undefined, duplicate: async () => undefined };
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names each item, and a held item is aria-disabled and points at its reason", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, onAllowEdits: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, clip, onClipFailed: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
   assert.match(html, /role="menu"/);
   assert.match(html, /aria-label="Close menu"/);
-  assert.deepEqual(menuItems(html), ["New file", "New folder", "Rename", "Delete"]);
-  assert.equal(html.match(/aria-disabled="true"/g)?.length, 2);
+  assert.deepEqual(menuItems(html), ["New file", "New folder", "Cut", "Copy", "Paste", "Duplicate", "Rename", "Delete"]);
+  assert.equal(html.match(/aria-disabled="true"/g)?.length, 6);
   const described = html.match(/aria-describedby="([^"]+)"/);
   assert.ok(described);
   assert.match(html, new RegExp(`id="${described[1]}"[^>]*>${HELD.unarmed}`));
 });
 
 test("the desktop menu of an open, armed folder has nothing disabled", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, onAllowEdits: () => undefined, onClose: () => undefined }));
-  assert.deepEqual(menuItems(html), ["New file", "New folder"]);
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, clip, onClipFailed: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
+  assert.deepEqual(menuItems(html), ["New file", "New folder", "Paste"]);
   assert.doesNotMatch(html, /aria-disabled/);
 });
 
