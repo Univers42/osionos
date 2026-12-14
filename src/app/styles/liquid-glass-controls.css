@@ -179,3 +179,23 @@
 :root[data-material="liquid-glass"]:not([data-press-feedback]) [data-osio-button][class*="bg-[var(--osio-accent)]"]:active:not(:disabled, [aria-disabled="true"], [draggable="true"], :focus-visible) {
   box-shadow: var(--lg-rim), 0 0 transparent, inset 2px -2px 3px 0 var(--lg-bloom-a), inset -2px 2px 3px 0 var(--lg-bloom-b);
 }
+
+/* The glass switch (packages/osionos-ui/src/glass): while its canvas shows the switch's current
+   state, the CSS track and knob under it give way. Keyed on data-glass-painted, which the painter
+   sets to the state its last copied frame shows and removes as soon as the switch moves away from
+   it, so a renderer that is lost, missing, not yet up or behind leaves the CSS switch in place
+   (devil S-1/S-2, re-ruling 1-2). Otherwise the canvas hides: it paints above the button's
+   background and would show its old picture over the CSS track. */
+button[role="switch"]:not([aria-checked="true"][data-glass-painted="on"], [aria-checked="false"][data-glass-painted="off"]) > canvas[data-glass-switch] {
+  visibility: hidden;
+}
+
+:root[data-material="liquid-glass"] button[role="switch"][aria-checked="true"][data-glass-painted="on"],
+:root[data-material="liquid-glass"] button[role="switch"][aria-checked="false"][data-glass-painted="off"] {
+  background-color: transparent;
+}
+
+:root[data-material="liquid-glass"] button[role="switch"][aria-checked="true"][data-glass-painted="on"] > [data-toggle-knob],
+:root[data-material="liquid-glass"] button[role="switch"][aria-checked="false"][data-glass-painted="off"] > [data-toggle-knob] {
+  visibility: hidden;
+}
