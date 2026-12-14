@@ -14,18 +14,19 @@ type Props = {
   request: ExplorerMenuRequest;
   /** Why rename and delete are held, or null when they are not. */
   held: string | null;
-  /** The folder takes writes; false adds Allow edits… */
+  /** The folder takes writes: true ends the menu with Make read-only, false with Allow edits… */
   edits: boolean;
   root?: MenuRoot;
   os?: MenuOs;
   onHost(id: HostItemId): void;
   onAllowEdits(): void;
+  onMakeReadOnly(): void;
   onClose(): void;
 };
 
-type Handlers = { onHost(id: HostItemId): void; onAllowEdits(): void };
+type Handlers = { onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits, onMakeReadOnly }: Handlers): Record<DesktopMenuItemId, () => void> {
   return {
     open: request.open,
     reveal: () => onHost("reveal"),
@@ -38,6 +39,7 @@ export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits
     rename: request.rename,
     delete: request.remove,
     allowEdits: onAllowEdits,
+    makeReadOnly: onMakeReadOnly,
   };
 }
 
@@ -50,12 +52,12 @@ function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number
   return place;
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, onHost, onAllowEdits, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, onHost, onAllowEdits, onMakeReadOnly, onClose }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
   const place = useClamped(menuRef, request);
   const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", held, edits, root, os });
-  const run = menuRunners(request, { onHost, onAllowEdits });
+  const run = menuRunners(request, { onHost, onAllowEdits, onMakeReadOnly });
   const reason = items.find((item) => item.reason !== undefined)?.reason;
 
   const close = () => { onClose(); request.restoreFocus(); };

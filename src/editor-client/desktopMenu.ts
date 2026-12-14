@@ -6,12 +6,12 @@
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
   unarmed: "Click in the Explorer first: Rename and Delete wait for a click inside it.",
-  readOnly: "Edits are off for this folder. Choose Allow edits… to turn them on.",
+  readOnly: "This folder is read-only. Choose Allow edits… to turn edits back on.",
 } as const;
 
 export type DesktopMenuItemId =
   | "open" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "copyPath" | "copyRelPath"
-  | "rename" | "delete" | "collapse" | "allowEdits";
+  | "rename" | "delete" | "collapse" | "allowEdits" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
@@ -48,6 +48,7 @@ const ROWS: Row[] = [
   { id: "delete", group: 3, label: () => "Delete", shows: (at) => at.row && writable(at), held: true },
   { id: "collapse", group: 4, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
   { id: "allowEdits", group: 4, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
+  { id: "makeReadOnly", group: 4, label: () => "Make read-only", shows: (at) => at.edits && writable(at) },
 ];
 
 /** The arm gate is checked first: a frame nobody clicked says so before it says the folder is read-only. */
@@ -61,7 +62,8 @@ function agentOs(): MenuOs {
 }
 
 /** A row gets its own items; the empty area and a folder header get create, the host items and
- *  Collapse. Only rename and delete are ever held (LF60). `edits` off adds the way to turn them on,
+ *  Collapse. Only rename and delete are ever held (LF60). A writable folder's menu ends with the edits
+ *  switch (MW40): Make read-only while edits are on, which main does with no box, or Allow edits…,
  *  which main asks its owner about. */
 export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
   const full: Required<MenuAt> = { ...at, file: at.file ?? false, root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };

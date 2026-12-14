@@ -102,11 +102,17 @@ type RootTreeProps = {
 
 const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle, tell }) => {
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
-  // A yes heard here counts until the next roots answer, which then carries it (main's record).
-  const [granted, setGranted] = React.useState(false);
+  // What main answered here counts until the next roots answer changes main's record (MW38, MW39).
+  const [heard, setHeard] = React.useState<boolean | null>(null);
+  React.useEffect(() => setHeard(null), [root.allowEdits]);
   const askEdits = React.useCallback(() => session.client.request("allowEdits", { root: root.id }).then(
-    (answer) => { const yes = answer.allowEdits === true; if (yes) setGranted(true); return yes; },
+    (answer) => { const yes = answer.allowEdits === true; if (yes) setHeard(true); return yes; },
     () => false,
+  ), [session.client, root.id]);
+  const makeReadOnly = React.useCallback(() => void session.client.request("makeReadOnly", { root: root.id }).then(
+    (answer) => { if (answer.allowEdits === false) setHeard(false); },
+    // A refused switch leaves the folder editable and the menu still offering it: nothing to undo.
+    () => undefined,
   ), [session.client, root.id]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
@@ -117,11 +123,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
     const onRemoved = () => session.peers.postMessage({ type: FILES_REMOVED });
     const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
-    // The files edition serves a folder read-only until its owner says otherwise in main's own box,
+    // A folder its owner made read-only asks main's own box before a write leaves (MW39),
     // and rename and delete leave only while LF31's gate is armed, read at send time (LF60).
     return heldUnlessArmed(wordingRefusals(askingToEdit(told, askEdits)), ledger.isArmed);
   }, [session.client, session.desktop, session.peers, root.id, askEdits, ledger]);
-  const edits = root.allowEdits === true || granted;
+  const edits = heard ?? root.allowEdits === true;
   const held = session.desktop ? heldReason({ armed, edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
@@ -145,7 +151,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onClose={() => setMenu(null)} />}
     </div>
   );
 };
