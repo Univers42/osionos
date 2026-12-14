@@ -7,8 +7,9 @@ import test from "node:test";
 import "./support/memory-local-storage.ts";
 
 import type { BrowserBackend } from "../../src/shared/lib/webTab/index.ts";
-import { forgetWebTabIntent, webTabIntent } from "../../src/shared/lib/webTab/index.ts";
-import { openWebSearch, openWebTab, openWebTabBeside, webTabMode } from "../../src/widgets/workspace-grid/index.ts";
+import { forgetWebTabIntent, webTabIntent, webTabMode } from "../../src/shared/lib/webTab/index.ts";
+import * as workspaceGrid from "../../src/widgets/workspace-grid/index.ts";
+import { openWebSearch, openWebTab, openWebTabBeside } from "../../src/widgets/workspace-grid/index.ts";
 import { pruneUnrestorableTabs } from "../../src/widgets/workspace-grid/model/layoutSanitize.ts";
 import { tabToActivePage } from "../../src/widgets/workspace-grid/model/layoutSync.ts";
 import { collectPanes, type LayoutNode, type WorkspaceTab } from "../../src/widgets/workspace-grid/model/layoutTree.ts";
@@ -119,8 +120,9 @@ test("a web tab is never an ActivePage, so never in recents", () => {
   assert.equal(tabToActivePage(browserTab("tab-1", "https://example.com/")), null);
 });
 
-test("the mode follows the desktop bridge", () => {
+test("the mode follows the desktop bridge, and only the web tab library exports it", () => {
   assert.equal(webTabMode(), "web");
+  assert.equal("webTabMode" in workspaceGrid, false);
 });
 
 test("removedWebTabIds names only the web tabs that left", () => {

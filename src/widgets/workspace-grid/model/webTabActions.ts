@@ -21,8 +21,6 @@ import {
 import { collectPanes, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
-export { webTabMode } from "@/shared/lib/webTab";
-
 export const WEB_TAB_TITLE = "Web tab";
 
 // Each web tab owns its page id: openTab focuses an open tab with the same one instead.
