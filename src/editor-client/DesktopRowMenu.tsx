@@ -7,6 +7,8 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { ContextMenu } from "../shared/ui/molecules/ContextMenu";
 import { desktopMenuItems, type DesktopMenuItemId, type MenuOs, type MenuRoot } from "./desktopMenu";
 import { pasteDirOf, type ClipActions } from "./diskClip";
+import type { PreviewPlacement } from "./filePreview";
+import { baseName } from "../features/ide/model/workspacePath";
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
 export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath";
@@ -26,16 +28,20 @@ type Props = {
   onAllowEdits(): void;
   onMakeReadOnly(): void;
   onOpenToSide(): void;
+  /** Absent where nothing previews (a machine's frame): the items then do nothing. */
+  onPreview?(placement: PreviewPlacement): void;
   onClose(): void;
 };
 
-type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onOpenToSide(): void };
+type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onOpenToSide(): void; onPreview?(placement: PreviewPlacement): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview }: Handlers): Record<DesktopMenuItemId, () => void> {
   const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
   return {
     open: request.open,
     openToSide: onOpenToSide,
+    preview: () => onPreview?.("beside"),
+    previewFull: () => onPreview?.("here"),
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
     copyPath: () => onHost("copyPath"),
@@ -54,10 +60,10 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
   };
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onClose }) => {
-  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", held, edits, root, os })
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview, onClose }) => {
+  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os })
     .map((item) => (item.id === "delete" ? { ...item, destructive: true } : item));
-  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide });
+  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview });
   const close = () => { onClose(); request.restoreFocus(); };
   return <ContextMenu at={request} label="Explorer actions" items={items} onRun={(id) => run[id]()} onClose={close} />;
 };

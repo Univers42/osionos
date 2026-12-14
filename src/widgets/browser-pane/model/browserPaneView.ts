@@ -12,9 +12,9 @@
 
 // What a web tab shows, decided from plain data so the restore rule (ADR 0111 BD14) is
 // tested without a DOM: no page loads until the user asked for it in this session.
-import { isSearchIntent, type BrowserBackend, type BrowserChord, type BrowserProblem, type BrowserState, type OpenResult, type ProblemKind, type WebTabIntent } from "@/shared/lib/webTab";
+import { isPreviewAddress, isSearchIntent, type BrowserBackend, type BrowserChord, type BrowserProblem, type BrowserState, type OpenResult, type ProblemKind, type WebTabIntent } from "@/shared/lib/webTab";
 
-export type PaneView = "blank" | "load" | "page" | "problem";
+export type PaneView = "blank" | "load" | "ended" | "page" | "problem";
 
 export interface PaneFacts {
   state: BrowserState | null;
@@ -24,7 +24,14 @@ export interface PaneFacts {
   requested: boolean;
 }
 
-export function paneView({ state, url, requested }: PaneFacts): PaneView {
+// A preview that would wait for Load has no token left to load with: main minted it for one open
+// and the app never mints another (ADR 0112 LP10), so it says ended instead of offering Load.
+export function paneView(facts: PaneFacts): PaneView {
+  const view = viewOf(facts);
+  return view === "load" && isPreviewAddress(facts.state?.url ?? facts.url) ? "ended" : view;
+}
+
+function viewOf({ state, url, requested }: PaneFacts): PaneView {
   if (state?.problem) return "problem";
   if (state) return state.live ? "page" : "load";
   if (requested) return "page";
@@ -43,12 +50,15 @@ export function problemMessage(problem: BrowserProblem): string {
   return PROBLEM_MESSAGE[problem.kind];
 }
 
+export const PREVIEW_ENDED = "This preview ended. Open the file again from the Explorer.";
+
 const REFUSAL_MESSAGE: Readonly<Record<Exclude<OpenResult, { ok: true }>["reason"], string>> = {
   "not-an-address": "That is not a web address.",
   "refused-scheme": "Web tabs open http and https addresses only.",
   "too-long": "That address is too long.",
   off: "Web tabs are turned off in this app.",
   "refused-template": "The web search engine is not an https address with {query} in it.",
+  ended: PREVIEW_ENDED,
 };
 
 export const openRefusalMessage = (result: OpenResult): string | null => (result.ok ? null : REFUSAL_MESSAGE[result.reason]);
@@ -73,9 +83,10 @@ export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
 export interface WebTabRef { tabId: string; url?: string }
 
 /** A tab opened in this session with an address loads at once, one opened for a search searches;
- *  any other waits for a click. */
-export function startWebTab(backend: Pick<BrowserBackend, "open" | "search">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+ *  one opened for a preview asks main to show it; any other waits for a click. */
+export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "openPreview">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
   if (isSearchIntent(intent)) return backend.search(tab.tabId, intent.template, intent.search);
+  if (intent === "preview") return tab.url ? backend.openPreview(tab.tabId, tab.url) : null;
   return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
 }
 

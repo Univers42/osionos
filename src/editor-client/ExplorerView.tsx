@@ -25,6 +25,7 @@ import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
+import { opensAsPreview, previewsOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
@@ -148,13 +149,15 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
   };
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
+  const previews = React.useMemo(() => previewsOf(session, root.id, setClipNotice), [session, root.id]);
   const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
+    if (opensAsPreview(session, rel)) return void previews(rel, "here", asText);
     if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return asText();
     void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
-  }, [session, root.id, root.workspace]);
+  }, [session, root.id, root.workspace, previews]);
 
   // To the side always opens the file's text, even a workspace's page: the page tab has no side.
   const openToSide = React.useCallback((rel: string) => {
@@ -174,7 +177,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={menuRoot.kind === "local" ? (placement) => void previews(menu.rel, placement) : undefined} onClose={() => setMenu(null)} />}
     </div>
   );
 };

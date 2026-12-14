@@ -14,7 +14,7 @@ import { EMBED_REFERRER_POLICY, THIRD_PARTY_SANDBOX } from "@/shared/lib/embed";
 import { chooseBrowserBackend, forgetWebTabIntent, lastBrowserState, markWebTabIntent, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type OpenResult } from "@/shared/lib/webTab";
 import { chordAction, openRefusalMessage, paneView, problemMessage, startWebTab, storedTabPatch } from "@/widgets/browser-pane/model/browserPaneView";
 import { BrowserPane } from "@/widgets/browser-pane/ui/BrowserPane";
-import { LoadPrompt, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
+import { LoadPrompt, IsolationNotice, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { WebPageFrame } from "@/widgets/browser-pane/ui/WebPageFrame";
 import type { WorkspaceTab } from "@/widgets/workspace-grid";
@@ -156,4 +156,16 @@ test("a report with no title yet keeps the stored title; one that matches the ta
   assert.equal(storedTabPatch(stored, live({ title: "" })), null);
   assert.equal(storedTabPatch(stored, live({ title: "Example" })), null);
   assert.equal(storedTabPatch(stored, null), null);
+});
+
+test("LP23: only an HTML preview carries the isolation line: one line, the full text on hover and to a screen reader", () => {
+  const html = renderToStaticMarkup(React.createElement(IsolationNotice, { url: "asap-preview://pabcdefghijklmnopqrstuvwxyz/site/index.HTML" }));
+  assert.match(html, /^<p [^>]*title="[^"]*opaque origin[^"]*"/);
+  assert.match(html, /class="[^"]*\btruncate\b/);
+  assert.match(html, /<span aria-hidden="true">Local preview: [^<]{0,90}<\/span>/);
+  assert.match(html, /<span class="sr-only">[^<]*localStorage[^<]*<\/span>/);
+  assert.notEqual(renderToStaticMarkup(React.createElement(IsolationNotice, { url: "asap-preview://pabcdefghijklmnopqrstuvwxyz/page.htm" })), "");
+  for (const url of ["asap-preview://pabcdefghijklmnopqrstuvwxyz/doc.pdf", "asap-preview://pabcdefghijklmnopqrstuvwxyz/html", "https://example.com/a.html"]) {
+    assert.equal(renderToStaticMarkup(React.createElement(IsolationNotice, { url })), "", url);
+  }
 });

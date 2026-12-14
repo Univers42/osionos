@@ -8,7 +8,7 @@ import { fileForKey } from "./fileKeys";
 type Client = { request(op: string, fields: Record<string, unknown>): Promise<unknown> };
 type At = { root: string; rel: string };
 
-const NO_ANSWER = "ASAP did not answer, so nothing was done. Try again.";
+export const NO_ANSWER = "ASAP did not answer, so nothing was done. Try again.";
 
 export function hostRequest(id: HostItemId, at: At): { op: HostOp; fields: Record<string, unknown> } {
   const fields = { root: at.root, rel: at.rel };

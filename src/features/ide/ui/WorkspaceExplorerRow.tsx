@@ -14,6 +14,7 @@ import { PAGE_FILE_SUFFIX } from "../model/pageFileNames";
 import { parentOf } from "../model/workspacePath";
 import React from "react";
 
+import { clickActivates } from "../model/explorerKeys";
 import type { VisibleItem } from "../model/explorerRows";
 import { PATH_DRAGS, useExplorer, type ExplorerDrags } from "./explorerContext";
 import { IdeInlineInput } from "./IdeInlineInput";
@@ -139,7 +140,7 @@ export const WorkspaceExplorerRow: React.FC<{ item: VisibleItem; placement?: Lin
     >
       <div
         {...dnd.props}
-        onClick={() => ctx.activate(rel, row)}
+        onClick={(event) => { if (clickActivates(event.detail, row.kind)) ctx.activate(rel, row); }}
         onContextMenu={onContextMenu}
         style={indentOf(level)}
         className={`${ROW} ${active ? ROW_ACTIVE : ROW_IDLE}${dnd.dragOver ? " outline outline-1 -outline-offset-1 outline-[var(--osio-accent)]" : ""}`}

@@ -14,20 +14,20 @@ import { MarkdownDocument } from "../features/ide/ui/MarkdownDocument";
 import { MarkdownPreviewSplit, PreviewModeToggle, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
 import { replaceEditorText, useMonacoEditor, type EditorStatus } from "../features/ide/ui/useMonacoEditor";
 import "../features/ide/ui/monacoEditor.css";
-import { decodeEditable, sha256Hex } from "../features/ide/vfs/diskBytes";
+import { detectContent } from "../features/ide/vfs/detectContent";
+import { sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
-import { isFsError } from "../features/ide/vfs/errors";
-import { collectBytes, textToBytes } from "../features/ide/vfs/bytes";
-import { buildVPath } from "../features/ide/vfs/vpath";
+import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { useFileEditorActions } from "./fileEditorActions";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { BytesView } from "./BytesView";
+import { failureOf, isMissing, pathOf, readBytes, readFile, type Load, type Loaded } from "./fileLoad";
 import { useFileReveal } from "./fileReveal";
 import { usePlace } from "./fileTabPlace";
 import { useFileProblems } from "./useFileProblems";
@@ -36,38 +36,19 @@ import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
-type Loaded = { text: string; hash: string };
-type Load = { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "missing" } | { kind: "notText" } | { kind: "tooLarge" } | { kind: "interrupted" } | { kind: "failed" };
-
 // The status bar is 24px tall, so its buttons are 20px, not the code card's 24px.
 const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio-radius-control)] px-1.5 " +
   "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
-const pathOf = (file: DiskFile) => buildVPath(DISK_SCHEME, file.root, file.rel.split("/"));
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
 // What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
 const lockOf = (armed: boolean) => ({ readOnly: !armed, readOnlyMessage: { value: "Click in the file to edit it." } });
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
 
-async function readFile(provider: DiskProvider, file: DiskFile): Promise<Loaded | "notText"> {
-  const bytes = await collectBytes(await provider.read(pathOf(file)));
-  const text = decodeEditable(bytes);
-  return text === null ? "notText" : { text, hash: await sha256Hex(bytes) };
-}
-
-const isMissing = (error: unknown): boolean => isFsError(error) && error.code === "NotFound";
-
-function failureOf(error: unknown): Load {
-  if (isFsError(error) && error.code === "NotFound") return { kind: "missing" };
-  if (isFsError(error) && error.code === "TooLarge") return { kind: "tooLarge" };
-  if (isFsError(error) && error.code === "Interrupted") return { kind: "interrupted" };
-  return { kind: "failed" };
-}
-
 // The notice line is the App's, so a tab menu's host item can answer in it as well as this editor can.
 type Notice = { notice: string | null; onNotice(line: string | null): void };
 
-const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice }) => {
+const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean; onHex: (bytes: Uint8Array) => void }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice, onHex }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
   const hash = React.useRef(loaded.hash);
@@ -92,6 +73,9 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const [openingMode] = React.useState(() => (gated && flavor !== null ? rememberedPreviewMode() : "code"));
   const preview = useMarkdownPreview(flavor, readInitialText, openingMode);
   React.useEffect(() => { if (gated && flavor !== null) rememberPreviewMode(preview.mode); }, [gated, flavor, preview.mode]);
+  const showHex = React.useCallback(() => {
+    void readBytes(provider, file).then(onHex, () => onNotice("The file's bytes could not be read for the hex view."));
+  }, [provider, file, onHex, onNotice]);
   const editAsPage = React.useCallback(() => { void openAsPage(session, file).then(onNotice); }, [session, file, onNotice]);
   const previewText = preview.onText;
   const onText = React.useCallback((text: string) => {
@@ -153,7 +137,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const takeDisk = React.useCallback(async () => {
     const fresh = await readFile(provider, file).catch(() => null);
     const instance = editorHandle.current?.current;
-    if (!fresh || fresh === "notText" || !instance) return;
+    if (!fresh || "bytes" in fresh || !instance) return;
     hash.current = fresh.hash;
     // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
@@ -173,7 +157,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const onChange = () => {
       void readFile(provider, file).then((fresh) => {
         setMissingAt((at) => (at === file.rel ? null : at));
-        if (fresh === "notText" || fresh.hash === hash.current) return;
+        if ("bytes" in fresh || fresh.hash === hash.current) return;
         const model = editorRef.current?.getModel();
         const clean = model?.getAlternativeVersionId() === savedVersion.current;
         if (clean) void takeDisk();
@@ -200,7 +184,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const text = editorHandle.current?.current?.getValue() ?? "";
     if (!gated) return write(text, "any");
     const fresh = await readFile(provider, file).catch(() => null);
-    if (!fresh || fresh === "notText") return setSaveState("failed");
+    if (!fresh || "bytes" in fresh) return setSaveState("failed");
     return write(text, fresh.hash);
   }, [gated, write, provider, file]);
 
@@ -234,6 +218,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
         <span>Ln {status.line}, Col {status.col}</span>
         {gated && flavor === "omd" && <button type="button" className={BAR_BTN} title="Write in the document itself, as a page of this folder" onClick={editAsPage}><NotebookText size={12} aria-hidden /> Edit as page</button>}
         {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
+        <button type="button" className={BAR_BTN} title="Its bytes as saved on disk, read-only; unsaved edits stay here" onClick={showHex}>Hex</button>
         <span>{language.label}</span>
       </div>
     </div>
@@ -250,6 +235,8 @@ export const FileView: React.FC<Notice & { session: EditorSession; fileKey: stri
   const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
   const [load, setLoad] = React.useState<Load>({ kind: "loading" });
   const [gone, setGone] = React.useState(false);
+  // The disk bytes of an editable file, shown in hex over its editor, which stays mounted under it.
+  const [hex, setHex] = React.useState<Uint8Array | null>(null);
   const place = React.useRef(file);
   React.useEffect(() => {
     place.current = file;
@@ -262,12 +249,13 @@ export const FileView: React.FC<Notice & { session: EditorSession; fileKey: stri
     const file = place.current;
     if (!file || !provider) return undefined;
     setLoad({ kind: "loading" });
+    setHex(null);
     return readRetryingInterrupted({
       // A socket knows only the roots it has listed, and this frame opens files without a tree.
       read: () => session.client.request("roots", {}).then(() => readFile(provider, file)),
       settle: (result) => {
         if ("error" in result) setLoad(failureOf(result.error));
-        else setLoad(result.value === "notText" ? { kind: "notText" } : { kind: "ready", loaded: result.value });
+        else setLoad("bytes" in result.value ? result.value : { kind: "ready", loaded: result.value });
       },
     });
   }, [fileKey, provider, session.client, epoch]);
@@ -284,9 +272,17 @@ export const FileView: React.FC<Notice & { session: EditorSession; fileKey: stri
   if (!fileKey || !file) return <Message title="Open this file from the Explorer"><p>This tab no longer knows its file.</p></Message>;
   if (load.kind === "loading") return null;
   if (load.kind === "missing") return <Message title="This file is gone"><p>{fileGoneCopy(session)}</p></Message>;
-  if (load.kind === "notText") return <Message title="Binary or not UTF-8, not opened"><p>Saving it from here could damage it.</p></Message>;
   if (load.kind === "tooLarge") return <Message title="This file is too large to open here"><p>The editor opens files up to 8 MiB. The terminal can still reach it.</p></Message>;
   if (load.kind === "interrupted") return <Message title={FILE_INTERRUPTED.title}><p>{FILE_INTERRUPTED.body}</p></Message>;
   if (load.kind === "failed" || !provider) return <Message title="This file could not be read" />;
-  return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} notice={notice} onNotice={onNotice} />;
+  const uri = pathOf(file).uri;
+  if (load.kind === "bytes") return <BytesView key={`${fileKey}:${epoch}`} bytes={load.bytes} detected={load.detected} rel={file.rel} fileKey={fileKey} uri={uri} />;
+  return (
+    <div className="h-full">
+      {hex && <BytesView bytes={hex} detected={detectContent(hex, file.rel)} rel={file.rel} fileKey={fileKey} uri={uri} onEdit={() => setHex(null)} startInHex />}
+      <div className={hex ? "hidden" : "h-full"}>
+        <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} notice={notice} onNotice={onNotice} onHex={setHex} />
+      </div>
+    </div>
+  );
 };

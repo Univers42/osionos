@@ -8,6 +8,8 @@
 // A file frame also reports its open file's problems under the file's disk: model uri, a root id and
 // a path inside it (ruling 2026-12-14 workbench, WB23), and the app may ask it to show a line
 // (EDITOR_REVEAL_LINE; EDITOR_REVEAL is the folders frame's reveal of a key).
+// This computer's frame may hand over a preview URL main minted (groot ADR 0112 LP12): a token, not a
+// path, admitted only in main's exact shape.
 // Each reader takes unknown input and answers null for anything else, so a new message
 // type is a change here, not a stray handler somewhere.
 
@@ -20,6 +22,7 @@ export const EDITOR_OPEN_PAGE = "osionos-editor/open-page";
 export const EDITOR_DIAGNOSTICS = "osionos-editor/diagnostics";
 /** A file frame shows a line of its file: a Problems click. */
 export const EDITOR_REVEAL_LINE = "osionos-editor/reveal-line";
+export const EDITOR_OPEN_PREVIEW = "osionos-editor/open-preview";
 /** The node-origin pages' own channel: secrets, folder lists, "Open in terminal". */
 /** Where "Open in terminal" leaves its path for a terminal page that is still loading. */
 export const TERMINAL_REQUEST = "osionos.terminal-request";
@@ -37,6 +40,7 @@ export const EDITOR_REVEAL_IN_EXPLORER = "osionos-editor/reveal-in-explorer";
 export const FRAME_HOST_ITEMS = ["copyPath", "copyRelPath", "reveal", "openTerminal"] as const;
 export type FrameHostItem = (typeof FRAME_HOST_ITEMS)[number];
 
+import { isPreviewUrl } from "../../../shared/lib/webTab/previewUrl";
 import { isDiskModelUri, readFrameDiagnostics, type FrameDiagnostic } from "./frameDiagnostics";
 
 const KEY = /^[a-z0-9]{16,32}$/;
@@ -68,7 +72,11 @@ export type EditorToApp =
   | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
   | { type: typeof EDITOR_SHOW_TERMINAL }
   | { type: typeof EDITOR_READY }
-  | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] };
+  | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] }
+  | { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file?: string };
+
+/** Beside the focused pane (the menu's Preview) or in it (Open Preview Full Size, a PDF opened). */
+export type PreviewPlacement = "beside" | "here";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
@@ -142,6 +150,15 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   if (data.type === EDITOR_OPEN_TAB) {
     if (!isKey(data.key) || !isTitle(data.title)) return null;
     return { type: EDITOR_OPEN_TAB, key: data.key, title: data.title, ...(data.side === true ? { side: true as const } : {}) };
+  }
+  if (data.type === EDITOR_OPEN_PREVIEW) {
+    // `file` is the frame's opaque file key, so the page can tell two opens of one file apart from
+    // two files without ever learning a path (LP11); an older frame sends none.
+    const placed = data.placement === "beside" || data.placement === "here";
+    const filed = data.file === undefined || isKey(data.file);
+    return placed && filed && isPreviewUrl(data.url) && isTitle(data.title)
+      ? { type: EDITOR_OPEN_PREVIEW, url: data.url, title: data.title, placement: data.placement as PreviewPlacement, ...(data.file === undefined ? {} : { file: data.file as string }) }
+      : null;
   }
   if (data.type === EDITOR_OPEN_PAGE) {
     return typeof data.pageId === "string" && PAGE_ID.test(data.pageId) ? { type: EDITOR_OPEN_PAGE, pageId: data.pageId } : null;

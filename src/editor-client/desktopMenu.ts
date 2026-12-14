@@ -2,8 +2,10 @@
 // table: an item is one row. Reveal, Copy Path and Open in Integrated Terminal are run by main from
 // root + rel, so no absolute path ever enters the frame (LF25). Cut, Copy, Paste and Duplicate name a
 // root and a rel to main, which holds the clip itself (machines-writes MW21), on this computer or a
-// machine alike: main carries a paste across the two (MW21-MW32).
+// machine alike: main carries a paste across the two (MW21-MW32). Preview asks main for a token URL
+// (ADR 0112 LP11) and writes nothing, so neither gate holds it.
 import { agentOs, revealLabel, type HostOs } from "../shared/lib/hostOs";
+import { isPreviewable } from "./filePreview";
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -12,13 +14,13 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "openToSide" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "open" | "openToSide" | "preview" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
   | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
 export type MenuOs = HostOs;
-type MenuAt = { row: boolean; file?: boolean; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
+type MenuAt = { row: boolean; file?: boolean; name?: string; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
 
 /** The items main runs from root + rel; they write nothing on disk, so the arm and edits gates do not hold them. */
 export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath"];
@@ -27,9 +29,12 @@ export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true | "arm" };
 const local = (at: Required<MenuAt>) => at.root.kind === "local";
 const writable = (at: Required<MenuAt>) => !at.root.readOnly;
+const previews = (at: Required<MenuAt>) => at.row && at.file && local(at) && isPreviewable(at.name);
 
 const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
+  { id: "preview", group: 0, label: () => "Preview", shows: previews },
+  { id: "previewFull", group: 0, label: () => "Open Preview Full Size", shows: previews },
   { id: "openToSide", group: 0, label: () => "Open to the Side", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
@@ -60,7 +65,7 @@ export function heldReason(state: { armed: boolean; edits: boolean }): string | 
  *  while edits are on, which main does with no box, or Allow edits…,
  *  which main asks its owner about. */
 export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
-  const full: Required<MenuAt> = { ...at, file: at.file ?? false, root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };
+  const full: Required<MenuAt> = { ...at, file: at.file ?? false, name: at.name ?? "", root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };
   return ROWS.filter((row) => row.shows(full)).map((row) => {
     const item: DesktopMenuItem = { id: row.id, label: row.label(full), group: row.group, disabled: false };
     const reason = row.held === "arm" && full.held !== HELD.unarmed ? null : full.held;

@@ -51,7 +51,7 @@ function openTyped(backend: BrowserBackend, tabId: string, text: string): Promis
 export function useWebTab(tab: WebTabRef & { title?: string }, backend: BrowserBackend = browserBackend()): WebTab {
   const state = useBackendState(backend, tab.tabId);
   const [intent] = useState(() => webTabIntent(tab.tabId));
-  const [requested, setRequested] = useState(() => (intent === "load" && Boolean(tab.url)) || isSearchIntent(intent));
+  const [requested, setRequested] = useState(() => ((intent === "load" || intent === "preview") && Boolean(tab.url)) || isSearchIntent(intent));
   const [refusal, setRefusal] = useState<string | null>(null);
   const wantsAddress = intent === "address";
   // The address at first mount: a later change is the page navigating, not a reason to open.
@@ -59,7 +59,8 @@ export function useWebTab(tab: WebTabRef & { title?: string }, backend: BrowserB
   useStoredInStep(tab, state);
   const settle = useCallback((result: OpenResult) => {
     const message = openRefusalMessage(result);
-    setRefusal(message);
+    // An ended preview is told by the ended view itself, not again as a refusal line.
+    setRefusal(!result.ok && result.reason === "ended" ? null : message);
     if (message) setRequested(false);
     return message === null;
   }, []);
