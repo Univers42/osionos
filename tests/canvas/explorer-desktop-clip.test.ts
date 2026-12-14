@@ -20,12 +20,12 @@ const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Ob
 
 test("a row offers Cut, Copy, Paste and Duplicate between create and rename", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
-  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "makeReadOnly"]);
+  assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
 
 test("the empty area and a folder header offer Paste after create", () => {
-  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste", "makeReadOnly"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste"]);
 });
 
 test("edits off: Copy still works, Cut, Paste and Duplicate say why they wait", () => {
