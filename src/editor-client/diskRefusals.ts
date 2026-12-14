@@ -53,6 +53,8 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "open:too-slow": "This file took more than a minute to arrive from the other machine, so it opens as a file.",
   "open:busy": "Too many files from other machines are open in web tabs. Close one, then open this again.",
   "open:NotFound": "This file is no longer there.",
+  "open:Interrupted": "The other machine stopped answering, so this file opens as a file.",
+  "open:PermissionDenied": "This is ASAP's own data, so it is not shown in a web tab.",
   "openTerminal:PermissionDenied": "The terminal could not open here. Open the panel and try again.",
 
   AlreadyExists: "Something with this name is already there.",
