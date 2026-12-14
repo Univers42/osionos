@@ -20,6 +20,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { translateLivePageQuery } from "../../src/shared/notion-database-sys/src/store/live/liveQueryTranslator.ts";
+import { grantSchemaChange } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaConsent.ts";
 import { collectLiveDdlIntents } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaIntents.ts";
 import { diffLiveState, type LiveStateDiff } from "../../src/shared/notion-database-sys/src/store/live/liveStateDiff.ts";
 import { LIVE_MAX_ATTEMPTS, LiveWriteQueue } from "../../src/shared/notion-database-sys/src/store/live/liveWriteQueue.ts";
@@ -113,12 +114,15 @@ test("D2: derived/presentational schema drift never becomes engine DDL", () => {
         property: { id: "status", name: "Status", type: "select", options: [{ id: "a", value: "a", label: "a" }] } },
       { propertyId: "kind", fromType: "select", newType: "text",
         property: { id: "kind", name: "Kind", type: "text" } },
-      // An honest retype still goes through.
+      // A mapped conversion still requires confirmation.
       { propertyId: "qty", fromType: "text", newType: "number",
         property: { id: "qty", name: "Qty", type: "number" } },
     ],
   };
-  const intents = collectLiveDdlIntents(diff, "cases");
+  const databaseId = "baas:db-1:cases";
+  assert.deepEqual(collectLiveDdlIntents(diff, databaseId).requests, []);
+  grantSchemaChange({ databaseId, columnId: "qty", op: "retype", toType: "number" });
+  const intents = collectLiveDdlIntents(diff, databaseId);
   assert.equal(intents.requests.length, 1, JSON.stringify(intents.requests));
   assert.equal(intents.requests[0].op, "alter_column_type");
   assert.equal((intents.requests[0].column as { name: string }).name, "qty");
@@ -127,7 +131,7 @@ test("D2: derived/presentational schema drift never becomes engine DDL", () => {
 
 test("Q1: a poison-pill entry is dropped after LIVE_MAX_ATTEMPTS", () => {
   const queue = memoryQueue();
-  queue.enqueue({ kind: "ddl", table: "notes", request: { op: "drop_column" } });
+  queue.enqueue({ kind: "ddl", table: "notes", request: { op: "add_column" } });
   const id = queue.pending()[0].id;
   for (let attempt = 1; attempt < LIVE_MAX_ATTEMPTS; attempt += 1) {
     assert.equal(queue.noteFailure(id, LIVE_MAX_ATTEMPTS), false, `attempt ${attempt} keeps the entry`);

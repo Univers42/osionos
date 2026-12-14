@@ -98,3 +98,17 @@ test("an unreadable ledger starts clean instead of crashing", () => {
   queue.enqueueCell("orders", "1", { qty: 2 }); // and keeps working
   assert.equal(queue.size(), 1);
 });
+
+test("destructive DDL never enters storage and planted entries are discarded on resume", () => {
+  const storage = storageStub();
+  const queue = new LiveWriteQueue(DB_A, storage);
+  const planted = ["drop_column", "alter_column_type"].map(op => ({
+    id: op, databaseId: DB_A, kind: "ddl" as const, table: "orders", request: { op },
+  }));
+  for (const entry of planted) queue.enqueue(entry);
+  assert.equal(storage.dump(), null);
+  assert.equal(queue.size(), 0);
+  storage.setItem(LIVE_WRITE_OUTBOX_KEY, JSON.stringify(planted));
+  assert.deepEqual(new LiveWriteQueue(DB_A, storage).pending(), []);
+  assert.equal(storage.dump(), "[]");
+});

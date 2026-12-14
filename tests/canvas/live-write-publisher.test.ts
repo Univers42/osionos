@@ -270,3 +270,29 @@ test("F5: 409 cell rejection surfaces one-line server message (capped at 200) or
     setLiveWriteNotifier(null);
   }
 });
+
+const rejection = "must be owner of table wone";
+const failed = "Schema change was not made or could not be confirmed. Check the database before trying again.";
+for (const [status, op, expected] of [
+  [400, "drop_column", rejection], [503, "drop_column", failed], [0, "alter_column_type", failed],
+] as const) {
+  test(`direct DDL ${status || "network failure"} reports once and refreshes without retry`, async t => {
+    const { queue, publisher, events } = makePublisher(PG_SCHEMA);
+    const fetch = t.mock.method(globalThis, "fetch", async () => {
+      if (!status) throw new Error("offline");
+      return new Response(JSON.stringify({ message: rejection }), { status });
+    });
+    const notices: string[] = [];
+    setLiveWriteNotifier(notice => { notices.push(notice.message); });
+    t.after(() => { publisher.stop(); setLiveWriteNotifier(null); });
+    const request = op === "drop_column" ? { op, table: "wone", column_name: "flag", confirm: true }
+      : { op, table: "wone", column: { name: "flag", type: "number" } };
+    assert.equal(await publisher.sendDdl({ table: "wone", request }), false);
+    assert.equal(queue.size(), 0);
+    await publisher.drain();
+    assert.deepEqual(notices, [expected]);
+    assert.deepEqual(events, [{ type: "state-replaced" }]);
+    assert.equal(queue.size(), 0);
+    assert.equal(fetch.mock.callCount(), 1);
+  });
+}

@@ -69,7 +69,7 @@ test("column names sanitize to engine-safe snake_case identifiers", () => {
   assert.equal(request.column.name, "prop_abc123");
 });
 
-test("drop_column carries confirm:true (the UI menu action is the confirmation)", () => {
+test("drop_column carries confirm:true (after dialog confirmation)", () => {
   assert.deepEqual(ddlDropColumnRequest("orders", "qty"), {
     op: "drop_column", table: "orders", column_name: "qty", confirm: true,
   });
