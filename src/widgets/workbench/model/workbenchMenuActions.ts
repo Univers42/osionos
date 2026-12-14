@@ -43,7 +43,6 @@ function workbenchActions(): WorkbenchViewActionMap {
     toggleDockMaximized: () => workbench().toggleDockMaximized(),
     toggleStatusBar: () => workbench().toggleStatusBar(),
     openProblems: () => workbench().openDock("problems"),
-    openOutput: () => workbench().openDock("output"),
     openPorts: () => workbench().openDock("ports"),
     isDockOpen: () => workbench().dockOpen,
     isDockMaximized: () => workbench().dockOpen && workbench().dockMaximized,
@@ -51,7 +50,7 @@ function workbenchActions(): WorkbenchViewActionMap {
   };
 }
 
-/** The View-menu rows that open a dock tab (Problems, Output, Ports). */
+/** The View-menu rows that open a dock tab (Problems, Ports). */
 export function workbenchViewMenu(): MenuAction[] {
   return workbenchViewItems(workbenchActions());
 }

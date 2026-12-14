@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { Columns2, Plus, RotateCcw, ShieldCheck, Trash2, X } from "lucide-react";
+import { Columns2, Plus, RotateCcw, ShieldCheck, X } from "lucide-react";
 
 import { Tooltip } from "@/shared/ui";
 import { ForgetComputerIconButton } from "@/features/machines/ui/ForgetComputerButton";
@@ -21,9 +21,6 @@ import { useIdeDockStore } from "@/features/ide/model/ideDockStore";
 import { hasLocalTerminal, localPtyApi } from "@/features/ide/model/localPty";
 import { isSandboxReachable, useSandboxHealthStore } from "@/features/ide/model/sandboxHealthStore";
 import { restartSandbox } from "@/features/ide/model/restartSandbox";
-import { useIdeOutputBus } from "@/features/ide/model/ideOutputBus";
-import { useIdeSyncConflicts, conflictCount } from "@/features/ide/model/ideSyncConflicts";
-import { IdeOutputPanel } from "@/features/ide/ui/IdeOutputPanel";
 import { IdePortsPanel } from "@/features/ide/ui/IdePortsPanel";
 import { IdeProblemsPanel } from "@/features/ide/ui/IdeProblemsPanel";
 import { SandboxUnavailable } from "@/features/ide/ui/SandboxUnavailable";
@@ -62,7 +59,6 @@ const DebugPanel = React.lazy(() =>
 const TAB_LABEL: Record<DockTab, string> = {
   terminal: "Terminal",
   problems: "Problems",
-  output: "Output",
   debug: "Debug",
   ports: "Ports",
 };
@@ -158,15 +154,7 @@ const ComputerActions: React.FC = () => {
   return linked ? <ForgetComputerIconButton className={ICON_BTN} /> : null;
 };
 
-const OutputActions: React.FC = () => (
-  <Tooltip label="Clear output" side="bottom">
-    <button type="button" aria-label="Clear output" onClick={() => useIdeOutputBus.getState().clear()} className={ICON_BTN}>
-      <Trash2 size={14} />
-    </button>
-  </Tooltip>
-);
-
-const DockTabs: React.FC<{ active: DockTab; conflicts: number }> = ({ active, conflicts }) => {
+const DockTabs: React.FC<{ active: DockTab }> = ({ active }) => {
   const setTab = useWorkbenchStore((s) => s.setDockTab);
   const tabRefs = React.useRef<Partial<Record<DockTab, HTMLButtonElement | null>>>({});
 
@@ -197,23 +185,19 @@ const DockTabs: React.FC<{ active: DockTab; conflicts: number }> = ({ active, co
           className="osio-code-btn h-7 shrink-0 px-2 text-xs sm:px-3"
         >
           {TAB_LABEL[id]}
-          {id === "output" && conflicts > 0 && (
-            <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-[var(--osio-chip-radius)] bg-[var(--osio-warning)] px-1 text-3xs text-[var(--osio-warning-fg)]">{conflicts}</span>
-          )}
         </button>
       ))}
     </div>
   );
 };
 
-/** The dock, at the bottom or on a side: Terminal / Problems / Output / Ports. The terminal
+/** The dock, at the bottom or on a side: Terminal / Problems / Debug / Ports. The terminal
  *  stays MOUNTED (hidden) on other tabs so its PTY socket and scrollback survive. */
 export const WorkbenchDock: React.FC<{ position: DockPosition; maximized?: boolean }> = ({ position, maximized = false }) => {
   const active = useWorkbenchStore((s) => s.dockTab);
   const closeDock = useWorkbenchStore((s) => s.closeDock);
   const height = useWorkbenchStore((s) => s.dockHeight);
   const width = useWorkbenchStore((s) => s.dockWidth);
-  const conflicts = useIdeSyncConflicts((s) => conflictCount(s.byPageId));
   const sandboxReachable = isSandboxReachable(useSandboxHealthStore((s) => s.state));
   const vsCodePanel = hasLocalTerminal() || !sandboxReachable;
 
@@ -230,12 +214,11 @@ export const WorkbenchDock: React.FC<{ position: DockPosition; maximized?: boole
     >
       {/* The tabs scroll sideways when the actions would otherwise be pushed out of the card (phone width). */}
       <div data-osio-panel-head className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--osio-code-border)] bg-[var(--osio-code-header-bg)] px-2 text-xs text-[var(--osio-code-fg-muted)]">
-        <DockTabs active={active} conflicts={conflicts} />
+        <DockTabs active={active} />
         <span className="flex-1" />
         {/* VS Code's own panel carries new, split and kill; there is no box to restart. */}
         {active === "terminal" && !vsCodePanel && <TerminalActions />}
         {active === "terminal" && vsCodePanel && !IS_LOCAL_FILES_EDITION && <ComputerActions />}
-        {active === "output" && <OutputActions />}
         <DockPositionMenu />
         <DockMaximizeButton position={position} />
         <Tooltip label="Hide panel" side="bottom">
@@ -256,7 +239,6 @@ export const WorkbenchDock: React.FC<{ position: DockPosition; maximized?: boole
       {active !== "terminal" && (
         <div role="tabpanel" id={`dock-panel-${active}`} aria-labelledby={`dock-tab-${active}`} className="flex min-h-0 flex-1 flex-col">
           {active === "problems" && <IdeProblemsPanel />}
-          {active === "output" && <IdeOutputPanel />}
           {active === "debug" && (
             <React.Suspense
               fallback={<div className="min-h-0 flex-1 px-3 py-2 font-mono text-xs text-[var(--osio-code-fg-muted)]">Loading debugger…</div>}
