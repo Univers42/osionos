@@ -20,8 +20,10 @@ import { useUserStore } from "@/features/auth";
 import { openAssistantWith } from "@/features/chat/model/openAssistantWith";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
 import { usePageStore } from "@/store/usePageStore";
+import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { openAssistant } from "./agentMenu";
+import { withAddressRow } from "./launcher/addressRow";
 import { withFallbacks, type FallbackActions } from "./launcher/fallbacks";
 import { aliasInvocation } from "./launcher/launcherPrefs";
 import { WEB_SEARCH_ACTIONS } from "./launcher/webSearchActions";
@@ -146,7 +148,7 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
       });
       const pagesSettled = input.pages !== null;
       const invoked = aliasInvocation(term, commands);
-      const ranked = invoked ? [invocationRow(invoked.command, invoked.args), ...rows] : rows;
+      const ranked = withAddressRow(term, invoked ? [invocationRow(invoked.command, invoked.args), ...rows] : rows, openWebTab);
       return { rows: withFallbacks({ term, rows: ranked, pagesSettled, scope, actions: FALLBACK_ACTIONS }), waiting: !pagesSettled };
     }
     case "command": return { rows: matchCommands(term, commands) };
