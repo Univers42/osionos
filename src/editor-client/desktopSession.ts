@@ -34,6 +34,9 @@ export function editorViewOf(desktop: boolean, queryView: string | null, fileKey
 /** Only this computer's desktop frame opens a folder in main's native box; every other page uses FolderPicker. */
 export const opensFolderNatively = (session: Pick<EditorSession, "desktop" | "machine">): boolean => session.desktop === true && session.machine === undefined;
 
+/** A machine's main refuses hidden folders (MS22), so only this computer's picker offers them. */
+export const offersHiddenFolders = (session: Pick<EditorSession, "machine">): boolean => session.machine === undefined;
+
 export function startDesktopSession(onAppMessage: (data: unknown) => boolean, onState: (state: NodeFsState) => void, onCrowded: (crowded: boolean) => void): EditorSession {
   window.addEventListener("message", (event) => { if (isFromDesktopApp(event, window.parent)) onAppMessage(event.data); });
   window.parent.postMessage({ type: EDITOR_READY }, DESKTOP_APP_ORIGIN);

@@ -4,18 +4,13 @@
 import { ChevronRight, Folder, Home } from "lucide-react";
 import React from "react";
 
-import { isFsError } from "../features/ide/vfs/errors";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { Button } from "@osionos/ui/atoms/Button";
-import { BRAND } from "@/shared/config/brand";
+
+import { describePickFailure } from "./folderPickerFailure";
 
 type Listing = { path: string; dirs: string[]; truncated: boolean };
 type Status = { kind: "loading" } | { kind: "ready"; listing: Listing } | { kind: "error"; message: string };
-
-const describe = (error: unknown): string => {
-  if (isFsError(error) && error.code === "PermissionDenied") return `This folder cannot be opened here: ${BRAND.name} opens project folders inside your home folder, not your whole home.`;
-  return "This folder could not be read.";
-};
 
 const join = (base: string, name: string): string => (base ? `${base}/${name}` : name);
 const parent = (path: string): string => path.split("/").slice(0, -1).join("/");
@@ -35,7 +30,7 @@ export const FolderPicker: React.FC<{ client: NodeFsClient; hiddenFolders: boole
     setCursor(0);
     client.request("pick", { rel: path, hidden }).then(
       (answer) => { if (current) setStatus({ kind: "ready", listing: { path, dirs: answer.dirs as string[], truncated: answer.truncated === true } }); },
-      (error: unknown) => { if (current) setStatus({ kind: "error", message: describe(error) }); },
+      (error: unknown) => { if (current) setStatus({ kind: "error", message: describePickFailure(error) }); },
     );
     return () => { current = false; };
   }, [client, path, hidden]);
@@ -50,7 +45,7 @@ export const FolderPicker: React.FC<{ client: NodeFsClient; hiddenFolders: boole
       await client.request("addRoot", { rel: target });
       onOpened();
     } catch (error) {
-      setFailure(describe(error));
+      setFailure(describePickFailure(error));
     }
   }
 

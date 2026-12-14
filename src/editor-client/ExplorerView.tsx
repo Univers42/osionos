@@ -15,7 +15,7 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
-import { opensFolderNatively } from "./desktopSession";
+import { offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, wordingMoves } from "./diskOps";
 import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
@@ -174,7 +174,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
   }, [picking, native, session, loadRoots]);
 
   if (picking && native) return null;
-  if (picking) return <FolderPicker client={session.client} hiddenFolders={session.machine === undefined} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
+  if (picking) return <FolderPicker client={session.client} hiddenFolders={offersHiddenFolders(session)} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
     return (
