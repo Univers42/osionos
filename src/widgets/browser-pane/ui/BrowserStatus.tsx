@@ -12,7 +12,7 @@
 
 import React from "react";
 
-import type { BrowserProblem } from "@/shared/lib/webTab";
+import { isPreviewAddress, previewName, type BrowserProblem } from "@/shared/lib/webTab";
 
 import { PREVIEW_ENDED, problemMessage } from "../model/browserPaneView";
 import { TOOL_BUTTON } from "./BrowserToolbar";
@@ -61,3 +61,19 @@ export const RefusedNotice: React.FC<{ onExternal: () => void }> = ({ onExternal
     <button type="button" onClick={onExternal} className={ACTION}>Open in a new tab</button>
   </StatusBox>
 );
+
+/** Caveat: a preview runs as an opaque origin, like file:// (ADR 0112 LP23). A page that uses
+ *  localStorage, fetches local JSON or loads module scripts breaks, and nothing here can tell it
+ *  apart from a broken page; the page still reaches the public internet, so its author can learn
+ *  it was opened. The line says so to the person, every time an HTML page shows; a PDF or an image
+ *  runs no page script, so it says nothing there. */
+const PREVIEW_LINE = "This preview runs as an opaque origin, like file://, so pages that use localStorage, fetch local JSON or load module scripts break. The page can reach the public internet as any browser page can, and can tell its author that it was opened.";
+const PREVIEW_SHORT = "Local preview: isolated like file://, cannot read nearby files, can reach the internet.";
+
+export const IsolationNotice: React.FC<{ url: string }> = ({ url }) =>
+  isPreviewAddress(url) && /\.html?$/i.test(previewName(url)) ? (
+    <p title={PREVIEW_LINE} className="truncate px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">
+      <span aria-hidden="true">{PREVIEW_SHORT}</span>
+      <span className="sr-only">{PREVIEW_LINE}</span>
+    </p>
+  ) : null;
