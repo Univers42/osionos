@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 // ADR 0109 BD7: a search template turns typed text that is not an address into a web-tab URL.
-import { MAX_URL, hasUnsafeText, parseUrl } from "./browserUrl";
+import { MAX_URL, hasUnsafeText, normalizeBrowserUrl, parseUrl } from "./browserUrl";
 import { isPrivateAddress } from "./privateAddress";
 
 const QUERY = "{query}";
@@ -35,4 +35,11 @@ export function fillSearchTemplate(template: string, query: string): string | nu
   if (!isSearchTemplate(template)) return null;
   const filled = parseUrl(template.split(QUERY).join(encodeURIComponent(query)));
   return isSafeSearchUrl(filled) && filled.href.length <= MAX_URL ? filled.href : null;
+}
+
+/** What typed text opens: the address it is, else a search for it; null for blank text. */
+export function addressOrSearch(input: string, template = DEFAULT_SEARCH_TEMPLATE): string | null {
+  const text = input.trim();
+  if (text === "") return null;
+  return normalizeBrowserUrl(text) ?? fillSearchTemplate(template, text);
 }
