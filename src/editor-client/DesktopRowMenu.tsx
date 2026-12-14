@@ -4,7 +4,7 @@ import { Menu, MenuItem } from "@osionos/ui/primitives/Menu";
 import React from "react";
 
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
-import { desktopMenuItems, menuKeyStep, type DesktopMenuItemId } from "./desktopMenu";
+import { clampedMenuPlace, desktopMenuItems, menuKeyStep, type DesktopMenuItemId } from "./desktopMenu";
 
 type Props = {
   request: ExplorerMenuRequest;
@@ -15,8 +15,6 @@ type Props = {
   onAllowEdits(): void;
   onClose(): void;
 };
-
-const EDGE = 8;
 
 function runOf(request: ExplorerMenuRequest, onAllowEdits: () => void): Record<DesktopMenuItemId, () => void> {
   return {
@@ -32,9 +30,7 @@ function runOf(request: ExplorerMenuRequest, onAllowEdits: () => void): Record<D
 function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number; y: number }) {
   const [place, setPlace] = React.useState({ left: at.x, top: at.y });
   React.useLayoutEffect(() => {
-    const box = ref.current?.getBoundingClientRect();
-    if (!box) return;
-    setPlace({ left: Math.max(EDGE, Math.min(at.x, innerWidth - box.width - EDGE)), top: Math.max(EDGE, Math.min(at.y, innerHeight - box.height - EDGE)) });
+    if (ref.current) setPlace(clampedMenuPlace({ x: at.x, y: at.y }, ref.current, window));
   }, [ref, at.x, at.y]);
   return place;
 }

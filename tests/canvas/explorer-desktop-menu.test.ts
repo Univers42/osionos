@@ -7,7 +7,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
-import { HELD, desktopMenuItems, heldReason, menuKeyStep } from "@/editor-client/desktopMenu";
+import { HELD, clampedMenuPlace, desktopMenuItems, heldReason, menuKeyStep } from "@/editor-client/desktopMenu";
 import { createDragLedger } from "@/editor-client/diskDrags";
 import { heldUnlessArmed } from "@/editor-client/diskOps";
 import { RowMenu } from "@/editor-client/ExplorerView";
@@ -149,4 +149,12 @@ test("the web tree's menu is unchanged: Rename and Delete, plus Open in Terminal
   assert.deepEqual(menuItems(render("page")), ["Rename", "Delete"]);
   assert.deepEqual(menuItems(render("dir")), ["Open in Terminal", "Rename", "Delete"]);
   assert.doesNotMatch(render("dir"), /aria-disabled|New file/);
+});
+
+test("the menu clamps by its laid-out size, not the pop-in's scaled first frame", () => {
+  // Measured in the packaged app: a 224x252 menu read as 219.5x247 under scale(0.98) sat at 30,51
+  // in a 258x306 frame, 4 and 3 px from its edges instead of 8.
+  const menu = { offsetWidth: 224, offsetHeight: 252, getBoundingClientRect: () => ({ width: 224 * 0.98, height: 252 * 0.98 }) };
+  assert.deepEqual(clampedMenuPlace({ x: 41, y: 184 }, menu, { innerWidth: 258, innerHeight: 306 }), { left: 26, top: 46 });
+  assert.deepEqual(clampedMenuPlace({ x: 20, y: 30 }, menu, { innerWidth: 1280, innerHeight: 800 }), { left: 20, top: 30 });
 });
