@@ -186,14 +186,15 @@ test("the material's sheets declare no filter and no backdrop-filter, hide nothi
 // A stacking context on a list holds the fixed menus inside it under the list's neighbours:
 // while the lens isolated the activity bar, the rail's Home menu opened under the sidebar.
 // The one exception is a glass host (ruling "glass kit 2", G2-6): the engine's canvas sits at
-// z-index -1 and needs its host to hold it. A host is a Button, which holds no menu.
-test("no rule of the material makes a stacking context at rest, but a glass Button for its own canvas", () => {
+// z-index -1 and needs its host to hold it. A host is a Button or the header's search pill (K4-1a),
+// buttons both, and neither holds a menu: the launcher opens in a portal.
+test("no rule of the material makes a stacking context at rest, but a glass button for its own canvas", () => {
   const trapping = declarations().filter((entry) => ["isolation", "z-index", "contain", "will-change", "mix-blend-mode"].includes(entry.property));
   assert.deepEqual(trapping, [{ selector: ':root[data-material="liquid-glass"] :where([data-glass-host])', property: "isolation", value: "isolate" }]);
   assert.match(readAppFile("packages/osionos-ui/src/atoms/Button.tsx"), /<button type=\{type\} data-osio-button="" data-glass-host=/, "the host is the Button itself");
   const hosts = [...appSources("src"), ...appSources("packages/osionos-ui/src")]
     .filter((file) => file.endsWith(".tsx") && !file.includes("/vendor/") && /data-glass-host=/.test(readFileSync(file, "utf8")));
-  assert.deepEqual(hosts, ["packages/osionos-ui/src/atoms/Button.tsx"], "nothing else is a glass host");
+  assert.deepEqual(hosts.sort(), ["packages/osionos-ui/src/atoms/Button.tsx", "src/widgets/top-bar/ui/LauncherTrigger.tsx"], "nothing else is a glass host");
 });
 
 test("no --osio-* property reaches a filter in any stylesheet a theme could override", () => {
