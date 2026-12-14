@@ -16,12 +16,20 @@
 // code, no IntelliSense", with the sandbox LSP as the sanctioned exception, so
 // the feature set is the editing basics + the widgets those LSP providers need
 // (suggest, hover, parameter hints, go-to-definition, problems navigation) and
-// nothing that brings its own language smarts (no TS/JSON/CSS/HTML services, no
-// inline completions, no code lens, no sticky scroll, no minimap). Everything
-// importing this module is reached only through LazyCodeFileView, so none of it
-// lands on the warm pane path.
+// nothing that brings its own language smarts (no inline completions, no code
+// lens, no sticky scroll, no minimap). The TS/JSON/CSS/HTML services are not
+// registered here: the theme editor registers JSON (theme-editor/model/monacoJson.ts);
+// the desktop files edition registers all four for its open files (editor-client/fileLanguages.ts);
+// the web IDE registers none, so its labels never leave the editor worker.
+// Everything importing this module is reached only through LazyCodeFileView or
+// the theme editor's lazy chunk, so none of it lands on the warm pane path.
 import type { Environment } from "monaco-editor/editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
+import CssWorker from "monaco-editor/languages/features/css/css.worker?worker";
+import HtmlWorker from "monaco-editor/languages/features/html/html.worker?worker";
+import JsonWorker from "monaco-editor/languages/features/json/json.worker?worker";
+import TsWorker from "monaco-editor/languages/features/typescript/ts.worker?worker";
+import { workerKindFor, type MonacoWorkerKind } from "./monacoWorkerRoute";
 import "monaco-editor/features/anchorSelect/register";
 import "monaco-editor/features/bracketMatching/register";
 import "monaco-editor/features/caretOperations/register";
@@ -58,11 +66,16 @@ import "monaco-editor/features/unusualLineTerminators/register";
 import "monaco-editor/features/wordOperations/register";
 import "monaco-editor/features/wordPartOperations/register";
 
-// Only the base editor worker (tokenization/diff helpers) — no language-service
-// workers. Assigned once, before the first editor is created (this module's
-// evaluation precedes any `editor.create` since every caller imports it).
+// The one MonacoEnvironment writer (ruling 2026-12-14 workbench, WB17). A worker
+// is constructed only when a registered service asks for its label, so a bundle
+// that registers no service never starts one. Assigned once, before the first
+// editor is created (this module's evaluation precedes any `editor.create` since
+// every caller imports it).
+const WORKERS: Record<MonacoWorkerKind, new () => Worker> = {
+  editor: EditorWorker, json: JsonWorker, typescript: TsWorker, css: CssWorker, html: HtmlWorker,
+};
 const runtime = globalThis as { MonacoEnvironment?: Environment };
-runtime.MonacoEnvironment ??= { getWorker: () => new EditorWorker() };
+runtime.MonacoEnvironment ??= { getWorker: (_id, label) => new WORKERS[workerKindFor(label)]() };
 
 // Re-exported as `export … from` (not a destructure) so the `editor` / `languages`
 // TypeScript namespaces travel with the values, and `Range` shadows the DOM one.

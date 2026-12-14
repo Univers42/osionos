@@ -17,7 +17,7 @@ import { parseThemeJsonPageId } from "@/widgets/workspace-grid/model/layoutPersi
 import { editor, KeyCode, KeyMod, MarkerSeverity, Uri } from "@/features/ide/model/monacoRuntime";
 import { OSIO_THEME, watchEditorTheme } from "@/features/ide/ui/monacoTheme";
 import { replaceEditorText } from "@/features/ide/ui/useMonacoEditor";
-import { ensureJsonLanguage, setJsonSchema } from "../model/monacoJson";
+import { setJsonSchema } from "../model/monacoJson";
 import { buildThemeSchema } from "../model/themeSchema";
 import { findJsonKeyRange } from "../model/jsonKeyRange";
 import { useJsonDraft } from "../model/useJsonDraft";
@@ -73,7 +73,6 @@ export function ThemeJsonEditor({ pageId }: { pageId: string }) {
 
   React.useEffect(() => {
     if (!isThemesEnabled() || !target) return;
-    ensureJsonLanguage();
     const host = hostRef.current;
     if (!host) return;
     const modelUri = Uri.from({ scheme: "osionos", authority: "theme", path: `/${encodeURIComponent(pageId)}.json` });
