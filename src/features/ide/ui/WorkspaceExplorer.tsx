@@ -20,7 +20,11 @@ import { ExplorerToolbar } from "./ExplorerToolbar";
 import { ExplorerVirtualList } from "./ExplorerVirtualList";
 
 /** Lets the folder header, which sits outside the tree, open the tree's empty-area menu. */
-export type ExplorerAreaHandle = { openAreaMenu(at: { x: number; y: number }, returnTo?: HTMLElement | null): void };
+export type ExplorerAreaHandle = {
+  openAreaMenu(at: { x: number; y: number }, returnTo?: HTMLElement | null): void;
+  /** Opens the folders above `rel` and focuses its row. */
+  reveal(rel: string): void;
+};
 
 export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy; handle?: React.Ref<ExplorerAreaHandle> };
 
@@ -28,8 +32,8 @@ export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: Explorer
  *  writes only through `ops`. `onOpen` gets a path: the caller maps it to a page
  *  or editor. */
 export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, handle, ...props }) => {
-  const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, openAreaMenu, rows, scrollRef, virtualizer } = useExplorerController(props);
-  React.useImperativeHandle(handle, () => ({ openAreaMenu }));
+  const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, openAreaMenu, reveal, rows, scrollRef, virtualizer } = useExplorerController(props);
+  React.useImperativeHandle(handle, () => ({ openAreaMenu, reveal }));
   // A row's own menu stops here first; an input keeps the native menu for its text.
   const onAreaContextMenu = (event: React.MouseEvent): void => {
     if (event.target instanceof HTMLInputElement) return;

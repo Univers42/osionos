@@ -48,6 +48,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenSettings }) => {
   return (
     <header
       data-testid="app-topbar"
+      data-osio-bar=""
       data-window-drag={isDesktop() ? "" : undefined}
       className="flex h-[var(--osio-topbar-h)] shrink-0 items-center gap-1.5 bg-transparent px-2"
     >

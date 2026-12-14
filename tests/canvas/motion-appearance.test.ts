@@ -79,11 +79,14 @@ test("every non-default value is in the pre-paint map and has a CSS selector", (
   }
 });
 
-// The accent is booted by its own branch (a shape check plus the custom hue), not from the table.
+// The accent is booted by its own branch (a shape check plus the custom hue), not from the table;
+// so are the glass controls, whose default is marked on <html> (theme.ts MARKED_VALUE, G3-9).
 test("index.html boots exactly the non-default values of every axis theme.ts writes to <html>", () => {
-  const table = /var axes = \{([\s\S]*?)\};/.exec(readFileSync("index.html", "utf8"))?.[1] ?? "";
+  const html = readFileSync("index.html", "utf8");
+  const table = /var axes = \{([\s\S]*?)\};/.exec(html)?.[1] ?? "";
   const booted = new Map([...table.matchAll(/(\w+): \[([^\]]*)\]/g)].map((m) => [m[1], [...m[2].matchAll(/'([^']+)'/g)].map((v) => v[1]).sort()]));
-  const written = ATTRIBUTE_AXES.filter((axis) => axis !== "accent");
+  assert.match(html, /if \(a\.glassControls !== 'plain'\) ds\.glassControls = 'refracting';/);
+  const written = ATTRIBUTE_AXES.filter((axis) => axis !== "accent" && axis !== "glassControls");
   assert.deepEqual([...booted.keys()].sort(), [...written].sort());
   for (const axis of written) {
     const nonDefault = APPEARANCE_CHOICES[axis].options.map((option) => option.value).filter((value) => value !== DEFAULT_APPEARANCE[axis]);

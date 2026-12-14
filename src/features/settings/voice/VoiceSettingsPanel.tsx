@@ -21,6 +21,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 
 import { Checkbox } from "@osionos/ui/primitives/Checkbox";
+import { RangeInput } from "@osionos/ui/primitives/RangeInput";
 import { useVoiceSettingsStore } from "@/store/settings";
 
 import { DICTATION_LANGUAGES } from "@/features/voice/api/voiceClient";
@@ -118,14 +119,14 @@ export const VoiceSettingsPanel: React.FC = () => {
         <label className={LABEL} htmlFor="voice-read-aloud-rate">
           Read-aloud rate
         </label>
-        <input
+        <RangeInput
           id="voice-read-aloud-rate"
-          type="range"
           min={0.5}
           max={2}
           step={0.1}
           value={settings.readAloudRate}
-          onChange={(event) => update({ readAloudRate: Number(event.target.value) })}
+          aria-valuetext={`${settings.readAloudRate.toFixed(1)} times the normal speed`}
+          onValueChange={(readAloudRate) => update({ readAloudRate })}
           className="w-full"
         />
         <p className={HINT}>{settings.readAloudRate.toFixed(1)}× the normal speed.</p>

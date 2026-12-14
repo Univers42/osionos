@@ -7,7 +7,8 @@ import React from "react";
 
 import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
-import { StateBlock } from "../features/ide/ui/ExplorerStates";
+import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
+import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
 import type { ExplorerCopy, ExplorerHost } from "../features/ide/ui/explorerContext";
 import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
@@ -19,13 +20,16 @@ import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
+import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
+import { openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
+import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
 /** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). `allowEdits`:
@@ -95,6 +99,8 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   </StateBlock>
 );
 
+const IS_MAC = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent);
+
 type RootTreeProps = {
   session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
   armed: boolean; handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
@@ -130,14 +136,33 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const edits = heard ?? root.allowEdits === true;
   const held = session.desktop ? heldReason({ armed, edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
+  const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
+  const [clipNotice, setClipNotice] = React.useState<string | null>(null);
+  const onClipKey = (event: React.KeyboardEvent) => {
+    const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
+    if (!action || event.target instanceof HTMLInputElement) return;
+    const row = event.target instanceof Element ? event.target.closest("[data-rel]") : null;
+    const rel = row?.getAttribute("data-rel") ?? "";
+    if (action !== "paste" && rel === "") return;
+    event.preventDefault();
+    const to = action === "paste" ? pasteDirOf(row?.hasAttribute("aria-expanded") ? "dir" : "page", rel) : rel;
+    clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
+  };
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
+  const previews = React.useMemo(() => openerOf(session, root.id, setClipNotice), [session, root.id]);
   const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
-    if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return asText();
+    const opens = session.desktop ? () => void previews(rel, "here", asText) : asText;
+    if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return opens();
     void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
-  }, [session, root.id, root.workspace]);
+  }, [session, root.id, root.workspace, previews]);
+
+  // To the side always opens the file's text, even a workspace's page: the page tab has no side.
+  const openToSide = React.useCallback((rel: string) => {
+    session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel), side: true });
+  }, [session, root.id]);
 
   const openTerminal = React.useCallback((rel: string) => {
     if (root.path === undefined) return;
@@ -148,15 +173,16 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const pageIdOf = React.useCallback((rel: string, kind: string) => (kind === "dir" ? undefined : `${root.id}:${rel}`), [root.id]);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden" onKeyDown={onClipKey}>
+      {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
     </div>
   );
 };
 
-type ViewProps = { session: EditorSession; pickRequests: number; epoch: number };
+type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
 
 /** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
  *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
@@ -168,7 +194,7 @@ export const ExplorerView: React.FC<ViewProps> = (props) => {
   return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, ledger, armed }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -196,6 +222,16 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     setLayout(next);
     try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(next)); } catch { /* the layout just resets */ }
   };
+
+  // A collapsed section has no tree to ask, so it opens first and the request follows its first paint.
+  // Caveat: one frame is assumed enough for the tree to mount; a slower first render drops the request
+  // silently (a header menu then needs a second right-click), and a reveal before the roots are listed
+  // finds no section at all.
+  const withSection = (id: string, act: (tree: ExplorerAreaHandle) => void) => {
+    if (layout[id]?.collapsed === true) update({ ...layout, [id]: { ...layout[id], collapsed: false } });
+    requestAnimationFrame(() => { const tree = trees.current.get(id); if (tree) act(tree); });
+  };
+  useRevealRequest(reveal, (root, rel) => withSection(root, (tree) => tree.reveal(rel)));
 
   // This computer's frame in the files edition asks main for its native picker and never browses the
   // disk itself; a machine's frame browses that machine in FolderPicker, which main's box cannot show (MS26).
@@ -230,12 +266,8 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     );
   };
 
-  // A collapsed section has no tree to ask, so it opens first and the menu follows its first paint.
-  // Caveat: one frame is assumed enough for the tree to mount; a slower first render drops the menu
-  // silently, and a second right-click on the now-open header opens it.
   const openHeaderMenu = (id: string, at: { x: number; y: number }, returnTo: HTMLElement) => {
-    if (layout[id]?.collapsed === true) update({ ...layout, [id]: { ...layout[id], collapsed: false } });
-    requestAnimationFrame(() => trees.current.get(id)?.openAreaMenu(at, returnTo));
+    withSection(id, (tree) => tree.openAreaMenu(at, returnTo));
   };
 
   const sections: ExplorerStackSection[] = roots.map((root) => ({

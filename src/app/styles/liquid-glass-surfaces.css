@@ -48,7 +48,7 @@
       radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
       radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
       radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%),
-      var(--osio-bg-canvas);
+      var(--osio-window-base, var(--osio-bg-canvas));
   }
 }
 

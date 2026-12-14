@@ -11,50 +11,25 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { placeFrames, reports } from "../support/filesFrames.mjs";
+import { cdp, expectEachPaintedInView, openGlassSwitches, showsItsState, switches } from "../support/glassSwitch.mjs";
 import { visitedBefore } from "../support/look.mjs";
-import { openSettings, region } from "../support/settingsHelpers.mjs";
+import { openSettings } from "../support/settingsHelpers.mjs";
 import { html } from "../support/surfaceProbes.mjs";
 
-const switches = (page) => region(page).locator('button[role="switch"]');
 const painted = (page) => page.evaluate(() => [...document.querySelectorAll('button[role="switch"]')].map((b) => b.hasAttribute("data-glass-painted")));
-/** Painted, and painted in the state the switch is in. */
-const showsItsState = (button) => button.evaluate((b) => b.getAttribute("data-glass-painted") === (b.getAttribute("aria-checked") === "true" ? "on" : "off"));
-const cdp = (page) => page.context().newCDPSession(page);
 const emulate = async (page, name, value) => (await cdp(page)).send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
 
-// The lose-context extension of the renderer's shared WebGL2 context (after a loss getExtension answers null, so it is kept now).
+// The lose-context extension of the switch renderer's shared WebGL2 context (after a loss getExtension answers null, so it is kept now).
+// A new profile's Refracting Buttons draw with the kit engine's own contexts; those are not the switch's.
 const CAPTURE_GL = () => {
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) {
     const context = original.call(this, kind, ...rest);
-    if (kind === "webgl2" && context) (window.__glassGL ??= []).push(context.getExtension("WEBGL_lose_context"));
+    const byButtons = new Error("who").stack.includes("/glass/vendor/kit/");
+    if (kind === "webgl2" && context && !byButtons) (window.__glassGL ??= []).push(context.getExtension("WEBGL_lose_context"));
     return context;
   };
 };
-
-/**
- * Glass paints only a switch on screen (an IntersectionObserver per canvas); one the pane clips
- * keeps the CSS switch until it scrolls in. So each is brought into view, then the top again.
- */
-async function expectEachPaintedInView(page) {
-  const all = await switches(page).all();
-  expect(all.length).toBeGreaterThan(3);
-  for (const one of all) {
-    await one.scrollIntoViewIfNeeded();
-    await expect.poll(() => showsItsState(one)).toBe(true);
-  }
-  await all[0].scrollIntoViewIfNeeded();
-}
-
-/** Opens Notifications (six switches) under the first-visit Liquid Glass look and waits until each is painted. */
-async function openGlassSwitches(page, baseURL) {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await openFreshPage(page, baseURL);
-  await expect(html(page)).toHaveAttribute("data-material", "liquid-glass");
-  await openSettings(page, "Notifications");
-  await expect(switches(page).first()).toBeVisible();
-  await expectEachPaintedInView(page);
-}
 
 /** The CSS switch is what shows: a coloured track and a visible knob. */
 const cssShows = (button) =>
@@ -179,16 +154,16 @@ test("a theme change repaints the track in the new accent (S-10)", async ({ page
   const on = switches(page).and(page.locator('[aria-checked="true"]')).first();
   const trackPixel = () =>
     on.locator("canvas").evaluate((canvas) => {
-      const { width, height } = canvas;
-      // The left end of an on track: 7 CSS px of room, then 3 px into the track, at mid height.
-      const ratio = width / parseFloat(canvas.style.width);
-      return [...canvas.getContext("2d").getImageData(Math.round(10 * ratio), Math.round(height * 0.3), 1, 1).data];
+      // The left end of an on track, away from the knob: 4 px into the button, at its mid height.
+      const ratio = canvas.width / parseFloat(canvas.style.width);
+      const [button, own] = [canvas.parentElement.getBoundingClientRect(), canvas.getBoundingClientRect()];
+      return [...canvas.getContext("2d").getImageData(Math.round((button.left - own.left + 4) * ratio), Math.round((button.top - own.top + button.height / 2) * ratio), 1, 1).data];
     });
   await page.evaluate(() => document.documentElement.style.setProperty("--osio-accent", "rgb(220, 20, 20)"));
   await expect.poll(async () => { const [r, g, b] = await trackPixel(); return r > 150 && g < 90 && b < 90; }).toBe(true);
 });
 
-test("no switch canvas reaches past its clipping container, and stand-in files frames beside held switches stay unobscured (S-12, S-13)", async ({ page, baseURL }) => {
+test("no switch canvas reaches past its clipping container, and stand-in files frames beside held and dragged switches stay unobscured (S-12, S-13)", async ({ page, baseURL }) => {
   await openGlassSwitches(page, baseURL);
   const escaping = await page.evaluate(() =>
     [...document.querySelectorAll("canvas[data-glass-switch]")].filter((canvas) => {
@@ -212,6 +187,10 @@ test("no switch canvas reaches past its clipping container, and stand-in files f
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.waitForTimeout(500);
+  expect(await reports(page)).toMatchObject(unobscured);
+  // And drag it to the end nearest that pane: the swollen lens goes with the pointer (K-8).
+  await page.mouse.move(box.x + box.width + 12, box.y + box.height / 2, { steps: 5 });
+  await page.waitForTimeout(400);
   expect(await reports(page)).toMatchObject(unobscured);
   await page.mouse.up();
 });

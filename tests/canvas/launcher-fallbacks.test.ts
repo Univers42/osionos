@@ -16,14 +16,22 @@ import { test } from "node:test";
 
 import { withFallbacks, type FallbackActions } from "../../src/widgets/top-bar/model/launcher/fallbacks.ts";
 import type { PaletteResult } from "../../src/widgets/top-bar/model/search.ts";
+import type { WebSearchOffer } from "../../src/shared/lib/webTab/searchEngines.ts";
 
-function recorder() {
+const DUCK: WebSearchOffer = { template: "https://duckduckgo.com/?q={query}", host: "duckduckgo.com", needsAllow: false };
+
+function recorder(offer: WebSearchOffer = DUCK) {
   const calls: string[] = [];
   const actions: FallbackActions = {
     open: () => calls.push("open"),
     ask: (text) => calls.push(`ask:${text}`),
     createPage: (title) => calls.push(`create:${title}`),
     copy: (text) => calls.push(`copy:${text}`),
+    web: {
+      offer: () => offer,
+      search: (text) => calls.push(`web:${text}`),
+      allow: (template) => calls.push(`allow:${template}`),
+    },
   };
   return { calls, actions };
 }
@@ -41,14 +49,14 @@ test("an empty query gets no fallback rows", () => {
 test("text gets Ask, then Search messages, then Create page, after the ranked rows (LC20)", () => {
   const { actions } = recorder();
   const rows = withFallbacks({ term: "roadmap", rows: [page("Roadmap")], pagesSettled: true, scope: MESSAGES_ON, actions });
-  assert.deepEqual(ids(rows), ["p-Roadmap", "fallback:ask", "fallback:messages", "fallback:create"]);
-  assert.equal(rows[3]?.title, "Create page “roadmap”");
+  assert.deepEqual(ids(rows), ["p-Roadmap", "fallback:ask", "fallback:web", "fallback:messages", "fallback:create"]);
+  assert.equal(rows[4]?.title, "Create page “roadmap”");
 });
 
 test("Search messages is offered only where '#' is a mode (PM3)", () => {
   const { actions } = recorder();
   const rows = withFallbacks({ term: "roadmap", rows: [], pagesSettled: true, scope: MESSAGES_OFF, actions });
-  assert.deepEqual(ids(rows), ["fallback:ask", "fallback:create"]);
+  assert.deepEqual(ids(rows), ["fallback:ask", "fallback:web", "fallback:create"]);
 });
 
 test("Search messages refines the query to the '#' mode instead of running", () => {
@@ -87,18 +95,52 @@ test("the calculator row leads when no page title matches, and Enter copies it",
 test("a matching page title keeps Enter: the calculator row follows the pages (LC19)", () => {
   const { actions } = recorder();
   const rows = withFallbacks({ term: "2026-12-05", rows: [page("2026-12-05")], pagesSettled: true, scope: MESSAGES_OFF, actions });
-  assert.deepEqual(ids(rows), ["p-2026-12-05", "calc", "fallback:ask", "fallback:create"]);
+  assert.deepEqual(ids(rows), ["p-2026-12-05", "calc", "fallback:ask", "fallback:web", "fallback:create"]);
 });
 
 test("while page results are on their way the calculator row does not take Enter", () => {
   const { actions } = recorder();
   const rows = withFallbacks({ term: "2026-12-05", rows: [], pagesSettled: false, scope: MESSAGES_OFF, actions });
   // The answer waits below the fallback rows, which stay one contiguous section.
-  assert.deepEqual(ids(rows), ["fallback:ask", "fallback:create", "calc"]);
+  assert.deepEqual(ids(rows), ["fallback:ask", "fallback:web", "fallback:create", "calc"]);
 });
 
 test("no calculator row for a non-finite result", () => {
   const { actions } = recorder();
   const rows = withFallbacks({ term: "1/0", rows: [], pagesSettled: true, scope: MESSAGES_OFF, actions });
   assert.ok(!ids(rows).includes("calc"));
+});
+
+test("Search the web names the words and the engine's host, and runs only when chosen", () => {
+  const { calls, actions } = recorder();
+  const rows = withFallbacks({ term: " best tea ", rows: [], pagesSettled: true, scope: MESSAGES_OFF, actions });
+  const web = rows.find((row) => row.id === "fallback:web");
+  assert.equal(web?.title, "Search the web for “best tea”");
+  assert.equal(web?.subtitle, "duckduckgo.com");
+  assert.deepEqual(calls, []);
+  web?.run();
+  assert.deepEqual(calls, ["web:best tea"]);
+});
+
+test("BD8: a matching page keeps Enter; Search the web follows the page rows", () => {
+  const { actions } = recorder();
+  const rows = withFallbacks({ term: "roadmap", rows: [page("Roadmap")], pagesSettled: true, scope: MESSAGES_OFF, actions });
+  assert.equal(rows[0]?.id, "p-Roadmap");
+  assert.ok(ids(rows).indexOf("fallback:web") > 0);
+});
+
+test("BD8: with no local row Ask stays first and Search the web comes right after it", () => {
+  const { actions } = recorder();
+  const rows = withFallbacks({ term: "best tea", rows: [], pagesSettled: true, scope: MESSAGES_ON, actions });
+  assert.deepEqual(ids(rows), ["fallback:ask", "fallback:web", "fallback:messages", "fallback:create"]);
+});
+
+test("BD9: a synced engine not seen here asks first, and Enter records the allowance instead of searching", () => {
+  const custom: WebSearchOffer = { template: "https://search.example.org/?q={query}", host: "search.example.org", needsAllow: true };
+  const { calls, actions } = recorder(custom);
+  const rows = withFallbacks({ term: "best tea", rows: [], pagesSettled: true, scope: MESSAGES_OFF, actions });
+  const web = rows.find((row) => row.id === "fallback:web");
+  assert.equal(web?.title, "Search the web with search.example.org? Press Enter to allow");
+  web?.run();
+  assert.deepEqual(calls, [`allow:${custom.template}`]);
 });

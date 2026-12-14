@@ -2,9 +2,9 @@
 // own page, and the tab holds only what the app may know, the base name.
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
-import { genId } from "@/widgets/workspace-grid/model/layoutTree";
+import { genId, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
+import { UNSAVED_MARK } from "@/widgets/workspace-grid/model/tabMenu";
 
-const UNSAVED_MARK = "● ";
 export const fileTabPageId = (key: string): string => `machine-file:${key}`;
 
 /** The line a Problems click asked this file's tab to show, taken once. */
@@ -13,8 +13,18 @@ export function takeFileReveal(key: string): { line: number; col: number } | nul
   return pending && { line: pending.line, col: pending.col };
 }
 
+const fileTab = (key: string, title: string, machine?: string): WorkspaceTab =>
+  ({ tabId: genId("tab"), pageId: fileTabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
+
 export function openMachineFile(key: string, title: string, machine?: string): void {
-  useWorkspaceLayout.getState().openTab({ tabId: genId("tab"), pageId: fileTabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
+  useWorkspaceLayout.getState().openTab(fileTab(key, title, machine));
+}
+
+// ponytail: always a new pane to the right of the active one, where VS Code reuses a group already
+// there; upgrade by looking up the active pane's right-hand neighbour once someone asks.
+export function openMachineFileToSide(key: string, title: string, machine?: string): void {
+  const layout = useWorkspaceLayout.getState();
+  layout.splitWith(layout.activePaneId, "row", fileTab(key, title, machine), "after");
 }
 
 // A restored tab can name a machine before the list is read, or one since forgotten: it then

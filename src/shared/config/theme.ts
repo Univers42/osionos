@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { noticingWriter } from '@/shared/lib/storage-full/noticingWrite';
+import { recordChosenAxes } from './appearanceChosen';
 import { CUSTOM_ACCENT, DEFAULT_APPEARANCE, parseAppearance } from "./appearance";
 import type { Appearance } from "./appearance";
 import { syncMaterial } from "./material";
@@ -213,7 +214,7 @@ export function persistAppearance(appearance: Appearance) {
  *  it changes what a paste does, not what the document looks like. */
 export const ATTRIBUTE_AXES = [
   "accent", "density", "radius", "uiScale", "linkUnderline", "scrollbars", "motion", "animatedImages", "hovercards",
-  "caretColor", "caretShape", "caretBlink", "surface", "elevation", "borders",
+  "caretColor", "caretShape", "caretBlink", "surface", "elevation", "borders", "glassControls",
   "pageTransition", "overlayTransition", "motionSpeed", "easing", "pressFeedback", "dragMotion",
 ] as const;
 
@@ -238,13 +239,18 @@ export function subscribeAppearance(listener: () => void): () => void {
   };
 }
 
+/** Axes whose attribute names one value whatever the default is: the sheets and the glass ask
+ *  for data-glass-controls="refracting", so it stays written while Refracting is the default. */
+const MARKED_VALUE: Partial<Record<(typeof ATTRIBUTE_AXES)[number], string>> = { glassControls: "refracting" };
+
 /** An attribute per axis on <html>, removed at its default, the one inline hue only while the
  *  accent is custom, and the material the surface may now ask for (material.ts). */
 function writeAppearanceToDom(appearance: Appearance) {
   const { dataset, style } = document.documentElement;
   for (const name of ATTRIBUTE_AXES) {
     const value = appearance[name];
-    if (value === DEFAULT_APPEARANCE[name]) delete dataset[name];
+    const marked = MARKED_VALUE[name];
+    if (marked ? value !== marked : value === DEFAULT_APPEARANCE[name]) delete dataset[name];
     else dataset[name] = value;
   }
   if (appearance.accent === CUSTOM_ACCENT) style.setProperty("--osio-accent-hue", String(appearance.hue));
@@ -278,6 +284,7 @@ export function updateAppearance(patch: Partial<Appearance>): Appearance {
   const next = { ...readCurrentAppearance(), ...patch };
   applyAppearance(next);
   persistAppearance(next);
+  recordChosenAxes(Object.keys(patch));
   return next;
 }
 

@@ -8,11 +8,12 @@
 import React, { useId } from 'react';
 
 import { STYLE_PRESETS, activeStyleId, type StyleId } from '@/shared/config/stylePresets';
-import type { Appearance, Borders, Elevation, Surface } from '@/shared/config/theme';
+import type { Appearance, Borders, Elevation, GlassControls, Surface } from '@/shared/config/theme';
 
 import { APPEARANCE_CHOICES } from '@/shared/config/appearanceChoices';
 import { AppearanceRow, AxisRow } from './ui/AppearanceRow';
 import { Segmented } from './ui/Segmented';
+import { WindowGlassRow } from './WindowGlassRow';
 
 interface Look {
   radius: string;
@@ -125,6 +126,22 @@ export const StyleControls: React.FC<{ appearance: Appearance; onChange: (patch:
           onChange={(borders) => onChange({ borders })}
         />
       </AxisRow>
+      <AxisRow
+        title="Glass buttons"
+        description="Under Liquid Glass: buttons painted with a gloss, or made of real glass that bends the light at its edges."
+        appearance={appearance}
+        axes={['glassControls']}
+        onChange={onChange}
+      >
+        <Segmented<GlassControls>
+          label="Glass buttons"
+          value={appearance.glassControls}
+          options={APPEARANCE_CHOICES.glassControls.options}
+          previewAxis="glassControls"
+          onChange={(glassControls) => onChange({ glassControls })}
+        />
+      </AxisRow>
+      <WindowGlassRow />
     </>
   );
 };

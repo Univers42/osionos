@@ -13,9 +13,11 @@
 import React from "react";
 import { SplitSquareHorizontal, SplitSquareVertical, X } from "lucide-react";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
+import { closePaneAsking, closeTabsAsking } from "../model/closeTabsAsking";
 import { useWorkspaceLayout } from "../model/workspaceLayout";
 import type { PaneNode } from "../model/layoutTree";
 import { TabButton } from "./TabButton";
+import { TabMenu, type TabMenuAt } from "./TabMenu";
 import { useTabStripDrop } from "./useTabStripDrop";
 import { useInlineScrollCue } from "@/shared/lib/dom/useInlineScrollCue";
 
@@ -25,11 +27,12 @@ import { useInlineScrollCue } from "@/shared/lib/dom/useInlineScrollCue";
  *  middle of a tab replaces it with the page, VSCode-style. `actions` (the active page's
  *  share/comments/⋯) sits between the tabs and the pane controls, Safari-style. */
 export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.ReactNode }> = ({ pane, zoom, actions }) => {
-  const { setActiveTab, closeTab, setActivePane, splitActivePane, closePane, zoomPane } = useWorkspaceLayout.getState();
+  const { setActiveTab, setActivePane, splitActivePane, zoomPane } = useWorkspaceLayout.getState();
   const zoomPercent = Math.round(zoom * 100);
   const { listRef, hint, snap, sourceIndex, settlingTabId, clearSettling, gapPx, dropHandlers } = useTabStripDrop(pane);
   const gapIndex = hint && hint.replaceTabId === undefined ? hint.index : -1;
   useInlineScrollCue(listRef, `${pane.activeTabId}:${pane.tabs.length}`, "[data-active]");
+  const [menu, setMenu] = React.useState<TabMenuAt | null>(null);
 
   return (
     <div
@@ -59,13 +62,15 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.
             settling={tab.tabId === settlingTabId}
             onSettled={clearSettling}
             onSelect={() => setActiveTab(pane.id, tab.tabId)}
-            onClose={() => closeTab(pane.id, tab.tabId)}
+            onClose={() => void closeTabsAsking(pane.id, [tab.tabId])}
+            onMenu={(at) => setMenu({ ...at, tab })}
           />
         ))}
         {gapIndex >= 0 ? (
           <div className="osio-tab-slot" aria-hidden="true" style={{ transform: `translateX(${hint?.edge ?? 0}px)` }} />
         ) : null}
       </div>
+      {menu ? <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} /> : null}
       {actions}
       <div className="flex items-center gap-0.5 px-1 shrink-0 border-l border-[var(--osio-border-default)]">
         {zoomPercent === 100 ? null : (
@@ -85,7 +90,7 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.
         <IconButton size="sm" label="Split down" title="Split down" onClick={() => splitActivePane(pane.id, "column")}>
           <SplitSquareVertical size={14} />
         </IconButton>
-        <IconButton size="sm" label="Close pane" title="Close pane" onClick={() => closePane(pane.id)}>
+        <IconButton size="sm" label="Close pane" title="Close pane" onClick={() => void closePaneAsking(pane.id)}>
           <X size={14} />
         </IconButton>
       </div>

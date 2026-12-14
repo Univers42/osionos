@@ -49,12 +49,12 @@ export const PageSettingsPanel = () => {
       <Section title="Style">
         <div className={`grid gap-2 ${extraFont ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
           {(['default', 'serif', 'mono'] as const).map((font) => (
-            <Button key={font} className={`justify-start ${actions.config.font === font ? 'border-[var(--osio-accent)]' : ''}`} onClick={() => runMaybeAsync(actions.setFont(font))}>
+            <Button key={font} glass={false} className={`justify-start ${actions.config.font === font ? 'border-[var(--osio-accent)]' : ''}`} onClick={() => runMaybeAsync(actions.setFont(font))}>
               <span className={`text-base ${fontSampleClass(font)}`}>Ag</span>{font[0].toUpperCase() + font.slice(1)}
             </Button>
           ))}
           {extraFont && (
-            <Button aria-pressed data-font={extraFont.id} className="justify-start border-accent" onClick={() => runMaybeAsync(actions.setFont(extraFont.id))}>
+            <Button aria-pressed data-font={extraFont.id} glass={false} className="justify-start border-accent" onClick={() => runMaybeAsync(actions.setFont(extraFont.id))}>
               <span className="text-base" style={fontSampleStyle(extraFont.id)}>Ag</span>{extraFont.label}
             </Button>
           )}

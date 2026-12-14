@@ -46,7 +46,7 @@ export const WindowControls: React.FC = () => {
       <button
         type="button"
         aria-label="Close window"
-        className={cx(BASE, "hover:bg-[var(--osio-danger)] hover:text-[var(--osio-accent-fg)]")}
+        className={cx(BASE, "hover:bg-[var(--osio-danger)] hover:text-[var(--osio-danger-fg)]")}
         onClick={controls.close}
       >
         <X size={16} aria-hidden />

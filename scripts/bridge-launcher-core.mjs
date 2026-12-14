@@ -85,10 +85,33 @@ function checkAutomation(entry) {
 
 const CHECKS = { aliases: checkAlias, quicklinks: checkQuicklink, automations: checkAutomation };
 
+// The web search engine (ADR 0111 BD7) is one template, not a list. The bridge checks its
+// shape only; the app and the desktop refuse a private host again before any search.
+function checkSearchEngine(value) {
+	const template = text(value, 2048, 'The web search engine');
+	const authority = /^https:\/\/([^/?#]*)/i.exec(template)?.[1] ?? '';
+	let parsed = null;
+	try {
+		parsed = new URL(template.replace(/\{query\}/g, 'q'));
+	} catch {
+		parsed = null;
+	}
+	if (!template.includes('{query}') || !authority || /[{}]/.test(authority) || parsed?.protocol !== 'https:') {
+		throw invalid('The web search engine must be an https address with {query} in it.');
+	}
+	return template;
+}
+
+const SCALARS = { searchEngine: checkSearchEngine };
+
 /** The patch with every list checked; null clears a key. */
 export function normaliseLauncherPatch(body) {
 	const patch = {};
 	for (const [key, value] of Object.entries(body)) {
+		if (Object.hasOwn(SCALARS, key)) {
+			patch[key] = value === null ? null : SCALARS[key](value);
+			continue;
+		}
 		const check = CHECKS[key];
 		if (!check) throw invalid(`The launcher section has no "${key}" key.`);
 		if (value === null) {

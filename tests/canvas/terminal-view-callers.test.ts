@@ -10,7 +10,9 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { placeTerminalView, requestTerminalFocus, slotOwnsHit, slotPlacement } from "../../src/widgets/workbench/model/terminalView.ts";
+import { slotOwnsHit, slotPlacement, watchNativeViewSlot } from "../../src/shared/lib/dom/nativeViewSlot.ts";
+import { placeTerminalView, requestTerminalFocus, sendTerminalTheme } from "../../src/widgets/workbench/model/terminalView.ts";
+import type { CodeTheme } from "../../src/features/ide/model/codeTheme.ts";
 
 const SRC = join(import.meta.dirname, "../../src");
 const sources = (readdirSync(SRC, { recursive: true }) as string[])
@@ -38,6 +40,27 @@ test("TP12: only terminalView.ts touches the bridge's placeTerminal and showTerm
   const touches = linesWith(/\.(placeTerminal|showTerminal)\b/);
   assert.ok(touches.length >= 2);
   for (const line of touches) assert.ok(line.startsWith("widgets/workbench/model/terminalView.ts"), line);
+});
+
+// The owner's Mac terminal stayed black on every theme (2026-12-14): nothing ever sent the view one.
+test("only the dock's placeholder sends the view a theme, and only terminalView.ts touches themeTerminal", () => {
+  const calls = linesWith(/sendTerminalTheme\(/).filter((line) => !line.includes("export function sendTerminalTheme"));
+  assert.ok(calls.length > 0);
+  for (const line of calls) assert.ok(line.startsWith("widgets/workbench/ui/TerminalViewSlot.tsx"), line);
+  for (const line of linesWith(/\.themeTerminal\b/)) assert.ok(line.startsWith("widgets/workbench/model/terminalView.ts"), line);
+});
+
+test("a theme crosses to the view once per change", () => {
+  const sent: unknown[] = [];
+  Reflect.set(globalThis, "osionosDesktop", { themeTerminal: (theme: unknown) => { sent.push(theme); } });
+  try {
+    const light = { kind: "light", colors: { bg: "#ffffff" } } as unknown as CodeTheme;
+    const dark = { kind: "dark", colors: { bg: "#111317" } } as unknown as CodeTheme;
+    sendTerminalTheme(light);
+    sendTerminalTheme({ ...light });
+    sendTerminalTheme(dark);
+    assert.deepEqual(sent, [light, dark]);
+  } finally { Reflect.deleteProperty(globalThis, "osionosDesktop"); }
 });
 
 test("TP11: the separate window's opener is gone from the page", () => {
@@ -109,4 +132,40 @@ test("a point the slot is clipped at (the dock's rounded corner) is the slot's; 
   assert.equal(slotOwnsHit(slot, frame), true);
   assert.equal(slotOwnsHit(slot, toast), false);
   assert.equal(slotOwnsHit(slot, null), false);
+});
+
+// The workspace grid keeps an inactive tab mounted and hides it with `inert` (PaneView.tsx TabSlot),
+// so a tab switch made from code (an IPC chord, a palette run) changes only that attribute.
+test("BD12: a kept tab the grid marks inert takes its native view away without a pointer or key release", () => {
+  const sent: Array<unknown> = [];
+  const frames: Array<() => void> = [];
+  const observers: Array<{ filter: string[]; fire: () => void }> = [];
+  const slot = { contains: (other: unknown) => other === slot, getBoundingClientRect: () => ({ x: 0, y: 0, width: 200, height: 100 }) };
+  const other = { contains: () => false };
+  let top: unknown = slot;
+  const saved = ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "ResizeObserver", "MutationObserver"].map((name) => [name, Reflect.get(globalThis, name)] as const);
+  Reflect.set(globalThis, "document", { body: {}, elementFromPoint: () => top });
+  Reflect.set(globalThis, "window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+  Reflect.set(globalThis, "requestAnimationFrame", (run: () => void) => frames.push(run));
+  Reflect.set(globalThis, "cancelAnimationFrame", () => undefined);
+  Reflect.set(globalThis, "ResizeObserver", class { observe() {} disconnect() {} });
+  Reflect.set(globalThis, "MutationObserver", class {
+    readonly run: () => void;
+    constructor(run: () => void) { this.run = run; }
+    observe(_target: unknown, options: { attributeFilter?: string[] }) { observers.push({ filter: options.attributeFilter ?? [], fire: this.run }); }
+    disconnect() {}
+  });
+  const flush = () => { for (const run of frames.splice(0)) run(); };
+  try {
+    const stop = watchNativeViewSlot(slot as unknown as HTMLElement, (rect) => sent.push(rect));
+    flush();
+    assert.deepEqual(sent, [{ x: 0, y: 0, width: 200, height: 100 }]);
+    top = other;
+    for (const observer of observers) if (observer.filter.includes("inert")) observer.fire();
+    flush();
+    assert.deepEqual(sent.at(-1), null, "the switch was not seen");
+    stop();
+  } finally {
+    for (const [name, value] of saved) Reflect.set(globalThis, name, value);
+  }
 });

@@ -21,6 +21,8 @@ import type { ConnectionRecord } from "@/store/settings";
 import { CONNECTIONS_CATALOG, CONNECTIONS_CATEGORIES, ConnIcon, findConnApp, type ConnApp } from "./connectionsCatalog";
 import { beginConnect } from "./connectionsOAuth";
 import { BRAND } from "@/shared/config/brand";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { LocalAppsSection } from "./LocalAppsSection";
 
 type TabId = "discover" | "installed";
 
@@ -109,7 +111,11 @@ const InstalledList: React.FC<{ records: ConnectionRecord[]; onDisconnect: (a: C
   );
 };
 
-export const ConnectionsPanel: React.FC<{ activeUserId: string; personaEmail?: string }> = ({ activeUserId, personaEmail }) => {
+// ASAP Local has no hosted connections service: its apps run in the desktop app (LocalAppsSection).
+export const ConnectionsPanel: React.FC<{ activeUserId: string; personaEmail?: string }> = (props) =>
+  IS_LOCAL_FILES_EDITION ? <LocalAppsSection /> : <HostedConnectionsPanel {...props} />;
+
+const HostedConnectionsPanel: React.FC<{ activeUserId: string; personaEmail?: string }> = ({ activeUserId, personaEmail }) => {
   const userId = activeUserId || "anonymous";
   const connections = useConnectionsStore((s) => s.data);
   const hydrate = useConnectionsStore((s) => s.hydrate);

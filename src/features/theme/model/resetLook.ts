@@ -1,3 +1,4 @@
+import { forgetChosenAxes } from '@/shared/config/appearanceChosen';
 import { DEFAULT_APPEARANCE, DEFAULT_PALETTE, setThemeMode, updateAppearance } from '@/shared/config/theme';
 import { defaultThemeName } from '@/shared/config/defaultLook';
 
@@ -12,6 +13,7 @@ import { useThemeLibrary } from './useThemeLibrary';
  */
 export function resetLook(): void {
   updateAppearance(DEFAULT_APPEARANCE);
+  forgetChosenAxes();
   choosePalette(DEFAULT_PALETTE);
   setThemeMode('system');
   useThemeLibrary.getState().setActiveTheme(defaultThemeName());

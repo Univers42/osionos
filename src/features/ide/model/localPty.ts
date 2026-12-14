@@ -16,6 +16,10 @@ export interface LocalPtyApi {
   onExit(id: string, cb: (exitCode: number) => void): () => void;
   /** The files edition's view only: main asks for a terminal in a folder, by ticket. */
   onOpen?(cb: (ticket: string) => void): void;
+  /** The files edition's view only: the clipboard as main read it, "" when main refused. */
+  readClipboard?(): Promise<string>;
+  /** The files edition's view only: the app's code theme, as main relayed it; unread until checked. */
+  onTheme?(cb: (theme: unknown) => void): void;
 }
 
 /** `api` whose next create carries the ticket main sent, once.

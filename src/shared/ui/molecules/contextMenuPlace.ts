@@ -1,0 +1,31 @@
+// Where a right-click menu sits and how its keys move, kept apart from React so both are tested
+// as plain functions. Used by every pointer menu: the desktop Explorer's and the tab strip's.
+
+/** A key inside the open menu: the index to focus next, "close", or null for a key it does not use. */
+export function menuKeyStep(key: string, index: number, count: number): number | "close" | null {
+  switch (key) {
+    case "ArrowDown": return (index + 1) % count;
+    case "ArrowUp": return (index - 1 + count) % count;
+    case "Home": return 0;
+    case "End": return count - 1;
+    case "Escape":
+    case "Tab": return "close";
+    default: return null;
+  }
+}
+
+export const MENU_EDGE = 8;
+
+/**
+ * Where the menu sits for a press at `at`: at the pointer, kept MENU_EDGE inside the window, and no
+ * taller than the window so a long menu in a short frame scrolls instead of being cut off. Sized by
+ * its layout box, not getBoundingClientRect: the layout effect runs under the pop-in's first frame,
+ * scale(0.98), and the scaled rect left the menu 3-4 px from the edge instead of 8 (packaged smoke).
+ */
+export function clampedMenuPlace(at: { x: number; y: number }, menu: { offsetWidth: number; offsetHeight: number }, view: { innerWidth: number; innerHeight: number }) {
+  return {
+    left: Math.max(MENU_EDGE, Math.min(at.x, view.innerWidth - menu.offsetWidth - MENU_EDGE)),
+    top: Math.max(MENU_EDGE, Math.min(at.y, view.innerHeight - menu.offsetHeight - MENU_EDGE)),
+    maxHeight: view.innerHeight - 2 * MENU_EDGE,
+  };
+}

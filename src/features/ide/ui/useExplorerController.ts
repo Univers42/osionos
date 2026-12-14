@@ -24,6 +24,7 @@ import { pendingStarter } from "./explorerPending";
 import { useExplorerActions } from "./useExplorerActions";
 import { useExplorerFocus } from "./useExplorerFocus";
 import { useExplorerKeyDown } from "./useExplorerKeyDown";
+import { useExplorerReveal } from "./useExplorerReveal";
 import { useExplorerVirtualizer } from "./useExplorerVirtualizer";
 import { EXPLORER_DRAG_MIME } from "./WorkspaceExplorerRow";
 
@@ -98,6 +99,7 @@ export function useExplorerController(props: ExplorerControllerProps) {
   const visible = React.useMemo(() => rows.flatMap((row) => (row.type === "item" ? [row.item] : [])), [rows]);
   const rowIndex = React.useMemo(() => indexByRel(rows), [rows]);
   const { rootRef, tabbableRel, focusRow } = useExplorerFocus(rowIndex, visible[0]?.rel ?? "");
+  const reveal = useExplorerReveal(tree.setOpen, rowIndex, focusRow);
   const { scrollRef, virtualizer } = useExplorerVirtualizer(rows, rowIndex.get(tabbableRel) ?? -1, ownScroll);
 
   const activate: ExplorerContextValue["activate"] = (rel, row) => {
@@ -194,5 +196,5 @@ export function useExplorerController(props: ExplorerControllerProps) {
     if (parentOf(from) !== "") actions.moveTo(from, "");
   };
 
-  return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn: startNew, openAreaMenu, rows, scrollRef, virtualizer };
+  return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn: startNew, openAreaMenu, reveal, rows, scrollRef, virtualizer };
 }
