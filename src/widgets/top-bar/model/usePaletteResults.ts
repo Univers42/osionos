@@ -148,7 +148,7 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
       });
       const pagesSettled = input.pages !== null;
       const invoked = aliasInvocation(term, commands);
-      const ranked = withAddressRow(term, invoked ? [invocationRow(invoked.command, invoked.args), ...rows] : rows, openWebTab);
+      const ranked = withAddressRow(term, invoked ? [invocationRow(invoked.command, invoked.args), ...rows] : rows, openWebTab, { pagesSettled, commands });
       return { rows: withFallbacks({ term, rows: ranked, pagesSettled, scope, actions: FALLBACK_ACTIONS }), waiting: !pagesSettled };
     }
     case "command": return { rows: matchCommands(term, commands) };
