@@ -10,16 +10,18 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The Explorer's preview items and the PDF open path (ADR 0112 LP11, LP20, LP22): a local .html, .htm
-// or .pdf row gets Preview and Open Preview Full Size, main answers a token URL, and the frame passes
-// the page only that URL and the file's base name. A refusal keeps the binary notice and says why.
+
+// The Explorer opens a file by asking main (groot ADR 0113 BF4): main answers a token URL for what the web
+// tab renders, or "file" with a reason. The frame never decides by extension, says every reason, and passes
+// the page only the URL and the file's base name.
 import assert from "node:assert/strict";
 import test from "node:test";
 import "./support/memory-local-storage.ts";
 
 import { desktopMenuItems, type MenuRoot } from "@/editor-client/desktopMenu";
 import { menuRunners } from "@/editor-client/DesktopRowMenu";
-import { askPreview, isPreviewable, opensAsPreview, previewsOf, type PreviewPlacement } from "@/editor-client/filePreview";
+import { askOpen, openerOf, type PreviewPlacement } from "@/editor-client/filePreview";
+import { openLine } from "@/editor-client/diskRefusals";
 import { keyForFile } from "@/editor-client/fileKeys";
 import { EDITOR_OPEN_PREVIEW } from "@/features/machines/model/editorFrameProtocol";
 import { wireError } from "@/features/ide/vfs/nodeFsClient";
@@ -29,28 +31,21 @@ const MACHINE: MenuRoot = { kind: "machine", readOnly: false };
 const URL_OK = "asap-preview://pabcdefghijklm234567nopqrst/site/index.html";
 const previewIds = (name: string, root: MenuRoot, file = true) =>
   desktopMenuItems({ row: true, file, name, held: null, edits: true, root }).map((item) => item.id).filter((id) => id.startsWith("preview"));
+const answering = (answer: unknown) => ({ request: async () => answer });
+const sessionOf = (answer: unknown, told: unknown[]) => ({ client: answering(answer), link: { tell: (message: unknown) => told.push(message) } });
 
-test("rev 1 previews .html, .htm and .pdf only, by a case-sensitive extension as main checks it", () => {
-  for (const name of ["a.html", "a.htm", "a.pdf", "x.y.html"]) assert.equal(isPreviewable(name), true, name);
-  for (const name of ["a.HTML", "a.Pdf", "a.svg", "a.png", "a.html.txt", "html", "a.xhtml.bak"]) assert.equal(isPreviewable(name), false, name);
-});
-
-test("a local previewable file gets Preview and Open Preview Full Size, right after Open", () => {
-  const items = desktopMenuItems({ row: true, file: true, name: "index.html", held: null, edits: true, root: LOCAL });
-  assert.deepEqual(items.slice(0, 3).map((item) => [item.id, item.label]), [["open", "Open"], ["preview", "Preview"], ["previewFull", "Open Preview Full Size"]]);
+test("Preview shows on a browser type in either kind of folder, whatever the case of the name; main decides", () => {
+  for (const name of ["a.pdf", "UPPER.PDF", "index.HTML", "a.htm", "pic.png", "x.JPeG", "logo.svg"]) {
+    assert.deepEqual(previewIds(name, LOCAL), ["preview", "previewFull"], name);
+    assert.deepEqual(previewIds(name, MACHINE), ["preview", "previewFull"], name);
+  }
+  for (const name of ["notes.md", "a.html.txt", "pdf"]) assert.deepEqual(previewIds(name, LOCAL), [], name);
+  assert.deepEqual(previewIds("site.html", LOCAL, false), []);
 });
 
 test("the preview items are held by nothing: a preview writes nothing", () => {
-  const items = desktopMenuItems({ row: true, file: true, name: "a.pdf", held: "Click first", edits: false, root: LOCAL });
-  assert.deepEqual(items.filter((item) => item.id.startsWith("preview")).map((item) => item.disabled), [false, false]);
-});
-
-test("no preview items on a machine's folder, a folder row, the empty area, or another type", () => {
-  assert.deepEqual(previewIds("index.html", MACHINE), []);
-  assert.deepEqual(previewIds("site.html", LOCAL, false), []);
-  assert.deepEqual(previewIds("notes.md", LOCAL), []);
-  assert.deepEqual(previewIds("INDEX.HTML", LOCAL), []);
-  assert.deepEqual(desktopMenuItems({ row: false, file: false, held: null, edits: true, root: LOCAL }).filter((item) => item.id.startsWith("preview")), []);
+  const items = desktopMenuItems({ row: true, file: true, name: "a.pdf", held: "arm", edits: false, root: LOCAL });
+  assert.deepEqual(items.filter((item) => item.id.startsWith("preview")).map((item) => item.held ?? null), [null, null]);
 });
 
 test("the menu runs Preview beside and Open Preview Full Size here", () => {
@@ -63,57 +58,65 @@ test("the menu runs Preview beside and Open Preview Full Size here", () => {
   assert.deepEqual(placed, ["beside", "here"]);
 });
 
-test("only a .pdf opens as a preview, and only on this computer's desktop frame (LP20)", () => {
-  assert.equal(opensAsPreview({ desktop: true }, "docs/a.pdf"), true);
-  assert.equal(opensAsPreview({ desktop: true }, "index.html"), false);
-  assert.equal(opensAsPreview({ desktop: true, machine: "m1" }, "a.pdf"), false);
-  assert.equal(opensAsPreview({}, "a.pdf"), false);
-});
-
-test("askPreview names root and rel only, and takes main's url when it passes the grammar", async () => {
+test("askOpen names root and rel only, and takes a browser answer only with a token URL", async () => {
   const asked: unknown[] = [];
-  const client = { request: async (op: string, fields: Record<string, unknown>) => { asked.push([op, fields]); return { url: URL_OK }; } };
-  assert.deepEqual(await askPreview(client, { root: "r1", rel: "site/index.html" }), { url: URL_OK });
-  assert.deepEqual(asked, [["preview", { root: "r1", rel: "site/index.html" }]]);
+  const client = { request: async (op: string, fields: Record<string, unknown>) => { asked.push([op, fields]); return { ok: true, viewer: "browser", url: URL_OK }; } };
+  assert.deepEqual(await askOpen(client, { root: "r1", rel: "X.PDF" }), { url: URL_OK });
+  assert.deepEqual(asked, [["open", { root: "r1", rel: "X.PDF" }]]);
+  const offGrammar = await askOpen(answering({ ok: true, viewer: "browser", url: "https://example.com/" }), { root: "r1", rel: "a.html" });
+  assert.deepEqual(offGrammar, { line: "ASAP did not answer, so nothing was done. Try again." });
 });
 
-test("an answer off the grammar is no preview", async () => {
-  const client = { request: async () => ({ url: "https://example.com/" }) };
-  assert.equal("line" in await askPreview(client, { root: "r1", rel: "a.html" }), true);
-});
-
-test("each preview refusal is its own sentence, and no answer says so", async () => {
+test("a file answer carries main's reason as a sentence, and no reason as nothing to say", async () => {
+  assert.deepEqual(await askOpen(answering({ ok: true, viewer: "file", why: null }), { root: "r1", rel: "a.txt" }), { line: null });
+  const reasons = ["mismatch", "machine-html", "no-web-tab", "too-large", "too-slow", "busy", "not-previewable"];
   const lines = new Set<string>();
-  for (const why of ["not-previewable", "machine-root", "no-web-tab"]) {
-    const client = { request: async () => { throw wireError("Unsupported", why); } };
-    const answer = await askPreview(client, { root: "r1", rel: "a.pdf" });
-    assert.equal("line" in answer, true, why);
-    if ("line" in answer) lines.add(answer.line);
+  for (const why of reasons) {
+    const answer = await askOpen(answering({ ok: true, viewer: "file", why }), { root: "r1", rel: "a.pdf" });
+    assert.ok("line" in answer && typeof answer.line === "string", why);
+    if ("line" in answer && answer.line) lines.add(answer.line);
   }
-  assert.equal(lines.size, 3);
-  const silent = await askPreview({ request: async () => { throw new Error("socket closed"); } }, { root: "r1", rel: "a.pdf" });
+  assert.equal(lines.size, reasons.length);
+  assert.equal(openLine("a-reason-from-a-newer-main").length > 0, true);
+});
+
+test("a thrown refusal is worded, and a dead link says ASAP did not answer", async () => {
+  const gone = await askOpen({ request: async () => { throw wireError("NotFound"); } }, { root: "r1", rel: "a.pdf" });
+  assert.deepEqual(gone, { line: "This file is no longer there." });
+  const silent = await askOpen({ request: async () => { throw new Error("socket closed"); } }, { root: "r1", rel: "a.pdf" });
   assert.deepEqual(silent, { line: "ASAP did not answer, so nothing was done. Try again." });
 });
 
-test("a preview main grants reaches the page as the url, the base name, the placement and the file's opaque key", async () => {
+test("a browser answer reaches the page as the url, the base name, the placement and the file's opaque key", async () => {
   const told: unknown[] = [];
   const lines: string[] = [];
-  const session = { client: { request: async () => ({ url: URL_OK }) }, link: { tell: (message: unknown) => told.push(message) } };
-  let fellBack = false;
-  await previewsOf(session, "r1", (line) => lines.push(line))("site/index.html", "beside", () => { fellBack = true; });
+  let asFile = false;
+  await openerOf(sessionOf({ ok: true, viewer: "browser", url: URL_OK }, told), "r1", (line) => lines.push(line))("site/index.html", "beside", () => { asFile = true; });
   const file = keyForFile({ root: "r1", rel: "site/index.html" });
   assert.deepEqual(told, [{ type: EDITOR_OPEN_PREVIEW, url: URL_OK, title: "index.html", placement: "beside", file }]);
-  assert.deepEqual(lines, []);
-  assert.equal(fellBack, false);
+  assert.deepEqual([lines, asFile], [[], false]);
 });
 
-test("a refused PDF opens as before (the binary notice) and the Explorer says why", async () => {
+test("a plain file opens its file tab and says nothing", async () => {
   const told: unknown[] = [];
   const lines: string[] = [];
-  const session = { client: { request: async () => { throw wireError("Unsupported", "no-web-tab"); } }, link: { tell: (message: unknown) => told.push(message) } };
-  let fellBack = false;
-  await previewsOf(session, "r1", (line) => lines.push(line))("a.pdf", "here", () => { fellBack = true; });
+  let asFile = false;
+  await openerOf(sessionOf({ ok: true, viewer: "file", why: null }, told), "r1", (line) => lines.push(line))("a.txt", "here", () => { asFile = true; });
+  assert.deepEqual([told, lines, asFile], [[], [], true]);
+});
+
+test("a browser type main could not show says why, then opens its file tab: never silent hex (BF9)", async () => {
+  const told: unknown[] = [];
+  const lines: string[] = [];
+  let asFile = false;
+  await openerOf(sessionOf({ ok: true, viewer: "file", why: "too-large" }, told), "m1", (line) => lines.push(line))("book.pdf", "here", () => { asFile = true; });
   assert.deepEqual(told, []);
-  assert.equal(fellBack, true);
-  assert.equal(lines.length, 1);
+  assert.deepEqual(lines, [openLine("too-large")]);
+  assert.equal(asFile, true);
+});
+
+test("the menu's Preview on a file with no preview says so instead of doing nothing", async () => {
+  const lines: string[] = [];
+  await openerOf(sessionOf({ ok: true, viewer: "file", why: null }, []), "r1", (line) => lines.push(line))("notes.md", "beside");
+  assert.deepEqual(lines, [openLine("not-previewable")]);
 });
