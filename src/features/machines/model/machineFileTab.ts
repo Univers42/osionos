@@ -1,13 +1,20 @@
 // A file from a folder on this computer, as a tab. The key is opaque: the path lives on the node's
 // own page, and the tab holds only what the app may know, the base name.
+import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { genId } from "@/widgets/workspace-grid/model/layoutTree";
 
 const UNSAVED_MARK = "● ";
-const tabPageId = (key: string): string => `machine-file:${key}`;
+export const fileTabPageId = (key: string): string => `machine-file:${key}`;
+
+/** The line a Problems click asked this file's tab to show, taken once. */
+export function takeFileReveal(key: string): { line: number; col: number } | null {
+  const pending = useIdeRevealBus.getState().consume(fileTabPageId(key));
+  return pending && { line: pending.line, col: pending.col };
+}
 
 export function openMachineFile(key: string, title: string, machine?: string): void {
-  useWorkspaceLayout.getState().openTab({ tabId: genId("tab"), pageId: tabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
+  useWorkspaceLayout.getState().openTab({ tabId: genId("tab"), pageId: fileTabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
 }
 
 // A restored tab can name a machine before the list is read, or one since forgotten: it then
@@ -19,5 +26,5 @@ export function fileFrameTitle(machine: string | undefined, machines: readonly {
 }
 
 export function markMachineFile(key: string, title: string, dirty: boolean): void {
-  useWorkspaceLayout.getState().updateTabsForPage(tabPageId(key), { title: dirty ? `${UNSAVED_MARK}${title}` : title });
+  useWorkspaceLayout.getState().updateTabsForPage(fileTabPageId(key), { title: dirty ? `${UNSAVED_MARK}${title}` : title });
 }
