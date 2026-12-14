@@ -26,7 +26,7 @@ export const WEB_TAB_TITLE = "Web tab";
 // Each web tab owns its page id: openTab focuses an open tab with the same one instead.
 export const webTabPageId = (tabId: string) => `__web__:${tabId}`;
 
-function newWebTab(url: string | null, intent: WebTabIntent): WorkspaceTab {
+export function newWebTab(url: string | null, intent: WebTabIntent): WorkspaceTab {
   ensureClosedWebTabWatch();
   const tabId = genId("tab");
   markWebTabIntent(tabId, intent);
