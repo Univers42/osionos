@@ -81,7 +81,7 @@ test("pg golden: title pick, enum→select, FK→relation, plumbing excluded", (
   assert.equal(properties.total.type, "number");
   assert.equal(properties.paid.type, "checkbox");
   assert.equal(properties.created_at.type, "date");
-  assert.equal(properties.metadata.type, "id"); // json → read-only presentation
+  assert.equal(properties.metadata.type, "text"); // non-inferred json → editable text
 
   const status = properties.status;
   assert.equal(status.type, "select");

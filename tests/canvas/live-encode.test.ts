@@ -71,12 +71,12 @@ test("read-only and unsupported properties are skipped (undefined)", () => {
   assert.equal(encodeLiveValue("x", prop("rollup")), undefined);
 });
 
-test("text-ish values: display strings, json columns parse-or-passthrough", () => {
+test("text-ish values: display strings, json columns parse-or-refuse", () => {
   assert.equal(encodeLiveValue("hello", prop("text")), "hello");
   assert.equal(encodeLiveValue(null, prop("text")), null);
   assert.equal(encodeLiveValue(null, prop("title")), ""); // titles render empty, never NULL
   assert.equal(encodeLiveValue(1009, prop("title")), "1009");
   const jsonCol = col({ normalized_type: "json" });
   assert.deepEqual(encodeLiveValue('{"a":1}', prop("text"), jsonCol), { a: 1 });
-  assert.equal(encodeLiveValue("not json", prop("text"), jsonCol), "not json");
+  assert.equal(encodeLiveValue("not json", prop("text"), jsonCol), undefined);
 });
