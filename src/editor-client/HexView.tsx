@@ -16,8 +16,8 @@
 import React from "react";
 
 import {
-  BYTES_PER_ROW,
   asciiOf,
+  bytesPerRowFor,
   describeByte,
   hexByte,
   hexOfRange,
@@ -41,21 +41,25 @@ type Selection = { anchor: number; focus: number };
 const inRange = (selection: Selection, offset: number) =>
   offset >= Math.min(selection.anchor, selection.focus) && offset <= Math.max(selection.anchor, selection.focus);
 
-function useViewport(ref: React.RefObject<HTMLDivElement | null>): number {
-  const [height, setHeight] = React.useState(FIRST_VIEWPORT);
+type Viewport = { width: number; height: number };
+
+function useViewport(ref: React.RefObject<HTMLDivElement | null>, initialWidth: number): Viewport {
+  const [size, setSize] = React.useState<Viewport>({ width: initialWidth, height: FIRST_VIEWPORT });
   React.useEffect(() => {
     const node = ref.current;
     if (!node || typeof ResizeObserver === "undefined") return undefined;
-    const observer = new ResizeObserver(() => setHeight(node.clientHeight || FIRST_VIEWPORT));
+    const observer = new ResizeObserver(() => setSize({ width: node.clientWidth, height: node.clientHeight || FIRST_VIEWPORT }));
     observer.observe(node);
     return () => observer.disconnect();
   }, [ref]);
-  return height;
+  return size;
 }
 
-const ByteRow: React.FC<{ bytes: Uint8Array; row: number; idBase: string; selection: Selection; onPick: (offset: number, extend: boolean) => void }> = ({ bytes, row, idBase, selection, onPick }) => {
-  const start = row * BYTES_PER_ROW;
-  const slice = Array.from(bytes.subarray(start, start + BYTES_PER_ROW));
+type ByteRowProps = { bytes: Uint8Array; row: number; perRow: number; idBase: string; selection: Selection; onPick: (offset: number, extend: boolean) => void };
+
+const ByteRow: React.FC<ByteRowProps> = ({ bytes, row, perRow, idBase, selection, onPick }) => {
+  const start = row * perRow;
+  const slice = Array.from(bytes.subarray(start, start + perRow));
   const pick = (offset: number) => (event: React.MouseEvent) => onPick(offset, event.shiftKey);
   const tone = (offset: number) => (inRange(selection, offset) ? "bg-[var(--osio-code-selection)] text-[var(--osio-code-fg)]" : "");
   return (
@@ -68,7 +72,7 @@ const ByteRow: React.FC<{ bytes: Uint8Array; row: number; idBase: string; select
             id={`${idBase}-b${start + index}`}
             role="gridcell"
             aria-selected={inRange(selection, start + index)}
-            className={`${index === BYTES_PER_ROW / 2 ? "ml-2 " : ""}cursor-default px-px ${tone(start + index)}`}
+            className={`${index === perRow / 2 ? "ml-2 " : ""}cursor-default px-px ${tone(start + index)}`}
             onMouseDown={pick(start + index)}
           >
             {hexByte(byte)}
@@ -82,30 +86,34 @@ const ByteRow: React.FC<{ bytes: Uint8Array; row: number; idBase: string; select
   );
 };
 
-export const HexView: React.FC<{ bytes: Uint8Array; name: string }> = ({ bytes, name }) => {
+// initialWidth is the grid's width before it is measured; 0 (unknown) starts with 16-byte rows.
+export const HexView: React.FC<{ bytes: Uint8Array; name: string; initialWidth?: number }> = ({ bytes, name, initialWidth = 0 }) => {
   const gridRef = React.useRef<HTMLDivElement>(null);
-  const viewport = useViewport(gridRef);
+  const { width, height: viewport } = useViewport(gridRef, initialWidth);
+  const perRow = bytesPerRowFor(width);
   const idBase = React.useId().replace(/:/g, "");
   const [scrollTop, setScrollTop] = React.useState(0);
   const [selection, setSelection] = React.useState<Selection>({ anchor: 0, focus: 0 });
   const [jump, setJump] = React.useState("");
   const [jumpRefused, setJumpRefused] = React.useState(false);
-  const total = rowCount(bytes.length);
+  const total = rowCount(bytes.length, perRow);
   const { first, last } = visibleRows({ scrollTop, viewport, rowHeight: ROW_HEIGHT, total, overscan: OVERSCAN });
   const pageRows = Math.max(1, Math.floor(viewport / ROW_HEIGHT) - 1);
 
   const reveal = React.useCallback((offset: number) => {
     const node = gridRef.current;
     if (!node) return;
-    const top = Math.floor(offset / BYTES_PER_ROW) * ROW_HEIGHT;
+    const top = Math.floor(offset / perRow) * ROW_HEIGHT;
     if (top < node.scrollTop) node.scrollTop = top;
     else if (top + ROW_HEIGHT > node.scrollTop + node.clientHeight) node.scrollTop = top + ROW_HEIGHT - node.clientHeight;
-  }, []);
+  }, [perRow]);
 
-  const select = React.useCallback((offset: number, extend: boolean) => {
+  // Runs on a new selection and on a resize that changes the row width, which moves every byte to
+  // another row.
+  React.useEffect(() => reveal(selection.focus), [reveal, selection.focus]);
+
+  const select = (offset: number, extend: boolean) =>
     setSelection((current) => ({ anchor: extend ? current.anchor : offset, focus: offset }));
-    reveal(offset);
-  }, [reveal]);
 
   const copy = React.useCallback(() => {
     if (bytes.length === 0) return;
@@ -118,7 +126,7 @@ export const HexView: React.FC<{ bytes: Uint8Array; name: string }> = ({ bytes, 
       copy();
       return;
     }
-    const next = bytes.length === 0 ? null : nextSelection(event.key, selection.focus, bytes.length, pageRows);
+    const next = bytes.length === 0 ? null : nextSelection(event.key, selection.focus, bytes.length, { row: perRow, pageRows });
     if (next === null) return;
     event.preventDefault();
     select(next, event.shiftKey);
@@ -145,7 +153,7 @@ export const HexView: React.FC<{ bytes: Uint8Array; name: string }> = ({ bytes, 
         aria-label={`Bytes of ${name}, read-only`}
         aria-readonly="true"
         aria-rowcount={total}
-        aria-colcount={BYTES_PER_ROW + 2}
+        aria-colcount={perRow + 2}
         aria-activedescendant={bytes.length > 0 ? `${idBase}-b${selection.focus}` : undefined}
         tabIndex={0}
         onKeyDown={onKeyDown}
@@ -153,7 +161,7 @@ export const HexView: React.FC<{ bytes: Uint8Array; name: string }> = ({ bytes, 
         className="relative min-h-0 flex-1 overflow-auto outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-code-caret)]"
       >
         <div style={{ height: total * ROW_HEIGHT }} />
-        {rows.map((row) => <ByteRow key={row} bytes={bytes} row={row} idBase={idBase} selection={selection} onPick={select} />)}
+        {rows.map((row) => <ByteRow key={row} bytes={bytes} row={row} perRow={perRow} idBase={idBase} selection={selection} onPick={select} />)}
       </div>
       <div className="@container flex h-7 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-t border-[var(--osio-code-border)] px-3">
         <form onSubmit={goTo} className="flex shrink-0 items-center gap-1">

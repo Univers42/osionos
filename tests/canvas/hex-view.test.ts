@@ -52,3 +52,10 @@ test("the hex status bar stays one line: its label hides when narrow, the byte r
   assert.match(html, /<button type="button" class="[^"]*shrink-0[^"]*"[^>]*>Copy hex</);
   assert.match(html, /role="status" class="min-w-0 flex-1 truncate"/);
 });
+
+test("the grid's columns and rows follow the bytes a row it shows", () => {
+  const html = renderToStaticMarkup(React.createElement(HexView, { bytes: PNG, name: "logo.png", initialWidth: 470 }));
+  assert.match(html, /aria-rowcount="2" aria-colcount="10"/);
+  assert.match(html, /aria-label="Text of row 00000008"><span[^>]*>\.<\/span><span[^>]*>\.<\/span><span[^>]*>\.<\/span><span[^>]*>\.<\/span><span[^>]*>I</);
+  assert.equal(html.match(/role="row"/g)?.length, 2);
+});

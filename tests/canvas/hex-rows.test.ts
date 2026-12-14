@@ -16,8 +16,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  BYTES_PER_ROW,
+  COMPACT_BELOW,
   asciiOf,
+  bytesPerRowFor,
   describeByte,
   formatOffset,
   hexOfRange,
@@ -31,10 +32,22 @@ import {
 const bytes = Uint8Array.from({ length: 40 }, (_, i) => i * 7);
 
 test("a row is 16 bytes, the last one short, and an empty file has no rows", () => {
-  assert.equal(BYTES_PER_ROW, 16);
-  assert.equal(rowCount(0), 0);
-  assert.equal(rowCount(16), 1);
-  assert.equal(rowCount(17), 2);
+  assert.equal(rowCount(0, 16), 0);
+  assert.equal(rowCount(16, 16), 1);
+  assert.equal(rowCount(17, 16), 2);
+});
+
+// At a 470 px pane a 16-byte row cut the ASCII column off (0.6.42).
+test("a pane narrower than a 16-byte row shows 8 bytes a row, and the row count follows", () => {
+  assert.equal(COMPACT_BELOW, 576);
+  assert.equal(bytesPerRowFor(0), 16, "not measured yet, or a server render");
+  assert.equal(bytesPerRowFor(470), 8);
+  assert.equal(bytesPerRowFor(300), 8);
+  assert.equal(bytesPerRowFor(COMPACT_BELOW - 1), 8);
+  assert.equal(bytesPerRowFor(COMPACT_BELOW), 16);
+  assert.equal(rowCount(16, 8), 2);
+  assert.equal(rowCount(17, 8), 3);
+  assert.equal(rowCount(8 * 1024 * 1024, 8) * 20, 20_971_520, "under Chromium's ~33.5 M px element height");
 });
 
 test("offsets are at least 8 hex digits, longer when the file needs it", () => {
@@ -45,13 +58,14 @@ test("offsets are at least 8 hex digits, longer when the file needs it", () => {
 
 test("a row is its hex bytes in two groups of 8 and an ASCII column", () => {
   const text = new TextEncoder().encode("Hello, world!\n\u0001~ tail");
-  assert.deepEqual(hexRow(text, 0), {
+  assert.deepEqual(hexRow(text, 0, 16), {
     offset: "00000000",
     left: ["48", "65", "6C", "6C", "6F", "2C", "20", "77"],
     right: ["6F", "72", "6C", "64", "21", "0A", "01", "7E"],
     ascii: "Hello, world!..~",
   });
-  assert.deepEqual(hexRow(text, 1), { offset: "00000010", left: ["20", "74", "61", "69", "6C"], right: [], ascii: " tail" });
+  assert.deepEqual(hexRow(text, 1, 16), { offset: "00000010", left: ["20", "74", "61", "69", "6C"], right: [], ascii: " tail" });
+  assert.deepEqual(hexRow(text, 1, 8), { offset: "00000008", left: ["6F", "72", "6C", "64"], right: ["21", "0A", "01", "7E"], ascii: "orld!..~" });
   assert.equal(asciiOf(0x7f), ".");
   assert.equal(asciiOf(0x20), " ");
   assert.equal(asciiOf(0xe9), ".");
@@ -91,7 +105,7 @@ test("a selection copies as spaced hex, in either drag direction", () => {
 });
 
 test("keys move the selection by a byte, a row, a page, or to either end", () => {
-  const move = (key: string, at: number) => nextSelection(key, at, 40, 2);
+  const move = (key: string, at: number) => nextSelection(key, at, 40, { row: 16, pageRows: 2 });
   assert.equal(move("ArrowRight", 5), 6);
   assert.equal(move("ArrowLeft", 0), 0);
   assert.equal(move("ArrowDown", 5), 21);
@@ -102,4 +116,8 @@ test("keys move the selection by a byte, a row, a page, or to either end", () =>
   assert.equal(move("Home", 20), 0);
   assert.equal(move("End", 0), 39);
   assert.equal(move("x", 9), null, "not a key the grid handles");
+  const narrow = (key: string, at: number) => nextSelection(key, at, 40, { row: 8, pageRows: 2 });
+  assert.equal(narrow("ArrowDown", 5), 13, "a row down is the row actually shown");
+  assert.equal(narrow("ArrowUp", 13), 5);
+  assert.equal(narrow("PageDown", 0), 16);
 });
