@@ -5,6 +5,7 @@ import type { MountTable } from "../features/ide/vfs/types";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { parseVPath } from "../features/ide/vfs/vpath";
 import { createWorkspaceFileOpsWith, type WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
+import { joinRel, parentOf } from "../features/ide/model/workspacePath";
 
 const uriOf = (rootId: string, rel: string): string =>
   `${DISK_SCHEME}://${rootId}/${rel.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
@@ -51,6 +52,23 @@ export function tellingMoves(ops: WorkspaceFileOps, onMoved: (from: string, to: 
     async move(rel, targetDir) {
       await (send ? send(rel, targetDir) : ops.move(rel, targetDir));
       onMoved(rel, targetDir === "" ? baseOf(rel) : `${targetDir}/${baseOf(rel)}`);
+    },
+  };
+}
+
+/** The desktop's ops, where a rename main answered is told to `onMoved` with the file's new place in
+ *  the same folder (WRITES-CONTRACT LF53), and a delete main answered to `onRemoved`, so every open
+ *  tab follows its file or looks again (machines-writes ruling MW19). A refusal tells nothing. */
+export function tellingRenames(ops: WorkspaceFileOps, tell: { onMoved(from: string, to: string): void; onRemoved(rel: string): void }): WorkspaceFileOps {
+  return {
+    ...ops,
+    async rename(rel, newName) {
+      await ops.rename(rel, newName);
+      tell.onMoved(rel, joinRel(parentOf(rel), newName));
+    },
+    async remove(rel) {
+      await ops.remove(rel);
+      tell.onRemoved(rel);
     },
   };
 }

@@ -17,9 +17,9 @@ import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, offersWrites, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps, tellingMoves } from "./diskOps";
+import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
-import { FILES_MOVED, keyForFile, moveFiles } from "./fileKeys";
+import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
@@ -99,8 +99,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
     const onMoved = (from: string, to: string) => { moveFiles(root.id, from, to); session.peers.postMessage({ type: FILES_MOVED }); };
     if (!session.desktop) return tellingMoves(plain, onMoved);
     const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
+    // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
+    const onRemoved = () => session.peers.postMessage({ type: FILES_REMOVED });
+    const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
     // The files edition serves a folder read-only until its owner says otherwise in main's own box.
-    return wordingRefusals(askingToEdit(tellingMoves(plain, onMoved, move), () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false)));
+    return wordingRefusals(askingToEdit(told, () => session.client.request("allowEdits", { root: root.id }).then((answer) => answer.allowEdits === true, () => false)));
   }, [session.client, session.desktop, session.peers, root.id]);
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
 

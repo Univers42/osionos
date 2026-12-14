@@ -10,6 +10,8 @@ export type DiskFile = { root: string; rel: string };
 
 /** Said on the frames' own channel after `moveFiles`: every file tab reads its key again. */
 export const FILES_MOVED = "files-moved";
+/** Said on the same channel after main answered a delete: every file tab reads its file again. */
+export const FILES_REMOVED = "files-removed";
 
 function read(): Record<string, DiskFile> {
   try {

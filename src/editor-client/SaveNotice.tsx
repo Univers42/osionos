@@ -6,10 +6,10 @@ import { Button } from "@osionos/ui/atoms/Button";
 
 import { isFsError } from "../features/ide/vfs/errors";
 
-export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "failed";
+export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "deleted" | "failed";
 
 export const SAVE_WORDS: Record<SaveState, string> = {
-  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", failed: "Could not save",
+  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
 };
 
 /**
@@ -19,6 +19,14 @@ export const SAVE_WORDS: Record<SaveState, string> = {
 export function afterAllowEdits(answer: unknown): "save" | "ask" | "locked" {
   if (isFsError(answer)) return answer.code === "ReadOnly" ? "locked" : "ask";
   return (answer as { allowEdits?: unknown } | null)?.allowEdits === true ? "save" : "ask";
+}
+
+/** What the tab shows. `missingAt` is the place a read or a save last found missing: a tab that has
+ *  followed its file elsewhere since (a watch event can arrive before the rename's FILES_MOVED) is
+ *  not deleted. A removed folder says so first. */
+export function shownSaveState(at: { gone: boolean; missingAt: string | null; rel: string; saveState: SaveState }): SaveState {
+  if (at.gone) return "gone";
+  return at.missingAt === at.rel ? "deleted" : at.saveState;
 }
 
 /** True when a roots answer no longer lists `root`: its folder was removed or its machine forgotten. */
@@ -63,6 +71,13 @@ export const SaveNotice: React.FC<{ state: SaveState; onKeepMine(): void; onTake
     return (
       <Bar>
         <span className="min-w-0 flex-1">This file is gone from the Explorer: its folder was removed, so your changes are not saved.</span>
+      </Bar>
+    );
+  }
+  if (state === "deleted") {
+    return (
+      <Bar>
+        <span className="min-w-0 flex-1">This file was deleted or moved away, so your changes are not saved.</span>
       </Bar>
     );
   }

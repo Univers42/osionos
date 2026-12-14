@@ -26,10 +26,11 @@ import { useArmGate } from "./armGate";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { readRetryingInterrupted } from "./fileReadRetry";
-import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
+import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { usePlace } from "./fileTabPlace";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, type SaveState } from "./SaveNotice";
+import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
@@ -51,6 +52,8 @@ async function readFile(provider: DiskProvider, file: DiskFile): Promise<Loaded 
   return text === null ? "notText" : { text, hash: await sha256Hex(bytes) };
 }
 
+const isMissing = (error: unknown): boolean => isFsError(error) && error.code === "NotFound";
+
 function failureOf(error: unknown): Load {
   if (isFsError(error) && error.code === "NotFound") return { kind: "missing" };
   if (isFsError(error) && error.code === "TooLarge") return { kind: "tooLarge" };
@@ -70,7 +73,9 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const personEdited = React.useRef(false);
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
-  const shown: SaveState = gone ? "gone" : saveState;
+  // The place a read or a save found missing; the tab says its file is gone while it still means it.
+  const [missingAt, setMissingAt] = React.useState<string | null>(null);
+  const shown = shownSaveState({ gone, missingAt, rel: file.rel, saveState });
   const language = languageForFileName(baseOf(file.rel), /^.*/.exec(loaded.text)?.[0]);
   // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
   const [uri] = React.useState(() => pathOf(file).uri);
@@ -109,6 +114,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       if (error instanceof DiskConflict) setSaveState("conflict");
       else if (isFsError(error) && error.code === "ReadOnly") setSaveState(locked.current ? "locked" : "readOnly");
       else setSaveState("failed");
+      if (gated && isMissing(error)) setMissingAt(file.rel);
     }
   }, [gated, provider, file.rel, announce]);
 
@@ -151,22 +157,35 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     announce(false);
   }, [provider, file, announce]);
 
-  // A terminal beside this editor changes the file: follow it while nothing here is unsaved.
+  // A terminal beside this editor changes the file: follow it while nothing here is unsaved. A
+  // delete the tree sent is said on the frames' channel, so the tab looks again then too.
   React.useEffect(() => {
     let stop: (() => void) | null = null;
     let gone = false;
     const onChange = () => {
       void readFile(provider, file).then((fresh) => {
+        setMissingAt((at) => (at === file.rel ? null : at));
         if (fresh === "notText" || fresh.hash === hash.current) return;
         const model = editorRef.current?.getModel();
         const clean = model?.getAlternativeVersionId() === savedVersion.current;
         if (clean) void takeDisk();
         else setSaveState("conflict");
-      }).catch(() => undefined);
+      }).catch((error: unknown) => { if (gated && isMissing(error)) setMissingAt(file.rel); });
     };
+    const onPeers = (event: MessageEvent) => { if (event.data?.type === FILES_REMOVED) onChange(); };
+    session.peers.addEventListener("message", onPeers);
     void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else stop = answer; }).catch(() => undefined);
-    return () => { gone = true; stop?.(); };
-  }, [provider, file, editorRef, takeDisk]);
+    return () => { gone = true; stop?.(); session.peers.removeEventListener("message", onPeers); };
+  }, [gated, session.peers, provider, file, editorRef, takeDisk]);
+
+  // A rename keeps the tab and its text; its title follows the new name, as dirty as it was.
+  const named = React.useRef(file.rel);
+  React.useEffect(() => {
+    if (named.current === file.rel) return;
+    named.current = file.rel;
+    const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId();
+    announce(version !== undefined && version !== savedVersion.current);
+  }, [file.rel, announce]);
 
   // The desktop never saves blind (LF35): keeping mine means saving over the disk as it is now.
   const keepMine = React.useCallback(async () => {
@@ -215,25 +234,6 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
 const Message: React.FC<{ title: string; children?: React.ReactNode }> = ({ title, children }) => (
   <div className="flex h-full items-center justify-center bg-[var(--osio-code-bg)]"><StateBlock icon={FileWarning} title={title} tone="code">{children}</StateBlock></div>
 );
-
-/** Where the tab's file is now. The key never changes; its meaning does when the tree moves the file (LF68). */
-function usePlace(fileKey: string | null, peers: BroadcastChannel): DiskFile | null {
-  const [held, setHeld] = React.useState(() => ({ key: fileKey, file: fileKey ? fileForKey(fileKey) : null }));
-  // Adjusting state while rendering: another key is another file, read before the first paint.
-  if (held.key !== fileKey) setHeld({ key: fileKey, file: fileKey ? fileForKey(fileKey) : null });
-  React.useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.data?.type !== FILES_MOVED) return;
-      setHeld((now) => {
-        const next = now.key ? fileForKey(now.key) : null;
-        return next?.root === now.file?.root && next?.rel === now.file?.rel ? now : { key: now.key, file: next };
-      });
-    };
-    peers.addEventListener("message", onMessage);
-    return () => peers.removeEventListener("message", onMessage);
-  }, [peers]);
-  return held.key === fileKey ? held.file : null;
-}
 
 export const FileView: React.FC<{ session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch }) => {
   const file = usePlace(fileKey, session.peers);
