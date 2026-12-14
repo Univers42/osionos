@@ -97,3 +97,82 @@ test("same-mount target wins over a cross-mount candidate (no dbId)", () => {
   const out = inferLiveReferences(s, "iot-db", [{ dbId: "commerce-db", tables: ["products"] }]);
   assert.deepEqual(find(out, "devices", "product_ref")?.references, { table: "products", column: "id" });
 });
+
+test("infers camelCase and PascalCase Id/ID/Ref spellings (case-insensitive + plural)", () => {
+  const out = inferLiveReferences(schema([
+    { name: "Customers", columns: [col("id")] },
+    { name: "Artist", columns: [col("id")] },
+    { name: "categories", columns: [col("id")] },
+    { name: "users", columns: [col("id")] },
+    { name: "invoices", columns: [col("id"), col("customerId"), col("customerID"), col("CustomerID"), col("ArtistId"), col("categoryId"), col("userRef")] },
+  ]));
+  assert.deepEqual(find(out, "invoices", "customerId")?.references, { table: "Customers", column: "id" });
+  assert.deepEqual(find(out, "invoices", "customerID")?.references, { table: "Customers", column: "id" });
+  assert.deepEqual(find(out, "invoices", "CustomerID")?.references, { table: "Customers", column: "id" });
+  assert.deepEqual(find(out, "invoices", "ArtistId")?.references, { table: "Artist", column: "id" });
+  assert.deepEqual(find(out, "invoices", "categoryId")?.references, { table: "categories", column: "id" });
+  assert.deepEqual(find(out, "invoices", "userRef")?.references, { table: "users", column: "id" });
+});
+
+test("never infers from the own table's primary key", () => {
+  const out = inferLiveReferences(schema([
+    { name: "Customers", pk: ["CustomerID"], columns: [col("CustomerID")] },
+    { name: "users", columns: [col("id")] },
+    { name: "memberships", pk: ["userId"], columns: [col("userId"), col("customerId")] },
+    { name: "mongo_docs", pk: ["_id"], columns: [col("_id"), col("customerId")] },
+  ]));
+  assert.equal(find(out, "Customers", "CustomerID")?.references, null);
+  // userId resolves to `users`, but it is memberships' own PK → not a relation.
+  assert.equal(find(out, "memberships", "userId")?.references, null);
+  assert.equal(find(out, "mongo_docs", "_id")?.references, null);
+  assert.deepEqual(find(out, "memberships", "customerId")?.references, { table: "Customers", column: "CustomerID" });
+});
+
+test("a real FK wins over a camelCase guess", () => {
+  const real = { table: "clients", column: "client_no" };
+  const out = inferLiveReferences(schema([
+    { name: "customers", columns: [col("id")] },
+    { name: "orders", columns: [col("id"), col("customerId", { references: real })] },
+  ]));
+  assert.deepEqual(find(out, "orders", "customerId")?.references, real);
+});
+
+test("never infers camelCase/PascalCase ownership/tenancy stamps", () => {
+  const out = inferLiveReferences(schema([
+    { name: "owners", columns: [col("id")] },
+    { name: "tenants", columns: [col("id")] },
+    { name: "rows", columns: [col("id"), col("ownerId"), col("tenantId"), col("OwnerID"), col("TenantId")] },
+  ]));
+  for (const name of ["ownerId", "tenantId", "OwnerID", "TenantId"]) {
+    assert.equal(find(out, "rows", name)?.references, null, name);
+  }
+});
+
+test("no inference when the target has no single-column primary key", () => {
+  const out = inferLiveReferences(schema([
+    { name: "composite", pk: ["a", "b"], columns: [col("a"), col("b")] },
+    { name: "keyless", pk: [], columns: [col("x")] },
+    { name: "rows", columns: [col("id"), col("compositeId"), col("keylessId")] },
+  ]));
+  assert.equal(find(out, "rows", "compositeId")?.references, null);
+  assert.equal(find(out, "rows", "keylessId")?.references, null);
+});
+
+test("the inferred target column is the target's primary key, not always id", () => {
+  const out = inferLiveReferences(schema([
+    { name: "products", pk: ["sku"], columns: [col("sku")] },
+    { name: "lines", columns: [col("id"), col("productId")] },
+  ]));
+  assert.deepEqual(find(out, "lines", "productId")?.references, { table: "products", column: "sku" });
+});
+
+test("bare id/Id/ID/Ref and empty bases are never references", () => {
+  const input = schema([
+    { name: "rows", columns: [col("id"), col("Id"), col("ID"), col("Ref"), col("_id"), col("_ref")] },
+  ]);
+  const out = inferLiveReferences(input);
+  for (const name of ["id", "Id", "ID", "Ref", "_id", "_ref"]) {
+    assert.equal(find(out, "rows", name)?.references, null, name);
+  }
+  assert.equal(out, input, "no churn when nothing is inferred");
+});
