@@ -51,6 +51,14 @@ export function openWebTabBeside(): void {
   layout.splitWith(layout.activePaneId, "row", addressTab(null), "after");
 }
 
+/** A preview main granted (ADR 0112 LP13), in the focused pane or a new pane beside it, named by the file. */
+export function openPreviewTab(url: string, title: string, placement: "beside" | "here"): void {
+  const layout = useWorkspaceLayout.getState();
+  const tab = { ...newWebTab(url, "preview"), title };
+  if (placement === "here") layout.openTab(tab, layout.activePaneId);
+  else layout.splitWith(layout.activePaneId, "row", tab, "after");
+}
+
 export interface WebSearchDeps {
   mode: "desktop" | "web";
   template: string;

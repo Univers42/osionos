@@ -7,6 +7,8 @@ import React from "react";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { clampedMenuPlace, desktopMenuItems, menuKeyStep, type DesktopMenuItemId, type MenuOs, type MenuRoot } from "./desktopMenu";
 import { pasteDirOf, type ClipActions } from "./diskClip";
+import type { PreviewPlacement } from "./filePreview";
+import { baseName } from "../features/ide/model/workspacePath";
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
 export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath";
@@ -25,15 +27,19 @@ type Props = {
   onHost(id: HostItemId): void;
   onAllowEdits(): void;
   onMakeReadOnly(): void;
+  /** Absent where nothing previews (a machine's frame): the items then do nothing. */
+  onPreview?(placement: PreviewPlacement): void;
   onClose(): void;
 };
 
-type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void };
+type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onPreview?(placement: PreviewPlacement): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onPreview }: Handlers): Record<DesktopMenuItemId, () => void> {
   const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
   return {
     open: request.open,
+    preview: () => onPreview?.("beside"),
+    previewFull: () => onPreview?.("here"),
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
     copyPath: () => onHost("copyPath"),
@@ -61,12 +67,12 @@ function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number
   return place;
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onPreview, onClose }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
   const place = useClamped(menuRef, request);
-  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", held, edits, root, os });
-  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly });
+  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os });
+  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onPreview });
   const reason = items.find((item) => item.reason !== undefined)?.reason;
 
   const close = () => { onClose(); request.restoreFocus(); };

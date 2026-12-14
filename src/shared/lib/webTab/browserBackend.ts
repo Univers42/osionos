@@ -20,7 +20,7 @@ import { rememberingStates } from "./lastBrowserState";
 import { createWebBackend, searchByOpen } from "./webBackend";
 
 export type BrowserAction = "back" | "forward" | "reload" | "stop" | "external" | "focus";
-export type OpenResult = { ok: true; url: string } | { ok: false; reason: AddressRefusal | "off" | "refused-template" };
+export type OpenResult = { ok: true; url: string } | { ok: false; reason: AddressRefusal | "off" | "refused-template" | "ended" };
 export type ProblemKind = "certificate" | "blocked" | "failed" | "crashed";
 export interface BrowserProblem { kind: ProblemKind; detail: string }
 
@@ -39,6 +39,8 @@ export interface BrowserBackend {
   open(tabId: string, text: string): Promise<OpenResult>;
   /** Fills `template` (BD7) with `query` and opens the result; a template that fails BD7 is refused. */
   search(tabId: string, template: string, query: string): Promise<OpenResult>;
+  /** Shows main's preview URL (ADR 0112 LP13); `ended` once main no longer holds its token (LP10). */
+  openPreview(tabId: string, url: string): Promise<OpenResult>;
   place(tabId: string, rect: ViewRect | null): void;
   act(tabId: string, action: BrowserAction): void;
   close(tabId: string): void;
@@ -49,9 +51,11 @@ export type BrowserChord = "address" | "launcher" | "close-tab";
 export interface ChordEvent { tabId: string; chord: string }
 
 /** `window.osionosDesktop.browser`, absent when the desktop has the web tab off. `search` is
- *  absent in a desktop build from before it, which still opens the filled address. */
-export interface DesktopBrowserBridge extends Omit<BrowserBackend, "search"> {
+ *  absent in a desktop build from before it, which still opens the filled address; `openPreview`
+ *  is absent in one from before ADR 0112, which then previews nothing. */
+export interface DesktopBrowserBridge extends Omit<BrowserBackend, "search" | "openPreview"> {
   search?: BrowserBackend["search"];
+  openPreview?: BrowserBackend["openPreview"];
   onChord(listener: (event: ChordEvent) => void): () => void;
 }
 
@@ -67,10 +71,11 @@ export function webTabMode(scope?: BridgeScope): "desktop" | "web" {
 
 function desktopBackend(bridge: DesktopBrowserBridge): BrowserBackend {
   const open: BrowserBackend["open"] = (tabId, text) => bridge.open(tabId, text);
-  const { search } = bridge;
+  const { search, openPreview } = bridge;
   return {
     open,
     search: search ? (tabId, template, query) => search(tabId, template, query) : searchByOpen(open),
+    openPreview: (tabId, url) => (openPreview ? openPreview(tabId, url) : Promise.resolve({ ok: false, reason: "off" })),
     place: (tabId, rect) => bridge.place(tabId, rect),
     act: (tabId, action) => bridge.act(tabId, action),
     close: (tabId) => bridge.close(tabId),

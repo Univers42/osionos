@@ -15,6 +15,7 @@
 import { createLinkBlock } from "@/entities/block/model/linkBlocks";
 import type { Block } from "@/entities/block/model/types";
 import { displayHost, parseEmbedSnapshot, safeHttpUrl } from "@/shared/lib/embed";
+import { isPreviewAddress } from "@/shared/lib/webTab";
 import type { WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 
 export interface SaveDeps {
@@ -53,6 +54,7 @@ export function saveToPage(target: SaveTarget, site: SavedSite, deps: SaveDeps):
 }
 
 export function saveDisabledReason(target: WorkspaceTab | null, url: string): string | null {
+  if (isPreviewAddress(url)) return "A preview of a file on this computer cannot be saved to a page";
   if (!target) return "Open a page beside this web tab to save to it";
   return safeHttpUrl(url) === "" ? "Only http and https pages can be saved" : null;
 }

@@ -14,7 +14,7 @@ import React from "react";
 
 import type { BrowserProblem } from "@/shared/lib/webTab";
 
-import { problemMessage } from "../model/browserPaneView";
+import { PREVIEW_ENDED, problemMessage } from "../model/browserPaneView";
 import { TOOL_BUTTON } from "./BrowserToolbar";
 
 const ACTION = `${TOOL_BUTTON} border border-[var(--osio-border-default)] px-3 text-sm`;
@@ -32,10 +32,15 @@ export const LoadPrompt: React.FC<{ host: string; onLoad: () => void }> = ({ hos
   </StatusBox>
 );
 
+/** A preview restored from storage or whose token main dropped (ADR 0112 LP10): no Load, since the
+ *  app never mints a token; only the Explorer asks main for a new one. */
+export const EndedNotice: React.FC = () => <StatusBox><p>{PREVIEW_ENDED}</p></StatusBox>;
+
+/** A preview has no external button: its URL means nothing outside this app (ADR 0112). */
 export interface ProblemNoticeProps {
   problem: BrowserProblem;
-  externalLabel: string;
-  onExternal: () => void;
+  externalLabel?: string;
+  onExternal?: () => void;
   onReload: () => void;
 }
 
@@ -44,7 +49,7 @@ export const ProblemNotice: React.FC<ProblemNoticeProps> = ({ problem, externalL
     <p>{problemMessage(problem)}</p>
     <div className="flex gap-2">
       {problem.kind === "crashed" ? <button type="button" onClick={onReload} className={ACTION}>Reload</button> : null}
-      <button type="button" onClick={onExternal} className={ACTION}>{externalLabel}</button>
+      {onExternal && externalLabel ? <button type="button" onClick={onExternal} className={ACTION}>{externalLabel}</button> : null}
     </div>
   </StatusBox>
 );
