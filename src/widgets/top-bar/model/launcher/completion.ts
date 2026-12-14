@@ -100,3 +100,12 @@ export function createCompletionGate(): CompletionGate {
     },
   };
 }
+
+/** LS27: the gray text of the first later-source candidate (web, then AI) that extends `typed`. */
+export function firstGray(typed: string, candidates: readonly string[]): string {
+  for (const candidate of candidates) {
+    const gray = grayTextFor(typed, candidate);
+    if (gray) return gray;
+  }
+  return "";
+}
