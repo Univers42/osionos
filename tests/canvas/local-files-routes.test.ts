@@ -45,3 +45,10 @@ test("every other edition gets its own fetch back", () => {
   assert.equal(localFilesOnlyFetch("https://osionos.example", inner), inner);
   assert.equal(localFilesOnlyFetch("", inner), inner);
 });
+
+test("the launcher's AI guess and its settings are served by main (ADR 0114 LS34)", () => {
+  assert.equal(servedLocally("POST", "/api/ai/local/guess"), true);
+  assert.equal(servedLocally("GET", "/api/ai/local/guess/settings"), true);
+  assert.equal(servedLocally("PUT", "/api/ai/local/guess/settings"), true);
+  assert.equal(servedLocally("GET", "/api/ai/local/guess"), false);
+});
