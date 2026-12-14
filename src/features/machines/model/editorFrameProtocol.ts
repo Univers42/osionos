@@ -4,6 +4,8 @@
 // the picker, and send its theme. The page may name a file's base name and whether it has unsaved
 // changes, and, in the desktop files edition, the id of a page the local page API already serves
 // (groot ADR 0100, LF45): an id is not a path, and the app opens it only if its own store knows it.
+// A file frame also reports its open file's problems under the file's disk: model uri, a root id and
+// a path inside it (ruling 2026-12-14 workbench, WB23), and the app may ask it to show a line.
 // Each reader takes unknown input and answers null for anything else, so a new message
 // type is a change here, not a stray handler somewhere.
 
@@ -13,6 +15,8 @@ export const EDITOR_THEME = "osionos-editor/theme";
 export const EDITOR_OPEN_TAB = "osionos-editor/open-tab";
 export const EDITOR_TITLE = "osionos-editor/title";
 export const EDITOR_OPEN_PAGE = "osionos-editor/open-page";
+export const EDITOR_DIAGNOSTICS = "osionos-editor/diagnostics";
+export const EDITOR_REVEAL = "osionos-editor/reveal";
 /** The node-origin pages' own channel: secrets, folder lists, "Open in terminal". */
 /** Where "Open in terminal" leaves its path for a terminal page that is still loading. */
 export const TERMINAL_REQUEST = "osionos.terminal-request";
@@ -20,6 +24,8 @@ export const EDITOR_CHANNEL = "osionos-editor";
 export const EDITOR_SHOW_TERMINAL = "osionos-editor/show-terminal";
 /** The desktop files page is listening: a message posted on the frame's `load` may beat its listener. */
 export const EDITOR_READY = "osionos-editor/ready";
+
+import { isDiskModelUri, readFrameDiagnostics, type FrameDiagnostic } from "./frameDiagnostics";
 
 const KEY = /^[a-z0-9]{16,32}$/;
 // A page id as the local page API serves it: a UUID, or one with the mark of a duplicated file.
@@ -38,20 +44,24 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string }
   | { type: typeof EDITOR_PICK }
-  | { type: typeof EDITOR_THEME; theme: EditorTheme };
+  | { type: typeof EDITOR_THEME; theme: EditorTheme }
+  | { type: typeof EDITOR_REVEAL; line: number; col: number };
 
 export type EditorToApp =
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
   | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
   | { type: typeof EDITOR_SHOW_TERMINAL }
-  | { type: typeof EDITOR_READY };
+  | { type: typeof EDITOR_READY }
+  | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
 // A base name, nothing that could carry a path: the page may only ever name the file's own name.
 const isTitle = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= MAX_TITLE && !value.includes("/") && !value.includes("\\");
+
+const isLineOrColumn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1;
 
 const MAX_THEME_TOKENS = 512;
 const TOKEN_NAME = /^--osio-[a-z0-9-]{1,64}$/;
@@ -96,6 +106,9 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
   if (data.type === EDITOR_OPEN) return isKey(data.key) ? { type: EDITOR_OPEN, key: data.key } : null;
+  if (data.type === EDITOR_REVEAL) {
+    return isLineOrColumn(data.line) && isLineOrColumn(data.col) ? { type: EDITOR_REVEAL, line: data.line, col: data.col } : null;
+  }
   if (data.type === EDITOR_THEME) {
     const theme = readTheme(data.theme);
     return theme ? { type: EDITOR_THEME, theme } : null;
@@ -112,6 +125,10 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   }
   if (data.type === EDITOR_OPEN_PAGE) {
     return typeof data.pageId === "string" && PAGE_ID.test(data.pageId) ? { type: EDITOR_OPEN_PAGE, pageId: data.pageId } : null;
+  }
+  if (data.type === EDITOR_DIAGNOSTICS) {
+    const items = readFrameDiagnostics(data.items);
+    return items && isKey(data.key) && isDiskModelUri(data.uri) ? { type: EDITOR_DIAGNOSTICS, key: data.key, uri: data.uri, items } : null;
   }
   if (data.type === EDITOR_TITLE) {
     return isKey(data.key) && isTitle(data.title) && typeof data.dirty === "boolean"

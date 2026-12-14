@@ -70,10 +70,18 @@ test("the CSS switch gives way only under the material and only while the canvas
   assert.match(toggle, /import\("\.\.\/glass\/GlassSwitchPaint"\)\.catch\(\(\) => \(\{ default: \(\) => null \}\)\)/, "a chunk that fails to load leaves the CSS switch");
 });
 
-// Same colours as the CSS switch, so the glass changes no contrast but the knob's; the knob is
-// the accent's own foreground. Caveat: the off track against its ground and against the knob
-// is under 3:1 on 20 palettes/themes already with the CSS switch; that is the themes'
-// --osio-toggle-off-bg, untouched here.
+// The glass switch's colours (liquid-glass-controls.css): the library's white knob on every
+// accent, over an on track that is the accent dimmed until white reads 3:1 on it. Modelled
+// below from the sheet's own numbers, in linear light as the sheet computes them.
+//
+// What this gives up (devil K-6): on a dark theme the CSS switch's dark knob read 6.65:1 to
+// 7.31:1 on the light accent; the white knob reads 3.09:1 on the dimmed one. A user who asks for
+// more contrast gets the CSS switch back (glassMaterial.ts PLAIN). The off track against its
+// ground is the themes' --osio-toggle-off-bg, untouched here.
+//
+// Caveat: the rule is read out of the sheet with patterns, so one rewritten in another shape
+// fails to match (a red test, never a silent pass), and the model is this file's arithmetic, not
+// a browser's: tests/e2e/functional/glassSwitch.spec.mjs samples the drawn track.
 const HEX = /^#[0-9a-f]{6}$/i;
 const tokenSets: { name: string; tokens: Tokens }[] = PALETTES.flatMap((palette: { id: string }) => (MODES as readonly Mode[]).map((mode) => ({ name: `${palette.id} ${mode}`, tokens: resolvedTokens(palette, mode) })));
 for (const theme of SHIPPED_THEMES) {
@@ -87,13 +95,73 @@ for (const theme of SHIPPED_THEMES) {
   }
 }
 
-test("the glass switch paints the CSS switch's colours, and its knob reads 4.5:1 on the accent everywhere", () => {
+interface SwitchRule {
+  /** An accent whose every linear channel reaches this counts as pale. */
+  paleFrom: number;
+  slope: number;
+  /** The most luminance the on track keeps under the white knob. */
+  cap: number;
+  weights: number[];
+  /** How far below white the knob goes on a pale accent. */
+  knobDrop: number;
+}
+
+const toLinear = (channel: number) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+const linearOf = (hex: string) => [1, 3, 5].map((at) => toLinear(Number.parseInt(hex.slice(at, at + 2), 16) / 255));
+
+function readSwitchRule(sheet: string): SwitchRule {
+  const number = String.raw`([\d.]+)`;
+  const pale = new RegExp(String.raw`--lg-switch-pale: clamp\(0, \(min\(r, g, b\) - ${number}\) \* ${number}, 1\);`).exec(sheet);
+  const dim = new RegExp(String.raw`--lg-switch-dim: max\(min\(1, ${number} / \(${number} \* r \+ ${number} \* g \+ ${number} \* b\)\), var\(--lg-switch-pale\)\);`).exec(sheet);
+  const channel = (name: string) => String.raw`calc\(${name} \* var\(--lg-switch-dim\)\)`;
+  const drop = String.raw`calc\(1 - ${number} \* var\(--lg-switch-pale\)\)`;
+  const knob = new RegExp(String.raw`--lg-switch-knob: color\(from var\(--osio-accent\) srgb-linear ${drop} ${drop} ${drop}\);`).exec(sheet);
+  assert.ok(pale && dim && knob, "the rule keeps the shape this test reads");
+  assert.match(sheet, new RegExp(String.raw`--lg-switch-on: color\(from var\(--osio-accent\) srgb-linear ${channel("r")} ${channel("g")} ${channel("b")}\);`), "the on track is the accent, dimmed");
+  assert.deepEqual(new Set(knob.slice(1)).size, 1, "the knob is a grey");
+  return { paleFrom: Number(pale[1]), slope: Number(pale[2]), cap: Number(dim[1]), weights: dim.slice(2, 5).map(Number), knobDrop: Number(knob[1]) };
+}
+
+/** What the sheet's rule makes of one accent (linear channels): the knob-on-track contrast. */
+function switchContrast(rule: SwitchRule, accent: number[]): { pale: number; contrast: number } {
+  const luminance = (rgb: number[]) => rgb.reduce((sum, channel, at) => sum + channel * rule.weights[at], 0);
+  const pale = Math.min(1, Math.max(0, (Math.min(...accent) - rule.paleFrom) * rule.slope));
+  const dim = Math.max(Math.min(1, rule.cap / luminance(accent)), pale);
+  const track = luminance(accent.map((channel) => channel * dim));
+  const knob = 1 - rule.knobDrop * pale;
+  return { pale, contrast: (Math.max(track, knob) + 0.05) / (Math.min(track, knob) + 0.05) };
+}
+
+test("the glass switch's knob reads 3:1 on its track for every accent: white on the dimmed accent, dark on one as light as white (K-6)", () => {
   const paint = readAppFile(`${GLASS}/GlassSwitchPaint.tsx`);
-  for (const token of ["--osio-toggle-off-bg", "--osio-accent", "--osio-accent-fg"]) assert.ok(paint.includes(`var(${token})`), token);
-  assert.ok(!/#[0-9a-f]{6}/i.test(paint), "no colour of its own");
-  assert.ok(tokenSets.length >= 40, `${tokenSets.length} sets`);
-  for (const { name, tokens } of tokenSets) {
-    const { ratio } = leastContrast(tokens["--osio-accent-fg"], [tokens["--osio-accent"]]);
-    assert.ok(ratio >= 4.5, `${name}: knob on the accent ${ratio.toFixed(2)}:1`);
+  for (const token of ["--osio-toggle-off-bg", "--lg-switch-on", "--lg-switch-knob", "--lg-switch-knob-edge"]) assert.ok(paint.includes(`var(${token}`), token);
+  assert.ok(readAppFile("packages/osionos-ui/src/primitives/Toggle.tsx").includes("var(--lg-switch-on, var(--osio-accent))"), "the CSS switch in the library's shape takes the same track");
+  const sheet = withoutComments(readAppFile("src/app/styles/liquid-glass-controls.css"));
+  const rule = readSwitchRule(sheet);
+  assert.deepEqual(rule.weights, [0.2126, 0.7152, 0.0722], "relative luminance, as WCAG weighs it");
+
+  const accents = tokenSets.map(({ name, tokens }) => ({ name, accent: tokens["--osio-accent"], fg: tokens["--osio-accent-fg"] }));
+  const generated = [...readAppFile("src/app/styles/accents.generated.css").matchAll(/data-accent="(\w+)"\]\[data-theme="(\w+)"\][^{]*\{\s*--osio-a-solid: (#[0-9A-F]{6});[^}]*--osio-a-fg: (#[0-9A-F]{6});/gi)];
+  for (const [, accent, theme, solid, fg] of generated) accents.push({ name: `accent ${accent} ${theme}`, accent: solid, fg });
+  assert.ok(tokenSets.length >= 40 && generated.length >= 14, `${tokenSets.length} token sets, ${generated.length} accent sets`);
+
+  const dark: string[] = [];
+  for (const { name, accent, fg } of accents) {
+    const { pale, contrast } = switchContrast(rule, linearOf(accent));
+    assert.ok(contrast >= 3, `${name}: knob on the track of ${accent} ${contrast.toFixed(2)}:1`);
+    if (pale === 1) dark.push(name);
+    // The first rule, for a browser that reads no relative colour: the pair the CSS switch ships.
+    const { ratio } = leastContrast(fg, [accent]);
+    assert.ok(ratio >= 4.5, `${name}: ${fg} on ${accent} ${ratio.toFixed(2)}:1 without relative colours`);
   }
+  assert.deepEqual(dark, ["mono dark"], "the one accent as light as white");
+  assert.match(sheet, /--lg-switch-on: var\(--osio-accent\);\s*--lg-switch-knob: var\(--osio-accent-fg\);/, "the shipped pair where relative colours are not read");
+
+  // Any colour a user can pick: no 8-bit channel lands on the step between the two knobs, and
+  // the grid holds 3:1 throughout.
+  const levels = Array.from({ length: 256 }, (_, level) => toLinear(level / 255));
+  for (const level of levels) assert.ok([0, 1].includes(switchContrast(rule, [level, level, level]).pale), `channel ${level} sits on the step`);
+  let least = Infinity;
+  for (let r = 0; r < 256; r += 5) for (let g = 0; g < 256; g += 5) for (let b = 0; b < 256; b += 5) least = Math.min(least, switchContrast(rule, [levels[r], levels[g], levels[b]]).contrast);
+  assert.ok(least >= 3, `the least over the grid is ${least.toFixed(3)}:1`);
 });

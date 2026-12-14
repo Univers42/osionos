@@ -9,16 +9,23 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_OPEN, EDITOR_PICK, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
+import { requestReveal } from "./fileReveal";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
 
 const queryView = new URLSearchParams(location.search).get("view");
 const desktop = isDesktopFilesPage(location);
+// Monaco asks for a language's services once, when a model first takes that language: they must be
+// registered before a file's model does, or that frame never checks it. A frame whose services fail
+// to load still shows its file, with no problems.
+const languagesLoaded: Promise<unknown> = desktop
+  ? import("./fileLanguages").catch((error: unknown) => console.warn("[editor] the language services did not load", error))
+  : Promise.resolve();
 
 const App: React.FC = () => {
   const [session, setSession] = React.useState<EditorSession | null>(null);
@@ -27,6 +34,7 @@ const App: React.FC = () => {
   const [pickRequests, setPickRequests] = React.useState(0);
   const [fileKey, setFileKey] = React.useState<string | null>(null);
   const [crowded, setCrowded] = React.useState(false);
+  const [languagesReady, setLanguagesReady] = React.useState(!desktop);
 
   React.useEffect(() => {
     const onAppMessage = (data: unknown): boolean => {
@@ -35,6 +43,7 @@ const App: React.FC = () => {
       if (message.type === EDITOR_THEME) applyTheme(message.theme);
       else if (message.type === EDITOR_OPEN) setFileKey(message.key);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
+      else if (message.type === EDITOR_REVEAL) requestReveal({ line: message.line, col: message.col });
       return true;
     };
     const onState = (state: NodeFsState) => {
@@ -43,6 +52,7 @@ const App: React.FC = () => {
     };
     if (desktop) setSession(startDesktopSession(onAppMessage, onState, setCrowded));
     else void startEditorSession(onAppMessage, onState).then(setSession);
+    void languagesLoaded.then(() => setLanguagesReady(true));
   }, []);
 
   if (session && !connected && crowded) {
@@ -55,7 +65,7 @@ const App: React.FC = () => {
     );
   }
   if (!session || !connected) return null;
-  if (editorViewOf(desktop, queryView, fileKey) === "file") return <FileView session={session} fileKey={fileKey} epoch={epoch} />;
+  if (editorViewOf(desktop, queryView, fileKey) === "file") return languagesReady ? <FileView session={session} fileKey={fileKey} epoch={epoch} /> : null;
   return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} />;
 };
 
