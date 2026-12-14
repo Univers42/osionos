@@ -9,6 +9,12 @@ export interface MachineListUpdate {
   machines: LocalMachine[];
 }
 
+/** F18: a capability read that failed (null) cannot say, so the poll asks again; only false stops it. */
+export function unservedKind(served: boolean | null): "disabled" | "error" | null {
+  if (served === true) return null;
+  return served === false ? "disabled" : "error";
+}
+
 export interface MachinePollingDeps {
   load: () => Promise<MachineListAnswer>;
   publish: (update: MachineListUpdate) => void;

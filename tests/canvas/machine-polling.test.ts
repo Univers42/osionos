@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { LocalMachine } from "../../src/features/machines/model/localMachines.ts";
-import { startMachinePolling, type MachineListAnswer, type MachineListUpdate } from "../../src/features/machines/model/machinePolling.ts";
+import { startMachinePolling, unservedKind, type MachineListAnswer, type MachineListUpdate } from "../../src/features/machines/model/machinePolling.ts";
 
 const machine = (state: LocalMachine["state"]): LocalMachine => ({ id: "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", label: "Studio", state, route: null, routes: ["LAN"], notes: [] });
 
@@ -74,6 +74,20 @@ test("a desktop that does not serve machines publishes none and stops asking", a
   assert.deepEqual(h.published, [{ served: false, machines: [] }]);
   assert.equal(h.timers.length, 0);
   h.poller.stop();
+});
+
+test("F18: a capability read that cannot say asks again later, only a false stops the poll", async () => {
+  assert.equal(unservedKind(true), null);
+  const unknown = harness([{ kind: unservedKind(null) ?? "ok", machines: [] } as MachineListAnswer]);
+  await settle();
+  assert.deepEqual(unknown.published, []);
+  assert.equal(unknown.timers.at(-1)?.cancelled, false, "rescheduled");
+  unknown.poller.stop();
+  const off = harness([{ kind: unservedKind(false) ?? "ok", machines: [] } as MachineListAnswer]);
+  await settle();
+  assert.deepEqual(off.published, [{ served: false, machines: [] }]);
+  assert.equal(off.timers.length, 0, "stopped");
+  off.poller.stop();
 });
 
 test("a failed load keeps the last list and asks again", async () => {

@@ -6,7 +6,7 @@ import { api, getActivePageJwt } from "@/shared/api/client";
 
 import type { AddMachineBody } from "./addLocalMachineForm";
 import { addFailure, connectAnswer, forgetFailure, parseLocalMachines, type LocalMachine } from "./localMachines";
-import type { MachineListAnswer } from "./machinePolling";
+import { unservedKind, type MachineListAnswer } from "./machinePolling";
 
 export type MachineCallOutcome<T> = { kind: "ok"; value: T } | { kind: "disabled" } | { kind: "error"; message: string };
 
@@ -14,7 +14,9 @@ const jwt = (): string | undefined => getActivePageJwt() ?? undefined;
 const machinePath = (id: string): string => `/api/systems/${encodeURIComponent(id)}`;
 
 async function call<T>(run: () => Promise<T>, failure: (error: unknown) => string): Promise<MachineCallOutcome<T>> {
-  if ((await bridgeServes("h6Machines")) !== true) return { kind: "disabled" };
+  const unserved = unservedKind(await bridgeServes("h6Machines"));
+  if (unserved === "disabled") return { kind: "disabled" };
+  if (unserved === "error") return { kind: "error", message: failure(null) };
   try {
     return { kind: "ok", value: await run() };
   } catch (error) {

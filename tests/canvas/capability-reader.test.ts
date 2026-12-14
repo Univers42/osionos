@@ -39,3 +39,30 @@ test("no session, a failed read or a missing field is null: the caller asks its 
   const partial = createCapabilityReader(NAMES, { token: () => "t", load: async () => ({ capabilities: { recs: true } }) });
   assert.equal(await partial.serves("publish"), null);
 });
+
+test("F18: a reader told to retry asks again once the wait after a failed read is over, then keeps the answer", async () => {
+  let reads = 0;
+  let clock = 1_000;
+  const reader = createCapabilityReader(NAMES, {
+    token: () => "t",
+    load: async () => { if (++reads === 1) throw new Error("network"); return { capabilities: { recs: true } }; },
+    retryFailedReadAfterMs: 10_000,
+    now: () => clock,
+  });
+  assert.equal(await reader.serves("recs"), null);
+  clock += 9_999;
+  assert.equal(await reader.serves("recs"), null, "not before the wait is over");
+  clock += 1;
+  assert.equal(await reader.serves("recs"), true);
+  clock += 60_000;
+  assert.equal(await reader.serves("recs"), true);
+  assert.equal(reads, 2);
+});
+
+test("by default a failed read stays null for the session, so a service without the route is asked once", async () => {
+  let reads = 0;
+  const reader = createCapabilityReader(NAMES, { token: () => "t", load: async () => { reads++; throw new Error("404"); } });
+  assert.equal(await reader.serves("recs"), null);
+  assert.equal(await reader.serves("recs"), null);
+  assert.equal(reads, 1);
+});
