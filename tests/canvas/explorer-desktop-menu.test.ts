@@ -7,7 +7,8 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu, menuRunners } from "@/editor-client/DesktopRowMenu";
-import { HELD, clampedMenuPlace, desktopMenuItems, heldReason, menuKeyStep } from "@/editor-client/desktopMenu";
+import { HELD, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
+import { clampedMenuPlace, menuKeyStep } from "@/shared/ui/molecules/contextMenuPlace";
 import { createDragLedger } from "@/editor-client/diskDrags";
 import { heldUnlessArmed } from "@/editor-client/diskOps";
 import { RowMenu } from "@/editor-client/ExplorerView";
