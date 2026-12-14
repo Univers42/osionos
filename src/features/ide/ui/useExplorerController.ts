@@ -19,7 +19,7 @@ import type { WorkspaceFileOps } from "../model/workspaceFileOps";
 import { parentOf } from "../model/workspacePath";
 import type { ExplorerContextValue } from "./explorerContext";
 import type { ExplorerRow, ExplorerRowKind } from "../model/explorerRows";
-import { PATH_DRAGS, PLAIN_EXPLORER_HOST, type ExplorerHost } from "./explorerContext";
+import { PATH_DRAGS, PLAIN_EXPLORER_HOST, readOnlyDrags, type ExplorerHost } from "./explorerContext";
 import { useExplorerActions } from "./useExplorerActions";
 import { useExplorerFocus } from "./useExplorerFocus";
 import { useExplorerKeyDown } from "./useExplorerKeyDown";
@@ -65,14 +65,21 @@ export type ExplorerControllerProps = {
   plainFiles?: boolean;
   /** False: the tree stays in its parent's flow and scrolls with it (the sidebar). */
   ownScroll?: boolean;
+  /** Browsed, never written: no create, rename, delete or move is offered, by toolbar, menu, key or drop. */
+  readOnly?: boolean;
 };
 
 /** Wires tree state, focus, mutations and keys into the context value the rows
  *  read plus the root-level handlers. No JSX: WorkspaceExplorer only lays out. */
-export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true }: ExplorerControllerProps) {
+export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host: given = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, readOnly = false }: ExplorerControllerProps) {
   const tree = useExplorerTree(ops, defaultExpanded, plainFiles);
   const actions = useExplorerActions({ ops, tree, onOpen, plainFiles });
-  const { pending, setPending } = actions;
+  const { pending } = actions;
+  // A read-only tree offers no write: rename and delete (key or menu) start through this setter, a drop is never
+  // claimed, and `newIn` is null so neither the toolbar nor the empty state offers New file or New folder.
+  const setPending = readOnly ? (): void => undefined : actions.setPending;
+  const drags = readOnly ? readOnlyDrags(given.drags ?? PATH_DRAGS) : given.drags ?? PATH_DRAGS;
+  const host = readOnly ? { ...given, drags } : given;
   const creating = pending?.type === "create" ? pending : null;
   const rows = React.useMemo(() => flattenForRender(tree.dirs, tree.expanded, creating, emptyHints), [tree.dirs, tree.expanded, creating, emptyHints]);
   const visible = React.useMemo(() => rows.flatMap((row) => (row.type === "item" ? [row.item] : [])), [rows]);
@@ -86,8 +93,8 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     tree.setOpen(rel, !tree.expanded.has(rel));
     if (row.pageFile) onOpen(`${rel}${PAGE_FILE_SUFFIX}`, "page");
   };
-  const cancelEdit = (): void => { setPending(null); focusRow(tabbableRel); };
-  const newIn = (kind: "file" | "dir") => (): void => {
+  const cancelEdit = (): void => { actions.setPending(null); focusRow(tabbableRel); };
+  const startNew = (kind: "file" | "dir") => (): void => {
     const current = visible.find((item) => item.rel === tabbableRel);
     actions.startCreate(current ? (current.row.kind === "dir" ? current.rel : current.parentRel) : "", kind);
   };
@@ -97,6 +104,11 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
   // cancel/submit. Those actions bump the token so the armed restore is dropped;
   // otherwise focusRow would blur the just-mounted input and commit the edit.
   const restoreToken = React.useRef(0);
+  const startFlow = (next: { type: "rename" | "delete"; rel: string }): void => {
+    if (readOnly) return;
+    restoreToken.current++;
+    setPending(next);
+  };
 
   const openMenu = (rel: string, row: ExplorerRow, at: { x: number; y: number }): void => {
     if (!onRowMenu) return;
@@ -106,8 +118,8 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
       pageId: pageIdOf?.(rel, row.kind),
       x: at.x,
       y: at.y,
-      rename: () => { restoreToken.current++; setPending({ type: "rename", rel }); },
-      remove: () => { restoreToken.current++; setPending({ type: "delete", rel }); },
+      rename: () => startFlow({ type: "rename", rel }),
+      remove: () => startFlow({ type: "delete", rel }),
       restoreFocus: () => {
         const token = ++restoreToken.current;
         // Deferred one microtask: PageContextMenu runs onClose before action.run,
@@ -131,7 +143,7 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     cancelEdit,
     submitCreate: actions.submitCreate,
     submitRename: actions.submitRename,
-    moveTo: actions.moveTo,
+    moveTo: readOnly ? (): void => undefined : actions.moveTo,
     retry: (dir) => void tree.load(dir),
     openMenu,
     host,
@@ -147,7 +159,6 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     rootRef,
     openMenu,
   });
-  const drags = host.drags ?? PATH_DRAGS;
   const onRootDragOver = (event: React.DragEvent): void => {
     if (event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts()) event.preventDefault();
   };
@@ -157,6 +168,7 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
     event.preventDefault();
     if (parentOf(from) !== "") actions.moveTo(from, "");
   };
+  const newIn = readOnly ? null : startNew;
 
   return { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, rows, scrollRef, virtualizer };
 }

@@ -42,7 +42,10 @@ export type ExplorerDrags = {
 
 export const PATH_DRAGS: ExplorerDrags = { namesPage: true, start: (rel) => rel, accepts: () => true, claim: (value) => value || null, end: () => undefined };
 
-const useNeverActive = (): boolean => false;
+/** A read-only tree's rows still drag to a pane to open there, but the tree takes no drop, so nothing moves. */
+export const readOnlyDrags = (drags: ExplorerDrags): ExplorerDrags => ({ ...drags, accepts: () => false, claim: () => null });
+
+const useNeverActive =(): boolean => false;
 const noDrag = (): void => undefined;
 export const PLAIN_EXPLORER_HOST: ExplorerHost = { useIsActive: useNeverActive, beginDrag: noDrag, endDrag: noDrag };
 
