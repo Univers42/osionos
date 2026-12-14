@@ -4,10 +4,10 @@
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
   unarmed: "Click in the Explorer first: Rename and Delete wait for a click inside it.",
-  readOnly: "Edits are off for this folder. Choose Allow edits… to turn them on.",
+  readOnly: "This folder is read-only. Choose Allow edits… to turn edits back on.",
 } as const;
 
-export type DesktopMenuItemId = "newFile" | "newFolder" | "rename" | "delete" | "allowEdits";
+export type DesktopMenuItemId = "newFile" | "newFolder" | "rename" | "delete" | "allowEdits" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; disabled: boolean; reason?: string };
 
 /** The arm gate is checked first: a frame nobody clicked says so before it says the folder is read-only. */
@@ -17,7 +17,8 @@ export function heldReason(state: { armed: boolean; edits: boolean }): string | 
 }
 
 /** A row gets create, rename and delete; the empty area and a folder header get create only. Create
- *  is never held (LF60). `edits` off adds the way to turn them on, which main asks its owner about. */
+ *  is never held (LF60). Every menu ends with the edits switch (MW40): Make read-only while edits are
+ *  on, which main does with no box, or Allow edits…, which main asks its owner about. */
 export function desktopMenuItems(at: { row: boolean; held: string | null; edits: boolean }): DesktopMenuItem[] {
   const items: DesktopMenuItem[] = [
     { id: "newFile", label: "New file", disabled: false },
@@ -27,7 +28,9 @@ export function desktopMenuItems(at: { row: boolean; held: string | null; edits:
     const gated = at.held === null ? { disabled: false } : { disabled: true, reason: at.held };
     items.push({ id: "rename", label: "Rename", ...gated }, { id: "delete", label: "Delete", ...gated });
   }
-  if (!at.edits) items.push({ id: "allowEdits", label: "Allow edits…", disabled: false });
+  items.push(at.edits
+    ? { id: "makeReadOnly", label: "Make read-only", disabled: false }
+    : { id: "allowEdits", label: "Allow edits…", disabled: false });
   return items;
 }
 

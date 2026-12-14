@@ -10,19 +10,21 @@ type Props = {
   request: ExplorerMenuRequest;
   /** Why rename and delete are held, or null when they are not. */
   held: string | null;
-  /** The folder takes writes; false adds Allow edits… */
+  /** The folder takes writes: true ends the menu with Make read-only, false with Allow edits… */
   edits: boolean;
   onAllowEdits(): void;
+  onMakeReadOnly(): void;
   onClose(): void;
 };
 
-function runOf(request: ExplorerMenuRequest, onAllowEdits: () => void): Record<DesktopMenuItemId, () => void> {
+function runOf(request: ExplorerMenuRequest, edits: Pick<Props, "onAllowEdits" | "onMakeReadOnly">): Record<DesktopMenuItemId, () => void> {
   return {
     newFile: () => request.create("file"),
     newFolder: () => request.create("dir"),
     rename: request.rename,
     delete: request.remove,
-    allowEdits: onAllowEdits,
+    allowEdits: edits.onAllowEdits,
+    makeReadOnly: edits.onMakeReadOnly,
   };
 }
 
@@ -35,12 +37,12 @@ function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number
   return place;
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, onAllowEdits, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, onAllowEdits, onMakeReadOnly, onClose }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
   const place = useClamped(menuRef, request);
   const items = desktopMenuItems({ row: request.rel !== "", held, edits });
-  const run = runOf(request, onAllowEdits);
+  const run = runOf(request, { onAllowEdits, onMakeReadOnly });
   const reason = items.find((item) => item.reason !== undefined)?.reason;
 
   const close = () => { onClose(); request.restoreFocus(); };
