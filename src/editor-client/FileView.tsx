@@ -23,6 +23,7 @@ import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
+import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
@@ -32,7 +33,7 @@ import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, type SaveState } f
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
-type Load = { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "missing" } | { kind: "notText" } | { kind: "tooLarge" } | { kind: "failed" };
+type Load = { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "missing" } | { kind: "notText" } | { kind: "tooLarge" } | { kind: "interrupted" } | { kind: "failed" };
 
 // The status bar is 24px tall, so its buttons are 20px, not the code card's 24px.
 const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio-radius-control)] px-1.5 " +
@@ -53,6 +54,7 @@ async function readFile(provider: DiskProvider, file: DiskFile): Promise<Loaded 
 function failureOf(error: unknown): Load {
   if (isFsError(error) && error.code === "NotFound") return { kind: "missing" };
   if (isFsError(error) && error.code === "TooLarge") return { kind: "tooLarge" };
+  if (isFsError(error) && error.code === "Interrupted") return { kind: "interrupted" };
   return { kind: "failed" };
 }
 
@@ -272,9 +274,10 @@ export const FileView: React.FC<{ session: EditorSession; fileKey: string | null
 
   if (!fileKey || !file) return <Message title="Open this file from the Explorer"><p>This tab no longer knows its file.</p></Message>;
   if (load.kind === "loading") return null;
-  if (load.kind === "missing") return <Message title="This file is gone"><p>It was moved or deleted on this computer.</p></Message>;
+  if (load.kind === "missing") return <Message title="This file is gone"><p>{fileGoneCopy(session)}</p></Message>;
   if (load.kind === "notText") return <Message title="Binary or not UTF-8, not opened"><p>Saving it from here could damage it.</p></Message>;
   if (load.kind === "tooLarge") return <Message title="This file is too large to open here"><p>The editor opens files up to 8 MiB. The terminal can still reach it.</p></Message>;
+  if (load.kind === "interrupted") return <Message title={FILE_INTERRUPTED.title}><p>{FILE_INTERRUPTED.body}</p></Message>;
   if (load.kind === "failed" || !provider) return <Message title="This file could not be read" />;
   return <Editor key={`${fileKey}:${epoch}`} session={session} provider={provider} file={file} fileKey={fileKey} loaded={load.loaded} gone={gone} />;
 };

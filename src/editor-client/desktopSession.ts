@@ -44,6 +44,13 @@ export const offersWrites = (session: Pick<EditorSession, "machine">): boolean =
 const LOCAL_EMPTY ={ title: "No folder open", body: "Open a project from this computer to edit and run it here. Your files stay on this computer.", action: "Open folder" };
 const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse it here. It opens read-only.", action: "Show a folder" };
 
+/** Where a file tab's missing file was: a machine's tab also loses its file when the machine is forgotten. */
+export const fileGoneCopy = (session: Pick<EditorSession, "machine">): string =>
+  session.machine === undefined ? "It was moved or deleted on this computer." : "It was moved or deleted on that machine, or the machine was removed from the Explorer.";
+
+/** Shown once the bounded rereads (fileReadRetry) gave up on a read main kept interrupting. */
+export const FILE_INTERRUPTED = { title: "This file is not answering yet", body: "Its folder is busy or still connecting. ASAP tries again for about two minutes; after that, close this tab and open the file again." };
+
 /** A machine's folders are browsed, not opened to edit and run, so its frame's empty state says so. */
 export const emptyFoldersCopy = (session: Pick<EditorSession, "machine">): typeof LOCAL_EMPTY => (session.machine === undefined ? LOCAL_EMPTY : MACHINE_EMPTY);
 
