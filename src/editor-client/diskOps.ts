@@ -18,18 +18,26 @@ export function createDiskOps(client: NodeFsClient, rootId: string): { ops: Work
   return { ops: createWorkspaceFileOpsWith(mounts, rootId, uriOf), provider };
 }
 
-/** The same ops, where a new file or folder that a read-only folder refuses asks its owner once
- *  (`allow`: main's own box on the desktop) and, on a yes, is made again. */
+/** The same ops, where a write that a read-only folder refuses asks its owner once (`allow`: main's
+ *  own box on the desktop) and, on a yes, is sent again. A ReadOnly that names main's reason (`why`)
+ *  is not about allowing edits, so it is never a question. */
 export function askingToEdit(ops: WorkspaceFileOps, allow: () => Promise<boolean>): WorkspaceFileOps {
   const asking = <Args extends unknown[]>(make: (...args: Args) => Promise<void>) => async (...args: Args): Promise<void> => {
     try {
       await make(...args);
     } catch (error) {
-      if (!isFsError(error) || error.code !== "ReadOnly" || !(await allow())) throw error;
+      if (!isFsError(error) || error.code !== "ReadOnly" || error.detail !== undefined || !(await allow())) throw error;
       await make(...args);
     }
   };
-  return { ...ops, createFile: asking(ops.createFile), createDir: asking(ops.createDir), move: asking(ops.move) };
+  return {
+    ...ops,
+    createFile: asking(ops.createFile),
+    createDir: asking(ops.createDir),
+    move: asking(ops.move),
+    rename: asking(ops.rename),
+    remove: asking(ops.remove),
+  };
 }
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;

@@ -20,6 +20,7 @@ import { parentOf } from "../model/workspacePath";
 import type { ExplorerContextValue } from "./explorerContext";
 import type { ExplorerRow, ExplorerRowKind } from "../model/explorerRows";
 import { PATH_DRAGS, PLAIN_EXPLORER_HOST, readOnlyDrags, type ExplorerHost } from "./explorerContext";
+import { pendingStarter } from "./explorerPending";
 import { useExplorerActions } from "./useExplorerActions";
 import { useExplorerFocus } from "./useExplorerFocus";
 import { useExplorerKeyDown } from "./useExplorerKeyDown";
@@ -67,17 +68,19 @@ export type ExplorerControllerProps = {
   ownScroll?: boolean;
   /** Browsed, never written: no create, rename, delete or move is offered, by toolbar, menu, key or drop. */
   readOnly?: boolean;
+  /** False: the host confirms a delete itself (main's box on the desktop), so the tree sends it at once. */
+  confirmsDelete?: boolean;
 };
 
 /** Wires tree state, focus, mutations and keys into the context value the rows
  *  read plus the root-level handlers. No JSX: WorkspaceExplorer only lays out. */
-export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host: given = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, readOnly = false }: ExplorerControllerProps) {
+export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaultExpanded, emptyHints, host: given = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, readOnly = false, confirmsDelete = true }: ExplorerControllerProps) {
   const tree = useExplorerTree(ops, defaultExpanded, plainFiles);
   const actions = useExplorerActions({ ops, tree, onOpen, plainFiles });
   const { pending } = actions;
   // A read-only tree offers no write: rename and delete (key or menu) start through this setter, a drop is never
   // claimed, and `newIn` is null so neither the toolbar nor the empty state offers New file or New folder.
-  const setPending = readOnly ? (): void => undefined : actions.setPending;
+  const setPending = pendingStarter({ readOnly, confirmsDelete }, actions);
   const drags = readOnly ? readOnlyDrags(given.drags ?? PATH_DRAGS) : given.drags ?? PATH_DRAGS;
   const host = readOnly ? { ...given, drags } : given;
   const creating = pending?.type === "create" ? pending : null;
@@ -106,7 +109,8 @@ export function useExplorerController({ ops, onOpen, pageIdOf, onRowMenu, defaul
   const restoreToken = React.useRef(0);
   const startFlow = (next: { type: "rename" | "delete"; rel: string }): void => {
     if (readOnly) return;
-    restoreToken.current++;
+    // A delete the host confirms has no inline flow, so the menu still hands focus back to the row.
+    if (next.type === "rename" || confirmsDelete) restoreToken.current++;
     setPending(next);
   };
 
