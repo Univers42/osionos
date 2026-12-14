@@ -12,6 +12,7 @@ import { openDiskPage } from "../model/diskPageTab";
 import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, type EditorToApp } from "../model/editorFrameProtocol";
 import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
+import { folderFrames, useFrameMailbox } from "../model/frameMailboxes";
 import { openMachineFile } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 import { machineFrameView } from "../model/machineFrameView";
@@ -33,6 +34,7 @@ const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
   const sectionId = machine ? machineSectionId(machine.id) : MACHINE_SECTION;
   const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests[sectionId] ?? 0);
   const handled = React.useRef(openFolderRequests);
+  useFrameMailbox(folderFrames, machine?.id ?? "", starts, post);
 
   React.useEffect(() => {
     if (starts === 0 || handled.current === openFolderRequests) return;
