@@ -19,7 +19,7 @@ import { useArmGate } from "./armGate";
 import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
-import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
+import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively, showsFolderBrowser } from "./desktopSession";
 import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
@@ -241,8 +241,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     void session.client.request("chooseRoot", {}).then((answer) => { if (answer.root) loadRoots(); }, () => undefined).finally(() => setPicking(false));
   }, [picking, native, session, loadRoots]);
 
-  if (picking && native) return null;
-  if (picking) return <FolderPicker client={session.client} hiddenFolders={offersHiddenFolders(session)} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
+  if (showsFolderBrowser(picking, session)) return <FolderPicker client={session.client} hiddenFolders={offersHiddenFolders(session)} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
     const copy = emptyFoldersCopy(session);

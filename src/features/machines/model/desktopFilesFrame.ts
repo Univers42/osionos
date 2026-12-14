@@ -1,5 +1,6 @@
 // The app's half of the desktop files edition's folder frame (ruling 2026-12-11 local folders): main
-// serves the editor page at exactly this URL and pins the first frame that loads it (LF2, LF4). This
+// serves the editor page at exactly this URL, isolated from app://osionos (LF2), and binds a session to each
+// frame that says hello — the tree, file panes and machine frames, up to a bounded count (LF4). This
 // computer frames it with no query; a machine added over SSH frames it with `?machine=<id>`, which the
 // page hands to main in its hello (MS26), so the origin the app checks is the same for both. Only the
 // desktop bridge's `localFolders` turns the section on (LF22, LF24). The app waits for the frame's ready
