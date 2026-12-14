@@ -16,6 +16,7 @@
 
 import { useAutomationStore } from "@/features/automations/model/useAutomationStore";
 import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
+import { chooseSearchEngine } from "@/shared/lib/webTab";
 import { noticingWriter } from "@/shared/lib/storage-full/noticingWrite";
 import { trySettingsGet, trySettingsPatch } from "@/store/settings/settingsStoreUtils";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
@@ -50,11 +51,19 @@ function port(userId: string): sync.LauncherSyncPort {
 
 let running: Promise<LauncherPrefs> | null = null;
 
-/** This account's prefs, synced once per launcher open; none when signed out. */
+/** This account's prefs, synced once per launcher open; none when signed out.
+ *  Caveat: the web search engine is taken from them here, so until the launcher first loads its
+ *  prefs in a session (or when signed out) web searches use the default engine. */
 export function launcherPrefs(): Promise<LauncherPrefs> {
   const userId = getCurrentPageAccessContext()?.userId;
-  if (!userId) return Promise.resolve(EMPTY_LAUNCHER_PREFS);
-  running ??= sync.syncLauncherPrefs(port(userId)).finally(() => {
+  if (!userId) {
+    chooseSearchEngine(undefined);
+    return Promise.resolve(EMPTY_LAUNCHER_PREFS);
+  }
+  running ??= sync.syncLauncherPrefs(port(userId)).then((prefs) => {
+    chooseSearchEngine(prefs.searchEngine);
+    return prefs;
+  }).finally(() => {
     running = null;
   });
   return running;

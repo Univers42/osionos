@@ -24,6 +24,7 @@ import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { openAssistant } from "./agentMenu";
 import { withFallbacks, type FallbackActions } from "./launcher/fallbacks";
 import { aliasInvocation } from "./launcher/launcherPrefs";
+import { WEB_SEARCH_ACTIONS } from "./launcher/webSearchActions";
 import { createPage } from "./menus/newPageAction";
 import type { PaletteCommand } from "./commands";
 import { askRows, helpRows, paletteModeHint, parsePaletteQuery, type PaletteMode, type PaletteScope } from "./paletteModes";
@@ -53,7 +54,7 @@ function copyAnswer(text: string): void {
   );
 }
 
-const FALLBACK_ACTIONS: FallbackActions = { ...ASK_ACTIONS, createPage: (title) => createPage(title), copy: copyAnswer };
+const FALLBACK_ACTIONS: FallbackActions = { ...ASK_ACTIONS, createPage: (title) => createPage(title), copy: copyAnswer, web: WEB_SEARCH_ACTIONS };
 
 const NOTHING_FOUND: Record<PaletteMode, string> = {
   search: "No pages found",

@@ -12,19 +12,29 @@
 
 
 // The rows that close the root search list once text is typed (spec §L5,
-// ruling LC19–LC20): the calculator answer, then Ask Binocle, Search messages
-// and Create page. Create page is last and Ask always precedes it, so Enter
+// ruling LC19–LC20): the calculator answer, then Ask Binocle, Search the web,
+// Search messages and Create page. Search the web follows Ask, so it never takes
+// Enter from a local row (ADR 0109 BD8), and nothing reaches the web while typing. Create page is last and Ask always precedes it, so Enter
 // never creates a page by default. The calculator row leads only once the
 // page results are in and none matched, so "2026-12-05" + Enter still opens
 // the page with that title.
+
+import type { WebSearchOffer } from "@/shared/lib/webTab";
 
 import { askRows, type AskActions, type PaletteScope } from "../paletteModes";
 import type { PaletteResult } from "../search";
 import { calculate } from "./calc";
 
+export interface WebSearchActions {
+  offer: () => WebSearchOffer;
+  search: (text: string) => void;
+  allow: (template: string) => void;
+}
+
 export interface FallbackActions extends AskActions {
   createPage: (title: string) => void;
   copy: (text: string) => void;
+  web: WebSearchActions;
 }
 
 export interface FallbackInput {
@@ -43,6 +53,16 @@ function calcRow(term: string, copy: (text: string) => void): PaletteResult | nu
   return { id: "calc", title: result.text, subtitle: "Press Enter to copy the result", kind: "answer", run: () => copy(result.text) };
 }
 
+/** BD9: a synced custom engine is named and allowed once before any words go to it. */
+function webRow(text: string, web: WebSearchActions): PaletteResult {
+  const offer = web.offer();
+  if (offer.needsAllow) {
+    const title = `Search the web with ${offer.host}? Press Enter to allow`;
+    return { id: "fallback:web", title, kind: "fallback", run: () => web.allow(offer.template) };
+  }
+  return { id: "fallback:web", title: `Search the web for “${text}”`, subtitle: offer.host, kind: "fallback", run: () => web.search(text) };
+}
+
 function fallbackRows(text: string, scope: PaletteScope, actions: FallbackActions): PaletteResult[] {
   const ask = askRows(text, actions).map((row) => ({ ...row, id: "fallback:ask", kind: "fallback" as const }));
   const messages: PaletteResult[] = scope.messages
@@ -55,7 +75,7 @@ function fallbackRows(text: string, scope: PaletteScope, actions: FallbackAction
     kind: "fallback",
     run: () => actions.createPage(text),
   };
-  return [...ask, ...messages, create];
+  return [...ask, webRow(text, actions.web), ...messages, create];
 }
 
 /** `rows` with the calculator answer and the fallback rows placed around them. */
