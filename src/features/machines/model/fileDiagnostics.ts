@@ -3,12 +3,12 @@
 // uri names a root id and a path inside it, never where the root is on the disk (WB23).
 import { useDiagnosticsStore, type IdeDiagnostic } from "@/features/ide/model/diagnosticsStore";
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
+import type { ProblemTarget } from "@/features/ide/model/problemTarget";
 import { isDiskModelUri, type FrameDiagnostic } from "./frameDiagnostics";
 import { fileTabPageId, openMachineFile } from "./machineFileTab";
 
 type Report = { key: string; uri: string; machine?: string; items: IdeDiagnostic[] };
 export type FileReport = { key: string; uri: string; machine?: string; items: readonly FrameDiagnostic[] };
-export type ProblemTarget = { label: string; detail: string; open(at?: { line: number; character: number }): void };
 
 // Insertion order is report order, so the last entry for a uri is its newest report.
 const reports = new Map<symbol, Report>();

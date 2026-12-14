@@ -15,13 +15,13 @@ import { AlertCircle, AlertTriangle, Info } from "lucide-react";
 
 import { useUserStore } from "@/features/auth";
 import { usePageStore } from "@/store/usePageStore";
+import { isDesktop } from "@/widgets/top-bar/model/desktop";
 import { buildIdeFileTree, flattenIdeTree } from "@/features/ide/model/ideFileTree";
 import { pagePathOf } from "@/features/ide/model/pagePathOf";
 import { useDiagnosticsStore, type IdeDiagnostic } from "@/features/ide/model/diagnosticsStore";
-import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
+import { defaultProblemTarget, problemGroups, type ProblemResolver } from "@/features/ide/model/problemTarget";
 
 const EMPTY: never[] = [];
-const URI_PREFIX = "file:///workspace/";
 
 function severityIcon(severity: number) {
   if (severity === 1) return <AlertCircle size={12} className="text-[var(--osio-danger)]" />;
@@ -29,9 +29,10 @@ function severityIcon(severity: number) {
   return <Info size={12} className="text-[var(--osio-code-fg-muted)]" />;
 }
 
-/** Diagnostics/Problems panel (P5): every LSP diagnostic across open documents,
- *  grouped by file, click-to-open. Fed by the lspClient publishDiagnostics tap. */
-export const IdeProblemsPanel: React.FC = () => {
+/** Diagnostics/Problems panel (P5): every diagnostic in the store, grouped by file, click-to-open.
+ *  `resolve` names each uri's file and opens it; the default knows workspace pages and the file
+ *  tabs from this computer (problemTarget.ts). */
+export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ resolve }) => {
   const workspaceId = useUserStore((s) => s.activeWorkspace()?._id ?? "");
   const pages = usePageStore((s) => s.pages[workspaceId]) ?? EMPTY;
   const byUri = useDiagnosticsStore((s) => s.byUri);
@@ -39,6 +40,7 @@ export const IdeProblemsPanel: React.FC = () => {
   // relPath → page, so a diagnostic URI resolves back to the page it opens.
   const pageByPath = React.useMemo(() => {
     const map = new Map<string, { id: string; title: string }>();
+    if (resolve) return map;
     for (const node of flattenIdeTree(buildIdeFileTree(pages))) {
       if (node.isFolder) continue;
       map.set(pagePathOf(node.page._id), {
@@ -47,29 +49,23 @@ export const IdeProblemsPanel: React.FC = () => {
       });
     }
     return map;
-  }, [pages]);
+  }, [pages, resolve]);
 
   const groups = React.useMemo(
-    () =>
-      Object.entries(byUri)
-        .filter(([, diags]) => diags.length > 0)
-        .map(([uri, diags]) => ({ uri, rel: uri.startsWith(URI_PREFIX) ? uri.slice(URI_PREFIX.length) : uri, diags }))
-        .sort((a, b) => a.rel.localeCompare(b.rel)),
-    [byUri],
-  );
-
-  const open = React.useCallback(
-    (rel: string, at?: { line: number; character: number }) => {
-      const target = pageByPath.get(rel);
-      if (!target) return;
-      if (at) useIdeRevealBus.getState().request({ pageId: target.id, line: at.line + 1, col: at.character + 1 });
-      usePageStore.getState().openPage({ id: target.id, workspaceId, kind: "page", title: target.title });
-    },
-    [pageByPath, workspaceId],
+    () => problemGroups(byUri, resolve ?? ((uri) => defaultProblemTarget(uri, pageByPath, workspaceId))),
+    [byUri, resolve, pageByPath, workspaceId],
   );
 
   if (groups.length === 0) {
-    return <p className="osio-code-empty">No problems detected.</p>;
+    return (
+      <div className="osio-code-empty">
+        <p>No problems detected.</p>
+        {isDesktop() && <p className="text-2xs text-[var(--osio-code-fg-muted)]">
+          Only files open in a tab are checked: there is no project-wide check, no tsconfig and no ESLint. Errors on
+          imports the editor cannot see are hidden, so a missing module is not reported.
+        </p>}
+      </div>
+    );
   }
 
   return (
@@ -78,11 +74,11 @@ export const IdeProblemsPanel: React.FC = () => {
         <div key={group.uri}>
           <button
             type="button"
-            onClick={() => open(group.rel)}
+            onClick={() => group.target.open()}
             className="flex min-h-6 w-full items-baseline gap-1.5 px-3 py-1 text-left font-medium text-[var(--osio-code-fg)] hover:bg-[var(--osio-code-btn-hover)]"
           >
-            <span className="truncate">{group.rel.split("/").pop()}</span>
-            <span className="min-w-0 truncate text-2xs text-[var(--osio-code-fg-muted)]">{group.rel}</span>
+            <span className="truncate">{group.target.label}</span>
+            <span className="min-w-0 truncate text-2xs text-[var(--osio-code-fg-muted)]">{group.target.detail}</span>
             <span className="ml-auto text-2xs tabular-nums text-[var(--osio-code-fg-muted)]">{group.diags.length}</span>
           </button>
           {group.diags
@@ -92,7 +88,7 @@ export const IdeProblemsPanel: React.FC = () => {
               <button
                 key={`${group.uri}:${i}`}
                 type="button"
-                onClick={() => open(group.rel, { line: d.line, character: d.character })}
+                onClick={() => group.target.open({ line: d.line, character: d.character })}
                 title={d.message}
                 className="flex min-h-6 w-full items-center gap-1.5 py-0.5 pl-8 pr-3 text-left hover:bg-[var(--osio-code-btn-hover)]"
               >
