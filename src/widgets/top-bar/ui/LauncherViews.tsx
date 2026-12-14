@@ -11,9 +11,9 @@
 /* ************************************************************************** */
 
 // The form views of the launcher's view stack (L4): Rename, Create page, Quick
-// capture, Preview and Quick AI render in the bar in place of the list. Loaded with
-// the list chunk, Quick AI in its own, never in the entry (LC1). Esc and the back
-// button pop (LauncherBody).
+// capture, Preview, Quick AI and Web search engine render in the bar in place of the
+// list. Loaded with the list chunk, Quick AI and Web search engine in their own, never
+// in the entry (LC1). Esc and the back button pop (LauncherBody).
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useUserStore } from "@/features/auth";
@@ -92,6 +92,7 @@ const QuickCaptureView: React.FC<{ onDone: ViewDone }> = ({ onDone }) => {
 };
 
 const QuickAiView = React.lazy(() => import("./QuickAiView").then((module) => ({ default: module.QuickAiView })));
+const SearchEngineView = React.lazy(() => import("./SearchEngineView").then((module) => ({ default: module.SearchEngineView })));
 
 export const LauncherViews: React.FC<{ view: LauncherView; commands: readonly PaletteCommand[]; onDone: ViewDone }> = ({ view, commands, onDone }) => {
   switch (view.kind) {
@@ -99,6 +100,7 @@ export const LauncherViews: React.FC<{ view: LauncherView; commands: readonly Pa
     case "rename": return <RenameView pageId={view.pageId} title={view.title} onDone={onDone} />;
     case "create-page": return <CreatePageView onDone={onDone} />;
     case "quick-capture": return <QuickCaptureView onDone={onDone} />;
+    case "search-engine": return <SearchEngineView onDone={onDone} />;
     case "preview": return <LauncherPreview pageId={view.pageId} title={view.title} />;
     case "list": return null;
   }

@@ -16,7 +16,7 @@
 
 import { useAutomationStore } from "@/features/automations/model/useAutomationStore";
 import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
-import { chooseSearchEngine, webTabMode } from "@/shared/lib/webTab";
+import { allowSearchTemplate, chooseSearchEngine, isFixedSearchEngine, searchEngineHost, webTabMode } from "@/shared/lib/webTab";
 import { noticingWriter } from "@/shared/lib/storage-full/noticingWrite";
 import { trySettingsGet, trySettingsPatch } from "@/store/settings/settingsStoreUtils";
 import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
@@ -73,6 +73,17 @@ export function launcherPrefs(): Promise<LauncherPrefs> {
 export function saveLauncherPrefs(prefs: LauncherPrefs): Promise<void> {
   const userId = getCurrentPageAccessContext()?.userId;
   return userId ? sync.saveLauncherPrefs(port(userId), prefs) : Promise.resolve();
+}
+
+/** Makes `template` this account's web search engine and returns the line to announce. A custom
+ *  one is allowed on this device as well (BD9): its owner has just typed its host here. */
+export async function saveSearchEngine(template: string): Promise<{ saved: boolean; line: string }> {
+  if (!getCurrentPageAccessContext()?.userId) return { saved: false, line: "Sign in to choose a web search engine." };
+  const prefs = await launcherPrefs();
+  chooseSearchEngine(template);
+  if (!isFixedSearchEngine(template)) allowSearchTemplate(template);
+  await saveLauncherPrefs({ ...prefs, searchEngine: template });
+  return { saved: true, line: `Web searches now use ${searchEngineHost(template)}.` };
 }
 
 function openTemplate(template: string, query: string): void {

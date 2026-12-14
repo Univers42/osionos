@@ -28,5 +28,14 @@ export function webTabCommands(actions: WebTabCommandActions): PaletteCommand[] 
   return [
     { id: "web.open", label: "Open web tab", group: "Web", keywords: WEB_WORDS, run: actions.open },
     { id: "web.open-beside", label: "Open web tab beside this page", group: "Web", keywords: [...WEB_WORDS, "split"], run: actions.openBeside },
+    {
+      id: "web.search-engine",
+      label: "Web search engine",
+      group: "Web",
+      keywords: ["search engine", "DuckDuckGo", "Google", "Bing", "Brave", "Startpage"],
+      view: { kind: "search-engine" },
+      // Only the launcher lists this command, and it pushes the view instead of calling run.
+      run: () => undefined,
+    },
   ];
 }

@@ -10,12 +10,19 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's web tab commands (ADR 0109).
+// The launcher's web tab commands and the "Web search engine" setting's decision
+// (ADR 0109 BD7): the five fixed engines, or a custom template only when it is one.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { SEARCH_ENGINES } from "../../src/shared/lib/webTab/index.ts";
+import { CUSTOM_ENGINE, decideSearchEngine, engineChoiceOf } from "../../src/widgets/top-bar/model/launcher/searchEngineSetting.ts";
+import { viewTitle } from "../../src/widgets/top-bar/model/launcher/views.ts";
 import { webTabCommands } from "../../src/widgets/top-bar/model/launcher/webTabCommands.ts";
+
+const DUCK = SEARCH_ENGINES[0].template;
+const CUSTOM = "https://search.example.org/find?q={query}";
 
 function recorded() {
   const calls: string[] = [];
@@ -35,7 +42,45 @@ test("Open web tab beside this page opens it in a new pane", () => {
   assert.deepEqual(calls, ["beside"]);
 });
 
+test("Web search engine opens its view instead of running", () => {
+  const { calls, byLabel } = recorded();
+  const command = byLabel("Web search engine");
+  assert.deepEqual(command?.view, { kind: "search-engine" });
+  command?.run();
+  assert.deepEqual(calls, []);
+  assert.equal(viewTitle({ kind: "search-engine" }), "Web search engine");
+});
+
 test("the command ids are unique", () => {
   const ids = recorded().commands.map((command) => command.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test("a fixed engine is chosen by its id", () => {
+  for (const engine of SEARCH_ENGINES) {
+    assert.deepEqual(decideSearchEngine({ engineId: engine.id, custom: "" }, DUCK), { template: engine.template });
+  }
+});
+
+test("a custom template is taken when it is one (BD7)", () => {
+  assert.deepEqual(decideSearchEngine({ engineId: CUSTOM_ENGINE, custom: `  ${CUSTOM} ` }, DUCK), { template: CUSTOM });
+});
+
+test("a refused custom template keeps the previous engine, with one line why", () => {
+  for (const bad of ["", "http://search.example.org/?q={query}", "https://search.example.org/?q=", "javascript:alert(1)//{query}"]) {
+    const decision = decideSearchEngine({ engineId: CUSTOM_ENGINE, custom: bad }, DUCK);
+    assert.ok("refused" in decision, bad);
+    assert.match(decision.refused, /https/u);
+    assert.match(decision.refused, /duckduckgo\.com/u);
+    assert.doesNotMatch(decision.refused, /\n|!/u);
+  }
+});
+
+test("an unknown engine id is refused", () => {
+  assert.ok("refused" in decideSearchEngine({ engineId: "altavista", custom: "" }, DUCK));
+});
+
+test("the form opens on the current engine", () => {
+  assert.deepEqual(engineChoiceOf(SEARCH_ENGINES[1].template), { engineId: SEARCH_ENGINES[1].id, custom: "" });
+  assert.deepEqual(engineChoiceOf(CUSTOM), { engineId: CUSTOM_ENGINE, custom: CUSTOM });
 });
