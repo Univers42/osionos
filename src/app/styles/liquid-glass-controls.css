@@ -180,6 +180,41 @@
   box-shadow: var(--lg-rim), 0 0 transparent, inset 2px -2px 3px 0 var(--lg-bloom-a), inset -2px 2px 3px 0 var(--lg-bloom-b);
 }
 
+/* The glass switch's colours, for the CSS switch laid out in the library's shape and for the
+   canvas alike (packages/osionos-ui/src/glass).
+
+   The knob is the library's white pill on every theme, as its own Switch says ("stays a white
+   pill in both themes"). A white pill needs a track it can be told from, and the dark themes'
+   accents are light (white on them reads 2.4:1 to 2.6:1, measured over accents.generated.css).
+   So the on track is the accent held to a luminance of 0.29 at most: the same colour, dimmed
+   in linear light until white reads 3.09:1 on it, and untouched when it is already darker (every
+   light theme). The library's own blue track sits at the same depth (3.25:1).
+
+   One exception: an accent as light as white itself (every linear channel 0.8 or more; Mono
+   dark, #FAFAFA) keeps its track, because dimmed it could not be told from the off track. There
+   the pill is dark instead.
+
+   A browser that reads no relative colour keeps the first rule: the accent under its own
+   foreground, the pair the CSS switch ships with (4.5:1 or more everywhere).
+   tests/canvas/glass-switch.test.ts reads the numbers below and proves 3:1 for every colour. */
+:root[data-material="liquid-glass"] {
+  --lg-switch-on: var(--osio-accent);
+  --lg-switch-knob: var(--osio-accent-fg);
+  --lg-switch-knob-edge: color-mix(in srgb, var(--osio-accent-fg) 90%, black);
+}
+
+@supports (color: color(from red srgb-linear r g b)) {
+  :root[data-material="liquid-glass"] {
+    /* 1 for an accent as light as white, 0 for any other. */
+    --lg-switch-pale: clamp(0, (min(r, g, b) - 0.8) * 100000, 1);
+    --lg-switch-dim: max(min(1, 0.29 / (0.2126 * r + 0.7152 * g + 0.0722 * b)), var(--lg-switch-pale));
+    --lg-switch-on: color(from var(--osio-accent) srgb-linear calc(r * var(--lg-switch-dim)) calc(g * var(--lg-switch-dim)) calc(b * var(--lg-switch-dim)));
+    --lg-switch-knob: color(from var(--osio-accent) srgb-linear calc(1 - 0.985 * var(--lg-switch-pale)) calc(1 - 0.985 * var(--lg-switch-pale)) calc(1 - 0.985 * var(--lg-switch-pale)));
+    /* The library's #e9ebef under its white pill; the same shade under the dark one. */
+    --lg-switch-knob-edge: color(from var(--lg-switch-knob) srgb-linear calc(r * 0.813) calc(g * 0.83) calc(b * 0.863));
+  }
+}
+
 /* The glass switch (packages/osionos-ui/src/glass): while its canvas shows the switch's current
    state, the CSS track and knob under it give way. Keyed on data-glass-painted, which the painter
    sets to the state its last copied frame shows and removes as soon as the switch moves away from
