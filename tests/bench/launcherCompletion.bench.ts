@@ -22,9 +22,9 @@ import { defineBench } from "./harness.ts";
 // Fixture (LS9): 10,000 pages, 400 commands, 5,000 visited sites, 300 frecency entries, all
 // from a seeded generator so every run completes the same texts.
 //
-// Measured 2026-12-14 (ide-gate.sh bench, node in the gate container): keystroke p95 271-816 ns,
-// after an open p95 6.66 ms, after a pages change p95 15.07 ms. One index rebuilt on every
-// open measured p95 15.95 ms, hence the split into three. LS9's ceiling is 16 ms p95; the
+// Measured 2026-12-14 (ide-gate.sh bench, node in the gate container): keystroke p95 0.5-1.2 µs,
+// after a re-render (new command list) p95 263 µs, after an open p95 6.85 ms, after a pages
+// change p95 14.69 ms. One index rebuilt on every open measured p95 15.95 ms, hence the split. LS9's ceiling is 16 ms p95; the
 // keystroke budget is tighter because a keystroke never rebuilds.
 //
 // Caveat: titles are words from a 40-word list, so far more entries share a short prefix than
@@ -86,6 +86,16 @@ export const bench = defineBench("launcherCompletion", [
       const opens = [0, 1].map(() => ({ frecency: frecencyTable(), visits: [...VISITS] }));
       let turn = 0;
       return () => localCompletion({ ...SOURCES, ...opens[turn++ & 1] }, "pla");
+    },
+  },
+  {
+    // The top bar hands out a new command list on every render, so this is any keystroke's cost.
+    name: "keystroke after a re-render: new command list",
+    budgetNs: LS9_CEILING_NS,
+    setup: () => {
+      const renders = [0, 1].map(() => ({ commands: [...COMMANDS] }));
+      let turn = 0;
+      return () => localCompletion({ ...SOURCES, ...renders[turn++ & 1] }, "pla");
     },
   },
   {

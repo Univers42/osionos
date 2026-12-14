@@ -49,13 +49,18 @@ test("LS8: each part is rebuilt only when its own source changes", () => {
   const first = completionIndexes(input);
   assert.deepEqual(completionIndexes({ ...input }), first);
   const newFrecency = completionIndexes({ ...input, frecency: new Map(input.frecency) });
-  assert.equal(newFrecency.titles, first.titles);
+  assert.equal(newFrecency.pages, first.pages);
+  assert.equal(newFrecency.commands, first.commands);
   assert.equal(newFrecency.sites, first.sites);
   assert.notEqual(newFrecency.picked, first.picked);
   const newVisits = completionIndexes({ ...input, visits: [...input.visits] });
-  assert.equal(newVisits.titles, first.titles);
+  assert.equal(newVisits.pages, first.pages);
   assert.notEqual(newVisits.sites, first.sites);
-  assert.notEqual(completionIndexes({ ...input, workspaceId: "w2" }).titles, first.titles);
+  // The command list is a new array on every top-bar render: only its small index rebuilds.
+  const newCommands = completionIndexes({ ...input, commands: [...input.commands] });
+  assert.equal(newCommands.pages, first.pages);
+  assert.notEqual(newCommands.commands, first.commands);
+  assert.notEqual(completionIndexes({ ...input, workspaceId: "w2" }).pages, first.pages);
 });
 
 test("LS8: across parts the higher frecency wins, then the shorter text, then pages before sites", () => {
