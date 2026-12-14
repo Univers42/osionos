@@ -288,3 +288,37 @@ button[role="switch"]:not([aria-checked="true"][data-glass-painted="on"], [aria-
 :root[data-osio-files-frames][data-material="liquid-glass"] [data-glass-host] {
   overflow: clip;
 }
+
+/* A range input the liquid-glass library's slider paints under (packages/osionos-ui/src/glass/
+   GlassSliderPaint.tsx, primitives/RangeInput.tsx). Until the first glass frame, and whenever the
+   glass cannot draw, the input keeps its own track and thumb. Once the glass is on screen they turn
+   transparent, and the thumb takes the glass pill's size (50 x 26 px, the library's 132 x 68 design
+   units at a 12 px track) so a press lands where the pill is drawn (ruling "glass kit 3", G3-16).
+   The input keeps its focus outline: the glass draws none. */
+:root[data-material="liquid-glass"] [data-glass-range][data-glass-ready] > input[type="range"] {
+  appearance: none;
+  background: transparent;
+}
+
+:root[data-material="liquid-glass"] [data-glass-range][data-glass-ready] > input[type="range"]::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+:root[data-material="liquid-glass"] [data-glass-range][data-glass-ready] > input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 50px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+}
+
+:root[data-material="liquid-glass"] [data-glass-range][data-glass-ready] > input[type="range"]::-moz-range-track {
+  background: transparent;
+}
+
+:root[data-material="liquid-glass"] [data-glass-range][data-glass-ready] > input[type="range"]::-moz-range-thumb {
+  width: 50px;
+  height: 26px;
+  border: 0;
+  background: transparent;
+}

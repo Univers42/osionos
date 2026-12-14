@@ -19,6 +19,7 @@ import {
   type UiScale,
 } from '@/shared/config/theme';
 
+import { RangeInput } from '@osionos/ui/primitives/RangeInput';
 import { APPEARANCE_CHOICES } from '@/shared/config/appearanceChoices';
 import { AxisRow } from './ui/AppearanceRow';
 import { CaretSettings } from './ui/CaretSettings';
@@ -59,16 +60,15 @@ const AccentPicker: React.FC<{ appearance: Appearance; paletteId: string; onChan
       {custom ? (
         <label className="mt-3 flex items-center gap-3 text-xs text-[var(--osio-fg-muted)]">
           Hue
-          <input
+          <RangeInput
             name="accent-hue"
-            type="range"
             min={0}
             max={359}
             step={1}
             value={appearance.hue}
             aria-label="Accent hue"
             aria-valuetext={`${appearance.hue} degrees`}
-            onChange={(event) => onChange({ hue: Number(event.target.value) })}
+            onValueChange={(hue) => onChange({ hue })}
             className="h-[var(--osio-control-h-md)] w-48 accent-[var(--osio-accent)]"
           />
           <output className="w-9 tabular-nums text-[var(--osio-fg-default)]">{appearance.hue}°</output>
