@@ -48,7 +48,7 @@ import { isWhiteboardReady } from "@/features/whiteboard/model/whiteboardAvailab
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 
 // The files-only Local edition (groot ADR 0092) has one owner and no server: sharing, people,
-// the AI agents and the marketplace live on a server, so their entries are not offered there.
+// the AI agents, the marketplace and GitHub Issues (ruling WB1) live on a server, so their entries are not offered there.
 const NEEDS_SERVER = (): boolean => !IS_LOCAL_FILES_EDITION;
 
 /** Fixed rail width (px) — matches the .rail CSS width. */
@@ -121,7 +121,7 @@ export const RAIL_GROUPS: readonly RailGroup[] = [
       { id: "scm", label: "Source Control", Icon: GitBranch, action: { kind: "panel", panel: "scm" } },
       { id: "run", label: "Run", Icon: Play, action: { kind: "panel", panel: "run" } },
       { id: "problems", label: "Problems", Icon: CircleAlert, action: { kind: "panel", panel: "problems" } },
-      { id: "issues", label: "Issues", Icon: Bug, action: { kind: "panel", panel: "issues" } },
+      { id: "issues", label: "Issues", Icon: Bug, action: { kind: "panel", panel: "issues" }, isAvailable: NEEDS_SERVER },
       // Only with a configured project: a stock build (no VITE_BAAS_URL) has no console to open.
       { id: "console", label: "BaaS Console", Icon: Server, action: { kind: "workspaceTab", makeTab: consoleTab }, isAvailable: () => Boolean((import.meta.env ?? {}).VITE_BAAS_URL) },
     ],
