@@ -52,8 +52,8 @@ export interface IdeLanguage {
 }
 
 /** A language the editor colors and nothing here runs or formats: its id is its grammar's. */
-function colored(monacoId: string, label: string, accent: string, extensions: string[], names?: string[]): IdeLanguage {
-  return { id: monacoId, label, extensions, names, accent, runnable: false, monacoId };
+function colored(monacoId: string, label: string, accent: string, extensions: string[]): IdeLanguage {
+  return { id: monacoId, label, extensions, accent, runnable: false, monacoId };
 }
 
 export const IDE_LANGUAGES: IdeLanguage[] = [
@@ -64,20 +64,20 @@ export const IDE_LANGUAGES: IdeLanguage[] = [
   { id: "javascript", label: "JavaScript", extensions: ["js", "mjs", "cjs", "jsx"], accent: "#f1e05a", runnable: true, runCmd: "node {file}", formatterId: "prettier", monacoId: "javascript" },
   { id: "typescript", label: "TypeScript", extensions: ["ts", "tsx", "mts", "cts"], accent: "#3178c6", runnable: true, runCmd: "node --experimental-strip-types {file}", formatterId: "prettier", monacoId: "typescript" },
   { id: "rust", label: "Rust", extensions: ["rs"], accent: "#dea584", runnable: true, runCmd: "rustc -O -o /tmp/a.out {file} && /tmp/a.out", formatterId: "rustfmt", monacoId: "rust" },
-  { id: "go", label: "Go", extensions: ["go"], names: ["go.mod", "go.work"], accent: "#00ADD8", runnable: true, runCmd: "go run {file}", formatterId: "gofmt", monacoId: "go" },
+  { id: "go", label: "Go", extensions: ["go"], accent: "#00ADD8", runnable: true, runCmd: "go run {file}", formatterId: "gofmt", monacoId: "go" },
   { id: "php", label: "PHP", extensions: ["php"], accent: "#4F5D95", runnable: true, runCmd: "php {file}", formatterId: "prettier", monacoId: "php" },
   { id: "sql", label: "SQL", extensions: ["sql"], accent: "#e38c00", runnable: false, formatterId: "prettier", monacoId: "sql" },
-  { id: "html", label: "HTML", extensions: ["html", "htm", "xhtml", "vue", "svelte", "astro"], accent: "#e34c26", runnable: false, formatterId: "prettier", monacoId: "html" },
+  { id: "html", label: "HTML", extensions: ["html", "htm", "xhtml"], accent: "#e34c26", runnable: false, formatterId: "prettier", monacoId: "html" },
   { id: "css", label: "CSS", extensions: ["css"], accent: "#563d7c", runnable: false, formatterId: "prettier", monacoId: "css" },
   { id: "scss", label: "Sass", extensions: ["scss", "sass"], accent: "#c6538c", runnable: false, formatterId: "prettier", monacoId: "scss" },
   { id: "less", label: "Less", extensions: ["less"], accent: "#1d365d", runnable: false, formatterId: "prettier", monacoId: "less" },
-  { id: "json", label: "JSON", extensions: ["json", "jsonc", "json5", "jsonl", "ndjson", "webmanifest"], names: [".babelrc", ".eslintrc", ".prettierrc"], accent: "#cbcb41", runnable: false, formatterId: "prettier", monacoId: "json" },
+  { id: "json", label: "JSON", extensions: ["json", "jsonc", "json5", "webmanifest"], names: [".babelrc", ".eslintrc", ".prettierrc"], accent: "#cbcb41", runnable: false, formatterId: "prettier", monacoId: "json" },
   // ponytail: .mdx, .vue, .svelte and .astro take the nearest grammar (Markdown, HTML). Their own when one is asked for.
   { id: "markdown", label: "Markdown", extensions: ["md", "markdown", "mdx", "omd", "xmd", "mdc", "mdown", "mkd"], accent: "#083fa1", runnable: false, formatterId: "prettier", monacoId: "markdown" },
   { id: "xml", label: "XML", extensions: ["xml", "svg", "xsl", "xslt", "xsd", "dtd", "plist", "xaml", "csproj", "props", "targets"], accent: "#0060ac", runnable: false, formatterId: "prettier", monacoId: "xml" },
   { id: "yaml", label: "YAML", extensions: ["yml", "yaml"], names: [".clang-format", ".clang-tidy"], accent: "#cb171e", runnable: false, formatterId: "prettier", monacoId: "yaml" },
   // --- the long tail (Monaco Monarch grammars, or ideMonarch.ts when Monaco has none) ---
-  { id: "shell", label: "Shell", extensions: ["sh", "bash", "zsh", "ksh", "command", "bats"], names: [".bashrc", ".bash_profile", ".bash_aliases", ".profile", ".zshrc", ".zshenv", ".zprofile", ".envrc"], accent: "#89e051", runnable: true, runCmd: "bash {file}", formatterId: "shfmt", monacoId: "shell" },
+  { id: "shell", label: "Shell", extensions: ["sh", "bash", "zsh", "ksh", "command"], names: [".bashrc", ".bash_profile", ".bash_aliases", ".profile", ".zshrc", ".zshenv", ".zprofile", ".envrc"], accent: "#89e051", runnable: true, runCmd: "bash {file}", formatterId: "shfmt", monacoId: "shell" },
   { id: "ruby", label: "Ruby", extensions: ["rb", "rake", "gemspec"], names: ["gemfile", "rakefile", "vagrantfile", "brewfile", "podfile"], accent: "#701516", runnable: true, runCmd: "ruby {file}", monacoId: "ruby" },
   { id: "lua", label: "Lua", extensions: ["lua"], accent: "#000080", runnable: true, runCmd: "lua {file}", monacoId: "lua" },
   { id: "perl", label: "Perl", extensions: ["pl", "pm"], accent: "#0298c3", runnable: true, runCmd: "perl {file}", monacoId: "perl" },
@@ -97,11 +97,20 @@ export const IDE_LANGUAGES: IdeLanguage[] = [
   { id: "toml", label: "TOML", extensions: ["toml"], names: ["cargo.lock", "poetry.lock", "uv.lock", "pipfile"], accent: "#9c4221", runnable: false, monacoId: "toml" },
   { id: "dockerfile", label: "Dockerfile", extensions: ["dockerfile", "containerfile"], names: ["dockerfile", "containerfile"], accent: "#384d54", runnable: false, monacoId: "dockerfile" },
   // --- infrastructure and configuration ---
-  colored("makefile", "Makefile", "#427819", ["mk", "mak", "make"], ["makefile", "gnumakefile"]),
+  // These borrow a grammar and none of the language's tools: gopls reads a go.mod opened as Go
+  // source and reports it broken, bash cannot run a .bats file, and Prettier's HTML or JSON parser
+  // would rewrite a component's script or refuse a file of one JSON value per line.
+  { ...colored("go", "Go module", "#00ADD8", []), id: "gomod", names: ["go.mod", "go.work"] },
+  { ...colored("shell", "Bats", "#89e051", ["bats"]), id: "bats" },
+  { ...colored("json", "JSON Lines", "#cbcb41", ["jsonl", "ndjson"]), id: "jsonl" },
+  { ...colored("html", "Vue", "#41b883", ["vue"]), id: "vue" },
+  { ...colored("html", "Svelte", "#ff3e00", ["svelte"]), id: "svelte" },
+  { ...colored("html", "Astro", "#ff5a03", ["astro"]), id: "astro" },
+  { ...colored("makefile", "Makefile", "#427819", ["mk", "mak", "make"]), names: ["makefile", "gnumakefile"] },
   colored("hcl", "Terraform", "#844FBA", ["tf", "tfvars", "hcl"]),
-  colored("ini", "INI", "#d1dbe0", ["ini", "cfg", "properties", "service", "timer", "socket", "mount", "desktop"], [".editorconfig", ".gitconfig", ".gitmodules", ".gitattributes", ".npmrc", ".shellcheckrc", ".pylintrc", ".flake8"]),
-  colored("conf", "Config", "#009639", ["conf", "cnf", "nginx"], [".htaccess"]),
-  colored("dotenv", "Environment", "#ECD53F", ["env"], [".env"]),
+  { ...colored("ini", "INI", "#d1dbe0", ["ini", "cfg", "properties", "service", "timer", "socket", "mount", "desktop"]), names: [".editorconfig", ".gitconfig", ".gitmodules", ".gitattributes", ".npmrc", ".shellcheckrc", ".pylintrc", ".flake8"] },
+  { ...colored("conf", "Config", "#009639", ["conf", "cnf", "nginx"]), names: [".htaccess"] },
+  { ...colored("dotenv", "Environment", "#ECD53F", ["env"]), names: [".env"] },
   colored("ignore", "Ignore list", "#f14e32", ["gitignore", "dockerignore"]),
   colored("diff", "Diff", "#88dddd", ["diff", "patch"]),
   colored("proto", "Protocol Buffers", "#4a90d9", ["proto"]),
@@ -207,7 +216,7 @@ function languageOfName(base: string): IdeLanguage | undefined {
 
 // The program a `#!` line names → the language of the script.
 const INTERPRETERS: Record<string, string> = {
-  sh: "shell", bash: "shell", zsh: "shell", dash: "shell", ksh: "shell", ash: "shell", bats: "shell",
+  sh: "shell", bash: "shell", zsh: "shell", dash: "shell", ksh: "shell", ash: "shell", bats: "bats",
   python: "python", node: "javascript", bun: "javascript", deno: "typescript", ruby: "ruby", perl: "perl", php: "php",
   lua: "lua", rscript: "r", pwsh: "powershell", make: "makefile", groovy: "groovy", swift: "swift", julia: "julia", tclsh: "tcl",
 };
@@ -235,7 +244,7 @@ export function languageForFileName(fileName: string, firstLine = ""): IdeLangua
   return languageOfName(baseName(fileName)) ?? languageOfShebang(firstLine) ?? PLAINTEXT_LANGUAGE;
 }
 
-const TAB_LANGUAGES = new Set(["c", "go", "makefile"]);
+const TAB_LANGUAGES = new Set(["c", "go", "gomod", "makefile"]);
 
 /** Make needs a real tab before every recipe line, gofmt writes tabs, and 42's norm
  *  indents C with tabs: a new or unindented file of these kinds indents with tabs.

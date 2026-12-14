@@ -9,7 +9,9 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 
 import { IDE_LANGUAGES, languageForFileName } from "../../src/features/ide/model/ideLanguages.ts";
+import { canFormat } from "../../src/features/ide/model/formatCode.ts";
 import { MONARCH_DEFINITIONS } from "../../src/features/ide/model/ideMonarch.ts";
+import { lspServerFor } from "../../src/features/ide/model/lspClient.ts";
 import { buildEditorTheme, resolveEditorColors } from "../../src/features/ide/ui/editorPalette.ts";
 
 const { compile } = await import("monaco-editor/editor/standalone/common/monarch/monarchCompile.js");
@@ -143,8 +145,8 @@ test("the technologies this workspace is built with each open in their own langu
     "Cargo.toml": "toml", "Cargo.lock": "toml", "main.c": "c", "list.hpp": "cpp", "vec.tpp": "cpp", "libasm.s": "asm", ".env": "dotenv", ".env.local": "dotenv",
     ".env.example": "dotenv", ".gitignore": "ignore", ".dockerignore": "ignore", "Dockerfile.dockerignore": "ignore", "nginx.conf": "conf",
     "default.conf.template": "conf", "fix.patch": "diff", "unit.service.in": "ini", ".editorconfig": "ini", ".npmrc": "ini", "sonar.properties": "ini",
-    "go.mod": "go", "commands.bats": "shell", ".zshrc": "shell", "settings.json.example": "json", "events.jsonl": "json", "README.md": "markdown",
-    "welcome.xmd": "markdown", "rule.mdc": "markdown", "Eyebrow.astro": "html", "Draw.svelte": "html", "App.vue": "html", "theme.scss": "scss",
+    "go.mod": "gomod", "commands.bats": "bats", ".zshrc": "shell", "settings.json.example": "json", "events.jsonl": "jsonl", "README.md": "markdown",
+    "welcome.xmd": "markdown", "rule.mdc": "markdown", "Eyebrow.astro": "astro", "Draw.svelte": "svelte", "App.vue": "vue", "theme.scss": "scss",
     "schema.graphql": "graphql", "api.proto": "proto", Jenkinsfile: "groovy", Gemfile: "ruby", "build.gradle.kts": "kotlin", "query.pgsql": "pgsql",
   };
   for (const [name, id] of Object.entries(cases)) assert.equal(languageForFileName(name).id, id, name);
@@ -157,4 +159,15 @@ test("a script with no telling name is read from its first line; a name always w
     ["LICENSE", "", "plaintext"], ["main.py", "#!/bin/sh", "python"],
   ];
   for (const [name, firstLine, id] of cases) assert.equal(languageForFileName(name, firstLine).id, id, `${name} ${firstLine}`);
+});
+
+// gopls read a go.mod opened as Go source and reported it broken (seen in review, 2026-12-14).
+test("a file that borrows a grammar borrows none of the language's tools", () => {
+  const borrowed: Record<string, string> = { "go.mod": "go", "go.work": "go", "commands.bats": "shell", "events.jsonl": "json", "App.vue": "html", "Draw.svelte": "html", "Eyebrow.astro": "html" };
+  for (const [name, grammar] of Object.entries(borrowed)) {
+    const language = languageForFileName(name);
+    assert.equal(language.monacoId, grammar, name);
+    assert.deepEqual([language.runnable, language.formatterId, canFormat(language.id), lspServerFor(language.id)], [false, undefined, false, null], name);
+  }
+  assert.equal(languageForFileName("suite", "#!/usr/bin/env bats").id, "bats");
 });
