@@ -5,9 +5,9 @@ import type * as Json from "monaco-editor/languages/features/json/register";
 import type * as Ts from "monaco-editor/languages/features/typescript/register";
 
 // The one gate for TS/JS Problems (amendment 1, WB53): Monaco's TS worker has no idle stop, so ten
-// TS tabs measured 1162–1214 MiB package PSS (files smoke, 2026-12-14) until hidden tabs park it
-// (WB46–WB51). Off: .ts/.js report no Problems.
-export const TS_PROBLEMS_ON = false;
+// TS tabs measured 1162–1214 MiB package PSS (files smoke, 2026-12-14) before a tab hidden 30 s
+// parked it (fileTsPark.ts, WB46–WB51). Off: .ts/.js report no Problems.
+export const TS_PROBLEMS_ON = true;
 
 // Caveat: 2307 (cannot find module) and 2792 (did you mean moduleResolution) are dropped because
 // the worker cannot see the disk, so every import of a package or a sibling file would be one. That

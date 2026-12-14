@@ -32,7 +32,7 @@ test("on the desktop the empty state says only open files are checked, with no p
   assert.match(html, /tsconfig/);
   assert.match(html, /ESLint/);
   assert.match(html, /imports/);
-  assert.match(html, /TypeScript and JavaScript files are not checked yet/, "WB53: TS/JS report no Problems");
+  assert.doesNotMatch(html, /not checked yet/, "WB53: TS/JS report Problems once parking is green");
 });
 
 test("each group is labelled by the resolver it is given, in detail order", () => {
