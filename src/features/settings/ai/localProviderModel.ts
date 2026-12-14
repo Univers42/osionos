@@ -45,7 +45,16 @@ export function localProviderError(error: unknown): string {
         return "A confirmation dialog is already open.";
       case "invalid_provider":
         return "That URL or model is not accepted: use https, or http only for localhost.";
+      case "invalid_guess_settings":
+        return "List up to 5 models, one per line, each written as the provider names it.";
+      case "no_provider":
+        return "Set an AI provider above first.";
     }
   }
   return error instanceof Error ? error.message : "The AI provider request failed.";
+}
+
+/** ADR 0114 LS34: the guess models box, one model per line (commas also split); main checks each. */
+export function parseGuessModels(text: string): string[] {
+  return text.split(/[\n,]/).map((model) => model.trim()).filter((model) => model !== "");
 }
