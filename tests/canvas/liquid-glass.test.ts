@@ -185,9 +185,15 @@ test("the material's sheets declare no filter and no backdrop-filter, hide nothi
 
 // A stacking context on a list holds the fixed menus inside it under the list's neighbours:
 // while the lens isolated the activity bar, the rail's Home menu opened under the sidebar.
-test("no rule of the material makes a stacking context at rest", () => {
+// The one exception is a glass host (ruling "glass kit 2", G2-6): the engine's canvas sits at
+// z-index -1 and needs its host to hold it. A host is a Button, which holds no menu.
+test("no rule of the material makes a stacking context at rest, but a glass Button for its own canvas", () => {
   const trapping = declarations().filter((entry) => ["isolation", "z-index", "contain", "will-change", "mix-blend-mode"].includes(entry.property));
-  assert.deepEqual(trapping, []);
+  assert.deepEqual(trapping, [{ selector: ':root[data-material="liquid-glass"] :where([data-glass-host])', property: "isolation", value: "isolate" }]);
+  assert.match(readAppFile("packages/osionos-ui/src/atoms/Button.tsx"), /<button type=\{type\} data-osio-button="" data-glass-host=/, "the host is the Button itself");
+  const hosts = [...appSources("src"), ...appSources("packages/osionos-ui/src")]
+    .filter((file) => file.endsWith(".tsx") && !file.includes("/vendor/") && /data-glass-host=/.test(readFileSync(file, "utf8")));
+  assert.deepEqual(hosts, ["packages/osionos-ui/src/atoms/Button.tsx"], "nothing else is a glass host");
 });
 
 test("no --osio-* property reaches a filter in any stylesheet a theme could override", () => {
@@ -210,7 +216,8 @@ test("every shadow the material adds is inset, or one the plain look already cas
   const shadows = declarations().filter((entry) => ["box-shadow", "--lg-rim", "--lg-well", "--lg-lens-shadow", "--osio-pane-shadow", "--osio-dock-shadow"].includes(entry.property));
   assert.ok(shadows.length > 10);
   for (const { selector, property, value } of shadows) {
-    for (const layer of layers(value)) {
+    // (A shadow taken away, however firmly, is not one added.)
+    for (const layer of layers(value.replace(/\s*!important$/, ""))) {
       const fine = layer.startsWith("inset ") || NOTHING.has(layer) || KNOBS.has(layer) || ALREADY_CAST.has(layer);
       assert.ok(fine, `${selector} { ${property}: ${layer} }`);
       if (property === "--lg-rim" || property === "--lg-well") assert.ok(layer.startsWith("inset ") || NOTHING.has(layer), `${property} must be inset: ${layer}`);
@@ -226,8 +233,16 @@ test("every shadow the material adds is inset, or one the plain look already cas
 // Caveat: a text match on each selector's tail. It holds the shape every rule here uses (the
 // guard last, on the subject) and would miss a guard written some other equivalent way.
 test("a shadow on anything that can take focus stands down for the focus ring's own inset tint", () => {
-  const subjects = declarations()
-    .filter((entry) => entry.property === "box-shadow")
+  const shadowRules = declarations().filter((entry) => entry.property === "box-shadow");
+  // A rule that takes every shadow away for good takes the focus wash with it (a glass host,
+  // whose glass draws its own): its subject wears a stronger outline instead (G2-17).
+  const taking = shadowRules.filter((entry) => /^none\s*!important$/.test(entry.value));
+  for (const { selector } of taking) {
+    const ring = declarations().find((entry) => entry.selector === `${selector}:focus-visible` && entry.property === "outline-color");
+    assert.match(ring?.value ?? "", /^color-mix\(in srgb, var\(--osio-fg-default\) \d+%, transparent\)$/, `${selector} keeps a focus outline`);
+  }
+  const subjects = shadowRules
+    .filter((entry) => !taking.includes(entry))
     .flatMap((entry) => entry.selector.split(/,(?![^()]*\))(?=\s*:root)/).map((selector) => selector.trim()));
   assert.ok(subjects.length >= 12, `only ${subjects.length} shadow rules found`);
   // Not focusable: the lens (a pseudo-element), the switch's knob and the checkbox's box (spans).

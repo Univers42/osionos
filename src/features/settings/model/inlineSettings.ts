@@ -105,6 +105,7 @@ export function inlineSettings(): InlineSetting[] {
     axisSetting("surface", ["glass", "liquid", "blur", "transparency"]),
     axisSetting("elevation", ["shadow", "elevation"]),
     axisSetting("borders", ["outline"]),
+    axisSetting("glassControls", ["glass", "liquid", "refraction", "button"]),
     axisSetting("caretColor", ["cursor"]),
     axisSetting("caretShape", ["cursor"]),
     axisSetting("caretBlink", ["cursor"]),

@@ -144,7 +144,8 @@ test("at 1440, 768 and 320 px wide every switch on screen keeps the library's sh
   for (const width of [1440, 768, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(400);
-    const boxes = await switches(page).evaluateAll((all) => all.map((button) => button.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => ({ left: box.left, right: box.right, width: box.width, height: box.height })));
+    // A box is right minus left in single precision: a switch laid out at a fraction of a pixel reports 49.99998 for 50.
+    const boxes = await switches(page).evaluateAll((all) => all.map((button) => button.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => ({ left: box.left, right: box.right, width: Math.round(box.width * 100) / 100, height: Math.round(box.height * 100) / 100 })));
     await page.screenshot({ path: testInfo.outputPath(`switches-${width}.png`) });
     expect(boxes.length, `${width}px shows the switches`).toBeGreaterThan(3);
     for (const box of boxes) {

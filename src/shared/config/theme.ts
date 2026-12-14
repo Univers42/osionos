@@ -213,7 +213,7 @@ export function persistAppearance(appearance: Appearance) {
  *  it changes what a paste does, not what the document looks like. */
 export const ATTRIBUTE_AXES = [
   "accent", "density", "radius", "uiScale", "linkUnderline", "scrollbars", "motion", "animatedImages", "hovercards",
-  "caretColor", "caretShape", "caretBlink", "surface", "elevation", "borders",
+  "caretColor", "caretShape", "caretBlink", "surface", "elevation", "borders", "glassControls",
   "pageTransition", "overlayTransition", "motionSpeed", "easing", "pressFeedback", "dragMotion",
 ] as const;
 

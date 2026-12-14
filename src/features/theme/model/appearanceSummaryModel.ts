@@ -13,6 +13,7 @@ export function sectionFor(axis: string): string {
     case 'surface':
     case 'elevation':
     case 'borders':
+    case 'glassControls':
       return 'style';
     case 'accent':
     case 'hue':
