@@ -59,12 +59,14 @@ test("the empty area and the folder header offer create, Paste and the edits swi
   assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
 });
 
-test("a machine's folder is offered no Cut, Copy, Paste or Duplicate: main's clip runs on this computer's folders", () => {
+test("a machine's folder gets Cut, Copy, Paste and Duplicate held exactly as this computer's folder does (MW21)", () => {
+  const clipOf = (kind: "local" | "machine", at: { row: boolean; armed: boolean; edits: boolean }) =>
+    desktopMenuItems({ row: at.row, held: heldReason(at), edits: at.edits, root: { kind, readOnly: false } })
+      .filter((item) => ["cut", "copy", "paste", "duplicate"].includes(item.id));
   for (const row of [true, false]) for (const edits of [true, false]) for (const armed of [true, false]) {
-    const root = { kind: "machine", readOnly: false } as const;
-    const labels = desktopMenuItems({ row, held: heldReason({ armed, edits }), edits, root }).map((item) => item.label);
-    assert.deepEqual(labels.filter((label) => /duplicate|^cut$|^copy$|paste/i.test(label)), []);
+    assert.deepEqual(clipOf("machine", { row, armed, edits }), clipOf("local", { row, armed, edits }));
   }
+  assert.equal(clipOf("machine", { row: true, armed: true, edits: true }).length, 4);
 });
 
 test("the menu's arrow keys cycle, Home and End jump, Escape and Tab close", () => {
