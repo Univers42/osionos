@@ -23,7 +23,8 @@ import { codeBlockOf, createCodeFileBlock } from "@/features/ide/model/codeFile"
 import { usePageStore } from "@/store/usePageStore";
 import { derivePageState } from "@/store/pageStore.helpers";
 import { getPerfDurations, isPerfEnabled, resetPerfMetrics } from "@osionos/perf-probe";
-import { Toggle } from "@/shared/ui";
+import { Button, Toggle } from "@/shared/ui";
+import { GlassBodyProvider } from "@osionos/ui/glass/GlassBodyProvider";
 import { createPerfPage, resolvePerfWorkspace } from "./loadTest";
 
 // Not "perf-page-": loadTest's __perfSeed prunes that prefix on every call.
@@ -45,6 +46,7 @@ declare global {
   var __perfDurations: ((name: string) => number[]) | undefined;
   var __perfReset: (() => void) | undefined;
   var __perfMountToggles: ((count: number) => () => void) | undefined;
+  var __perfMountButtons: ((onScreen: number, near: number) => () => void) | undefined;
 }
 
 function makeFixturePage(id: string, overrides: Partial<PageEntry>): PageEntry {
@@ -122,6 +124,27 @@ export function perfMountToggles(count: number): () => void {
   };
 }
 
+const BUTTON_TONES = ["default", "primary", "danger"] as const;
+
+/**
+ * Mounts a row of `onScreen` Buttons along the bottom of the viewport and `near` more in rows just
+ * below it, out of sight but close enough for the glass body to mount its layer
+ * (glassButton.perf.spec.mjs); returns the unmount.
+ */
+export function perfMountButtons(onScreen: number, near: number): () => void {
+  const host = document.createElement("div");
+  host.dataset.perfButtons = "";
+  host.style.cssText = `position:fixed;left:120px;top:calc(100vh - 56px);z-index:50;display:grid;grid-template-columns:repeat(${onScreen},132px);gap:40px 12px;padding:12px;background:var(--osio-bg-surface)`;
+  document.body.append(host);
+  const root = createRoot(host);
+  const buttons = Array.from({ length: onScreen + near }, (_, index) => createElement(Button, { key: index, tone: BUTTON_TONES[index % BUTTON_TONES.length] }, `Perf button ${index + 1}`));
+  root.render(createElement(GlassBodyProvider, null, buttons));
+  return () => {
+    root.unmount();
+    host.remove();
+  };
+}
+
 if (isPerfEnabled()) {
   globalThis.__perfSeedPages = perfSeedPages;
   globalThis.__perfSeedFolder = perfSeedFolder;
@@ -132,4 +155,5 @@ if (isPerfEnabled()) {
   globalThis.__perfDurations = getPerfDurations;
   globalThis.__perfReset = resetPerfMetrics;
   globalThis.__perfMountToggles = perfMountToggles;
+  globalThis.__perfMountButtons = perfMountButtons;
 }

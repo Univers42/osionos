@@ -24,7 +24,7 @@ export interface ChoiceOption<T extends string> {
 /** The appearance axes that are a closed list of named values (accent and hue are not). */
 export type ChoiceAxis =
   | "density" | "radius" | "uiScale"
-  | "surface" | "elevation" | "borders"
+  | "surface" | "elevation" | "borders" | "glassControls"
   | "caretColor" | "caretShape" | "caretBlink"
   | "linkUnderline" | "scrollbars" | "motion" | "pageTransition" | "overlayTransition" | "motionSpeed" | "easing" | "pressFeedback"
   | "dragMotion"
@@ -40,6 +40,7 @@ export const APPEARANCE_CHOICES: { readonly [K in ChoiceAxis]: AxisChoices<K> } 
   radius: { label: "Corners", options: [{ value: "sharp", label: "Sharp" }, { value: "default", label: "Default" }, { value: "round", label: "Round" }] },
   uiScale: { label: "Text size", options: [{ value: "small", label: "Small" }, { value: "default", label: "Default" }, { value: "large", label: "Large" }] },
   surface: { label: "Surface", options: [{ value: "solid", label: "Solid" }, { value: "frosted", label: "Frosted" }, { value: "glass", label: "Glass" }, { value: "liquid", label: "Liquid Glass" }] },
+  glassControls: { label: "Glass buttons", options: [{ value: "plain", label: "Painted" }, { value: "refracting", label: "Refracting" }] },
   elevation: { label: "Depth", options: [{ value: "flat", label: "Flat" }, { value: "default", label: "Default" }, { value: "deep", label: "Deep" }] },
   borders: { label: "Borders", options: [{ value: "none", label: "None" }, { value: "default", label: "Default" }, { value: "strong", label: "Strong" }] },
   caretColor: {

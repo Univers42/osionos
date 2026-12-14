@@ -6,17 +6,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { leastContrast, type Mode, type Tokens, withoutComments } from "./glass-model.ts";
+import { leastContrast, withoutComments } from "./glass-model.ts";
+import { tokenSets } from "./glass-token-sets.ts";
 import { readAppFile } from "./tokens-css.ts";
 import "./page-stub.ts";
 
 const { computedToHex } = await import("../../packages/osionos-ui/src/glass/resolveColour.ts");
 const { HANDED_ON, LIGHT, stepSpring } = await import("../../packages/osionos-ui/src/glass/vendor/engine.ts");
-const { resolvedTokens } = await import("../../scripts/tokens/aliases.mjs");
-const { MODES, PALETTES } = await import("../../scripts/tokens/palettes.mjs");
-const { DEFAULT_PALETTE } = await import("../../src/shared/config/theme.ts");
-const { compileTheme, parseThemeDoc } = await import("../../src/shared/config/themeDoc.ts");
-const { SHIPPED_THEMES } = await import("../../src/shared/config/themes/index.ts");
 
 const GLASS = "packages/osionos-ui/src/glass";
 
@@ -82,18 +78,6 @@ test("the CSS switch gives way only under the material and only while the canvas
 // Caveat: the rule is read out of the sheet with patterns, so one rewritten in another shape
 // fails to match (a red test, never a silent pass), and the model is this file's arithmetic, not
 // a browser's: tests/e2e/functional/glassSwitch.spec.mjs samples the drawn track.
-const HEX = /^#[0-9a-f]{6}$/i;
-const tokenSets: { name: string; tokens: Tokens }[] = PALETTES.flatMap((palette: { id: string }) => (MODES as readonly Mode[]).map((mode) => ({ name: `${palette.id} ${mode}`, tokens: resolvedTokens(palette, mode) })));
-for (const theme of SHIPPED_THEMES) {
-  const { doc } = parseThemeDoc(theme);
-  if (!doc?.colors || doc.layout?.material === "none") continue;
-  const compiled = compileTheme(doc);
-  const palette = PALETTES.find((entry: { id: string }) => entry.id === (compiled.palette ?? DEFAULT_PALETTE));
-  for (const mode of (compiled.base ? [compiled.base] : MODES) as readonly Mode[]) {
-    const own = Object.fromEntries(Object.entries(compiled.vars).filter(([, value]) => HEX.test(value as string)));
-    tokenSets.push({ name: `${theme.name} ${mode}`, tokens: { ...resolvedTokens(palette, mode), ...own } });
-  }
-}
 
 interface SwitchRule {
   /** An accent whose every linear channel reaches this counts as pale. */

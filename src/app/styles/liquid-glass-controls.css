@@ -20,7 +20,7 @@
    The gloss ends at 30% of the height, above the first line of text, so it never sits behind
    a letter. */
 :root[data-material="liquid-glass"] :is(
-  [data-osio-button]:is([class*="bg-[var(--osio-bg-surface)]"], [class*="bg-[var(--osio-accent)]"], [class*="bg-[var(--osio-danger)]"]),
+  [data-osio-button]:is([class*="bg-[var(--osio-bg-surface)]"], [class*="bg-[var(--osio-accent)]"], [class*="bg-[var(--osio-danger)]"]):not([data-glass-ready], [data-glass-sampling]),
   button[role="switch"][class*="rounded-full"] > span,
   input[type="checkbox"].peer:is(:checked, :indeterminate) + span
 ) {
@@ -60,7 +60,7 @@
   --lg-gloss-now: var(--lg-gloss-lit);
 }
 
-:root[data-material="liquid-glass"]:not([data-press-feedback]) [data-osio-button]:active:not(:disabled, [aria-disabled="true"]) {
+:root[data-material="liquid-glass"]:not([data-press-feedback]) [data-osio-button]:active:not(:disabled, [aria-disabled="true"], [data-glass-ready]) {
   scale: 0.96;
 }
 
@@ -233,4 +233,58 @@ button[role="switch"]:not([aria-checked="true"][data-glass-painted="on"], [aria-
 :root[data-material="liquid-glass"] button[role="switch"][aria-checked="true"][data-glass-painted="on"] > [data-toggle-knob],
 :root[data-material="liquid-glass"] button[role="switch"][aria-checked="false"][data-glass-painted="off"] > [data-toggle-knob] {
   visibility: hidden;
+}
+
+/* A control whose body the liquid-glass engine paints (packages/osionos-ui/src/glass/GlassBody.tsx,
+   vendor/kit). These are the rules the library injects in a <style> of its own, kept here so
+   nothing needs an inline stylesheet (vendor/kit/VENDOR.md, P2).
+
+   Until the first glass frame, and whenever the glass cannot draw, the host keeps the CSS body
+   above. While the engine reads the host's own fill it marks it data-glass-sampling, and the
+   gloss (a background-image, which the engine refuses) steps aside for that read too. Once the
+   glass is drawn the host gives up its fill, border and shadows to it.
+
+   The first rule is layered, as in the library: a host placed with a utility (absolute, fixed,
+   sticky) keeps that placement. A Button carries data-glass-host only while Appearance asks for
+   Refracting and the glass may paint (GlassBodyProvider), so none of this touches a Painted one. */
+@layer components {
+  :root[data-material="liquid-glass"] :where([data-glass-host]) {
+    position: relative;
+    isolation: isolate;
+  }
+}
+
+:root[data-material="liquid-glass"] [data-glass-host] {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:root[data-material="liquid-glass"] [data-glass-host][data-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* The app's focus mark is a grey outline and a grey wash over the control (global.css); the wash
+   is an inset shadow, which the glass has just taken. The outline that is left carries the mark
+   alone, so it is drawn stronger: 3:1 off every ground a Button sits on, in every theme
+   (tests/canvas/glass-kit.test.ts; ruling "glass kit 2", G2-17). */
+:root[data-material="liquid-glass"] [data-glass-host][data-glass-ready]:focus-visible {
+  outline-color: color-mix(in srgb, var(--osio-fg-default) 80%, transparent);
+}
+
+/* A glass control answers a press with its own light. No CSS press scale (the Button's own, the
+   material's, the Squish preference) moves its box, so it covers the same pixels held as at rest
+   (G2-16). */
+:root[data-material="liquid-glass"] [data-glass-host][data-glass-ready]:active {
+  scale: none !important;
+}
+
+/* The desktop files edition. A files frame takes edits only while nothing is painted over it
+   (IntersectionObserver v2, groot ADR 0099 LF31), and the glass's canvas reaches 8 to 10 px past
+   its Button: transparent there, but over the frame all the same (measured: a glass Button up to
+   9 px above a stand-in frame turned its isVisible false). In that edition the canvas is cut at
+   the Button's own edge, so a glass Button covers nothing its CSS body did not (ruling "glass
+   kit 2", G2-18). */
+:root[data-osio-files-frames][data-material="liquid-glass"] [data-glass-host] {
+  overflow: clip;
 }
