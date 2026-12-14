@@ -3,7 +3,7 @@
 // events. It runs only on the node's own page. Its errors are the VFS taxonomy, so the tree and the
 // editor read them as they read any other filesystem. A remembered computer opens with its device
 // secret (D1); a refusal forgets whichever secret was refused, and the next opening asks again.
-import { fsError, type FsErrorCode } from "./errors";
+import { FsError, fsError, type FsErrorCode } from "./errors";
 
 const CLOSE_AUTH = 4401;
 const WIRE_ERRORS = new Set<FsErrorCode>([
@@ -17,8 +17,11 @@ const WIRE_WHYS = new Set<unknown>([
   "no-atomic-replace", "name", "server-read-only",
 ]);
 
-/** The node's own word for a save over a file that changed: not an error, a choice for the person. */
-export class DiskConflict extends Error {}
+/** The node's own word for a save over a file that changed: not an error, a choice for the person.
+ *  A delete main's box was asking about answers it too, when the item changed meanwhile. */
+export class DiskConflict extends FsError {
+  constructor() { super("Conflict"); }
+}
 
 /** The socket's first message: one credential and the app origin it was granted under (TB3). */
 export type NodeFsCredential = ({ token: string } | { secret: string } | { device: string; assertion: string }) & { appOrigin: string };

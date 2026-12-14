@@ -25,6 +25,7 @@ export type FsErrorCode =
   | "TooLarge"
   | "Interrupted"
   | "Unsupported"
+  | "Conflict"
   | "Io";
 
 /** A filesystem error: a taxonomy code + the URI it concerns + optional detail. */

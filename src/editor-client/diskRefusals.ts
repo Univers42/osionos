@@ -25,8 +25,12 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "move:Unsupported": "A folder cannot move into itself, and nothing moves from one disk to another.",
   "move:TooLarge": "The folder holds too much to check before a move (more than 10 000 items).",
   "move:Interrupted": "Another question is still open. Answer it, then move again.",
-  "rename:AlreadyExists": "Something in this folder already has that name.",
+  // A case-only rename on a case-blind disk (macOS) answers this too, so it names no other file.
+  "rename:AlreadyExists": "A file or folder with this name is already there (names may ignore case on this disk).",
+  // Main's declined rename box and a .git reached through a link both answer it bare.
+  "rename:PermissionDenied": "This was not renamed: it is protected, or the change was declined.",
   "rename:Unsupported": "A name can change only within its folder, and never over another item.",
+  "delete:Conflict": "This changed while ASAP was asking, so nothing was deleted. Try again.",
   "delete:TooLarge": "The folder holds too much to check before it is deleted.",
   "save:TooLarge": "This file is too large to save here.",
 
