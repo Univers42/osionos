@@ -19,16 +19,16 @@ type Action = { label: string; onClick: () => void; icon: React.ReactNode };
 
 export const ExplorerToolbar: React.FC<{
   label?: string;
-  onNewFile?: () => void;
-  onNewFolder?: () => void;
+  onNewFile: () => void;
+  onNewFolder: () => void;
   onRefresh: () => void;
   onCollapseAll: () => void;
   onImportFolder?: () => void;
   onExportZip?: () => void;
 }> = ({ label = "Files", onNewFile, onNewFolder, onRefresh, onCollapseAll, onImportFolder, onExportZip }) => {
   const actions: (Action | null)[] = [
-    onNewFile ? { label: "New file", onClick: onNewFile, icon: <FilePlus size={14} /> } : null,
-    onNewFolder ? { label: "New folder", onClick: onNewFolder, icon: <FolderPlus size={14} /> } : null,
+    { label: "New file", onClick: onNewFile, icon: <FilePlus size={14} /> },
+    { label: "New folder", onClick: onNewFolder, icon: <FolderPlus size={14} /> },
     onImportFolder ? { label: "Import folder", onClick: onImportFolder, icon: <FolderInput size={14} /> } : null,
     onExportZip ? { label: "Export as .zip", onClick: onExportZip, icon: <Download size={14} /> } : null,
     { label: "Collapse all", onClick: onCollapseAll, icon: <ChevronsDownUp size={14} /> },

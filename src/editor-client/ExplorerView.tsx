@@ -15,7 +15,7 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
-import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, offersWrites, opensFolderNatively } from "./desktopSession";
+import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
@@ -123,7 +123,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive 
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={session.desktop ? undefined : setMenu} readOnly={!offersWrites(session)} confirmsDelete={confirmsDeleteInFrame(session)} />
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={session.desktop ? undefined : setMenu} confirmsDelete={confirmsDeleteInFrame(session)} />
       {menu && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
     </div>
   );

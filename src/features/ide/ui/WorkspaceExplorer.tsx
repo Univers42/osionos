@@ -42,8 +42,8 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
       >
         <ExplorerToolbar
           label={copy.toolbar}
-          onNewFile={newIn?.("file")}
-          onNewFolder={newIn?.("dir")}
+          onNewFile={newIn("file")}
+          onNewFolder={newIn("dir")}
           onRefresh={() => void tree.refresh()}
           onCollapseAll={tree.collapseAll}
           onImportFolder={props.onImportFolder}
@@ -54,7 +54,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
         <div ref={scrollRef} data-workspace-explorer-scroll className={props.ownScroll === false ? "flex-none overflow-visible" : "min-h-0 flex-1 overflow-auto"}>
           {(!root || root.status === "loading") && <ExplorerLoading text={copy.loading} />}
           {root?.status === "error" && <ExplorerError title={copy.errorTitle} message={root.message} onRetry={() => void tree.load("")} />}
-          {isEmpty && <ExplorerEmpty title={copy.emptyTitle} onNew={newIn ?? undefined} />}
+          {isEmpty && <ExplorerEmpty title={copy.emptyTitle} onNewFile={newIn("file")} onNewFolder={newIn("dir")} />}
           {root?.status === "ready" && !isEmpty && <ExplorerVirtualList rows={rows} virtualizer={virtualizer} />}
         </div>
         {deleting !== null && (

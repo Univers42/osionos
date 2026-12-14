@@ -16,7 +16,6 @@ import "../features/ide/ui/monacoEditor.css";
 import { decodeEditable, sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import { isFsError } from "../features/ide/vfs/errors";
-import { DiskConflict } from "../features/ide/vfs/nodeFsClient";
 import { collectBytes, textToBytes } from "../features/ide/vfs/bytes";
 import { buildVPath } from "../features/ide/vfs/vpath";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
@@ -30,7 +29,7 @@ import { FILES_REMOVED, type DiskFile } from "./fileKeys";
 import { usePlace } from "./fileTabPlace";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
+import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 type Loaded = { text: string; hash: string };
@@ -99,7 +98,8 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  const locked = React.useRef(false);
+  // Main's locking line, kept beside the "locked" state it explains.
+  const [lockedBy, setLockedBy] = React.useState<string | null>(null);
   const write = React.useCallback(async (text: string, expect: string) => {
     if (gated && !personEdited.current) return;
     const bytes = textToBytes(text);
@@ -111,9 +111,8 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
       setSaveState("saved");
       announce(false);
     } catch (error) {
-      if (error instanceof DiskConflict) setSaveState("conflict");
-      else if (isFsError(error) && error.code === "ReadOnly") setSaveState(locked.current ? "locked" : "readOnly");
-      else setSaveState("failed");
+      setLockedBy(lockedLine(error));
+      setSaveState(saveStateOf(error));
       if (gated && isMissing(error)) setMissingAt(file.rel);
     }
   }, [gated, provider, file.rel, announce]);
@@ -198,17 +197,18 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
 
   // Main asks the person in its own box; only their yes there makes the folder take saves.
   const allowEdits = React.useCallback(async () => {
-    const next = afterAllowEdits(await session.client.request("allowEdits", { root: file.root }).catch((error: unknown) => error));
+    const answer: unknown = await session.client.request("allowEdits", { root: file.root }).catch((error: unknown) => error);
+    const next = afterAllowEdits(answer);
     if (next === "save") await write(editorHandle.current?.current?.getValue() ?? "", hash.current);
     if (next === "locked") {
-      locked.current = true;
+      setLockedBy(lockedLine(answer));
       setSaveState("locked");
     }
   }, [session.client, file.root, write]);
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      <SaveNotice state={shown} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
+      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
       {pageNotice !== null && <button type="button" role="status" title="Dismiss" onClick={() => setPageNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{pageNotice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}

@@ -37,15 +37,11 @@ export const opensFolderNatively = (session: Pick<EditorSession, "desktop" | "ma
 /** A machine's main refuses hidden folders (MS22), so only this computer's picker offers them. */
 export const offersHiddenFolders = (session: Pick<EditorSession, "machine">): boolean => session.machine === undefined;
 
-/** A machine's folders are served read-only over ssh with no way to allow edits (phase 1), so its tree offers no
- *  write action. This computer's read-only folders still do: main asks its owner to allow edits (askingToEdit). */
-export const offersWrites = (session: Pick<EditorSession, "machine">): boolean => session.machine === undefined;
-
-const LOCAL_EMPTY ={ title: "No folder open", body: "Open a project from this computer to edit and run it here. Your files stay on this computer.", action: "Open folder" };
+const LOCAL_EMPTY = { title: "No folder open", body: "Open a project from this computer to edit and run it here. Your files stay on this computer.", action: "Open folder" };
 /** On the desktop, main's own box confirms a delete (MW15), so the frame draws no question of its own. */
 export const confirmsDeleteInFrame = (session: Pick<EditorSession, "desktop">): boolean => session.desktop !== true;
 
-const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse it here. It opens read-only.", action: "Show a folder" };
+const MACHINE_EMPTY = { title: "No folder shown yet", body: "Choose a folder on this machine to browse it here. It opens read-only until you allow edits.", action: "Show a folder" };
 
 /** Where a file tab's missing file was: a machine's tab also loses its file when the machine is forgotten. */
 export const fileGoneCopy = (session: Pick<EditorSession, "machine">): string =>

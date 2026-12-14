@@ -63,15 +63,14 @@ export const ExplorerError: React.FC<{ message: string; onRetry: () => void; tit
   </div>
 );
 
-/** Absent `onNew`: a read-only tree, which offers nothing to create. */
-export const ExplorerEmpty: React.FC<{ onNew?: (kind: "file" | "dir") => () => void; title?: string }> = ({ onNew, title = WORKSPACE_EXPLORER_COPY.emptyTitle }) => (
+export const ExplorerEmpty: React.FC<{ onNewFile: () => void; onNewFolder: () => void; title?: string }> = ({ onNewFile, onNewFolder, title = WORKSPACE_EXPLORER_COPY.emptyTitle }) => (
   <StateBlock
     icon={FolderOpen}
     title={title}
-    actions={onNew && (
+    actions={(
       <>
-        <Button size="sm" onClick={onNew("file")}>New file</Button>
-        <Button size="sm" onClick={onNew("dir")}>New folder</Button>
+        <Button size="sm" onClick={onNewFile}>New file</Button>
+        <Button size="sm" onClick={onNewFolder}>New folder</Button>
       </>
     )}
   />

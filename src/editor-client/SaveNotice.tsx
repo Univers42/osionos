@@ -5,6 +5,8 @@ import React from "react";
 import { Button } from "@osionos/ui/atoms/Button";
 
 import { isFsError } from "../features/ide/vfs/errors";
+import { DiskConflict } from "../features/ide/vfs/nodeFsClient";
+import { refusalLine } from "./diskRefusals";
 
 export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "deleted" | "failed";
 
@@ -12,12 +14,27 @@ export const SAVE_WORDS: Record<SaveState, string> = {
   saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
 };
 
-/**
- * What a press on "Allow edits…" leads to. A no in main's box or a lost box asks again next time;
- * ReadOnly from main itself means this folder never takes edits here (a machine's, phase 1).
- */
+// The reasons main gives that no "Allow edits…" can lift (writes contract): the folder is locked and
+// says why. A plain ReadOnly, or any other reason, still leaves the person a step.
+const LOCKING_WHYS: ReadonlySet<string> = new Set(["PermissionDenied:shared-path", "ReadOnly:not-yours", "ReadOnly:unsafe-rename", "ReadOnly:server-read-only"]);
+
+/** The fixed line a locking refusal shows, or null when `error` is not one. */
+export function lockedLine(error: unknown): string | null {
+  if (!isFsError(error) || !LOCKING_WHYS.has(`${error.code}:${error.detail}`)) return null;
+  return refusalLine("save", error) ?? null;
+}
+
+/** What a refused save shows: the conflict choice, main's lock, the "Allow edits…" step, or a failure. */
+export function saveStateOf(error: unknown): SaveState {
+  if (error instanceof DiskConflict) return "conflict";
+  if (lockedLine(error) !== null) return "locked";
+  return isFsError(error) && error.code === "ReadOnly" ? "readOnly" : "failed";
+}
+
+/** What a press on "Allow edits…" leads to. A no in main's box, a lost box or a plain ReadOnly asks
+ *  again next time; only a locking reason from main settles it. */
 export function afterAllowEdits(answer: unknown): "save" | "ask" | "locked" {
-  if (isFsError(answer)) return answer.code === "ReadOnly" ? "locked" : "ask";
+  if (isFsError(answer)) return lockedLine(answer) === null ? "ask" : "locked";
   return (answer as { allowEdits?: unknown } | null)?.allowEdits === true ? "save" : "ask";
 }
 
@@ -42,7 +59,10 @@ const Bar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-export const SaveNotice: React.FC<{ state: SaveState; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void }> = ({ state, onKeepMine, onTakeDisk, onAllowEdits }) => {
+type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void };
+
+/** `refusal`: the locking line from `lockedLine`, shown while `state` is "locked". */
+export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits }) => {
   if (state === "conflict") {
     return (
       <Bar>
@@ -63,7 +83,7 @@ export const SaveNotice: React.FC<{ state: SaveState; onKeepMine(): void; onTake
   if (state === "locked") {
     return (
       <Bar>
-        <span className="min-w-0 flex-1">This folder opens read-only here, so your changes are not saved.</span>
+        <span className="min-w-0 flex-1">{refusal ?? "This folder is read-only here."} Your changes are not saved.</span>
       </Bar>
     );
   }

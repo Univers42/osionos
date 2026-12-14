@@ -18,27 +18,19 @@ function recorder() {
 
 test("a tree whose host confirms deletes sends a delete at once, with no question", () => {
   const seen = recorder();
-  pendingStarter({ readOnly: false, confirmsDelete: false }, seen.actions)({ type: "delete", rel: "a/b.md" });
+  pendingStarter({ confirmsDelete: false }, seen.actions)({ type: "delete", rel: "a/b.md" });
   assert.deepEqual([seen.pending, seen.deleted], [[], ["a/b.md"]]);
 });
 
 test("a tree with its own confirm asks first, and rename is an inline flow either way", () => {
   for (const confirmsDelete of [true, false]) {
     const seen = recorder();
-    const start = pendingStarter({ readOnly: false, confirmsDelete }, seen.actions);
+    const start = pendingStarter({ confirmsDelete }, seen.actions);
     start({ type: "rename", rel: "x" });
     if (confirmsDelete) start({ type: "delete", rel: "y" });
     const expected = confirmsDelete ? [{ type: "rename", rel: "x" }, { type: "delete", rel: "y" }] : [{ type: "rename", rel: "x" }];
     assert.deepEqual([seen.pending, seen.deleted], [expected, []]);
   }
-});
-
-test("a read-only tree starts nothing", () => {
-  const seen = recorder();
-  const start = pendingStarter({ readOnly: true, confirmsDelete: false }, seen.actions);
-  start({ type: "delete", rel: "a" });
-  start({ type: "rename", rel: "a" });
-  assert.deepEqual([seen.pending, seen.deleted], [[], []]);
 });
 
 test("not desktop: the frame keeps its own delete confirm; the desktop leaves it to main's box", () => {
