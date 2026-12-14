@@ -6,7 +6,7 @@ import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
-export type HostOp = "reveal" | "copyPath" | "openTerminal" | "preview";
+export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -44,11 +44,15 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
   "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
   "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
-  // Main's preview refusals (groot ADR 0112 LP11 LP20 LP22), whatever code carries them.
-  "preview:not-previewable": "ASAP previews .html, .htm and .pdf files only.",
-  "preview:machine-root": "This folder is on another machine, so there is nothing on this computer to preview.",
-  "preview:no-web-tab": "Web tabs are turned off in this app, so this file cannot be previewed.",
-  "preview:NotFound": "This file is no longer there, so there is nothing to preview.",
+  // Main's open answers and refusals (groot ADR 0113 BF9, BF13-cap), whatever code carries them.
+  "open:not-previewable": "This file has no preview: ASAP shows PDF, HTML, SVG and images in a web tab.",
+  "open:mismatch": "This file's contents do not match its name, so it opens as a file instead of in a web tab.",
+  "open:machine-html": "Web pages on another machine open as files: their images and styles cannot be loaded safely from there.",
+  "open:no-web-tab": "Web tabs are turned off in this app, so this file opens as a file.",
+  "open:too-large": "This file is too large to show from another machine (16 MiB at most), so it opens as a file.",
+  "open:too-slow": "This file took more than a minute to arrive from the other machine, so it opens as a file.",
+  "open:busy": "Too many files from other machines are open in web tabs. Close one, then open this again.",
+  "open:NotFound": "This file is no longer there.",
   "openTerminal:PermissionDenied": "The terminal could not open here. Open the panel and try again.",
 
   AlreadyExists: "Something with this name is already there.",
@@ -62,6 +66,9 @@ const REFUSALS: Readonly<Record<string, string>> = {
   NoSpace: "The disk is full.",
   Interrupted: "Another question is still open. Answer it, then try again.",
 };
+
+/** The sentence for a reason main gave in an `open` answer; an unknown reason still says something true. */
+export const openLine = (why: string): string => REFUSALS[`open:${why}`] ?? "This file cannot be shown in a web tab, so it opens as a file.";
 
 /** The line for a refusal of `op`, or undefined when the error is not a refusal this table words. */
 export function refusalLine(op: DiskWrite | HostOp, error: unknown): string | undefined {

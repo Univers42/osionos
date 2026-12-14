@@ -5,7 +5,6 @@
 // machine alike: main carries a paste across the two (MW21-MW32). Preview asks main for a token URL
 // (ADR 0112 LP11) and writes nothing, so neither gate holds it.
 import { agentOs, revealLabel, type HostOs } from "../shared/lib/hostOs";
-import { isPreviewable } from "./filePreview";
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -29,7 +28,11 @@ export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true | "arm" };
 const local = (at: Required<MenuAt>) => at.root.kind === "local";
 const writable = (at: Required<MenuAt>) => !at.root.readOnly;
-const previews = (at: Required<MenuAt>) => at.row && at.file && local(at) && isPreviewable(at.name);
+// Which rows offer Preview. What opens is main's `open` answer (groot ADR 0113 BF4); this only hides the row on
+// files that obviously have none, as VS Code does. Caveat: a copy of main's browser types (BF8). A type main adds
+// stays hidden here until added; a type main drops still shows the row, and main's refusal then says why.
+const PREVIEW_HINT = /\.(pdf|html?|xhtml|svg|png|jpe?g|gif|webp)$/i;
+const previews = (at: Required<MenuAt>) => at.row && at.file && PREVIEW_HINT.test(at.name);
 
 const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
