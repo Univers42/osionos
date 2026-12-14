@@ -2,8 +2,8 @@
 // own page, and the tab holds only what the app may know, the base name.
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { genId } from "@/widgets/workspace-grid/model/layoutTree";
+import { UNSAVED_MARK } from "@/widgets/workspace-grid/model/tabMenu";
 
-const UNSAVED_MARK = "● ";
 const tabPageId = (key: string): string => `machine-file:${key}`;
 
 export function openMachineFile(key: string, title: string, machine?: string): void {
