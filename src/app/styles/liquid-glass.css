@@ -1,11 +1,11 @@
-/* Liquid Glass: the material a theme turns on with the `material` token (themeApply.ts and
-   index.html mirror it to <html data-material="liquid-glass">).
+/* Liquid Glass: the material <html data-material="liquid-glass"> turns on. A theme asks for it
+   with its `material` token and the Liquid Glass surface asks for it on any theme
+   (material.ts writes the attribute, index.html mirrors it before first paint).
 
-   What is see-through is not in this sheet. The blurred floating layers and the coloured
-   canvas are the Frosted and Glass rules of surface.css, which name this material beside
-   their own attribute: one blur, one aurora, one set of fallbacks. This sheet holds what those
-   rules have no word for (the rim, the gloss, the well, the lens) and
-   liquid-glass-controls.css paints the controls with them.
+   Three sheets. This one holds the knobs and what is drawn with them on solid things: the rim,
+   the gloss, the well, the lens. liquid-glass-controls.css paints the controls with them.
+   liquid-glass-surfaces.css holds everything see-through: the lit canvas, the glass chrome,
+   the blurred floating layers.
 
    The look is after bilalgursen/liquid-glass (MIT, (c) 2026 Bilal Abdullah Gursen): a bright
    top rim, a soft gloss, a spring under the finger. None of its code is here. Three of its
@@ -14,21 +14,21 @@
    used: it redraws the DOM behind every control from getComputedStyle every 120 ms, which an
    editor with hundreds of controls cannot pay.
 
-   Three rules shaped every selector in both sheets:
+   Three rules shaped every selector in this sheet and in the controls sheet:
    - The knobs are --lg-*, outside the --osio- namespace on purpose. A theme, and the cached
      theme index.html paints before any module loads, may set any --osio-* property; none of
      these is a theme's to set.
-   - Nothing here is see-through and nothing sets a backdrop-filter, an opacity, a filter or a
-     transform at rest.
-   - Outside a floating layer no rule adds an OUTER shadow, and two deepen one that was there:
-     a pane's own, and a filled button's while the pointer is on it. The desktop files edition
-     frames another origin's page in panes and in the sidebar card, that page takes typing only
-     while Chromium reports its frame unobscured, and Chromium counts a neighbour's shadow as
-     covering it (shell.css, groot ADR 0099 LF31). A pane's own shadow is clipped there; a
-     rim, a gloss and a well are inset and cover nothing.
+   - Nothing in these two sheets is see-through and nothing sets a backdrop-filter, an opacity,
+     a filter or a transform at rest.
+   - No rule adds an OUTER shadow, and two deepen one that was there: a pane's own, and a
+     filled button's while the pointer is on it. The desktop files edition frames another
+     origin's page in panes and in the sidebar card, that page takes typing only while Chromium
+     reports its frame unobscured, and Chromium counts a neighbour's shadow as covering it
+     (shell.css, groot ADR 0099 LF31). A pane's own shadow is clipped there; a rim, a gloss, a
+     well and the press light are inset and cover nothing.
    tests/canvas/liquid-glass.test.ts holds the last two.
    Caveat: the alphas are taste constants looked at on the Calm palette, light and dark; the
-   test proves text contrast on every palette, not that every palette looks good. */
+   tests prove text contrast on every palette, not that every palette looks good. */
 
 /* The token a theme sets. The rules select on the attribute, never on this property: a
    property can be given any value, the attribute only the one themeApply.ts writes. */
@@ -37,20 +37,36 @@
 }
 
 :root[data-material="liquid-glass"] {
-  --lg-rim-hi: rgb(255 255 255 / 0.72);
-  --lg-rim-lo: rgb(255 255 255 / 0.2);
-  --lg-lip: rgb(var(--osio-shadow-rgb) / 0.08);
+  --lg-rim-hi: rgb(255 255 255 / 0.8);
+  --lg-rim-lo: rgb(255 255 255 / 0.22);
+  --lg-lip: rgb(var(--osio-shadow-rgb) / 0.09);
   --lg-gloss: 0.2;
   --lg-gloss-lit: 0.34;
   --lg-shade: rgb(var(--osio-shadow-rgb) / 0.1);
-  /* Raised glass: a lit top edge, a darker lip under it, a hairline all round. */
-  --lg-rim: inset 0 1px 0 var(--lg-rim-hi), inset 0 -1px 0 var(--lg-lip), inset 0 0 0 1px var(--lg-rim-lo);
+  /* A diagonal sheen over glass chrome, and the lit band at the top of a floating layer
+     (liquid-glass-surfaces.css paints both). */
+  --lg-sheen: rgb(255 255 255 / 0.18);
+  --lg-float-lit: 0.5;
+  /* How much of its own colour glass chrome keeps over the lit canvas: the least that holds
+     4.5:1 under the strongest light on every palette is 52% (46% in dark), measured by the
+     contrast test; the shipped themes need the rest. */
+  --lg-chrome-tint: 55%;
+  /* Raised glass, lit from the top left: a bright edge there, a darker lip opposite, a
+     hairline all round. */
+  --lg-rim: inset 1px 1px 0 var(--lg-rim-hi), inset -1px -1px 0 var(--lg-lip), inset 0 0 0 1px var(--lg-rim-lo);
   /* Sunk glass (a field, a track): the shade falls from the top edge instead. */
   --lg-well: inset 0 1px 2px var(--lg-shade), inset 0 0 0 1px var(--lg-lip);
-  /* Secondary text on a see-through layer, lifted towards the primary by the share that keeps
-     4.5:1 at the tint surface.css gives that layer (measured least: 40% here; 8% and 26% in
-     dark). surface.css applies them; liquid-glass.test.ts recomputes them. */
+  /* Secondary text on a see-through ground, lifted towards the primary by the share that keeps
+     4.5:1 at the tints liquid-glass-surfaces.css gives those grounds; the contrast test
+     recomputes them. */
+  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 12%, var(--osio-fg-muted));
   --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 44%, var(--osio-fg-subtle));
+  /* The press light (liquid-glass-controls.css): the accent and its neighbour 70 degrees on,
+     at the lightness of the ground they bloom on so the label keeps its contrast. A grey
+     accent blooms grey. --lg-bloom-on is the switch the motion rules below turn off. */
+  --lg-bloom-on: 1;
+  --lg-bloom-a: oklch(from var(--osio-accent) 0.9 min(c, 0.09) h / calc(0.95 * var(--lg-bloom-on)));
+  --lg-bloom-b: oklch(from var(--osio-accent) 0.9 min(c, 0.09) calc(h + 70) / calc(0.85 * var(--lg-bloom-on)));
 
   /* No !important: compact, zen, a phone and a chosen Depth (all !important) still win, and
      so does the Glass surface's own edge when a person picks it on top. */
@@ -59,20 +75,37 @@
 }
 
 :root[data-material="liquid-glass"][data-theme="dark"] {
-  --lg-rim-hi: rgb(255 255 255 / 0.16);
+  --lg-rim-hi: rgb(255 255 255 / 0.2);
   --lg-rim-lo: rgb(255 255 255 / 0.06);
   --lg-lip: rgb(var(--osio-shadow-rgb) / 0.3);
   --lg-gloss: 0.07;
   --lg-gloss-lit: 0.13;
   --lg-shade: rgb(var(--osio-shadow-rgb) / 0.4);
+  --lg-sheen: rgb(255 255 255 / 0.05);
+  --lg-float-lit: 0;
+  --lg-chrome-tint: 52%;
   --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 12%, var(--osio-fg-muted));
   --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 30%, var(--osio-fg-subtle));
+  --lg-bloom-a: oklch(from var(--osio-accent) 0.34 min(c, 0.13) h / calc(0.95 * var(--lg-bloom-on)));
+  --lg-bloom-b: oklch(from var(--osio-accent) 0.34 min(c, 0.13) calc(h + 70) / calc(0.85 * var(--lg-bloom-on)));
+}
+
+/* The press light is light in motion: reduced motion (the system's or the app's), reduced
+   transparency and more contrast keep the press without the colour. */
+@media (prefers-reduced-motion: reduce), (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-material="liquid-glass"] {
+    --lg-bloom-on: 0;
+  }
+}
+
+:root[data-material="liquid-glass"][data-motion="reduce"] {
+  --lg-bloom-on: 0;
 }
 
 /* More contrast and forced colours draw edges their own way: the rim and the gloss go, the
-   system's borders stay. */
+   system's borders stay. :is(*, [data-theme]) lifts the rule over the dark knobs above. */
 @media (forced-colors: active), (prefers-contrast: more) {
-  :root[data-material="liquid-glass"] {
+  :root[data-material="liquid-glass"]:is(*, [data-theme]) {
     --lg-rim: 0 0 transparent;
     --lg-well: 0 0 transparent;
     --lg-gloss: 0;
