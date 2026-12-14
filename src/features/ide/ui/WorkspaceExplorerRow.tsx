@@ -19,6 +19,7 @@ import type { VisibleItem } from "../model/explorerRows";
 import { PATH_DRAGS, useExplorer, type ExplorerDrags } from "./explorerContext";
 import { IdeInlineInput } from "./IdeInlineInput";
 import { ExplorerRowIcon } from "./ExplorerRowIcon";
+import { DRAG_TOKEN_MIME, dropForeign, effectsOf, takesForeign } from "./explorerForeignDrops";
 
 export const EXPLORER_DRAG_MIME = "application/x-osio-workspace-path";
 /** Height the virtualizer assumes before a line is measured: the sidebar page row's 28px. */
@@ -66,6 +67,8 @@ const RING_INSET = { outlineOffset: -2 } as const;
  *  the tree's drags say a drop may learn it. */
 export function rowDragData(drags: ExplorerDrags, rel: string, pageId: string | undefined, trusted: boolean): Array<[string, string]> {
   const data: Array<[string, string]> = [[EXPLORER_DRAG_MIME, drags.start(rel, trusted)]];
+  // The same token, for a drop in another frame of the window (groot MW69); never text/plain (MW76).
+  if (drags.foreign) data.push([DRAG_TOKEN_MIME, data[0][1]]);
   if (pageId && drags.namesPage) data.push(["text/plain", pageId]);
   return data;
 }
@@ -80,12 +83,14 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
     draggable: !renaming,
     onDragStart: (event: React.DragEvent) => {
       for (const [flavour, value] of rowDragData(drags, rel, pageId, event.nativeEvent.isTrusted)) event.dataTransfer.setData(flavour, value);
-      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.effectAllowed = effectsOf(drags);
       if (pageId && drags.namesPage) host.beginDrag(pageId);
     },
     onDragOver: (event: React.DragEvent) => {
-      if (!event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) || !drags.accepts()) return;
+      const own = event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts();
+      if (!own && !takesForeign(drags, event.dataTransfer.types)) return;
       event.preventDefault();
+      if (!own) event.dataTransfer.dropEffect = event.altKey ? "copy" : "move";
       setDragOver(true);
     },
     onDragLeave: () => setDragOver(false),
@@ -95,8 +100,9 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
       setDragOver(false);
       const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
       if (from && from !== rel && parentOf(from) !== dropDir) moveTo(from, dropDir);
+      else if (!from) dropForeign(drags, event, dropDir);
     },
-    onDragEnd: () => { drags.end(); host.endDrag(); },
+    onDragEnd: (event: React.DragEvent) => { drags.end(event.dataTransfer.dropEffect); host.endDrag(); },
   };
   return { props, dragOver };
 }

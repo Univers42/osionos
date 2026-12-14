@@ -107,7 +107,6 @@ type RootTreeProps = {
 };
 
 const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle, tell }) => {
-  const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
   // What main answered here counts until the next roots answer changes main's record (MW38, MW39).
   const [heard, setHeard] = React.useState<boolean | null>(null);
   React.useEffect(() => setHeard(null), [root.allowEdits]);
@@ -138,6 +137,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
   const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
+  const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id, { edits: () => edits, told: setClipNotice }) }), [useIsActive, ledger, root.id, edits]);
   const onClipKey = (event: React.KeyboardEvent) => {
     const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
     if (!action || event.target instanceof HTMLInputElement) return;
@@ -188,8 +188,8 @@ type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; 
  *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
   const viewRef = React.useRef<HTMLDivElement>(null);
-  const armed = useArmGate(props.session.desktop === true, viewRef);
-  const [ledger] = React.useState(() => createDragLedger());
+  const [ledger] = React.useState(() => createDragLedger(undefined, props.session.desktop ? props.session.client : undefined));
+  const armed = useArmGate(props.session.desktop === true, viewRef, ledger.setVisible);
   React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
   return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };

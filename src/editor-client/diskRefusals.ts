@@ -4,7 +4,7 @@
 import { isFsError } from "../features/ide/vfs/errors";
 import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
-export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
+export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate" | "drop";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
 export type HostOp = "reveal" | "copyPath" | "openTerminal" | "preview";
 
@@ -44,6 +44,11 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
   "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
   "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
+  // A drop main could not redeem: the drag ended, ran past 30 s, was revoked or was already taken (MW69).
+  "drop:NotFound": "This drag ended or timed out before it landed, so nothing moved. Drag it again.",
+  "drop:Conflict": "What was dragged changed on the way, so nothing moved. Drag it again.",
+  "drop:Unsupported": "A folder cannot be dropped into itself, and this cannot be dropped here.",
+  "drop:Interrupted": "Another question is still open. Answer it, then drop again.",
   // Main's preview refusals (groot ADR 0112 LP11 LP20 LP22), whatever code carries them.
   "preview:not-previewable": "ASAP previews .html, .htm and .pdf files only.",
   "preview:machine-root": "This folder is on another machine, so there is nothing on this computer to preview.",

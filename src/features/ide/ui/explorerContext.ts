@@ -37,7 +37,18 @@ export type ExplorerDrags = {
   accepts(): boolean;
   /** The row a drop carrying `value` moves, or null when this tree does not take it. */
   claim(value: string): string | null;
-  end(): void;
+  /** `dropEffect`: what the drag's dragend reports; "none" when it landed nowhere. */
+  end(dropEffect?: string): void;
+  /** Rows dragged from another frame of this window, named by a token main redeems (groot MW70). */
+  foreign?: ForeignDrops;
+};
+
+export type ForeignDrops = {
+  /** Whether a foreign drag over this tree may be dropped here now. */
+  accepts(): boolean;
+  /** Hands `token` to main, to land in `toDir`: a copy, or else a move. False: this folder's own
+   *  drag, which only the same-frame path moves (MW75). */
+  drop(token: string, toDir: string, copy: boolean): boolean;
 };
 
 export const PATH_DRAGS: ExplorerDrags = { namesPage: true, start: (rel) => rel, accepts: () => true, claim: (value) => value || null, end: () => undefined };
