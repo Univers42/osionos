@@ -31,3 +31,15 @@ test("a .tsx with no tsconfig parses JSX without asking for a React runtime it c
   assert.equal(TS_COMPILER_OPTIONS.allowJs, true);
   assert.equal(TS_COMPILER_OPTIONS.allowNonTsExtensions, true);
 });
+
+// WB53 (ruling amendment 1): TS/JS Problems wait for tab parking (WB46–WB51), so the TS service is
+// not loaded by the files frame until the one gate flips. Caveat: a source-text check — an import
+// spelled through another module would pass it; the files smoke's worker list is the runtime proof.
+test("WB53: the TS service stays unregistered behind one gate until parking is green", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { TS_PROBLEMS_ON } = await import("../../src/editor-client/fileLanguageOptions.ts");
+  const source = await readFile(new URL("../../src/editor-client/fileLanguages.ts", import.meta.url), "utf8");
+  assert.equal(TS_PROBLEMS_ON, false);
+  assert.doesNotMatch(source, /typescript\/register/);
+  assert.match(source, /if \(TS_PROBLEMS_ON\)/);
+});

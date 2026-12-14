@@ -1,19 +1,17 @@
 // The files edition's in-frame language services (ruling 2026-12-14 workbench, U2): Monaco's own
-// TS/JS, JSON, CSS/SCSS/Less and HTML workers check the one file this frame shows, with no network
+// JSON, CSS/SCSS/Less and HTML workers (and TS/JS once TS_PROBLEMS_ON flips) check the one file this frame shows, with no network
 // (fileLanguageOptions.ts), and report its markers as Problems items. Loaded only by the desktop
 // files frame, through a dynamic import, so the web /editor/ page never carries these workers.
 import { editor, type IDisposable } from "@/features/ide/model/monacoRuntime";
 import "monaco-editor/languages/features/css/register";
 import "monaco-editor/languages/features/html/register";
 import { jsonDefaults } from "monaco-editor/languages/features/json/register";
-import { javascriptDefaults, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
 import type { FrameDiagnostic } from "@/features/machines/model/frameDiagnostics";
-import { JSON_OPTIONS, TS_COMPILER_OPTIONS, TS_DIAGNOSTICS_OPTIONS } from "./fileLanguageOptions";
+import { JSON_OPTIONS, TS_PROBLEMS_ON } from "./fileLanguageOptions";
 import { isCheckedFile, markersToItems } from "./fileMarkers";
 
-for (const defaults of [typescriptDefaults, javascriptDefaults]) {
-  defaults.setCompilerOptions(TS_COMPILER_OPTIONS);
-  defaults.setDiagnosticsOptions(TS_DIAGNOSTICS_OPTIONS);
+if (TS_PROBLEMS_ON) {
+  import("./fileTsService").catch((error: unknown) => console.warn("[editor] the TS service did not load", error));
 }
 jsonDefaults.setDiagnosticsOptions(JSON_OPTIONS);
 

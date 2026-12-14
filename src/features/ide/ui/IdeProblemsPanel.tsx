@@ -19,6 +19,7 @@ import { isDesktop } from "@/widgets/top-bar/model/desktop";
 import { buildIdeFileTree, flattenIdeTree } from "@/features/ide/model/ideFileTree";
 import { pagePathOf } from "@/features/ide/model/pagePathOf";
 import { useDiagnosticsStore, type IdeDiagnostic } from "@/features/ide/model/diagnosticsStore";
+import { TS_PROBLEMS_ON } from "@/editor-client/fileLanguageOptions";
 import { defaultProblemTarget, problemGroups, type ProblemResolver } from "@/features/ide/model/problemTarget";
 
 const EMPTY: never[] = [];
@@ -63,6 +64,7 @@ export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ reso
         {isDesktop() && <p className="text-2xs text-[var(--osio-code-fg-muted)]">
           Only files open in a tab are checked: there is no project-wide check, no tsconfig and no ESLint. Errors on
           imports the editor cannot see are hidden, so a missing module is not reported.
+          {!TS_PROBLEMS_ON && " TypeScript and JavaScript files are not checked yet."}
         </p>}
       </div>
     );
