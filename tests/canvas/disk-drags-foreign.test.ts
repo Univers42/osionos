@@ -59,11 +59,26 @@ test("MW72: an unarmed or scripted dragstart tells main nothing", () => {
   assert.deepEqual(source.client.sent, []);
 });
 
-test("MW72: disarming the source revokes the nonce it shared", () => {
+test("MW81: a disarm mid-drag keeps the nonce; dragend none still revokes it", () => {
   const source = frame();
-  const [[, token]] = rowDragData(source.forRoot(ROOT_A), "a.txt", undefined, true);
+  const drags = source.forRoot(ROOT_A);
+  const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
   source.ledger.setArmed(false);
+  assert.ok(!source.client.sent.some(({ op }) => op === "dragRevoke"), "a blur during the drag leaves the token alive");
+  drags.end("none");
   assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
+});
+
+test("MW80: the next arming revokes a token whose dragend never came", () => {
+  const source = frame();
+  const drags = source.forRoot(ROOT_A);
+  const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
+  source.ledger.setArmed(false);
+  source.ledger.setArmed(true);
+  assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
+  const sent = source.client.sent.length;
+  drags.end("none");
+  assert.equal(source.client.sent.length, sent, "the token is revoked once");
 });
 
 test("MW74: a drag that landed nowhere revokes; one that landed does not", () => {

@@ -6,7 +6,8 @@
 // (LF63), with the frame armed then and never disarmed since (LF64).
 // With main's client, a row may also land in another frame of the window (machines-writes MW69-
 // MW76): an armed, trusted dragstart tells main what the token names, and a drop elsewhere hands the
-// token back; disarming or a drag that lands nowhere revokes it.
+// token back. A drag that lands nowhere revokes it, and so does the next arming; a disarm alone does
+// not, because X blurs the source window just after dragstart (amendment 4, MW79-MW80).
 import type { ExplorerDrags, ForeignDrops } from "../features/ide/ui/explorerContext";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { refusalLine } from "./diskRefusals";
@@ -68,8 +69,11 @@ export function createDragLedger(nonce: () => string = randomNonce, client?: Dra
   };
   return {
     setArmed(armed) {
-      if (armed) armings += 1;
-      else revoke();
+      if (armed) {
+        armings += 1;
+        revoke();
+        own = null;
+      }
       arming = armed ? armings : null;
     },
     isArmed: () => arming !== null,
