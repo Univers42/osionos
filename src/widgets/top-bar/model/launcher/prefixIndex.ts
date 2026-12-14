@@ -41,7 +41,7 @@ export interface Completion {
 }
 
 // ASCII is already NFC, so most titles skip the normalisation (1.1 ms of a 16k-entry build).
-const ASCII = /^[\x00-\x7f]*$/;
+const ASCII = /^\p{ASCII}*$/u;
 const fold = (text: string): string => (ASCII.test(text) ? text : text.normalize("NFC")).toLowerCase();
 
 const isPicked = (entry: PrefixEntry): boolean => entry.frecency > Number.NEGATIVE_INFINITY;
