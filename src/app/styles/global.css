@@ -46,6 +46,8 @@
 @import "./liquid-glass.css";
 @import "./liquid-glass-controls.css";
 @import "./liquid-glass-surfaces.css";
+/* The desktop app's see-through window (macOS), which thins the canvas and raises the chrome's tint. */
+@import "./window-glass.css";
 /* Settings section motion and the phone list that pushes a section over it. */
 @import "./settings.css";
 @import "./launcher.css";

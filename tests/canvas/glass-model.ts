@@ -172,6 +172,25 @@ export function pressedGrounds(tokens: Tokens, mode: Mode, ground: string): stri
   return pressed(ground, first, second);
 }
 
+export const windowSheet = withoutComments(readAppFile("src/app/styles/window-glass.css"));
+const WINDOW_TINT: Record<Mode, RegExp> = {
+  light: /html\[data-window-glass="thin"\]\[data-material="liquid-glass"\] \{\s*--lg-chrome-tint: (\d+)%;/,
+  dark: /html\[data-window-glass="thin"\]\[data-material="liquid-glass"\]\[data-theme="dark"\] \{\s*--lg-chrome-tint: (\d+)%;/,
+};
+/** The desktop app's see-through window: the share of its own colour the canvas keeps, and the chrome's tint while it is on. */
+export const windowGlass = {
+  alpha: numbers(windowSheet, /--osio-window-base: color-mix\(in srgb, var\(--osio-bg-canvas\) (\d+)%, transparent\);/, "the see-through window's canvas share")[0] / 100,
+  tint: {
+    light: numbers(windowSheet, WINDOW_TINT.light, "the see-through window's chrome tint, light")[0] / 100,
+    dark: numbers(windowSheet, WINDOW_TINT.dark, "the see-through window's chrome tint, dark")[0] / 100,
+  },
+};
+
+/** The tokens as the see-through window shows them: the canvas over a black, and over a white, desktop. */
+export function throughWindow(tokens: Tokens): Tokens[] {
+  return ["#000000", "#ffffff"].map((desktop) => ({ ...tokens, "--osio-bg-canvas": blend(tokens["--osio-bg-canvas"], windowGlass.alpha, desktop) }));
+}
+
 /** The lowest contrast of `text` over any of `grounds`. */
 export function leastContrast(text: string, grounds: string[]): { ratio: number; ground: string } {
   return grounds.map((ground) => ({ ratio: contrastRatio(text, ground) as number, ground })).reduce((least, next) => (next.ratio < least.ratio ? next : least));

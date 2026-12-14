@@ -13,6 +13,7 @@ import type { Appearance, Borders, Elevation, GlassControls, Surface } from '@/s
 import { APPEARANCE_CHOICES } from '@/shared/config/appearanceChoices';
 import { AppearanceRow, AxisRow } from './ui/AppearanceRow';
 import { Segmented } from './ui/Segmented';
+import { WindowGlassRow } from './WindowGlassRow';
 
 interface Look {
   radius: string;
@@ -140,6 +141,7 @@ export const StyleControls: React.FC<{ appearance: Appearance; onChange: (patch:
           onChange={(glassControls) => onChange({ glassControls })}
         />
       </AxisRow>
+      <WindowGlassRow />
     </>
   );
 };
