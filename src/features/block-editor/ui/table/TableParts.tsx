@@ -21,6 +21,7 @@ import { parseInlineMarkdown } from "@osionos/markdown-engine";
 import { resolveVariableInActivePage, useVariablesVersion } from "@/features/variables/ui/VariableChip";
 import { normalizeInlineLinkHref } from "@osionos/markdown-engine/inline";
 import type { CellCommit, CellFocusHandler, CellKeyHandler } from "./tableTypes";
+import { openContentLink, paneIdOf } from "@/widgets/workspace-grid/model/openContentLink";
 
 const CELL_PROPS = {
   contentEditable: "plaintext-only",
@@ -202,7 +203,7 @@ const EditableTableCell = React.memo(function EditableTableCell({ cellId, initia
         }
         event.preventDefault();
         event.stopPropagation();
-        globalThis.open(normalizedHref, "_blank", "noopener,noreferrer");
+        openContentLink(normalizedHref, event, paneIdOf(anchor));
         return;
       }
     }

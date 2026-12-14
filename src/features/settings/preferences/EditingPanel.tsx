@@ -5,6 +5,7 @@ import React, { useMemo } from 'react';
 
 import { Button, Dropdown, Toggle } from '@/shared/ui';
 import { BRAND } from "@/shared/config/brand";
+import { useUIStore } from "@/shared/config/uiStore";
 import { PanelStatus, Section, SettingRow } from '../ui/settingsKit';
 import { AccessibilitySettings } from './AccessibilitySettings';
 import { DATE_FORMAT_OPTIONS, NUMBER_FORMAT_OPTIONS, OPEN_ON_START_OPTIONS, WEEK_START_OPTIONS, setAutoTimezone, setTimezone } from './options';
@@ -17,6 +18,15 @@ function timezoneOptions(): string[] {
   return supportedValuesOf ? supportedValuesOf('timeZone') : FALLBACK_TIMEZONES;
 }
 
+// Device-local (uiStore), not an account preference: whether a link opens in a pane is about this
+// screen's layout, and the click handler reads it synchronously (ADR 0111).
+const WebLinksSetting: React.FC = () => {
+  const on = useUIStore((state) => state.webLinksBeside);
+  const setOn = useUIStore((state) => state.setWebLinksBeside);
+  const title = 'Open web links in a web tab beside the page';
+  return <SettingRow title={title} description="A plain click on an http or https link opens it next to the page. Ctrl, Cmd or middle-click still opens a browser tab." action={<Toggle checked={on} onChange={setOn} label={title} />} />;
+};
+
 export const EditingPanel: React.FC<{ activeUserId: string }> = ({ activeUserId }) => {
   const { preferences, update, hydration } = usePreferences(activeUserId);
   const desktop = preferences?.desktop as { openOnStart?: string } | undefined;
@@ -26,6 +36,9 @@ export const EditingPanel: React.FC<{ activeUserId: string }> = ({ activeUserId 
     <PanelStatus status={hydration.status} error={hydration.error} onRetry={hydration.retry}>
       <Section title="Input options">
         <SettingRow title="Use Enter to add a new line" description="Applies to chat, comments, and other input fields. Press Cmd/Ctrl + Enter to send." action={<Toggle checked={Boolean(preferences?.enterAddsNewline)} onChange={(checked) => update({ enterAddsNewline: checked })} label="Use Enter to add a new line" />} />
+      </Section>
+      <Section title="Links">
+        <WebLinksSetting />
       </Section>
       <AccessibilitySettings />
       <Section title="Language & time">

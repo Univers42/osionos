@@ -131,3 +131,7 @@ export const LazyMachineFileTab = lazy(() =>
 export const LazyCodeFileView = lazy(() =>
   import("@/features/ide/ui/CodeFileView").then((m) => ({ default: m.CodeFileView })),
 );
+
+export const LazyBrowserPane = lazy(() =>
+  import("@/widgets/browser-pane/ui/BrowserPane").then((m) => ({ default: m.BrowserPane })),
+);

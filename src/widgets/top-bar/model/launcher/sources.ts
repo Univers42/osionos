@@ -60,6 +60,14 @@ registerCommands({
   load: () => import("./launcherPrefsStore").then((module) => module.quicklinkCommands()),
 });
 registerCommands({
+  id: "web",
+  lazy: true,
+  load: () =>
+    Promise.all([import("./webTabCommands"), import("@/widgets/workspace-grid/model/webTabActions")]).then(([commands, actions]) =>
+      commands.webTabCommands({ open: () => actions.openWebTab(null), openBeside: actions.openWebTabBeside }),
+    ),
+});
+registerCommands({
   id: "ai-commands",
   lazy: true,
   load: () => import("./aiCommandRows").then((module) => module.aiCommandRows()),

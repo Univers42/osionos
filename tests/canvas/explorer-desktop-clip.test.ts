@@ -12,8 +12,10 @@ import { clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/ed
 import { wireError, type NodeFsClient } from "@/features/ide/vfs/nodeFsClient";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 
-// The host items and Collapse around them are explorer-desktop-menu-kinds.test.ts.
-const ids = (items: { id: string }[]) => items.map((item) => item.id).filter((id) => !(HOST_ITEMS as readonly string[]).includes(id) && id !== "collapse");
+// The host items and Collapse around them are explorer-desktop-menu-kinds.test.ts; the edits switch
+// that ends the menu is explorer-desktop-menu.test.ts.
+const AROUND = new Set<string>([...HOST_ITEMS, "collapse", "makeReadOnly", "allowEdits"]);
+const ids = (items: { id: string }[]) => items.map((item) => item.id).filter((id) => !AROUND.has(id));
 const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 test("a row offers Cut, Copy, Paste and Duplicate between create and rename", () => {
@@ -115,7 +117,7 @@ const noClip: ClipActions = { copy: async () => undefined, cut: async () => unde
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names the clip items the way VS Code does", () => {
-  const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, root: { kind: "local", readOnly: false }, os: "linux", clip: noClip, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
+  const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, root: { kind: "local", readOnly: false }, os: "linux", clip: noClip, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
   assert.deepEqual(menuItems(render("a.md")), ["Open", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make read-only"]);
   assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
 });

@@ -70,6 +70,18 @@ describe('the launcher settings section', () => {
 		assert.equal(response.status, 422);
 	});
 
+	it('stores a web search engine and refuses one that is not an https template with {query}', async (t) => {
+		const { base, token } = await world(t);
+		const engine = 'https://search.example.org/find?q={query}';
+		assert.equal((await send(base, PATH, { method: 'PATCH', token, body: { searchEngine: engine } })).status, 200);
+		assert.equal((await send(base, PATH, { token })).body.searchEngine, engine);
+		for (const bad of ['http://search.example.org/?q={query}', 'https://search.example.org/', 'https://{query}.example.org/', 7, `https://e.org/?q={query}${'a'.repeat(2048)}`]) {
+			const response = await send(base, PATH, { method: 'PATCH', token, body: { searchEngine: bad } });
+			assert.equal(response.status, 422, String(bad).slice(0, 40));
+		}
+		assert.equal((await send(base, PATH, { token })).body.searchEngine, engine);
+	});
+
 	it('clears a key with null', async (t) => {
 		const { base, token } = await world(t);
 		await send(base, PATH, { method: 'PATCH', token, body: { aliases: [{ alias: 'dup', commandId: 'block.duplicate' }] } });

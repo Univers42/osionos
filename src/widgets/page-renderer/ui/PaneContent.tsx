@@ -24,6 +24,7 @@ import { FolderTabView } from "./FolderTabView";
 import {
   LazyAgentConversationPage,
   LazyBaasConsoleView,
+  LazyBrowserPane,
   LazyChannelMessagesView,
   LazyCollabBrowseView,
   LazyCommunityList,
@@ -82,6 +83,15 @@ const PageSurface: React.FC<{ tab: WorkspaceTab; chrome?: "bar" | "none" }> = ({
   );
 };
 
+/** The frame most kinds share: a failing or loading view stays inside its own pane. */
+const LazyFrame: React.FC<{ scroll?: boolean; children: React.ReactNode }> = ({ scroll = false, children }) => (
+  <ErrorBoundary>
+    <Suspense fallback={<LoadingPane />}>
+      <div className={scroll ? "h-full overflow-auto bg-[var(--osio-bg-page)]" : "h-full overflow-hidden bg-[var(--osio-bg-page)]"}>{children}</div>
+    </Suspense>
+  </ErrorBoundary>
+);
+
 /** Render the right view for one tab — the per-pane equivalent of MainContent. */
 interface PaneContentProps {
   tab: WorkspaceTab;
@@ -104,15 +114,7 @@ const PaneContentImpl: React.FC<PaneContentProps> = ({ tab, paneId, chrome }) =>
 
   if (tab.kind === "folder") return <FolderTabView tab={tab} paneId={paneId} />;
 
-  if (tab.kind === "trash") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-auto bg-[var(--osio-bg-page)]"><LazyTrashView /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "trash") return <LazyFrame scroll><LazyTrashView /></LazyFrame>;
 
   if (tab.kind === "database") {
     // The workspace database renders through WorkspaceDatabaseBlock (live page-store
@@ -135,139 +137,31 @@ const PaneContentImpl: React.FC<PaneContentProps> = ({ tab, paneId, chrome }) =>
     );
   }
 
-  if (tab.kind === "profile") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyProfilePageView userId={tab.pageId} />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "profile") return <LazyFrame><LazyProfilePageView userId={tab.pageId} /></LazyFrame>;
 
-  if (tab.kind === "console") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyBaasConsoleView />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "console") return <LazyFrame><LazyBaasConsoleView /></LazyFrame>;
 
-  if (tab.kind === "admin") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyAdminSpaceView />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "admin") return <LazyFrame><LazyAdminSpaceView /></LazyFrame>;
 
-  if (tab.kind === "settings") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazySettingsView />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "settings") return <LazyFrame><LazySettingsView /></LazyFrame>;
 
-  if (tab.kind === "theme-json") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyThemeJsonView pageId={tab.pageId} />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "theme-json") return <LazyFrame><LazyThemeJsonView pageId={tab.pageId} /></LazyFrame>;
 
-  if (tab.kind === "chat") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]"><LazyChatShell /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "chat") return <LazyFrame><LazyChatShell /></LazyFrame>;
 
-  if (tab.kind === "page-library") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]"><PageLibraryPane /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "page-library") return <LazyFrame><PageLibraryPane /></LazyFrame>;
 
-  if (tab.kind === "messages") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]"><LazyMessagesView /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "messages") return <LazyFrame><LazyMessagesView /></LazyFrame>;
 
-  if (tab.kind === "collab") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-auto bg-[var(--osio-bg-page)]"><LazyCollabBrowseView /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "collab") return <LazyFrame scroll><LazyCollabBrowseView /></LazyFrame>;
 
-  if (tab.kind === "community") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]"><LazyCommunityList /></div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "community") return <LazyFrame><LazyCommunityList /></LazyFrame>;
 
-  if (tab.kind === "channel" || tab.kind === "group") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyChannelMessagesView channelId={tab.pageId} workspaceId={tab.workspaceId} title={tab.title ?? ""} />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "channel" || tab.kind === "group") return <LazyFrame><LazyChannelMessagesView channelId={tab.pageId} workspaceId={tab.workspaceId} title={tab.title ?? ""} /></LazyFrame>;
 
-  if (tab.kind === "embed") {
-    return (
-      <ErrorBoundary>
-        <Suspense fallback={<LoadingPane />}>
-          <div className="h-full overflow-hidden bg-[var(--osio-bg-page)]">
-            <LazyEmbedAppView url={tab.url ?? ""} title={tab.title ?? ""} />
-          </div>
-        </Suspense>
-      </ErrorBoundary>
-    );
-  }
+  if (tab.kind === "embed") return <LazyFrame><LazyEmbedAppView url={tab.url ?? ""} title={tab.title ?? ""} /></LazyFrame>;
+
+  if (tab.kind === "browser") return <LazyFrame><LazyBrowserPane tab={tab} /></LazyFrame>;
 
   // A kind this build no longer renders (a tab persisted by a newer or older build).
   if (tab.kind !== "page") {

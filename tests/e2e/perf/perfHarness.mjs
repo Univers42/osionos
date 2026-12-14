@@ -65,9 +65,16 @@ export async function bootApp(page) {
 
 // In page: arm() waits for the first `startEvent` (capture phase, so before any app handler),
 // then resolves with the elapsed ms at the 2nd rAF - or, with `until`, at the first later rAF
-// where {selector, text?, visible?} matches. `visible` also requires el.checkVisibility(), for an
-// element that stays mounted while hidden (the closed dock sits in a display:none wrapper).
+// where {selector, text?, visible?, absent?} matches. `visible` also requires el.checkVisibility(),
+// for an element that stays mounted while hidden (the closed dock sits in a display:none
+// wrapper); `absent` is a selector nothing in the viewport may match (an on-screen switch glass
+// has not painted yet). Caveat: "in the viewport" is the element's box against the window, so an
+// element a scroll container clips while it is inside the window still counts.
 function armProbe({ startEvent, until }) {
+  const inViewport = (el) => {
+    const box = el.getBoundingClientRect();
+    return box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth;
+  };
   const probe = {};
   probe.done = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no ${startEvent} within 10 s`)), 10_000);
@@ -77,7 +84,9 @@ function armProbe({ startEvent, until }) {
       let frames = 0;
       const tick = () => {
         frames += 1;
-        const ready = frames >= 2 && (!until || [...document.querySelectorAll(until.selector)].some((el) => (!until.text || el.textContent.includes(until.text)) && (!until.visible || el.checkVisibility())));
+        const ready =
+          frames >= 2 &&
+          (!until || ([...document.querySelectorAll(until.selector)].some((el) => (!until.text || el.textContent.includes(until.text)) && (!until.visible || el.checkVisibility())) && (!until.absent || ![...document.querySelectorAll(until.absent)].some(inViewport))));
         if (ready) resolve(performance.now() - startedAt);
         else if (frames > 600) reject(new Error(`${JSON.stringify(until)} not painted within 600 frames`));
         else requestAnimationFrame(tick);

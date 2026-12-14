@@ -15,11 +15,15 @@
 // isPerfEnabled(). They write through the real page store in ONE setState, so a
 // 2 000-page or 500-child fixture costs a single derive, not 2 000 store actions.
 
+import { createElement, useState } from "react";
+import { createRoot } from "react-dom/client";
+
 import type { PageEntry } from "@/entities/page";
 import { codeBlockOf, createCodeFileBlock } from "@/features/ide/model/codeFile";
 import { usePageStore } from "@/store/usePageStore";
 import { derivePageState } from "@/store/pageStore.helpers";
 import { getPerfDurations, isPerfEnabled, resetPerfMetrics } from "@osionos/perf-probe";
+import { Toggle } from "@/shared/ui";
 import { createPerfPage, resolvePerfWorkspace } from "./loadTest";
 
 // Not "perf-page-": loadTest's __perfSeed prunes that prefix on every call.
@@ -40,6 +44,7 @@ declare global {
   var __perfBlockCount: ((pageId: string) => number) | undefined;
   var __perfDurations: ((name: string) => number[]) | undefined;
   var __perfReset: (() => void) | undefined;
+  var __perfMountToggles: ((count: number) => () => void) | undefined;
 }
 
 function makeFixturePage(id: string, overrides: Partial<PageEntry>): PageEntry {
@@ -95,6 +100,28 @@ export function perfOpenBlockPage(blockCount: number, text = "with some text"): 
   return id;
 }
 
+function PerfToggle({ index }: { index: number }) {
+  const [checked, setChecked] = useState(index % 2 === 0);
+  return createElement(Toggle, { checked, onChange: setChecked, label: `Perf switch ${index + 1}` });
+}
+
+/**
+ * Mounts `count` switches in a grid over the page, all on screen at 1440x900 (glassSwitch.perf.spec.mjs);
+ * returns the unmount.
+ */
+export function perfMountToggles(count: number): () => void {
+  const host = document.createElement("div");
+  host.dataset.perfToggles = "";
+  host.style.cssText = "position:fixed;inset:80px 80px auto auto;z-index:50;display:grid;grid-template-columns:repeat(8,48px);gap:16px;padding:16px;background:var(--osio-bg-surface)";
+  document.body.append(host);
+  const root = createRoot(host);
+  root.render(Array.from({ length: count }, (_, index) => createElement(PerfToggle, { key: index, index })));
+  return () => {
+    root.unmount();
+    host.remove();
+  };
+}
+
 if (isPerfEnabled()) {
   globalThis.__perfSeedPages = perfSeedPages;
   globalThis.__perfSeedFolder = perfSeedFolder;
@@ -104,4 +131,5 @@ if (isPerfEnabled()) {
   globalThis.__perfBlockCount = (pageId) => usePageStore.getState().pageById(pageId)?.content?.length ?? -1;
   globalThis.__perfDurations = getPerfDurations;
   globalThis.__perfReset = resetPerfMetrics;
+  globalThis.__perfMountToggles = perfMountToggles;
 }

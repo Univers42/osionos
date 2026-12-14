@@ -75,6 +75,9 @@ interface UIStore {
   /** Persisted: the title bar slides away and comes back when the pointer reaches the top edge. */
   topBarAutoHide: boolean;
   toggleTopBarAutoHide: () => void;
+  /** Persisted, off by default: a plain click on a web link in a page opens it in a web tab beside the page (ADR 0111). */
+  webLinksBeside: boolean;
+  setWebLinksBeside: (on: boolean) => void;
   activePanel: ActivePanel;
   setSidebarMode: (mode: SidebarMode) => void;
   setActivePanel: (panel: ActivePanel) => void;
@@ -152,6 +155,8 @@ export const useUIStore = create<UIStore>()(
         toggleSidebarSide: () => set({ sidebarSide: get().sidebarSide === 'right' ? 'left' : 'right' }),
         topBarAutoHide: false,
         toggleTopBarAutoHide: () => set({ topBarAutoHide: !get().topBarAutoHide }),
+        webLinksBeside: false,
+        setWebLinksBeside: (on) => set({ webLinksBeside: on }),
         lastDockedMode: 'panel',
         activePanel: 'files',
         isSidebarOpen: true,
