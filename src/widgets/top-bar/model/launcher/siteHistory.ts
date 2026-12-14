@@ -17,6 +17,8 @@
 import type { SiteHistoryBridge, SiteVisit } from "@/shared/lib/webTab/historyBridge";
 import type { PaletteResult } from "../search.ts";
 import type { PrefixEntry } from "./prefixIndex.ts";
+import type { RankIndex } from "./rank.ts";
+import { frecencyKeyOf, rowsIndex, type RowItem } from "./rootRows.ts";
 
 export type { SiteHistoryBridge, SiteVisit };
 
@@ -49,6 +51,22 @@ export function siteEntries(visits: readonly SiteVisit[]): PrefixEntry[] {
     const entry = { text, key, frecency: visit.frecency };
     return text.startsWith("www.") ? [entry, { ...entry, text: text.slice(4) }] : [entry];
   });
+}
+
+export interface SiteRanking {
+  index: RankIndex<RowItem>;
+  /** The launcher's own table with each site's frecency from main's file added. */
+  frecency: ReadonlyMap<string, number>;
+}
+
+/** Built once per snapshot or append, never per keystroke: up to 5 000 visits (LS12 cap). */
+export function siteRanking(visits: readonly SiteVisit[], open: (url: string) => void, own: ReadonlyMap<string, number> | undefined): SiteRanking {
+  const frecency = new Map(own);
+  for (const visit of visits) {
+    const key = frecencyKeyOf({ kind: "site", id: visit.url });
+    frecency.set(key, Math.max(frecency.get(key) ?? 0, visit.frecency));
+  }
+  return { index: rowsIndex(siteRows(visits, open)), frecency };
 }
 
 export function withVisit(visits: readonly SiteVisit[], visit: SiteVisit): SiteVisit[] {

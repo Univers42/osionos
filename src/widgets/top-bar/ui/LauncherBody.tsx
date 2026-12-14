@@ -29,6 +29,8 @@ import { createKeyBuffer, isListKey, type LauncherKeyHandler } from "../model/la
 import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
 import { usePalette } from "../model/usePalette";
+import { useLauncherFrecency } from "../model/useLauncherFrecency";
+import { useSiteVisits } from "../model/useSiteVisits";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { ViewDone } from "./LauncherViews";
 
@@ -72,6 +74,8 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const { open, query, focusSeq, views, announcement, setQuery, setOpen, openCommand, close, popView } = usePalette();
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = givenRef ?? ownRef;
+  const frecency = useLauncherFrecency(open);
+  const visits = useSiteVisits(open);
   const keyHandler = useRef<LauncherKeyHandler | null>(null);
   const earlyKeys = useRef(createKeyBuffer());
   useEffect(() => { const keys = earlyKeys.current; return () => keys.clear(); }, []);
@@ -192,7 +196,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           <Suspense fallback={null}>
             {form
               ? <LauncherViews view={form} commands={commands} onDone={closeLauncher} />
-              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} />}
+              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} frecency={frecency} visits={visits} />}
           </Suspense>
         </div>
       )}

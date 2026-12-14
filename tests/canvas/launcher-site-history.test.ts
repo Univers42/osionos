@@ -17,9 +17,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { rankRootRows } from "../../src/widgets/top-bar/model/launcher/rootRows.ts";
+
 import {
   createSiteHistory,
   siteEntries,
+  siteRanking,
   siteRows,
   siteText,
   withVisit,
@@ -110,4 +113,15 @@ test("LS12: a picked site never reaches the launcher's localStorage frecency", a
   assert.equal(remembersPick("site"), false);
   assert.equal(remembersPick("page"), true);
   assert.equal(remembersPick("answer"), false);
+});
+
+test("root search ranks visited sites by main's frecency, joined to the launcher's own table", () => {
+  const now = Date.now();
+  const visits = [visit("app://x/", "", now), visit("https://pyramid.example/", "", now - 9e9), visit("https://python.org/doc", "Python docs", now - 1e3)];
+  const ranking = siteRanking(visits, () => undefined, new Map([["page:p1", now - 1]]));
+  const rows = rankRootRows({ indexes: [ranking.index], term: "py", resolvePage: () => undefined, frecency: ranking.frecency });
+  assert.deepEqual(rows.map((row) => row.title), ["python.org/doc", "pyramid.example"]);
+  assert.equal(ranking.frecency.get("page:p1"), now - 1, "the launcher's own entries stay");
+  assert.equal(ranking.frecency.get("action:https://python.org/doc"), now - 1e3, "a dropped visit does not shift the others");
+  assert.equal(siteRanking([], () => undefined, undefined).frecency.size, 0);
 });

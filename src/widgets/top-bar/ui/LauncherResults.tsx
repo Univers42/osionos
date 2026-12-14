@@ -34,7 +34,10 @@ import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
 import { LAUNCHER_PAGE_ACTIONS } from "../model/launcherPageActions";
 import { parsePaletteQuery } from "../model/paletteModes";
 import { commandRankIndex } from "../model/rootSearch";
-import { useLauncherFrecency } from "../model/useLauncherFrecency";
+import type { LauncherFrecency } from "../model/useLauncherFrecency";
+import { siteRanking } from "../model/launcher/siteHistory";
+import type { SiteVisit } from "@/shared/lib/webTab/historyBridge";
+import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { usePalette } from "../model/usePalette";
 import type { LauncherKey, LauncherKeyHandler } from "../model/launcherKeyBuffer";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
@@ -68,6 +71,10 @@ interface LauncherResultsProps {
   /** Hands the input the keys this list handles; null when it unmounts. */
   registerKeys: (handler: LauncherKeyHandler | null) => void;
   touch: boolean;
+  /** Owned by the body, which also feeds the inline completion from the same table. */
+  frecency: LauncherFrecency;
+  /** Sites main recorded, read once per open (LS14). */
+  visits: readonly SiteVisit[];
 }
 
 /** A page icon shown as-is when it is an emoji; an uploaded image URL falls back to the kind icon. */
@@ -114,10 +121,13 @@ function useComboboxAttributes(inputRef: LauncherResultsProps["inputRef"], activ
   }, [inputRef, activeId]);
 }
 
-export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch }) => {
+export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch, frecency, visits }) => {
   const { open, query, setQuery, close, setOpen, pushView } = usePalette();
-  const frecency = useLauncherFrecency(open);
-  const view = usePaletteResults(open, query, commands, settings, frecency.table);
+  const ranking = useMemo(() => {
+    const sites = siteRanking(visits, openWebTab, frecency.table);
+    return { frecency: sites.frecency, sites: sites.index };
+  }, [visits, frecency.table]);
+  const view = usePaletteResults(open, query, commands, settings, ranking);
   const suggesting = view.mode === "search" && query.trim().length === 0;
   const suggestions = useSuggestionRows(suggesting, commands, frecency.table);
   // Subscribed, so a favourite toggled elsewhere relabels the page's action.
