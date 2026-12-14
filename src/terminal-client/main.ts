@@ -8,7 +8,7 @@
 // whose preload alone holds the shell API (`window.osionosTerminal`). Framed anywhere else, or
 // never handed a port or a token, it draws nothing and takes no focus.
 import { updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
-import type { CodeTheme } from "../features/ide/model/codeTheme";
+import { readCodeTheme, type CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
 import { EDITOR_CHANNEL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { cdCommand } from "./cdCommand";
@@ -25,7 +25,8 @@ import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, termin
 import { terminalModeServices, terminalWorkbenchOptions } from "./services";
 import type { ClipboardRead } from "./mainClipboard";
 import { offerCreateInPanelMenu } from "./panelMenu";
-import { startOnTheWeb } from "./web";
+import { themeHolder } from "./themeHolder";
+import { THEME_MESSAGE, startOnTheWeb } from "./web";
 import "./terminal.css";
 
 const terminalEl = document.getElementById("terminal") as HTMLElement;
@@ -108,19 +109,18 @@ class LocalShellBackend extends SimpleTerminalBackend {
   createProcess = async (_launch: unknown, _cwd: unknown, cols: number, rows: number) => new LocalShellProcess(this.api, { cols, rows });
 }
 
-let appTheme: CodeTheme | null = null;
-let workbenchRunning = false;
+const theme = themeHolder((next) => { void updateUserConfiguration(JSON.stringify(codeThemeSettings(next))); });
 
 /** The app's theme whenever it comes; a running workbench repaints without touching its shells. */
-function takeTheme(theme: CodeTheme): void {
-  appTheme = theme;
-  document.body.style.background = theme.colors.bg;
-  if (workbenchRunning) void updateUserConfiguration(JSON.stringify(codeThemeSettings(theme)));
+function takeTheme(next: CodeTheme): void {
+  document.body.style.background = next.colors.bg;
+  theme.take(next);
 }
 
 function terminalSettings(colors: TerminalColors) {
+  const current = theme.current();
   return {
-    ...(appTheme ? codeThemeSettings(appTheme) : legacyTerminalSettings(colors)),
+    ...(current ? codeThemeSettings(current) : legacyTerminalSettings(colors)),
     // The dock owns closing; the last terminal closed leaves VS Code's panel with its "+" in place.
     "terminal.integrated.hideOnLastClosed": false,
     // #305: "auto" tries xterm's WebGL renderer on every load, and where WebGL is missing (Firefox
@@ -135,10 +135,10 @@ function terminalSettings(colors: TerminalColors) {
 }
 
 async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, readClipboard?: ClipboardRead) {
-  if (colors.background && !appTheme) document.body.style.background = colors.background;
+  if (colors.background && !theme.current()) document.body.style.background = colors.background;
   offerCreateInPanelMenu();
   await initialize(terminalModeServices(new LocalShellBackend(api) as never, readClipboard), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
-  workbenchRunning = true;
+  theme.started();
   const layout = await getService(IWorkbenchLayoutService);
   // VS Code's panel is the whole page: hiding it would leave the dock blank.
   onPartVisibilityChange(Parts.PANEL_PART, (visible) => {
@@ -150,10 +150,22 @@ async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = tr
   await (await getService(ITerminalGroupService)).showPanel(takeFocus);
 }
 
+/** A theme from outside the page counts only once readCodeTheme has taken it field by field. */
+function takeThemeFrom(value: unknown): void {
+  const theme = readCodeTheme(value);
+  if (theme) takeTheme(theme);
+}
+
 const showFailure = (error: Error) => { terminalEl.textContent = `The terminal did not start: ${error.message}`; };
 
 // Only a frame of the app's own top page, and only the first port it hands over (A1, A2).
 const framedByTheApp = window.parent !== window && window.parent === window.top;
+// The desktop dock's frame: the app's top page sends its theme before the handoff and on each change.
+function onAppTheme(event: MessageEvent) {
+  if (event.origin !== APP_ORIGIN || event.source !== window.parent) return;
+  const message = event.data as { type?: unknown; theme?: unknown } | null;
+  if (message?.type === THEME_MESSAGE) takeThemeFrom(message.theme);
+}
 function onHandoff(event: MessageEvent) {
   if (event.origin !== APP_ORIGIN) return;
   const port = acceptTerminalPort(event, { parent: window.parent, top: window.top, self: window });
@@ -172,6 +184,7 @@ function onHandoff(event: MessageEvent) {
 function startInView(api: LocalPtyApi) {
   const view = ticketedPtyApi(api);
   let panelUp = false;
+  api.onTheme?.(takeThemeFrom);
   api.onOpen?.((ticket) => {
     view.hold(ticket);
     if (panelUp) void openHeldTerminal().catch(showFailure);
@@ -187,8 +200,10 @@ async function openHeldTerminal() {
 }
 const viewApi = (window as { osionosTerminal?: LocalPtyApi }).osionosTerminal;
 if (location.protocol === "app:") {
-  if (framedByTheApp) window.addEventListener("message", onHandoff);
-  else if (window.top === window && location.origin === TERMINAL_ORIGIN && viewApi) startInView(viewApi);
+  if (framedByTheApp) {
+    window.addEventListener("message", onAppTheme);
+    window.addEventListener("message", onHandoff);
+  } else if (window.top === window && location.origin === TERMINAL_ORIGIN && viewApi) startInView(viewApi);
 } else {
   void startOnTheWeb(start, takeTheme).catch(showFailure);
 }

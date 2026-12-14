@@ -4,13 +4,24 @@
 import React from "react";
 
 import { watchNativeViewSlot } from "@/shared/lib/dom/nativeViewSlot";
-import { hasTerminalView, onTerminalFocusRequest, placeTerminalView } from "@/widgets/workbench/model/terminalView";
+import { dockTheme } from "@/features/ide/ui/dockColors";
+import { watchAppearance } from "@/features/ide/ui/watchAppearance";
+import { hasTerminalView, onTerminalFocusRequest, placeTerminalView, sendTerminalTheme } from "@/widgets/workbench/model/terminalView";
 
 const watchSlot = (slot: HTMLElement) => watchNativeViewSlot(slot, (rect) => placeTerminalView(rect), onTerminalFocusRequest);
+
+// The view is another page in main's hands: it takes the app's theme only from here, now and on
+// every change, so a theme picked in Settings repaints the running shells.
+function themeFromSlot(slot: HTMLElement): () => void {
+  const send = () => { const theme = dockTheme(slot); if (theme) sendTerminalTheme(theme); };
+  send();
+  return watchAppearance(slot, send);
+}
 
 export const TerminalViewSlot: React.FC = () => {
   const slotRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => (slotRef.current ? watchSlot(slotRef.current) : undefined), []);
+  React.useEffect(() => (slotRef.current ? themeFromSlot(slotRef.current) : undefined), []);
   return (
     <div
       ref={slotRef}

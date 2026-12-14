@@ -2,9 +2,10 @@
 // The page holds no shell: through the bridge it can only say where the panel is, or that it is
 // hidden (null), and ask for focus once the view is there. This file is the only one that touches
 // the bridge; a test pins its callers (TP12, TO6 kept).
+import type { CodeTheme } from "@/features/ide/model/codeTheme";
 import type { ViewRect } from "@/shared/lib/dom/nativeViewSlot";
 
-type TerminalViewBridge = { placeTerminal?: (rect: ViewRect | null) => void; showTerminal?: () => void };
+type TerminalViewBridge = { placeTerminal?: (rect: ViewRect | null) => void; showTerminal?: () => void; themeTerminal?: (theme: CodeTheme) => void };
 
 const bridge = (): TerminalViewBridge | undefined => (globalThis as { osionosDesktop?: TerminalViewBridge }).osionosDesktop;
 
@@ -41,4 +42,17 @@ export function requestTerminalFocus(): void {
 export function onTerminalFocusRequest(wake: () => void): () => void {
   wakers.add(wake);
   return () => { wakers.delete(wake); };
+}
+
+let themeSent: string | null = null;
+
+/** Paints the view in the app's code theme; a desktop older than the channel keeps its own. Only
+ *  a change crosses: the appearance watcher fires on every attribute the root takes. */
+export function sendTerminalTheme(theme: CodeTheme): void {
+  const desktop = bridge();
+  if (!desktop?.themeTerminal) return;
+  const key = JSON.stringify(theme);
+  if (key === themeSent) return;
+  themeSent = key;
+  desktop.themeTerminal(theme);
 }
