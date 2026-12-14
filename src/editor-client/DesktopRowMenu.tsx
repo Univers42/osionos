@@ -43,7 +43,7 @@ export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits
 
 /** Keeps the menu inside the window: measured after layout, since its height depends on the items. */
 function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number; y: number }) {
-  const [place, setPlace] = React.useState({ left: at.x, top: at.y });
+  const [place, setPlace] = React.useState<{ left: number; top: number; maxHeight?: number }>({ left: at.x, top: at.y });
   React.useLayoutEffect(() => {
     if (ref.current) setPlace(clampedMenuPlace({ x: at.x, y: at.y }, ref.current, window));
   }, [ref, at.x, at.y]);
@@ -74,7 +74,7 @@ export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os
   return (
     <>
       <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={close} />
-      <Menu ref={menuRef} aria-label="Explorer actions" className="fixed z-[var(--osio-z-raised)] w-56" style={place} onKeyDown={onKeyDown}>
+      <Menu ref={menuRef} aria-label="Explorer actions" className="fixed z-[var(--osio-z-raised)] w-56 overflow-y-auto" style={place} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
           <React.Fragment key={item.id}>
           {index > 0 && items[index - 1]?.group !== item.group && <div role="separator" className="my-1 h-px bg-[var(--osio-border-default)]" />}
