@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ApiError } from "@/shared/api/client";
+import { SERVER_ONLY_SECTIONS } from "@/features/settings/model/sections";
 import type { PieceAction } from "@/features/integrations/api/localIntegrations";
 import { DISCONNECT_NOTE, fillableProps, initialValues, integrationError, typedProps } from "@/features/integrations/model/actionForm";
 
@@ -49,4 +50,8 @@ test("errors read as sentences from the desktop's code alone", () => {
 test("the connected list says a disconnect does not revoke the key at the provider", () => {
   assert.match(DISCONNECT_NOTE, /forget the key on this computer/);
   assert.match(DISCONNECT_NOTE, /still works until you delete it in the provider's own settings/);
+});
+
+test("ASAP Local shows the Connections section, which serves the desktop's apps", () => {
+  assert.equal(SERVER_ONLY_SECTIONS.has("connections"), false);
 });

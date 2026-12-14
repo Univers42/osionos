@@ -235,8 +235,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 
 // ASAP Local answers only the routes in shared/api/localFilesRoutes.json; each of these sections
 // reads or writes nothing else, so there it would open on an error (codex audit, 2026-12-11).
+// Connections is not one: in ASAP Local it lists the desktop's own apps (/api/integrations/*).
 export const SERVER_ONLY_SECTIONS: ReadonlySet<string> = new Set([
-  "notifications", "connections", "contacts", "moderation", "mail_calendar", "people", "ai_agents", "ai_skills",
+  "notifications", "contacts", "moderation", "mail_calendar", "people", "ai_agents", "ai_skills",
   "ai_memory", "developer", "machines", "public_pages", "permissions", "billing", "plans",
 ]);
 
