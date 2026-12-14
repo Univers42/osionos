@@ -41,7 +41,7 @@ const AddressField: React.FC<Pick<BrowserToolbarProps, "address" | "addressRef" 
     <form role="search" aria-label="Web tab address" onSubmit={submit} className="min-w-0 flex-1">
       <input ref={addressRef} value={draft ?? address} onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape") setDraft(null); }}
-        aria-label="Web address" placeholder="Type a web address or search" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
+        name="web-address" aria-label="Web address" placeholder="Type a web address or search" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
         className="h-7 w-full rounded-[var(--osio-radius-sm)] border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)]" />
     </form>
   );
