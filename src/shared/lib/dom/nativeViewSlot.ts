@@ -42,9 +42,11 @@ const EVENTS = ["resize", "transitionend", "animationend", "pointerup", "keyup"]
 /** Reports the slot's place to `send` at most once per animation frame, null while it is covered
  *  or empty, and null once the returned stop runs. `wake` adds a caller's own re-measure trigger.
  *  Caveat: the slot re-measures on its own resize, a window resize (zoom included), a DOM change
- *  (childList, or hidden/open toggled), a CSS transition or animation ending, a pointer or key
- *  release, and a wake. A move or an overlay driven only by a style change outside those is caught
- *  at the next of them, not at once; until then the view keeps its last place. */
+ *  (childList, or hidden/open/inert toggled: the grid hides a kept tab with inert and a style,
+ *  never hidden, so a tab switch made from code is seen), a CSS transition or animation ending,
+ *  a pointer or key release, and a wake. A move or an overlay driven only by a style change
+ *  outside those is caught at the next of them, not at once; until then the view keeps its last
+ *  place. */
 export function watchNativeViewSlot(
   slot: HTMLElement,
   send: (rect: ViewRect | null) => void,
@@ -61,7 +63,7 @@ export function watchNativeViewSlot(
   const resizes = new ResizeObserver(schedule);
   resizes.observe(slot);
   const mutations = new MutationObserver(schedule);
-  mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
+  mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "inert"] });
   for (const name of EVENTS) window.addEventListener(name, schedule, true);
   const stopWaking = wake?.(schedule);
   schedule();
