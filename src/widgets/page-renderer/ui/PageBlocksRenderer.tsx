@@ -25,6 +25,7 @@ import { usePageStore } from "@/store/usePageStore";
 import { mark, measure } from "@osionos/perf-probe";
 import { ErrorBoundary } from "@osionos/ui/atoms/ErrorBoundary";
 import { VirtualWindow } from "@/shared/ui/virtual-window/VirtualWindow";
+import { openContentLink, paneIdOf } from "@/widgets/workspace-grid/model/openContentLink";
 
 const INTERNAL_PAGE_LINK_PREFIX = "page://";
 
@@ -138,7 +139,7 @@ export const PageBlocksRenderer: React.FC<PageBlocksRendererProps> = ({
 
       if (isExternalHref(href)) {
         event.preventDefault();
-        globalThis.open(anchor.href, "_blank", "noopener,noreferrer");
+        openContentLink(anchor.href, event, paneIdOf(anchor));
       }
     };
 

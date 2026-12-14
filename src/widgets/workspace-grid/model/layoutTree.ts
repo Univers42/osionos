@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 /** A single open document inside a pane (an "onglet"). */
-export type TabKind = "page" | "database" | "channel" | "folder" | "home" | "trash" | "profile" | "console" | "messages" | "group" | "collab" | "community" | "embed" | "admin" | "chat" | "settings" | "theme-json" | "page-library" | "machine-file";
+export type TabKind = "page" | "database" | "channel" | "folder" | "home" | "trash" | "profile" | "console" | "messages" | "group" | "collab" | "community" | "embed" | "admin" | "chat" | "settings" | "theme-json" | "page-library" | "machine-file" | "browser";
 
 export interface WorkspaceTab {
   tabId: string;
@@ -27,7 +27,7 @@ export interface WorkspaceTab {
   fileKey?: string;
   /** For a `machine-file` tab from a machine added over SSH: its id; absent for this computer. */
   machine?: string;
-  /** Source URL for `kind: "embed"` tabs (Mail/Calendar iframe apps). */
+  /** Source URL for `kind: "embed"` tabs (Mail/Calendar iframe apps), and the page a `kind: "browser"` web tab shows; absent on an empty web tab. */
   url?: string;
 }
 

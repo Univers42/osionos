@@ -69,6 +69,7 @@ import {
 } from "@/shared/lib/text/inlineSource";
 import { LinkEditorPanel, type LinkEditorAnchor } from "./LinkEditorPanel";
 import { InlineSelectionToolbar } from "./selection-toolbar/InlineSelectionToolbar";
+import { openContentLink, paneIdOf } from "@/widgets/workspace-grid/model/openContentLink";
 
 interface EditableContentProps {
   content: string;
@@ -231,7 +232,7 @@ function handleAnchorMouseDown(
 
   event.preventDefault();
   event.stopPropagation();
-  globalThis.open(normalizedHref, "_blank", "noopener,noreferrer");
+  openContentLink(normalizedHref, event, paneIdOf(anchor));
   return true;
 }
 

@@ -30,6 +30,14 @@ export interface LauncherSyncPort {
 }
 
 const MAX_AUTOMATIONS = 64;
+const warnNotUpdated = () => console.warn("[launcher] account copy not updated");
+
+// A patch of its own: a bridge that predates the key refuses the whole patch, and the lists
+// must still be saved.
+async function patchEngine(port: LauncherSyncPort, prefs: LauncherPrefs): Promise<void> {
+  if (prefs.searchEngine !== undefined) await port.patchServer({ searchEngine: prefs.searchEngine }).catch(warnNotUpdated);
+}
+
 const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(left) === JSON.stringify(right);
 
 function checked(raw: unknown, port: LauncherSyncPort): LauncherPrefs {
@@ -64,6 +72,8 @@ export async function syncLauncherPrefs(port: LauncherSyncPort): Promise<Launche
   const server = await fetchOrNull(port);
   if (!server) return local;
   const serverPrefs = checked(server, port);
+  // BD9: a custom engine that lands here from the account copy is not used until this device's
+  // owner has seen its host once; the web search row asks first (searchEngineChoice.ts).
   const merged = mergeLauncherPrefs(local, serverPrefs);
   port.writeLocal(merged);
   port.mergeAutomations(server.automations);
@@ -72,12 +82,14 @@ export async function syncLauncherPrefs(port: LauncherSyncPort): Promise<Launche
   if (!sameJson(merged.aliases, serverPrefs.aliases)) patch.aliases = merged.aliases;
   if (!sameJson(merged.quicklinks, serverPrefs.quicklinks)) patch.quicklinks = merged.quicklinks;
   if (!sameJson(automations, server.automations ?? [])) patch.automations = automations;
-  if (Object.keys(patch).length > 0) await port.patchServer(patch).catch(() => console.warn("[launcher] account copy not updated"));
+  if (Object.keys(patch).length > 0) await port.patchServer(patch).catch(warnNotUpdated);
+  if (merged.searchEngine !== serverPrefs.searchEngine) await patchEngine(port, merged);
   return merged;
 }
 
 /** Local first, so a refused server write loses nothing. */
 export async function saveLauncherPrefs(port: LauncherSyncPort, prefs: LauncherPrefs): Promise<void> {
   port.writeLocal(prefs);
-  await port.patchServer({ aliases: prefs.aliases, quicklinks: prefs.quicklinks }).catch(() => console.warn("[launcher] account copy not updated"));
+  await port.patchServer({ aliases: prefs.aliases, quicklinks: prefs.quicklinks }).catch(warnNotUpdated);
+  await patchEngine(port, prefs);
 }

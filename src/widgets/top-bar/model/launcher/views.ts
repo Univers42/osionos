@@ -22,6 +22,7 @@ export type LauncherView =
   | { kind: "rename"; pageId: string; title: string }
   | { kind: "create-page" }
   | { kind: "quick-capture" }
+  | { kind: "search-engine" }
   /** Read-only first blocks of a page: mounts no editor, writes nothing. */
   | { kind: "preview"; pageId: string; title: string }
   /** One streamed answer (H5): POSTs once on mount, which only an explicit Tab/Enter reaches (HC34). */
@@ -39,6 +40,7 @@ export function viewTitle(view: LauncherView): string {
     case "rename": return `Rename ${view.title}`;
     case "create-page": return "Create page";
     case "quick-capture": return "Quick capture";
+    case "search-engine": return "Web search engine";
     case "preview": return `Preview of ${view.title}`;
     case "quick-ai": return `Ask ${view.botName}`;
   }

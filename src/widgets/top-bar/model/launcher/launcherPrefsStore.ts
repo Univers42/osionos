@@ -16,15 +16,17 @@
 
 import { useAutomationStore } from "@/features/automations/model/useAutomationStore";
 import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
+import { allowSearchTemplate, chooseSearchEngine, isFixedSearchEngine, searchEngineHost, webTabMode } from "@/shared/lib/webTab";
 import { noticingWriter } from "@/shared/lib/storage-full/noticingWrite";
 import { trySettingsGet, trySettingsPatch } from "@/store/settings/settingsStoreUtils";
+import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 
 import type { PaletteCommand } from "../commands";
 import { mergeLauncherChange, type LauncherChange } from "./launcherChange";
 import { EMPTY_LAUNCHER_PREFS, normaliseLauncherPrefs, type LauncherAlias, type LauncherPrefs } from "./launcherPrefs";
 import * as sync from "./launcherSync";
-import { openQuicklink, quicklinkUrl } from "./quicklinks";
+import { openQuicklinkIn, quicklinkUrl } from "./quicklinks";
 
 const PATH = "/api/account/launcher-settings";
 const writePrefs = noticingWriter("Launcher aliases and quicklinks");
@@ -50,11 +52,19 @@ function port(userId: string): sync.LauncherSyncPort {
 
 let running: Promise<LauncherPrefs> | null = null;
 
-/** This account's prefs, synced once per launcher open; none when signed out. */
+/** This account's prefs, synced once per launcher open; none when signed out.
+ *  Caveat: the web search engine is taken from them here, so until the launcher first loads its
+ *  prefs in a session (or when signed out) web searches use the default engine. */
 export function launcherPrefs(): Promise<LauncherPrefs> {
   const userId = getCurrentPageAccessContext()?.userId;
-  if (!userId) return Promise.resolve(EMPTY_LAUNCHER_PREFS);
-  running ??= sync.syncLauncherPrefs(port(userId)).finally(() => {
+  if (!userId) {
+    chooseSearchEngine(undefined);
+    return Promise.resolve(EMPTY_LAUNCHER_PREFS);
+  }
+  running ??= sync.syncLauncherPrefs(port(userId)).then((prefs) => {
+    chooseSearchEngine(prefs.searchEngine, userId);
+    return prefs;
+  }).finally(() => {
     running = null;
   });
   return running;
@@ -65,10 +75,21 @@ export function saveLauncherPrefs(prefs: LauncherPrefs): Promise<void> {
   return userId ? sync.saveLauncherPrefs(port(userId), prefs) : Promise.resolve();
 }
 
+/** Makes `template` this account's web search engine and returns the line to announce. A custom
+ *  one is allowed on this device as well (BD9): its owner has just typed its host here. */
+export async function saveSearchEngine(template: string): Promise<{ saved: boolean; line: string }> {
+  if (!getCurrentPageAccessContext()?.userId) return { saved: false, line: "Sign in to choose a web search engine." };
+  const prefs = await launcherPrefs();
+  chooseSearchEngine(template);
+  if (!isFixedSearchEngine(template)) allowSearchTemplate(template);
+  await saveLauncherPrefs({ ...prefs, searchEngine: template });
+  return { saved: true, line: `Web searches now use ${searchEngineHost(template)}.` };
+}
+
 function openTemplate(template: string, query: string): void {
   const url = quicklinkUrl(template, query);
-  if (url) openQuicklink(url);
-  else useToastStore.getState().push({ kind: "error", title: "This quicklink does not open an http or https page" });
+  const opened = url !== null && openQuicklinkIn(url, { mode: webTabMode(), webTab: openWebTab, open: (...args) => window.open(...args) });
+  if (!opened) useToastStore.getState().push({ kind: "error", title: "This quicklink does not open an http or https page" });
 }
 
 /** The user's aliases and every quicklink keyword, for the one alias check (HC39). */

@@ -92,6 +92,11 @@ const HEX_ALLOWLIST = [
 // --osio-shadow-sm there). It drops only the two class-word rules.
 const TOKEN_CATALOGS = ["src/shared/config/themeTokens.ts"];
 
+// Third-party code kept as its upstream wrote it (MIT, see the folder's LICENSE): Univers42/
+// liquid-glass's canvas renderer. Its hex values are the renderer's own defaults and its GLSL
+// text says "shadow"; neither is a class list or app styling, so the style-literal rules skip it.
+const VENDORED_RENDERERS = ["packages/osionos-ui/src/glass/vendor/**/*.ts"];
+
 export default [
   {
     ignores: [
@@ -330,7 +335,7 @@ export default [
   {
     // Style-literal guards for component code. Allowlisted files drop only the hex rule.
     files: ["src/**/*.{ts,tsx}", "packages/osionos-ui/src/**/*.{ts,tsx}"],
-    ignores: [...HEX_ALLOWLIST, ...TOKEN_CATALOGS],
+    ignores: [...HEX_ALLOWLIST, ...TOKEN_CATALOGS, ...VENDORED_RENDERERS],
     rules: { "no-restricted-syntax": ["error", ...CLASS_RULES, ...HEX_RULE] },
   },
   {

@@ -28,6 +28,7 @@ import {
   resolveCollectionMediaAsset,
 } from '@/shared/ui/assets/collectionMedia';
 import { useUserStore } from '@/features/auth';
+import { getCurrentPageAccessContext } from '@/shared/lib/auth/pageAccess';
 import {
   DEFAULT_OBJECT_DATABASE_ID,
   DEFAULT_OBJECT_DATABASE_VIEW_ID,
@@ -40,6 +41,8 @@ import { derivePageState } from '@/store/pageStore.helpers';
 import { getKnownDatabaseView, KNOWN_DATABASE_VIEWS } from '../model/databaseViewCatalog';
 import { getKnownDatabaseAdapter } from '../model/knownDatabaseState';
 import { getLiveDatabaseAdapter, isLiveDatabaseId } from '../model/liveDatabaseAdapter';
+import { LiveRecordFields, useRecordRelations } from './LiveRecordFields';
+import { useDatabaseStore as useRecordStore } from '@/shared/notion-database-sys/src/store/useDatabaseStore';
 import { readLivePageRecord } from '@/shared/notion-database-sys/src/store/live/liveMountAdapter';
 import { initialPageOutcome, resolveOpenPage, type ResolvedPageOutcome } from '@/shared/notion-database-sys/src/store/live/liveReadPlanning';
 import { toRecordPageId } from '../model/recordPageId';
@@ -70,6 +73,7 @@ import { getTemplatesDatabaseAdapter } from '../model/templatesDatabaseState';
 import { withRecordLimit } from '../model/recordLimitAdapter';
 import { useDatabaseHostAdapters } from '../model/databaseHostAdapters';
 import { rememberDatabaseWorkspace } from '../model/objectDatabaseWorkspaces';
+import { selectReadableRecordWorkspace } from '../model/recordWorkspace';
 import { WorkspaceDatabaseBlock, WorkspaceRecordPeek } from './WorkspaceDatabaseBlock';
 import { RecordSubItemsPanel } from './RecordSubItemsPanel';
 import { SysDatabaseBlock } from './SysDatabaseBlock';
@@ -391,26 +395,37 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
   const immediate = initialPageOutcome(pageId, state.pages, state.databases);
   const resolved = immediate.status === 'loading' && fetched?.id === pageId ? fetched.outcome : immediate;
   React.useEffect(() => {
-    if (immediate.status !== 'loading') return;
+    if (resolved.status !== 'loading') return;
     let cancelled = false;
     void resolveOpenPage(pageId, state.pages, state.databases, readLivePageRecord).then((outcome) => {
       if (!cancelled) setFetched({ id: pageId, outcome });
     });
     return () => { cancelled = true; };
-  }, [immediate.status, pageId, state.databases, state.pages]);
-  const databasePage = resolved.status === 'ready' ? resolved.page : undefined;
+  }, [resolved.status, pageId, state.databases, state.pages]);
+  const currentRow = useRecordStore(s => s.pages[pageId]);
+  const databasePage = currentRow ?? (resolved.status === 'ready' ? resolved.page : undefined);
   const database = resolved.status === 'ready' ? resolved.database : null;
+  const related = useRecordRelations(databasePage, database);
+  const openRelated = (id: string) => {
+    if (related[id]) setFetched({ id, outcome: { status: 'ready', ...related[id] } });
+    state.openPage(id);
+  };
   const title = databasePage ? String((database && databasePage.properties[database.titlePropertyId]) || state.getPageTitle(databasePage) || 'Untitled') : 'Page unavailable';
   const activePage = usePageStore(s => s.activePage);
   const osionosPage = usePageStore(s => s.pageById(recordPageId));
   const activeUserId = useUserStore(s => s.activeUserId);
   const activeWorkspace = useUserStore(s => s.activeWorkspace());
-  const workspaceId = activePage?.workspaceId ?? activeWorkspace?._id;
+  const databaseWorkspaceId = activePage?.workspaceId ?? activeWorkspace?._id;
+  const workspaceId = selectReadableRecordWorkspace(
+    activePage?.workspaceId,
+    activeWorkspace?._id,
+    getCurrentPageAccessContext()?.workspaceIds,
+  );
 
   React.useEffect(() => {
     if (!databasePage || !workspaceId) return;
     // Opening a record names the database's workspace for the next push (C138).
-    rememberDatabaseWorkspace(databasePage.databaseId, workspaceId);
+    rememberDatabaseWorkspace(databasePage.databaseId, databaseWorkspaceId);
     const resolver: RecordValueResolver = {
       formula: (property) => state.resolveFormula(
         databasePage.databaseId,
@@ -424,7 +439,9 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
       ),
       title: (rowId) => {
         const row = state.pages[rowId];
-        return row ? String(state.getPageTitle(row) || 'Untitled') : null;
+        if (row) return String(state.getPageTitle(row) || 'Untitled');
+        const target = related[rowId];
+        return target ? String(target.page.properties[target.database.titlePropertyId] ?? 'Untitled') : null;
       },
     };
     const nextEntry: PageEntry = {
@@ -448,7 +465,7 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
       upsertOsionosDatabasePage(current.pages, workspaceId, nextEntry),
       current.pageIdsByWorkspace,
     ));
-  }, [activePage?.id, activeUserId, database, databasePage, recordPageId, state, title, workspaceId]);
+  }, [activePage?.id, activeUserId, database, databasePage, databaseWorkspaceId, recordPageId, related, state, title, workspaceId]);
 
   // The engine row can change while this page is open (a board drag): the
   // projection effect's setState lands a render later, so reading the row from
@@ -556,14 +573,19 @@ const DatabaseObjectPage: React.FC<DatabaseObjectPageProps> = ({ pageId, state, 
               </div>
             )}
           >
-            <OsionosPage pageId={recordPageId} chrome="bar" />
+            {databasePage && database ? (
+              <LiveRecordFields page={databasePage} database={database} recordPageId={recordPageId}
+                related={related} open={openRelated}>
+                <OsionosPage pageId={recordPageId} chrome="bar" />
+              </LiveRecordFields>
+            ) : <OsionosPage pageId={recordPageId} chrome="bar" />}
           </React.Suspense>
         ) : (
           <div className="mx-auto max-w-3xl px-10 py-10 text-sm text-[var(--osio-fg-muted)]">
             {resolved.status === 'loading' ? 'Loading row…' : resolved.status === 'missing' ? `This row no longer exists in ${resolved.table}.` : 'Page unavailable'}
           </div>
         )}
-        <RecordSubItemsPanel recordPageId={pageId} onOpenChild={onClose} />
+        {databasePage && <RecordSubItemsPanel recordPageId={pageId} onOpenChild={onClose} />}
       </aside>
     </div>,
     document.body,
