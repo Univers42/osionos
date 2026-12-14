@@ -83,6 +83,10 @@ test("a file answer carries main's reason as a sentence, and no reason as nothin
 test("a thrown refusal is worded, and a dead link says ASAP did not answer", async () => {
   const gone = await askOpen({ request: async () => { throw wireError("NotFound"); } }, { root: "r1", rel: "a.pdf" });
   assert.deepEqual(gone, { line: "This file is no longer there." });
+  for (const code of ["Interrupted", "PermissionDenied"]) {
+    const answer = await askOpen({ request: async () => { throw wireError(code); } }, { root: "r1", rel: "a.pdf" });
+    assert.deepEqual(answer, { line: openLine(code) }, code);
+  }
   const silent = await askOpen({ request: async () => { throw new Error("socket closed"); } }, { root: "r1", rel: "a.pdf" });
   assert.deepEqual(silent, { line: "ASAP did not answer, so nothing was done. Try again." });
 });
