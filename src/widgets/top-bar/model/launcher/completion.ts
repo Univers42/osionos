@@ -15,6 +15,10 @@
 
 import type { PaletteMode } from "../paletteModes.ts";
 
+/** The gray text's colour token. fg-muted, not fg-subtle: subtle drops to 4.51:1 on some
+ *  panels, too close to the 4.5:1 floor (LS6, held by launcher-completion-contrast.test.ts). */
+export const COMPLETION_INK = "--osio-fg-muted";
+
 const fold = (text: string): string => text.normalize("NFC").toLowerCase();
 
 /** What `candidate` adds after `typed`, or "" when it does not start with it. The typed text
