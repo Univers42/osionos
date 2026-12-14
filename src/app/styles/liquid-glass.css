@@ -47,10 +47,11 @@
      (liquid-glass-surfaces.css paints both). */
   --lg-sheen: rgb(255 255 255 / 0.18);
   --lg-float-lit: 0.5;
-  /* How much of its own colour glass chrome keeps over the lit canvas: the least that holds
-     4.5:1 under the strongest light on every palette is 52% (46% in dark), measured by the
-     contrast test; the shipped themes need the rest. */
-  --lg-chrome-tint: 55%;
+  /* How much of its own colour glass chrome keeps over the lit canvas. Thin on purpose (the
+     owner, 2026-12-14: "there should be some transparency you know with a color"): with the
+     secondary text lifted as below, 30% is the least that holds 4.5:1 under the strongest
+     light on every palette and shipped theme (35% in dark), swept by the contrast model. */
+  --lg-chrome-tint: 30%;
   /* Raised glass, lit from the top left: a bright edge there, a darker lip opposite, a
      hairline all round. */
   --lg-rim: inset 1px 1px 0 var(--lg-rim-hi), inset -1px -1px 0 var(--lg-lip), inset 0 0 0 1px var(--lg-rim-lo);
@@ -59,8 +60,10 @@
   /* Secondary text on a see-through ground, lifted towards the primary by the share that keeps
      4.5:1 at the tints liquid-glass-surfaces.css gives those grounds; the contrast test
      recomputes them. */
-  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 12%, var(--osio-fg-muted));
-  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 44%, var(--osio-fg-subtle));
+  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 45%, var(--osio-fg-muted));
+  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 70%, var(--osio-fg-subtle));
+  /* The same lift for the bottom panel's header, which takes the code colours. */
+  --lg-code-fg-muted: color-mix(in srgb, var(--osio-code-fg) 45%, var(--osio-code-fg-muted));
   /* The press light (liquid-glass-controls.css): the accent and its neighbour 70 degrees on,
      at the lightness of the ground they bloom on so the label keeps its contrast. A grey
      accent blooms grey. --lg-bloom-on is the switch the motion rules below turn off. */
@@ -83,9 +86,9 @@
   --lg-shade: rgb(var(--osio-shadow-rgb) / 0.4);
   --lg-sheen: rgb(255 255 255 / 0.05);
   --lg-float-lit: 0;
-  --lg-chrome-tint: 52%;
-  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 12%, var(--osio-fg-muted));
-  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 30%, var(--osio-fg-subtle));
+  --lg-chrome-tint: 35%;
+  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 45%, var(--osio-fg-muted));
+  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 70%, var(--osio-fg-subtle));
   --lg-bloom-a: oklch(from var(--osio-accent) 0.34 min(c, 0.13) h / calc(0.95 * var(--lg-bloom-on)));
   --lg-bloom-b: oklch(from var(--osio-accent) 0.34 min(c, 0.13) calc(h + 70) / calc(0.85 * var(--lg-bloom-on)));
 }

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { chrome, chromeGrounds, filledBloomReach, floating, floatingGrounds, glassText, leastContrast, type Mode, pressedGrounds, type Tokens } from "./glass-model.ts";
+import { chrome, chromeGrounds, filledBloomReach, floating, floatingGrounds, glassText, leastContrast, type Mode, panelGrounds, panelText, pressedGrounds, type Tokens } from "./glass-model.ts";
 import "./page-stub.ts";
 
 const { resolvedTokens } = await import("../../scripts/tokens/aliases.mjs");
@@ -32,6 +32,7 @@ function assertGlassReadable(tokens: Tokens, mode: Mode): void {
     assertReadable(colour, glass, `${tone} text on glass chrome`);
     assertReadable(colour, floatingGrounds(tokens, mode), `${tone} text on a floating layer`);
   }
+  for (const [tone, colour] of Object.entries(panelText(tokens))) assertReadable(colour, panelGrounds(tokens, mode), `${tone} text on the bottom panel's header`);
   // While a control is held its secondary text takes the primary colour (liquid-glass-controls.css).
   const primary = tokens["--osio-fg-default"];
   for (const name of PRESSABLE_GROUNDS) assertReadable(primary, pressedGrounds(tokens, mode, tokens[name]), `a held control on ${name}`);
@@ -40,7 +41,8 @@ function assertGlassReadable(tokens: Tokens, mode: Mode): void {
 
 test("the knobs the tints are sized by are found, and a floating layer keeps most of its own colour", () => {
   assert.ok(floating.light.tint >= 0.6 && floating.dark.tint >= 0.7, JSON.stringify({ light: floating.light.tint, dark: floating.dark.tint }));
-  assert.ok(chrome.light.tint >= 0.4 && chrome.dark.tint >= 0.4, "glass chrome keeps at least 40% of its own colour");
+  // Thinner than this and the strongest light, not the tint, decides what text can be: at 0% the worst secondary text is 3.9:1.
+  assert.ok(chrome.light.tint >= 0.3 && chrome.dark.tint >= 0.3, "glass chrome keeps at least 30% of its own colour");
   // The squeeze is what lets the tint go under what a plain blur needs: it maps the backdrop into a band.
   assert.ok(floating.light.squeeze(0) > 0.4 && floating.light.squeeze(1) === 1, "light: a black backdrop is lifted, a white one stays white");
   assert.ok(floating.dark.squeeze(1) < 0.5 && floating.dark.squeeze(0) === 0, "dark: a white backdrop is dimmed, a black one stays black");

@@ -105,7 +105,7 @@ test.describe("liquid glass", () => {
     await expect(html(page)).not.toHaveAttribute("data-material", /./);
   });
 
-  test("the sidebar card and the search field are see-through, the page is not, and reduced transparency puts them back solid", async ({ page, baseURL }) => {
+  test("the sidebar card, the search field and the bottom panel's header are see-through, the page and the terminal are not, and reduced transparency puts them back solid", async ({ page, baseURL }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFreshPage(page, baseURL);
     await expect(html(page)).toHaveAttribute("data-material", "liquid-glass");
@@ -113,8 +113,8 @@ test.describe("liquid glass", () => {
     const field = page.getByTestId("launcher-trigger");
     for (const glass of [sidebarCard, field]) {
       const alpha = await groundAlpha(glass);
-      expect(alpha).toBeGreaterThan(0.4);
-      expect(alpha).toBeLessThan(0.7);
+      expect(alpha).toBeGreaterThan(0.25);
+      expect(alpha).toBeLessThan(0.45);
     }
     const pane = page.locator("[data-osio-pane]").first();
     // The pane's glass ends in an opaque stop one tab strip down: the page below it reads on a solid ground.
@@ -123,8 +123,14 @@ test.describe("liquid glass", () => {
     // No ancestor of the page, and nothing in the chrome, is asked to filter or to blur its backdrop.
     const filtered = await page.evaluate(() => [...document.querySelectorAll("[data-osio-shell], [data-osio-shell] *")].filter((node) => getComputedStyle(node).backdropFilter !== "none" || getComputedStyle(node).filter !== "none").length);
     expect(filtered).toBe(0);
+    await page.keyboard.press("Control+j");
+    const panel = page.getByTestId("workbench-dock");
+    const panelHead = panel.locator("[data-osio-panel-head]");
+    await panelHead.waitFor();
+    expect(await groundAlpha(panelHead), "the panel's header lets the panel's glass through").toBe(0);
+    expect(await panel.evaluate((node) => getComputedStyle(node).backgroundImage), "the terminal sits on a solid ground one header down").toMatch(/, rgb\(\d+, \d+, \d+\) 36px\)$/);
     await reduceTransparency(page, "reduce");
-    for (const solid of [sidebarCard, field, pane]) await expect.poll(() => groundAlpha(solid)).toBe(1);
+    for (const solid of [sidebarCard, field, pane, panel, panelHead]) await expect.poll(() => groundAlpha(solid)).toBe(1);
     expect(await page.locator("[data-osio-shell]").evaluate((node) => getComputedStyle(node).backgroundImage)).toBe("none");
   });
 

@@ -1,5 +1,6 @@
 /* Liquid Glass, what is see-through: the lit canvas, the chrome that lets it through (the
-   sidebar card, a pane's tab strip, the search field) and the floating layers, which are the
+   sidebar card, a pane's tab strip, the bottom panel's header, the search field) and the
+   floating layers, which are the
    only ones that blur. liquid-glass.css holds the knobs. This is the one sheet of the material
    allowed a translucent colour, a backdrop-filter or an outer shadow, and
    tests/canvas/liquid-glass-surfaces.test.ts lists every selector that has one.
@@ -8,8 +9,8 @@
    - A pane's reading ground. Text scrolls on it, and a backdrop-filter under the scrolling page
      cost 59.0 -> 24.4 fps (backgrounds.css). The tab strip above it is see-through with no
      filter: the canvas behind it is a static gradient, so there is nothing to blur.
-   - The dock and every code surface (--osio-code-bg): a framed file page is transparent and
-     shows that ground (groot ADR 0099).
+   - Every code surface (--osio-code-bg), the terminal under the bottom panel's header
+     included: a framed file page is transparent and shows that ground (groot ADR 0099).
    - Everything under compact density, zen and a phone: no frame gap, so no canvas to show.
    Reduced transparency, forced colours and more contrast put every ground back solid (the last
    block). A browser that does not know one of those features keeps the glass: it cannot signal
@@ -90,7 +91,22 @@
   }
 
   :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"]:hover {
-    background-color: color-mix(in srgb, var(--osio-bg-surface) 82%, transparent);
+    background-color: color-mix(in srgb, var(--osio-bg-surface) 60%, transparent);
+  }
+
+  /* The bottom panel, like a pane: glass through its header (2.25rem, the header's h-9), its
+     own code ground from there down, so the terminal never sits on glass. The header drops its
+     own ground and lifts its secondary text the way the tab strip does. */
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-testid="workbench-dock"] {
+    background-color: transparent;
+    background-image:
+      linear-gradient(140deg, var(--lg-sheen), transparent 22%),
+      linear-gradient(to bottom, color-mix(in srgb, var(--osio-code-header-bg) var(--lg-chrome-tint), transparent), var(--osio-code-bg) 2.25rem);
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-panel-head] {
+    background-color: transparent;
+    --osio-code-fg-muted: var(--lg-code-fg-muted);
   }
 }
 
@@ -152,6 +168,16 @@
   :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"]:is(*, :hover) {
     background-color: var(--osio-bg-surface);
     background-image: none;
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-testid="workbench-dock"] {
+    background-color: var(--osio-code-bg);
+    background-image: none;
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-panel-head] {
+    background-color: var(--osio-code-header-bg);
+    --osio-code-fg-muted: inherit;
   }
 
   :root:not([data-density="compact"])[data-material="liquid-glass"] aside:not([data-sidebar-mode="peek"]) [data-osio-sidebar-card],

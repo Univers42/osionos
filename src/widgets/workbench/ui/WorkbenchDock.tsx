@@ -229,7 +229,7 @@ export const WorkbenchDock: React.FC<{ position: DockPosition; maximized?: boole
       className={`${maximized ? DOCK_MAXIMIZED : `${DOCK_MARGIN[position]} ${DOCK_SIZED}`} flex flex-col overflow-hidden rounded-[var(--osio-radius-pane)] border-[length:var(--osio-dock-border-width)] border-[var(--osio-code-border)] bg-[var(--osio-code-bg)] shadow-[var(--osio-dock-shadow)]`}
     >
       {/* The tabs scroll sideways when the actions would otherwise be pushed out of the card (phone width). */}
-      <div className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--osio-code-border)] bg-[var(--osio-code-header-bg)] px-2 text-xs text-[var(--osio-code-fg-muted)]">
+      <div data-osio-panel-head className="flex h-9 shrink-0 items-center gap-1 border-b border-[var(--osio-code-border)] bg-[var(--osio-code-header-bg)] px-2 text-xs text-[var(--osio-code-fg-muted)]">
         <DockTabs active={active} conflicts={conflicts} />
         <span className="flex-1" />
         {/* VS Code's own panel carries new, split and kill; there is no box to restart. */}

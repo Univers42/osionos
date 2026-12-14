@@ -33,6 +33,8 @@ const SUBJECTS: [string, RegExp][] = [
   ["a pane", /\[data-osio-pane\]$/],
   ["a tab strip", /\[data-osio-tabstrip\]$/],
   ["the search field", /\[data-testid="launcher-trigger"\](?::hover|:is\(\*, :hover\))?$/],
+  ["the bottom panel", /\[data-testid="workbench-dock"\]$/],
+  ["the bottom panel's header", /\[data-osio-panel-head\]$/],
   ["a pinned label in a floating layer", /\[class\*="sticky"\]\[class\*="bg-\[var\(--osio-overlay-bg\)\]"\]$/],
   ["a floating layer", /:where\(\.osio-surface-overlay, \[class\*="bg-\[var\(--osio-overlay-bg\)\]"\]\)$/],
   ["the knobs", /^:root\[data-material="liquid-glass"\](?:\[data-theme="dark"\])?$/],
@@ -46,9 +48,9 @@ test("every rule of the sheet paints something on the list", () => {
   assert.deepEqual(subjects(declarations).filter((subject) => subject.startsWith("unlisted")), []);
 });
 
-test("a see-through ground belongs to the canvas, the sidebar card, a pane, the search field or a floating layer", () => {
+test("a see-through ground belongs to the canvas, the sidebar card, a pane, the bottom panel, the search field or a floating layer", () => {
   const grounds = declarations.filter((entry) => ["background", "background-color", "background-image"].includes(entry.property) && SEE_THROUGH.test(entry.value));
-  assert.deepEqual(subjects(grounds), ["a floating layer", "a pane", "a pinned label in a floating layer", "the canvas", "the search field", "the sidebar card"]);
+  assert.deepEqual(subjects(grounds), ["a floating layer", "a pane", "a pinned label in a floating layer", "the bottom panel", "the bottom panel's header", "the canvas", "the search field", "the sidebar card"]);
 });
 
 test("only a floating layer has a backdrop-filter, and every number in it is a literal", () => {
@@ -75,11 +77,18 @@ test("the sheet draws no layer of its own: no pseudo-element, no stacking contex
   assert.deepEqual(moving, ["the search field"], "only the search field animates, and only its own paint");
 });
 
-test("the dock, the code surfaces and the reading ground stay opaque", () => {
+test("the contact dock, the code grounds and the reading ground stay opaque", () => {
   for (const css of [knobs, controls, surfaces]) {
-    assert.ok(!/--osio-code-bg|data-osio-dock(?!-)/.test(css.replace("--osio-dock-shadow", "")), "no rule of the material names the dock or the code ground");
+    assert.ok(!/data-osio-dock(?!-)/.test(css.replace("--osio-dock-shadow", "")), "no rule of the material names the contact dock");
+    assert.ok(!/color-mix\(in [a-z]+, var\(--osio-code-bg\)/.test(css), "the code ground is never mixed with transparent");
     assert.ok(!/osionos-page|--osio-bg-page/.test(css), "no rule of the material names the page");
   }
+  const codeGround = declarations.filter((entry) => entry.value.includes("--osio-code-bg"));
+  assert.deepEqual(subjects(codeGround), ["the bottom panel"], "only the bottom panel names the code ground");
+  const panel = codeGround.filter((entry) => entry.property === "background-image");
+  assert.equal(panel.length, 1);
+  assert.match(panel[0].value, /linear-gradient\(to bottom, color-mix\(in srgb, var\(--osio-code-header-bg\) var\(--lg-chrome-tint\), transparent\), var\(--osio-code-bg\) 2\.25rem\)$/, "the terminal sits on its own ground from the bottom of the header down");
+  assert.match(readAppFile("src/widgets/workbench/ui/WorkbenchDock.tsx"), /data-osio-panel-head className="flex h-9 /, "the panel's header is 2.25rem tall");
   const pane = declarations.filter((entry) => subjectOf(entry.selector) === "a pane" && entry.property === "background-image" && entry.value !== "none");
   assert.equal(pane.length, 1);
   assert.match(pane[0].value, /linear-gradient\(to bottom, color-mix\(in srgb, var\(--osio-bg-surface\) var\(--lg-chrome-tint\), transparent\), var\(--osio-bg-surface\) 2\.25rem\)$/, "solid from the bottom of the tab strip down");
@@ -87,9 +96,9 @@ test("the dock, the code surfaces and the reading ground stay opaque", () => {
 });
 
 test("glass chrome exists only where the frame gap does: not compact, not zen, not a phone, not the peek sidebar", () => {
-  const chromeRules = declarations.filter((entry) => ["the sidebar card", "a pane", "a tab strip", "the search field", "a floating layer", "a pinned label in a floating layer"].includes(subjectOf(entry.selector)));
+  const chromeRules = declarations.filter((entry) => ["the sidebar card", "a pane", "a tab strip", "the bottom panel", "the bottom panel's header", "the search field", "a floating layer", "a pinned label in a floating layer"].includes(subjectOf(entry.selector)));
   for (const { selector } of chromeRules) assert.ok(selector.includes(':root:not([data-density="compact"])'), selector);
-  for (const { selector } of chromeRules.filter((entry) => ["a pane", "a tab strip"].includes(subjectOf(entry.selector)))) assert.ok(selector.includes('[data-osio-shell]:not([data-zen="1"])'), selector);
+  for (const { selector } of chromeRules.filter((entry) => ["a pane", "a tab strip", "the bottom panel", "the bottom panel's header"].includes(subjectOf(entry.selector)))) assert.ok(selector.includes('[data-osio-shell]:not([data-zen="1"])'), selector);
   for (const { selector } of chromeRules.filter((entry) => subjectOf(entry.selector) === "the sidebar card")) assert.ok(selector.includes('aside:not([data-sidebar-mode="peek"])'), selector);
   const blocks = surfaces.split(/\n(?=@)/).filter((block) => /data-osio-sidebar-card|bg-\[var\(--osio-overlay-bg\)\]/.test(block) && !block.startsWith("@media (prefers-reduced-transparency"));
   assert.equal(blocks.length, 3, "the chrome, the floating layers, the pinned label");

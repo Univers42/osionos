@@ -51,6 +51,9 @@ export const lift: Record<Mode, { muted: number; subtle: number }> = {
   dark: { muted: numbers(knobsBy.dark, LIFT("muted"), "dark muted lift")[0] / 100, subtle: numbers(knobsBy.dark, LIFT("subtle"), "dark subtle lift")[0] / 100 },
 };
 
+/** The same share for the bottom panel's header, which takes the code colours; one value for both modes. */
+export const codeLift = numbers(knobs, /--lg-code-fg-muted: color-mix\(in srgb, var\(--osio-code-fg\) (\d+)%, var\(--osio-code-fg-muted\)\);/, "code muted lift")[0] / 100;
+
 const perMode = (pattern: RegExp, what: string): Record<Mode, number[]> => ({ light: numbers(knobsBy.light, pattern, `light ${what}`), dark: numbers(knobsBy.dark, pattern, `dark ${what}`) });
 const chromeTint = perMode(/--lg-chrome-tint: (\d+)%;/, "chrome tint");
 const sheen = perMode(/--lg-sheen: rgb\(255 255 255 \/ ([\d.]+)\);/, "sheen");
@@ -129,11 +132,20 @@ export function canvasColours(tokens: Tokens, mode: Mode): string[] {
 }
 
 /** The grounds of glass chrome (the sidebar card, a tab strip, the search field): its tint over the canvas, with and without the sheen. */
-export function chromeGrounds(tokens: Tokens, mode: Mode): string[] {
+export function chromeGrounds(tokens: Tokens, mode: Mode, own = tokens["--osio-bg-surface"]): string[] {
   return canvasColours(tokens, mode).flatMap((canvas) => {
-    const ground = blend(tokens["--osio-bg-surface"], chrome[mode].tint, canvas);
+    const ground = blend(own, chrome[mode].tint, canvas);
     return [ground, blend("#ffffff", sheen[mode][0], ground)];
   });
+}
+
+/** The bottom panel's header and its text: the theme's code colours, or the app's when it sets none (global.css :root). */
+export function panelGrounds(tokens: Tokens, mode: Mode): string[] {
+  return chromeGrounds(tokens, mode, tokens["--osio-code-header-bg"] ?? tokens["--osio-bg-surface"]);
+}
+export function panelText(tokens: Tokens): Record<"default" | "muted", string> {
+  const primary = tokens["--osio-code-fg"] ?? tokens["--osio-fg-default"];
+  return { default: primary, muted: blend(primary, codeLift, tokens["--osio-code-fg-muted"] ?? tokens["--osio-fg-muted"]) };
 }
 
 /** The grounds of a floating layer over a black and over a white backdrop, with and without its lit band. */
