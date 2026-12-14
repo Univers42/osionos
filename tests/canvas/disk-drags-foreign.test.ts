@@ -7,7 +7,7 @@ import test from "node:test";
 import { createDragLedger } from "../../src/editor-client/diskDrags.ts";
 import { fsError } from "../../src/features/ide/vfs/errors.ts";
 import { DRAG_TOKEN_MIME, dropForeign, effectsOf, takesForeign } from "../../src/features/ide/ui/explorerForeignDrops.ts";
-import { EXPLORER_DRAG_MIME, rowDragData } from "../../src/features/ide/ui/WorkspaceExplorerRow.tsx";
+import { EXPLORER_DRAG_MIME, acceptsDragOver, rowDragData } from "../../src/features/ide/ui/WorkspaceExplorerRow.tsx";
 
 const ROOT_A = "d15c5a0be0000001";
 const ROOT_M = "m4ch1ne000000001";
@@ -151,4 +151,31 @@ test("a drop main refuses is worded, not thrown", async () => {
   await settle();
   assert.equal(target.told.length, 1);
   assert.match(target.told[0] ?? "", /drag/i);
+});
+
+function overEvent(types: string[], alt: boolean) {
+  const seen = { prevented: false };
+  return { seen, event: { altKey: alt, preventDefault: () => { seen.prevented = true; }, dataTransfer: { types, dropEffect: "unset" } } };
+}
+
+test("MW91: over a row or the root, Alt makes a foreign drag a copy and leaves the frame's own drag a move", () => {
+  const source = frame();
+  const drags = source.forRoot(ROOT_A);
+  const types = rowDragData(drags, "a.txt", undefined, true).map(([flavour]) => flavour);
+  const own = overEvent(types, true);
+  assert.equal(acceptsDragOver(drags, own.event), true);
+  assert.equal(own.seen.prevented, true);
+  assert.equal(own.event.dataTransfer.dropEffect, "unset", "the own drag allows move only, so Alt changes nothing");
+
+  const target = frame().forRoot(ROOT_M);
+  const copy = overEvent([DRAG_TOKEN_MIME], true);
+  assert.equal(acceptsDragOver(target, copy.event), true);
+  assert.equal(copy.event.dataTransfer.dropEffect, "copy");
+  const cut = overEvent([DRAG_TOKEN_MIME], false);
+  acceptsDragOver(target, cut.event);
+  assert.equal(cut.event.dataTransfer.dropEffect, "move");
+
+  const system = overEvent(["Files"], true);
+  assert.equal(acceptsDragOver(target, system.event), false);
+  assert.equal(system.seen.prevented, false);
 });

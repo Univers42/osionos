@@ -78,6 +78,18 @@ export function droppedRow(drags: ExplorerDrags, data: Pick<DataTransfer, "getDa
   return trusted ? drags.claim(data.getData(EXPLORER_DRAG_MIME)) : null;
 }
 
+type DragOverLike = { altKey: boolean; preventDefault(): void; dataTransfer: { types: readonly string[]; dropEffect: string } };
+
+/** Takes a drag over a row or the tree's empty space; false when it may not land here. Only a
+ *  foreign drag gets an effect: the frame's own allows "move" alone, so "copy" would drop nothing (MW91). */
+export function acceptsDragOver(drags: ExplorerDrags, event: DragOverLike): boolean {
+  const own = event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts();
+  if (!own && !takesForeign(drags, event.dataTransfer.types)) return false;
+  event.preventDefault();
+  if (!own) event.dataTransfer.dropEffect = event.altKey ? "copy" : "move";
+  return true;
+}
+
 /** Drag source + drop target props for one row; a drop lands in the row itself
  *  when it is a folder, otherwise in its folder. */
 function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: string | undefined) {
@@ -92,11 +104,7 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
       if (pageId && drags.namesPage) host.beginDrag(pageId);
     },
     onDragOver: (event: React.DragEvent) => {
-      const own = event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts();
-      if (!own && !takesForeign(drags, event.dataTransfer.types)) return;
-      event.preventDefault();
-      if (!own) event.dataTransfer.dropEffect = event.altKey ? "copy" : "move";
-      setDragOver(true);
+      if (acceptsDragOver(drags, event)) setDragOver(true);
     },
     onDragLeave: () => setDragOver(false),
     onDrop: (event: React.DragEvent) => {
