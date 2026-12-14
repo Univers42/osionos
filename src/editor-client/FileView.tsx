@@ -1,5 +1,6 @@
 // One file from a folder on this computer, in Monaco, on the node's own page. Nothing here reaches
-// the page store, the bridge or a language server: the disk stays on the disk (F2). A save carries
+// the page store, the bridge or a language server outside this frame: the disk stays on the disk
+// (F2); in the desktop edition only the in-frame services' problems leave it. A save carries
 // the hash of what was loaded, so a file changed by the terminal beside it is a choice for the
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
 // In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
@@ -26,7 +27,9 @@ import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { useFileReveal } from "./fileReveal";
 import { usePlace } from "./fileTabPlace";
+import { useFileProblems } from "./useFileProblems";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
@@ -135,6 +138,8 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
     onFormat: () => undefined,
   });
   React.useEffect(() => { editorHandle.current = editorRef; }, [editorRef]);
+  useFileProblems({ enabled: gated, editorRef, link: session.link, fileKey, uri: pathOf(file).uri, name: baseOf(file.rel) });
+  useFileReveal(editorRef);
   React.useEffect(() => {
     armedRef.current = armed;
     editorRef.current?.updateOptions(lockOf(armed));
