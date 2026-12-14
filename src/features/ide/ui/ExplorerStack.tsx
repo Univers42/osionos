@@ -33,6 +33,11 @@ export function shareWeight(upper: number, lower: number, delta: number): [numbe
   return [next, total - next];
 }
 
+// The sash lies over the top of the header below it, never over the body above: that body can be
+// a files frame, which IntersectionObserver v2 reads as hidden under any overlap and so never arms
+// (armGate.ts). Its line sits on the section border.
+export const SASH_CLASS = "relative z-[var(--osio-z-raised)] -mb-2 h-2 shrink-0 cursor-row-resize touch-none outline-none after:absolute after:inset-x-0 after:top-0 after:h-px after:bg-transparent hover:after:bg-[var(--osio-accent)] focus-visible:after:bg-[var(--osio-accent)]";
+
 const StackSash: React.FC<{
   label: string;
   upper: ExplorerStackSection;
@@ -76,7 +81,7 @@ const StackSash: React.FC<{
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
       onDoubleClick={() => onResize(total / 2, total / 2)}
-      className="relative z-[var(--osio-z-raised)] -my-1 h-2 shrink-0 cursor-row-resize touch-none outline-none after:absolute after:inset-x-0 after:top-1/2 after:h-px after:bg-transparent hover:after:bg-[var(--osio-accent)] focus-visible:after:bg-[var(--osio-accent)]"
+      className={SASH_CLASS}
     />
   );
 };
