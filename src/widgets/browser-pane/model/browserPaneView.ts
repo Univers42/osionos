@@ -1,0 +1,73 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   browserPaneView.ts                                 :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/14 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// What a web tab shows, decided from plain data so the restore rule (ADR 0109 BD14) is
+// tested without a DOM: no page loads until the user asked for it in this session.
+import type { BrowserBackend, BrowserChord, BrowserProblem, BrowserState, OpenResult, ProblemKind, WebTabIntent } from "@/shared/lib/webTab";
+
+export type PaneView = "blank" | "load" | "page" | "problem";
+
+export interface PaneFacts {
+  state: BrowserState | null;
+  /** The tab's stored address; absent on an empty web tab. */
+  url: string | undefined;
+  /** Whether this session asked the backend to open the tab. */
+  requested: boolean;
+}
+
+export function paneView({ state, url, requested }: PaneFacts): PaneView {
+  if (state?.problem) return "problem";
+  if (state) return state.live ? "page" : "load";
+  if (requested) return "page";
+  return url ? "load" : "blank";
+}
+
+const PROBLEM_MESSAGE: Readonly<Record<ProblemKind, string>> = {
+  certificate: "The site's certificate is not trusted and the app does not accept it.",
+  blocked: "The app does not open this page in a web tab.",
+  failed: "The page could not be reached.",
+  crashed: "The page stopped working.",
+};
+
+export function problemMessage(problem: BrowserProblem): string {
+  if (problem.kind === "blocked" && problem.detail === "mixed-content") return "An http page cannot show inside this https app.";
+  return PROBLEM_MESSAGE[problem.kind];
+}
+
+const REFUSAL_MESSAGE: Readonly<Record<Exclude<OpenResult, { ok: true }>["reason"], string>> = {
+  "not-an-address": "That is not a web address.",
+  "refused-scheme": "Web tabs open http and https addresses only.",
+  "too-long": "That address is too long.",
+  off: "Web tabs are turned off in this app.",
+};
+
+export const openRefusalMessage = (result: OpenResult): string | null => (result.ok ? null : REFUSAL_MESSAGE[result.reason]);
+
+const CHORD_ACTION = new Map<string, "address" | "close">([
+  ["address" satisfies BrowserChord, "address"],
+  ["close-tab" satisfies BrowserChord, "close"],
+]);
+
+/** What a chord pressed inside the native view does here; the launcher chord is not this pane's. */
+export const chordAction = (chord: string): "address" | "close" | null => CHORD_ACTION.get(chord) ?? null;
+
+/** Caveat: an iframe that fires no load event in this time is taken as a site refusing to be
+ *  embedded. A slow site looks refused too, and a site that frames a blank page instead of
+ *  refusing fires load and is not detected; the new-tab button covers both. */
+export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
+
+export interface WebTabRef { tabId: string; url?: string }
+
+/** A tab opened in this session with an address loads at once; any other waits for a click. */
+export function startWebTab(backend: Pick<BrowserBackend, "open">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+  return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
+}
