@@ -53,13 +53,17 @@ const REFUSAL_MESSAGE: Readonly<Record<Exclude<OpenResult, { ok: true }>["reason
 
 export const openRefusalMessage = (result: OpenResult): string | null => (result.ok ? null : REFUSAL_MESSAGE[result.reason]);
 
-const CHORD_ACTION = new Map<string, "address" | "close">([
+export type ChordAction = "address" | "close" | "launcher";
+
+const CHORD_ACTION = new Map<string, ChordAction>([
   ["address" satisfies BrowserChord, "address"],
   ["close-tab" satisfies BrowserChord, "close"],
+  ["launcher" satisfies BrowserChord, "launcher"],
 ]);
 
-/** What a chord pressed inside the native view does here; the launcher chord is not this pane's. */
-export const chordAction = (chord: string): "address" | "close" | null => CHORD_ACTION.get(chord) ?? null;
+/** What a chord pressed inside the native view does here; the native view keeps the keys, so
+ *  the launcher's chord reaches the page only this way. */
+export const chordAction = (chord: string): ChordAction | null => CHORD_ACTION.get(chord) ?? null;
 
 /** Caveat: an iframe that fires no load event in this time is taken as a site refusing to be
  *  embedded. A slow site looks refused too, and a site that frames a blank page instead of

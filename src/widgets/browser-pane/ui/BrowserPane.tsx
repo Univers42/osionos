@@ -16,6 +16,7 @@ import React, { useEffect, useRef, useState } from "react";
 
 import { displayHost } from "@/shared/lib/embed";
 import { browserBackend, onBrowserChord, webTabMode, type BrowserAction } from "@/shared/lib/webTab";
+import { usePalette } from "@/widgets/top-bar/model/usePalette";
 import { useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 import { findOpenTab, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 
@@ -47,6 +48,7 @@ function useChords(tabId: string, address: React.RefObject<HTMLInputElement | nu
       address.current?.select();
     }
     if (action === "close") closeWebTab(tabId);
+    if (action === "launcher") usePalette.getState().openSearch();
   }), [tabId, address]);
 }
 

@@ -104,7 +104,8 @@ test("refusals and chords read as the pane acts on them", () => {
   for (const reason of ["not-an-address", "refused-scheme", "too-long", "off", "refused-template"] as const) assert.ok(openRefusalMessage({ ok: false, reason }));
   assert.equal(chordAction("address"), "address");
   assert.equal(chordAction("close-tab"), "close");
-  assert.equal(chordAction("launcher"), null);
+  assert.equal(chordAction("launcher"), "launcher");
+  assert.equal(chordAction("print"), null);
 });
 
 test("BD12: the pane reuses the shared slot detector and has no hit test of its own", () => {
