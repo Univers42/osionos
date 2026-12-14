@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookmarkPlus, ExternalLink, RotateCw, X } from "lucide-react";
 import React, { useState } from "react";
 
 import type { BrowserAction, BrowserState } from "@/shared/lib/webTab";
@@ -25,6 +25,9 @@ export interface BrowserToolbarProps {
   addressRef: React.Ref<HTMLInputElement>;
   onSubmit: (text: string) => Promise<boolean>;
   onAct: (action: BrowserAction) => void;
+  /** Why "Save to page" is off, null when it is on. */
+  saveBlocked: string | null;
+  onSave: () => void;
 }
 
 const ToolButton: React.FC<{ label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }> = ({ label, disabled = false, onClick, children }) => (
@@ -47,8 +50,17 @@ const AddressField: React.FC<Pick<BrowserToolbarProps, "address" | "addressRef" 
   );
 };
 
+// aria-disabled, not disabled: a disabled button shows no tooltip and takes no focus, and the
+// tooltip is what says why there is nothing to save to.
+const SaveButton: React.FC<Pick<BrowserToolbarProps, "saveBlocked" | "onSave">> = ({ saveBlocked, onSave }) => (
+  <button type="button" aria-label="Save to page" title={saveBlocked ?? "Save to page"} aria-disabled={saveBlocked !== null}
+    onClick={saveBlocked === null ? onSave : undefined} className={`${TOOL_BUTTON} aria-disabled:opacity-40 aria-disabled:hover:bg-transparent`}>
+    <BookmarkPlus size={16} aria-hidden />
+  </button>
+);
+
 /** Back and forward stay disabled on the web: a sandboxed iframe's history is not the app's to read. */
-export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, address, addressRef, onSubmit, onAct }) => {
+export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, address, addressRef, onSubmit, onAct, saveBlocked, onSave }) => {
   const desktop = mode === "desktop";
   const loading = state?.loading ?? false;
   const externalLabel = desktop ? "Open in system browser" : "Open in a new tab";
@@ -60,6 +72,7 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, add
         {loading ? <X size={16} aria-hidden /> : <RotateCw size={16} aria-hidden />}
       </ToolButton>
       <AddressField address={address} addressRef={addressRef} onSubmit={onSubmit} />
+      <SaveButton saveBlocked={saveBlocked} onSave={onSave} />
       <ToolButton label={externalLabel} disabled={state === null} onClick={() => onAct("external")}><ExternalLink size={16} aria-hidden /></ToolButton>
     </div>
   );

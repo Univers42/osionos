@@ -19,8 +19,11 @@ import { browserBackend, onBrowserChord, webTabMode, type BrowserAction } from "
 import { usePalette } from "@/widgets/top-bar/model/usePalette";
 import { useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 import { findOpenTab, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
+import { ensurePageFocusWatch, neighbourPageTab, recentPageTabIds } from "@/widgets/workspace-grid/model/webTabNeighbours";
 
 import { chordAction } from "../model/browserPaneView";
+import { saveDisabledReason, saveToPage } from "../model/saveToPage";
+import { pageStoreSaveDeps } from "../model/saveToPageDeps";
 import { useWebTab, type WebTab } from "../model/useWebTab";
 import { BrowserToolbar } from "./BrowserToolbar";
 import { LoadPrompt, ProblemNotice } from "./BrowserStatus";
@@ -52,6 +55,15 @@ function useChords(tabId: string, address: React.RefObject<HTMLInputElement | nu
   }), [tabId, address]);
 }
 
+// Read on every layout change: the page beside moves as panes are focused, split and closed.
+function useSaveTarget(tabId: string): WorkspaceTab | null {
+  useEffect(() => ensurePageFocusWatch(), []);
+  const root = useWorkspaceLayout((state) => state.root);
+  useWorkspaceLayout((state) => state.activePaneId);
+  const paneId = findOpenTab(root, webTabPageId(tabId))?.paneId;
+  return paneId ? neighbourPageTab(root, paneId, recentPageTabIds()) : null;
+}
+
 interface PageAreaProps { web: WebTab; tab: WorkspaceTab; mode: "desktop" | "web"; reloads: number; act: (action: BrowserAction) => void }
 
 const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, act }) => {
@@ -72,6 +84,9 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   const [reloads, setReloads] = useState(0);
   const addressRef = useRef<HTMLInputElement>(null);
   useChords(tab.tabId, addressRef);
+  const target = useSaveTarget(tab.tabId);
+  const address = web.state?.url ?? tab.url ?? "";
+  const save = () => { if (target) saveToPage({ pageId: target.pageId, title: target.title ?? "" }, { url: address, title: web.state?.title || tab.title || "" }, pageStoreSaveDeps()); };
   useEffect(() => { if (web.wantsAddress) addressRef.current?.focus(); }, [web.wantsAddress]);
   const act = (action: BrowserAction) => {
     if (action === "reload") setReloads((count) => count + 1);
@@ -79,7 +94,7 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   };
   return (
     <div className="flex h-full flex-col bg-[var(--osio-bg-page)]">
-      <BrowserToolbar mode={mode} state={web.state} address={web.state?.url ?? tab.url ?? ""} addressRef={addressRef} onSubmit={web.open} onAct={act} />
+      <BrowserToolbar mode={mode} state={web.state} address={address} addressRef={addressRef} onSubmit={web.open} onAct={act} saveBlocked={saveDisabledReason(target, address)} onSave={save} />
       {web.refusal ? <p role="alert" className="px-3 py-1 text-xs text-[var(--osio-danger)]">{web.refusal}</p> : null}
       {mode === "web" ? <p className="px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">Sites that refuse to be embedded open in a new tab.</p> : null}
       <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} act={act} /></div>
