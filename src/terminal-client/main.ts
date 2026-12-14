@@ -24,6 +24,7 @@ import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPort
 import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
 import { terminalModeServices, terminalWorkbenchOptions } from "./services";
 import type { ClipboardRead } from "./mainClipboard";
+import { offerCreateInPanelMenu } from "./panelMenu";
 import { startOnTheWeb } from "./web";
 import "./terminal.css";
 
@@ -127,7 +128,7 @@ function terminalSettings(colors: TerminalColors) {
     // line, so the page draws with the DOM renderer.
     // Caveat: the DOM renderer is slower on a flood of output (a large `cat`); not measured here.
     "terminal.integrated.gpuAcceleration": "off",
-    // VS Code's right-click menu (New Terminal, Split, Copy, Paste, Select All, Clear, Kill) on
+    // VS Code's right-click menu (Copy, Paste, Select All, Clear, Kill; New and Split from panelMenu.ts) on
     // every OS; VS Code's own default selects a word on macOS and pastes on Windows instead.
     "terminal.integrated.rightClickBehavior": "default",
   };
@@ -135,6 +136,7 @@ function terminalSettings(colors: TerminalColors) {
 
 async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, readClipboard?: ClipboardRead) {
   if (colors.background && !appTheme) document.body.style.background = colors.background;
+  offerCreateInPanelMenu();
   await initialize(terminalModeServices(new LocalShellBackend(api) as never, readClipboard), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
   workbenchRunning = true;
   const layout = await getService(IWorkbenchLayoutService);
