@@ -134,6 +134,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
   }, [session, root.id, root.workspace]);
 
+  // To the side always opens the file's text, even a workspace's page: the page tab has no side.
+  const openToSide = React.useCallback((rel: string) => {
+    session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel), side: true });
+  }, [session, root.id]);
+
   const openTerminal = React.useCallback((rel: string) => {
     if (root.path === undefined) return;
     askTerminal(session, rel ? `${root.path}/${rel}` : root.path);
@@ -146,7 +151,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onOpenToSide={() => openToSide(menu.rel)} onClose={() => setMenu(null)} />}
     </div>
   );
 };

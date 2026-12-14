@@ -11,7 +11,7 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "copyPath" | "copyRelPath"
+  | "open" | "openToSide" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "copyPath" | "copyRelPath"
   | "rename" | "delete" | "collapse" | "allowEdits";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
@@ -28,6 +28,7 @@ const writable = (at: Required<MenuAt>) => !at.root.readOnly;
 
 const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
+  { id: "openToSide", group: 0, label: () => "Open to the Side", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
   { id: "reveal", group: 1, label: (at) => revealLabel(at.os), shows: local },

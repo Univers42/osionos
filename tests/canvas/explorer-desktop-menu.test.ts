@@ -132,10 +132,10 @@ const LINUX = { root: { kind: "local", readOnly: false }, os: "linux" } as const
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names each item, and a held item is aria-disabled and points at its reason", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, onHost: () => undefined, onAllowEdits: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
   assert.match(html, /role="menu"/);
   assert.match(html, /aria-label="Close menu"/);
-  assert.deepEqual(menuItems(html), ["Open", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Copy Path", "Copy Relative Path", "Rename", "Delete"]);
+  assert.deepEqual(menuItems(html), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Copy Path", "Copy Relative Path", "Rename", "Delete"]);
   assert.equal(html.match(/role="separator"/g)?.length, 3);
   assert.equal(html.match(/aria-disabled="true"/g)?.length, 2);
   const described = html.match(/aria-describedby="([^"]+)"/);
@@ -144,7 +144,7 @@ test("the desktop menu names each item, and a held item is aria-disabled and poi
 });
 
 test("the desktop menu of an open, armed folder has nothing disabled", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, ...LINUX, onHost: () => undefined, onAllowEdits: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, ...LINUX, onHost: () => undefined, onAllowEdits: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
   assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer"]);
   assert.doesNotMatch(html, /aria-disabled/);
 });
@@ -152,9 +152,9 @@ test("the desktop menu of an open, armed folder has nothing disabled", () => {
 test("each item reaches its runner: the host items go to main by id, Open and Collapse stay in the tree", () => {
   const calls: string[] = [];
   const at = { ...request("page"), open: () => calls.push("open"), collapseAll: () => calls.push("collapse"), create: (kind: string) => calls.push(`create:${kind}`) };
-  const run = menuRunners(at, { onHost: (id) => calls.push(`host:${id}`), onAllowEdits: () => calls.push("allow") });
-  for (const id of ["open", "newFile", "reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "allowEdits"] as const) run[id]();
-  assert.deepEqual(calls, ["open", "create:file", "host:reveal", "host:openTerminal", "host:copyPath", "host:copyRelPath", "collapse", "allow"]);
+  const run = menuRunners(at, { onHost: (id) => calls.push(`host:${id}`), onAllowEdits: () => calls.push("allow"), onOpenToSide: () => calls.push("side") });
+  for (const id of ["open", "openToSide", "newFile", "reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "allowEdits"] as const) run[id]();
+  assert.deepEqual(calls, ["open", "side", "create:file", "host:reveal", "host:openTerminal", "host:copyPath", "host:copyRelPath", "collapse", "allow"]);
 });
 
 test("the web tree's menu is unchanged: Rename and Delete, plus Open in Terminal on a folder", () => {

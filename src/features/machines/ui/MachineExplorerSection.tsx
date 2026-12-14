@@ -11,7 +11,7 @@ import { EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, type EditorToApp } 
 import { frameAllow } from "@/shared/lib/dom/frameAllow";
 import { EDITOR_PAGE_URL, useEditorFrame } from "../model/editorFrame";
 import { NODE_FRAME_PERMISSIONS } from "../model/machineWindow";
-import { openMachineFile } from "../model/machineFileTab";
+import { openMachineFile, openMachineFileToSide } from "../model/machineFileTab";
 import { MACHINE_SECTION, useMachineExplorer } from "../model/machineExplorerStore";
 import { terminalFramePanel } from "../model/terminalFrame";
 import { localNetwork } from "../model/terminalFrameStore";
@@ -44,7 +44,7 @@ export const MachineExplorerSection: React.FC<{ collapsed: boolean }> = ({ colla
   }, [opened, markUsed]);
 
   const onMessage = React.useCallback((message: EditorToApp) => {
-    if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title);
+    if (message.type === EDITOR_OPEN_TAB) (message.side ? openMachineFileToSide : openMachineFile)(message.key, message.title);
     else if (message.type === EDITOR_SHOW_TERMINAL) openTerminal();
   }, [openTerminal]);
   const mayPromptStepUp = React.useCallback(() => asked.current, []);

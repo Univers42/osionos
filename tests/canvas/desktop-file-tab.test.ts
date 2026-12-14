@@ -8,7 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DESKTOP_FILES_PAGE } from "@/features/machines/model/desktopFilesFrame";
-import { fileFrameTitle, markMachineFile, openMachineFile } from "@/features/machines/model/machineFileTab";
+import { fileFrameTitle, markMachineFile, openMachineFile, openMachineFileToSide } from "@/features/machines/model/machineFileTab";
 import { DesktopFileTab } from "@/features/machines/ui/DesktopFileTab";
 import { collectPanes } from "@/widgets/workspace-grid/model/layoutTree";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
@@ -56,4 +56,19 @@ test("a file opened from a machine's section remembers the machine on its tab", 
   const byTitle = Object.fromEntries(fileTabs().map((tab) => [tab.title, tab]));
   assert.equal(byTitle["remote.c"].machine, machine);
   assert.equal("machine" in byTitle["local.c"], false);
+});
+
+test("Open to the Side puts the file in a new pane to the right and leaves the current pane as it was", () => {
+  openMachineFile(KEY, "notes.omd");
+  const before = useWorkspaceLayout.getState();
+  const from = collectPanes(before.root).find((pane) => pane.id === before.activePaneId);
+  openMachineFileToSide("sidefile000123456789", "side.c");
+  const after = useWorkspaceLayout.getState();
+  const panes = collectPanes(after.root);
+  const side = panes.find((pane) => pane.id === after.activePaneId);
+  assert.notEqual(side?.id, from?.id);
+  assert.deepEqual(side?.tabs.map((tab) => [tab.title, tab.fileKey]), [["side.c", "sidefile000123456789"]]);
+  assert.deepEqual(panes.find((pane) => pane.id === from?.id)?.tabs, from?.tabs);
+  assert.equal(panes.findIndex((pane) => pane.id === side?.id), panes.findIndex((pane) => pane.id === from?.id) + 1);
+  assert.equal(after.root.type === "split" && after.root.direction, "row");
 });

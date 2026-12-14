@@ -20,14 +20,16 @@ type Props = {
   os?: MenuOs;
   onHost(id: HostItemId): void;
   onAllowEdits(): void;
+  onOpenToSide(): void;
   onClose(): void;
 };
 
-type Handlers = { onHost(id: HostItemId): void; onAllowEdits(): void };
+type Handlers = { onHost(id: HostItemId): void; onAllowEdits(): void; onOpenToSide(): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits, onOpenToSide }: Handlers): Record<DesktopMenuItemId, () => void> {
   return {
     open: request.open,
+    openToSide: onOpenToSide,
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
     copyPath: () => onHost("copyPath"),
@@ -41,10 +43,10 @@ export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits
   };
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, onHost, onAllowEdits, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, onHost, onAllowEdits, onOpenToSide, onClose }) => {
   const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", held, edits, root, os })
     .map((item) => (item.id === "delete" ? { ...item, destructive: true } : item));
-  const run = menuRunners(request, { onHost, onAllowEdits });
+  const run = menuRunners(request, { onHost, onAllowEdits, onOpenToSide });
   const close = () => { onClose(); request.restoreFocus(); };
   return <ContextMenu at={request} label="Explorer actions" items={items} onRun={(id) => run[id]()} onClose={close} />;
 };

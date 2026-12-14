@@ -13,7 +13,7 @@ import { EDITOR_OPEN_PAGE, EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, t
 import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
 import { folderFrames, useFrameMailbox } from "../model/frameMailboxes";
-import { openMachineFile } from "../model/machineFileTab";
+import { openMachineFile, openMachineFileToSide } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 import { machineFrameView } from "../model/machineFrameView";
 import { MachineNotes, MachineStateLine, MachineStatePanel } from "./MachineStatus";
@@ -23,7 +23,7 @@ import { useWorkbenchStore } from "@/widgets/workbench/model/workbenchStore";
 // Show-terminal only opens the dock: main already queued the shell by ticket (ADR 0109 WB13), so a
 // new dock terminal here would start a second one.
 export const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
-  if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title, machineId);
+  if (message.type === EDITOR_OPEN_TAB) (message.side ? openMachineFileToSide : openMachineFile)(message.key, message.title, machineId);
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
   else if (message.type === EDITOR_SHOW_TERMINAL) useWorkbenchStore.getState().openDock("terminal");
 };
