@@ -24,6 +24,7 @@ import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { createDiskOps } from "./diskOps";
+import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_MOVED, fileForKey, type DiskFile } from "./fileKeys";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
@@ -249,14 +250,15 @@ export const FileView: React.FC<{ session: EditorSession; fileKey: string | null
   React.useEffect(() => {
     const file = place.current;
     if (!file || !provider) return undefined;
-    let current = true;
     setLoad({ kind: "loading" });
-    // A socket knows only the roots it has listed, and this frame opens files without a tree.
-    session.client.request("roots", {}).then(() => readFile(provider, file)).then(
-      (loaded) => { if (current) setLoad(loaded === "notText" ? { kind: "notText" } : { kind: "ready", loaded }); },
-      (error: unknown) => { if (current) setLoad(failureOf(error)); },
-    );
-    return () => { current = false; };
+    return readRetryingInterrupted({
+      // A socket knows only the roots it has listed, and this frame opens files without a tree.
+      read: () => session.client.request("roots", {}).then(() => readFile(provider, file)),
+      settle: (result) => {
+        if ("error" in result) setLoad(failureOf(result.error));
+        else setLoad(result.value === "notText" ? { kind: "notText" } : { kind: "ready", loaded: result.value });
+      },
+    });
   }, [fileKey, provider, session.client, epoch]);
 
   // Main says when the roots change; the editor stays mounted so text typed and not saved survives.
