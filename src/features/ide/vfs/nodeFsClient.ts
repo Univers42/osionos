@@ -10,6 +10,12 @@ const WIRE_ERRORS = new Set<FsErrorCode>([
   "NotFound", "PermissionDenied", "NotADirectory", "IsADirectory", "NotEmpty", "AlreadyExists",
   "Loop", "NoSpace", "ReadOnly", "TooLarge", "Interrupted", "Unsupported", "Io",
 ]);
+// The writes contract's closed set of reasons; anything else on the wire is dropped, so no server
+// text ever reaches a screen.
+const WIRE_WHYS = new Set<unknown>([
+  "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
+  "no-atomic-replace", "name", "server-read-only",
+]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person. */
 export class DiskConflict extends Error {}
@@ -50,10 +56,11 @@ export interface NodeFsClient {
   close(): void;
 }
 
-/** A wire error code as the VFS taxonomy; an unknown code is Io, never trusted as-is. */
-export function wireError(code: unknown): Error {
+/** A wire error code as the VFS taxonomy; an unknown code is Io, never trusted as-is. A `why` from
+ *  the closed set becomes the error's detail; any other is dropped. */
+export function wireError(code: unknown, why?: unknown): Error {
   if (code === "Conflict") return new DiskConflict();
-  return fsError(WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io");
+  return fsError(WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io", undefined, WIRE_WHYS.has(why) ? (why as string) : undefined);
 }
 
 export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
@@ -98,7 +105,7 @@ export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
     if (!waiter) return;
     pending.delete(message.id as number);
     if (message.ok === true) waiter.resolve(message);
-    else waiter.reject(wireError(message.error));
+    else waiter.reject(wireError(message.error, message.why));
   }
 
   function connect(): void {

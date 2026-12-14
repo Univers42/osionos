@@ -98,7 +98,7 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
         throw fsError("Interrupted", undefined, "the files host did not answer");
       }
       if (answer.body.ok === true) return answer.body;
-      throw answer.status === 403 ? fsError("PermissionDenied") : wireError(answer.body.error);
+      throw answer.status === 403 ? fsError("PermissionDenied") : wireError(answer.body.error, answer.body.why);
     },
     onRootsChanged(listener) {
       rootListeners.add(listener);

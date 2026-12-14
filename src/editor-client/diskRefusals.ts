@@ -1,0 +1,71 @@
+// What the files frame says when main refuses a write (writes contract, `why`). One table, keyed by
+// `code:why` (the reason, whatever the op), by `op:code` (a code whose meaning depends on the op) and
+// by `code`. Every line is fixed here; nothing is built from what a server sent.
+import { isFsError } from "../features/ide/vfs/errors";
+import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
+
+export type DiskWrite = "create" | "rename" | "move" | "delete" | "save";
+
+const REFUSALS: Readonly<Record<string, string>> = {
+  "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
+  "Unsupported:link": "This is a link, and ASAP does not delete links yet.",
+  "PermissionDenied:git": "This is, holds or leads into a .git folder, which ASAP leaves as it is.",
+  "ReadOnly:page": "This is a page, or a folder holding or beside one, in a folder open as a workspace; it stays as it is.",
+  "TooLarge:too-large": "This folder holds too many items to check first, so ASAP left it as it is.",
+  "PermissionDenied:shared-path": "A folder on the way to this one can be changed by other accounts on that machine, so ASAP will not write here.",
+  "ReadOnly:not-yours": "This belongs to another account on that machine, so ASAP will not change it.",
+  "ReadOnly:unsafe-rename": "That machine replaces a file when it renames one, so edits stay off there.",
+  "Unsupported:no-atomic-replace": "That machine cannot replace a file safely, so saving over a file is off. New files and folders still work.",
+  "Unsupported:name": "That machine takes names of plain text up to 255 bytes, and this one is not.",
+  "ReadOnly:server-read-only": "That machine only lets this key read. Give the key write access there to edit.",
+
+  "move:AlreadyExists": "That folder already has something with this name.",
+  "move:ReadOnly": "This folder is read-only, or the item is a page, which stays where it is.",
+  "move:PermissionDenied": "This item or that folder is protected (.git, or a folder that is open on its own).",
+  "move:Unsupported": "A folder cannot move into itself, and nothing moves from one disk to another.",
+  "move:TooLarge": "The folder holds too much to check before a move (more than 10 000 items).",
+  "move:Interrupted": "Another question is still open. Answer it, then move again.",
+  "rename:AlreadyExists": "Something in this folder already has that name.",
+  "rename:Unsupported": "A name can change only within its folder, and never over another item.",
+  "delete:TooLarge": "The folder holds too much to check before it is deleted.",
+  "save:TooLarge": "This file is too large to save here.",
+
+  AlreadyExists: "Something with this name is already there.",
+  ReadOnly: "This folder is read-only.",
+  PermissionDenied: "This item is protected.",
+  Unsupported: "This cannot be done here.",
+  TooLarge: "This is too large.",
+  NotFound: "It is no longer there.",
+  NotADirectory: "The destination is not a folder.",
+  NotEmpty: "The folder is not empty.",
+  NoSpace: "The disk is full.",
+  Interrupted: "Another question is still open. Answer it, then try again.",
+};
+
+/** The line for a refusal of `op`, or undefined when the error is not a refusal this table words. */
+export function refusalLine(op: DiskWrite, error: unknown): string | undefined {
+  if (!isFsError(error)) return undefined;
+  const byWhy = error.detail === undefined ? undefined : REFUSALS[`${error.code}:${error.detail}`];
+  return byWhy ?? REFUSALS[`${op}:${error.code}`] ?? REFUSALS[error.code];
+}
+
+const wording = <Args extends unknown[]>(op: DiskWrite, run: (...args: Args) => Promise<void>) => async (...args: Args): Promise<void> => {
+  try {
+    await run(...args);
+  } catch (error) {
+    const said = refusalLine(op, error);
+    throw said === undefined ? error : new Error(said, { cause: error });
+  }
+};
+
+/** The same ops, where a refused write says why in a sentence instead of the wire's code. */
+export function wordingRefusals(ops: WorkspaceFileOps): WorkspaceFileOps {
+  return {
+    ...ops,
+    createFile: wording("create", ops.createFile),
+    createDir: wording("create", ops.createDir),
+    rename: wording("rename", ops.rename),
+    move: wording("move", ops.move),
+    remove: wording("delete", ops.remove),
+  };
+}

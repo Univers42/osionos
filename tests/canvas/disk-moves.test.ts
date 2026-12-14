@@ -8,7 +8,8 @@ const stored = new Map<string, string>();
 Reflect.set(globalThis, "localStorage", { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => { stored.set(key, value); } });
 
 const { fileForKey, keyForFile, moveFiles } = await import("../../src/editor-client/fileKeys.ts");
-const { askingToEdit, tellingMoves, wordingMoves } = await import("../../src/editor-client/diskOps.ts");
+const { askingToEdit, tellingMoves } = await import("../../src/editor-client/diskOps.ts");
+const { wordingRefusals } = await import("../../src/editor-client/diskRefusals.ts");
 const { fsError } = await import("../../src/features/ide/vfs/errors.ts");
 
 const ROOT = "d15c5a0be0000001";
@@ -61,7 +62,7 @@ test("without the desktop the ops' own move runs, and tabs follow it the same wa
 });
 
 test("LF67: a refused move reads as a sentence, and an error the list does not know stays itself", async () => {
-  const refusing = (code: Parameters<typeof fsError>[0]) => wordingMoves({ move: async () => { throw fsError(code); } } as never);
+  const refusing = (code: Parameters<typeof fsError>[0]) => wordingRefusals({ move: async () => { throw fsError(code); } } as never);
   await assert.rejects(refusing("Unsupported").move("a", "b"), { message: /from one disk to another/ });
   await assert.rejects(refusing("AlreadyExists").move("a", "b"), { message: /already has something with this name/ });
   await assert.rejects(refusing("Io").move("a", "b"), { code: "Io" });

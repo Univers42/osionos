@@ -31,12 +31,14 @@ export type FsErrorCode =
 export class FsError extends Error {
   readonly code: FsErrorCode;
   readonly uri: string | undefined;
+  readonly detail: string | undefined;
 
   constructor(code: FsErrorCode, uri?: string, detail?: string) {
     super(detail ? `${code}: ${detail}` : code);
     this.name = "FsError";
     this.code = code;
     this.uri = uri;
+    this.detail = detail;
   }
 }
 
