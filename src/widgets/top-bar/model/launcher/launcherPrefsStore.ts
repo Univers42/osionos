@@ -62,7 +62,7 @@ export function launcherPrefs(): Promise<LauncherPrefs> {
     return Promise.resolve(EMPTY_LAUNCHER_PREFS);
   }
   running ??= sync.syncLauncherPrefs(port(userId)).then((prefs) => {
-    chooseSearchEngine(prefs.searchEngine);
+    chooseSearchEngine(prefs.searchEngine, userId);
     return prefs;
   }).finally(() => {
     running = null;

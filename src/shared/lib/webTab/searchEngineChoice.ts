@@ -19,20 +19,26 @@ import { createSearchAllowance } from "./searchAllowance";
 import { webSearchOffer, type WebSearchOffer } from "./searchEngines";
 import { DEFAULT_SEARCH_TEMPLATE, isSearchTemplate } from "./searchTemplate";
 
-let chosen = DEFAULT_SEARCH_TEMPLATE;
+const currentUserId = (): string => getCurrentPageAccessContext()?.userId ?? "signed-out";
 
-export function chooseSearchEngine(template: string | undefined): void {
-  chosen = template !== undefined && isSearchTemplate(template) ? template : DEFAULT_SEARCH_TEMPLATE;
+// The choice belongs to the account that made it: after a switch of account on this page the
+// next account gets the default until its own prefs load and choose again.
+let chosen = { userId: "", template: DEFAULT_SEARCH_TEMPLATE };
+
+/** `userId` is the account whose prefs named `template`; a load that ends after a switch of
+ *  account then binds the engine to the account it was read for. */
+export function chooseSearchEngine(template: string | undefined, userId: string = currentUserId()): void {
+  const usable = template !== undefined && isSearchTemplate(template) ? template : DEFAULT_SEARCH_TEMPLATE;
+  chosen = { userId, template: usable };
 }
 
-export const chosenSearchEngine = (): string => chosen;
+export const chosenSearchEngine = (): string => (chosen.userId === currentUserId() ? chosen.template : DEFAULT_SEARCH_TEMPLATE);
 
 function allowance() {
-  const userId = getCurrentPageAccessContext()?.userId ?? "signed-out";
-  return createSearchAllowance(globalThis.localStorage ?? null, `osionos:launcher:search-allowed:${userId}`);
+  return createSearchAllowance(globalThis.localStorage ?? null, `osionos:launcher:search-allowed:${currentUserId()}`);
 }
 
-export const currentWebSearch = (): WebSearchOffer => webSearchOffer(chosen, allowance().isAllowed);
+export const currentWebSearch = (): WebSearchOffer => webSearchOffer(chosenSearchEngine(), allowance().isAllowed);
 
 export const allowSearchTemplate = (template: string): void => allowance().allow(template);
 

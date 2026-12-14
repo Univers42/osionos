@@ -100,3 +100,25 @@ test("BD9: a chosen custom engine is offered for allowing until this device allo
   assert.equal(currentWebSearch().needsAllow, false);
   chooseSearchEngine(undefined);
 });
+
+test("an engine one account chose is not offered to the next account signed in on this page", () => {
+  const signedIn = (userId: string) => ({ userId, privateWorkspaces: [], sharedWorkspaces: [] });
+  let session: ReturnType<typeof signedIn> | null = signedIn("user-a");
+  const before = Reflect.get(globalThis, "__playgroundUserStore");
+  Reflect.set(globalThis, "__playgroundUserStore", { getState: () => ({ activeSession: () => session }), subscribe: () => () => undefined });
+  try {
+    chooseSearchEngine("https://www.bing.com/search?q={query}");
+    assert.equal(currentWebSearch().host, "bing.com");
+    session = signedIn("user-b");
+    assert.equal(chosenSearchEngine(), DEFAULT_SEARCH_TEMPLATE);
+    assert.equal(currentWebSearch().template, DEFAULT_SEARCH_TEMPLATE);
+    session = null;
+    assert.equal(chosenSearchEngine(), DEFAULT_SEARCH_TEMPLATE);
+    session = signedIn("user-b");
+    chooseSearchEngine("https://www.bing.com/search?q={query}", "user-a");
+    assert.equal(chosenSearchEngine(), DEFAULT_SEARCH_TEMPLATE, "a load for user-a that ends after the switch");
+  } finally {
+    chooseSearchEngine(undefined);
+    Reflect.set(globalThis, "__playgroundUserStore", before);
+  }
+});
