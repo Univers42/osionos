@@ -38,6 +38,10 @@ export const ROOT_ROW_LIMIT = 20;
 
 export const rankKindOf = (kind: PaletteResult["kind"]): RankItemKind => (kind === "page" || kind === "command" ? kind : "action");
 
+// Answers and fallbacks are built from the query itself, so there is nothing to rank next time;
+// a visited site is ranked by main's own file, which never goes to localStorage (ADR 0114 LS12).
+export const remembersPick = (kind: PaletteResult["kind"]): boolean => kind !== "answer" && kind !== "fallback" && kind !== "site";
+
 /** The frecency key of a row: the `kind:id` key rank.ts reads. */
 export const frecencyKeyOf = (row: Pick<PaletteResult, "kind" | "id">): string => `${rankKindOf(row.kind)}:${row.id}`;
 

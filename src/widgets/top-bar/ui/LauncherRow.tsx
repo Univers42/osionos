@@ -14,7 +14,7 @@
 // section header, and the footer naming what Enter does. Part of the lazy list chunk.
 
 import React from "react";
-import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
+import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Globe, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import { acceleratorLabel } from "@/shared/lib/keyboard/acceleratorLabel";
@@ -33,6 +33,7 @@ const KIND_ICONS: Record<PaletteResult["kind"], LucideIcon> = {
   mode: CircleQuestionMark,
   answer: Calculator,
   fallback: CornerDownRight,
+  site: Globe,
 };
 
 const KIND_LABELS: Record<PaletteResult["kind"], string> = {
@@ -44,6 +45,7 @@ const KIND_LABELS: Record<PaletteResult["kind"], string> = {
   mode: "Mode",
   answer: "Copy",
   fallback: "Action",
+  site: "Site",
 };
 
 export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
@@ -55,6 +57,7 @@ export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
   mode: "Modes",
   answer: "Calculator",
   fallback: "Use this text",
+  site: "Visited sites",
 };
 
 export const optionId = (row: PaletteResult) => `osio-topbar-option-${encodeURIComponent(row.id)}`;

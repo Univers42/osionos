@@ -26,7 +26,7 @@ export interface PaletteResult {
   title: string;
   subtitle?: string;
   accelerator?: string;
-  kind: "page" | "command" | "person" | "message" | "setting" | "mode" | "answer" | "fallback";
+  kind: "page" | "command" | "person" | "message" | "setting" | "mode" | "answer" | "fallback" | "site";
   /** Set on a row that narrows the bar instead of acting: choosing it replaces the query with this text. */
   refine?: string;
   /** Set on a row that opens a view in the bar (L4): choosing it pushes this view instead of running. */

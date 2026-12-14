@@ -28,7 +28,7 @@ import { actionsOf, withPageActions } from "../model/launcher/actions";
 import { launcherRoster, quickAiFromQuery } from "../model/launcher/botMention";
 import { startQuickAi } from "../model/launcher/quickAiRun";
 import type { LauncherView } from "../model/launcher/views";
-import { topFrecent } from "../model/launcher/rootRows";
+import { remembersPick, topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
 import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
 import { LAUNCHER_PAGE_ACTIONS } from "../model/launcherPageActions";
@@ -157,8 +157,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   /** Runs one of the row's actions, then closes like any chosen row. */
   function finish(row: LauncherRowData, run: () => void): void {
     setPanelRow(null);
-    // Answers and fallbacks are built from the query itself: nothing to rank next time.
-    if (row.kind !== "answer" && row.kind !== "fallback") frecency.record(row);
+    if (remembersPick(row.kind)) frecency.record(row);
     // A row may keep the caret (savedFocusRestorer) while it runs; after it, the row owns
     // focus (a page opens its editor), so the pre-open element must not take it back.
     run();
