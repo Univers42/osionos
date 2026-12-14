@@ -14,11 +14,12 @@
 // section header, and the footer naming what Enter does. Part of the lazy list chunk.
 
 import React from "react";
-import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Globe, Hash, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
+import { AtSign, Calculator, CircleQuestionMark, CornerDownRight, FileText, Globe, Hash, Search, SlidersHorizontal, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import { acceleratorLabel } from "@/shared/lib/keyboard/acceleratorLabel";
 import type { PaletteResult } from "../model/search";
+import { WEB_NOTICE_ID } from "../model/launcher/webSuggestRows";
 
 const isMac = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent);
 
@@ -34,6 +35,7 @@ const KIND_ICONS: Record<PaletteResult["kind"], LucideIcon> = {
   answer: Calculator,
   fallback: CornerDownRight,
   site: Globe,
+  web: Search,
 };
 
 const KIND_LABELS: Record<PaletteResult["kind"], string> = {
@@ -46,6 +48,7 @@ const KIND_LABELS: Record<PaletteResult["kind"], string> = {
   answer: "Copy",
   fallback: "Action",
   site: "Site",
+  web: "Web",
 };
 
 export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
@@ -58,6 +61,7 @@ export const SECTION_LABELS: Record<PaletteResult["kind"], string> = {
   answer: "Calculator",
   fallback: "Use this text",
   site: "Visited sites",
+  web: "Web suggestions",
 };
 
 export const optionId = (row: PaletteResult) => `osio-topbar-option-${encodeURIComponent(row.id)}`;
@@ -67,6 +71,7 @@ export function primaryLabel(row: PaletteResult | undefined): string | null {
   if (!row) return null;
   if (row.refine !== undefined) return "Choose";
   if (row.kind === "answer") return "Copy";
+  if (row.id === WEB_NOTICE_ID) return "Turn off";
   return row.kind === "command" || row.kind === "setting" || row.kind === "fallback" ? "Run" : "Open";
 }
 

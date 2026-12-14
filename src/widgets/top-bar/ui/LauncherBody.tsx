@@ -33,6 +33,8 @@ import { usePalette } from "../model/usePalette";
 import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { useSiteVisits } from "../model/useSiteVisits";
 import { useInlineCompletion } from "../model/useInlineCompletion";
+import { useCompletionSources } from "../model/useCompletionSources";
+import { useWebSuggestions } from "../model/useWebSuggestions";
 import { CompletionOverlay } from "./CompletionOverlay";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { ViewDone } from "./LauncherViews";
@@ -118,9 +120,11 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
 
   const showList = open || !touch;
   const { mode } = parsePaletteQuery(query, { messages: isUnifiedSearchEnabled() });
-  const completion = useInlineCompletion({ open, query, setQuery, mode, commands, frecency: frecency.table, visits });
   const top = views.at(-1)?.view;
   const form = top && isFormView(top) ? top : undefined;
+  const sources = useCompletionSources(commands, frecency.table, visits);
+  const web = useWebSuggestions({ open, query, mode, formOpen: form !== undefined, sources });
+  const completion = useInlineCompletion({ open, query, setQuery, mode, sources, later: web.candidates });
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
@@ -204,7 +208,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           <Suspense fallback={null}>
             {form
               ? <LauncherViews view={form} commands={commands} onDone={closeLauncher} />
-              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} frecency={frecency} visits={visits} />}
+              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} frecency={frecency} visits={visits} web={web} />}
           </Suspense>
         </div>
       )}

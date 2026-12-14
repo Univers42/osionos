@@ -14,7 +14,7 @@
 // keyboard navigation, the footer and its action panel (L3). Its own lazy chunk (LC1): LauncherBody
 // renders the input before this has loaded, and this registers the keys it handles.
 
-import React, { useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { useUserStore } from "@/features/auth";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
@@ -41,6 +41,8 @@ import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { usePalette } from "../model/usePalette";
 import type { LauncherKey, LauncherKeyHandler } from "../model/launcherKeyBuffer";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
+import type { WebSuggestions } from "../model/useWebSuggestions";
+import { WEB_NOTICE_ID } from "../model/launcher/webSuggestRows";
 import { LauncherActionPanel } from "./LauncherActionPanel";
 import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, primaryLabel, type LauncherRowData } from "./LauncherRow";
 
@@ -75,6 +77,8 @@ interface LauncherResultsProps {
   frecency: LauncherFrecency;
   /** Sites main recorded, read once per open (LS14). */
   visits: readonly SiteVisit[];
+  /** Web suggestion rows and the notice, drawn after the results (LS24, LS26). */
+  web: WebSuggestions;
 }
 
 /** A page icon shown as-is when it is an emoji; an uploaded image URL falls back to the kind icon. */
@@ -121,7 +125,7 @@ function useComboboxAttributes(inputRef: LauncherResultsProps["inputRef"], activ
   }, [inputRef, activeId]);
 }
 
-export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch, frecency, visits }) => {
+export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch, frecency, visits, web }) => {
   const { open, query, setQuery, close, setOpen, pushView } = usePalette();
   const ranking = useMemo(() => {
     const sites = siteRanking(visits, openWebTab, frecency.table);
@@ -133,9 +137,14 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   // Subscribed, so a favourite toggled elsewhere relabels the page's action.
   const favouriteIds = useFavoritesStore((state) => state.pageIds);
   const rows: LauncherRowData[] = useMemo(() => {
-    const listed = suggesting ? suggestions : view.results.map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }));
+    const listed = suggesting ? suggestions : [...view.results, ...web.rows].map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }));
     return withPageActions(listed, { ...LAUNCHER_PAGE_ACTIONS, isFavourite: (pageId) => favouriteIds.includes(pageId) });
-  }, [suggesting, suggestions, view.results, favouriteIds]);
+  }, [suggesting, suggestions, view.results, web.rows, favouriteIds]);
+  const { noticeShown } = web;
+  const noticeDrawn = rows.some((row) => row.id === WEB_NOTICE_ID);
+  // Caveat: "drawn" means committed to the list, so a notice scrolled out of view still counts as
+  // seen; the list is short and the notice is its last section, so it is in view unless scrolled.
+  useEffect(() => { if (noticeDrawn) noticeShown(); }, [noticeDrawn, noticeShown]);
   const sections = useMemo(() => sectionsOf(rows.map((row) => row.section)), [rows]);
   // The active row belongs to the query it was picked under: a new query starts at the top.
   const [picked, setPicked] = useState({ query, index: 0 });

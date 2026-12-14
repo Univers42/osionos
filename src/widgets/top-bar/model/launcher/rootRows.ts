@@ -40,7 +40,7 @@ export const rankKindOf = (kind: PaletteResult["kind"]): RankItemKind => (kind =
 
 // Answers and fallbacks are built from the query itself, so there is nothing to rank next time;
 // a visited site is ranked by main's own file, which never goes to localStorage (ADR 0114 LS12).
-export const remembersPick = (kind: PaletteResult["kind"]): boolean => kind !== "answer" && kind !== "fallback" && kind !== "site";
+export const remembersPick = (kind: PaletteResult["kind"]): boolean => kind !== "answer" && kind !== "fallback" && kind !== "site" && kind !== "web";
 
 /** The frecency key of a row: the `kind:id` key rank.ts reads. */
 export const frecencyKeyOf = (row: Pick<PaletteResult, "kind" | "id">): string => `${rankKindOf(row.kind)}:${row.id}`;

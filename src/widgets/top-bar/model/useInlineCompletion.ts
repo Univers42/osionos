@@ -10,17 +10,14 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's gray text (ADR 0114 LS1–LS5, local source only): what is drawn after the
-// caret, how Tab/→/Esc act on it, and the polite line that reads it. The index and the
-// drawing rules are pure (launcher/completion*.ts); this only tracks the input's state.
+// The launcher's gray text (ADR 0114 LS1–LS5, LS7, LS27): what is drawn after the caret, how
+// Tab/→/Esc act on it, and the polite line that reads it. Local wins; later sources (web, then
+// AI) only fill in when nothing local completes. The index and the drawing rules are pure
+// (launcher/completion*.ts); this only tracks the input's state.
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useUserStore } from "@/features/auth";
-import type { SiteVisit } from "@/shared/lib/webTab/historyBridge";
-import { usePageStore } from "@/store/usePageStore";
-import type { PaletteCommand } from "./commands";
-import { completionAllowed } from "./launcher/completion";
-import { localCompletion } from "./launcher/completionIndex";
+import { completionAllowed, firstGray } from "./launcher/completion";
+import { localCompletion, type CompletionSources } from "./launcher/completionIndex";
 import { createCompletionAnnouncer } from "./launcher/completionKeys";
 import type { PaletteMode } from "./paletteModes";
 
@@ -29,9 +26,9 @@ export interface InlineCompletionInput {
   query: string;
   setQuery: (query: string) => void;
   mode: PaletteMode;
-  commands: readonly PaletteCommand[];
-  frecency: ReadonlyMap<string, number>;
-  visits: readonly SiteVisit[];
+  sources: CompletionSources | null;
+  /** Web, then AI candidates for the current query, used only when nothing local completes. */
+  later?: readonly string[];
 }
 
 export interface InlineCompletion {
@@ -55,9 +52,9 @@ const QUIET_MS = 500;
 
 interface Caret { value: string; start: number | null; end: number | null }
 
-export function useInlineCompletion({ open, query, setQuery, mode, commands, frecency, visits }: InlineCompletionInput): InlineCompletion {
-  const pages = usePageStore((state) => state.pages);
-  const workspaceId = useUserStore((state) => state.activeWorkspace()?._id);
+const NO_LATER: readonly string[] = [];
+
+export function useInlineCompletion({ open, query, setQuery, mode, sources, later = NO_LATER }: InlineCompletionInput): InlineCompletion {
   const [caret, setCaret] = useState<Caret>({ value: "", start: null, end: null });
   const [composing, setComposing] = useState(false);
   const [dismissedFor, setDismissedFor] = useState<string | null>(null);
@@ -70,11 +67,9 @@ export function useInlineCompletion({ open, query, setQuery, mode, commands, fre
     composing,
     mode,
   });
-  const completion = useMemo(
-    () => (allowed && workspaceId ? localCompletion({ pages, workspaceId, commands, visits, frecency }, query) : null),
-    [allowed, pages, workspaceId, commands, visits, frecency, query],
-  );
-  const gray = completion && dismissedFor !== query ? completion.gray : "";
+  const completion = useMemo(() => (allowed && sources ? localCompletion(sources, query) : null), [allowed, sources, query]);
+  const offered = completion ? completion.gray : allowed ? firstGray(query, later) : "";
+  const gray = dismissedFor !== query ? offered : "";
   const live = useSpokenCompletion(open, gray ? query + gray : "");
   return {
     gray,
