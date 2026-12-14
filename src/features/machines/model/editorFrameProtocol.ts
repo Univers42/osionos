@@ -17,6 +17,8 @@ export const EDITOR_TITLE = "osionos-editor/title";
 export const EDITOR_OPEN_PAGE = "osionos-editor/open-page";
 export const EDITOR_DIAGNOSTICS = "osionos-editor/diagnostics";
 export const EDITOR_REVEAL = "osionos-editor/reveal";
+/** Whether the frame's tab is the one its pane shows: a hidden TS/JS frame parks its worker. */
+export const EDITOR_SHOWN = "osionos-editor/shown";
 /** The node-origin pages' own channel: secrets, folder lists, "Open in terminal". */
 /** Where "Open in terminal" leaves its path for a terminal page that is still loading. */
 export const TERMINAL_REQUEST = "osionos.terminal-request";
@@ -45,7 +47,8 @@ export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
-  | { type: typeof EDITOR_REVEAL; line: number; col: number };
+  | { type: typeof EDITOR_REVEAL; line: number; col: number }
+  | { type: typeof EDITOR_SHOWN; shown: boolean };
 
 export type EditorToApp =
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string }
@@ -53,7 +56,7 @@ export type EditorToApp =
   | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
   | { type: typeof EDITOR_SHOW_TERMINAL }
   | { type: typeof EDITOR_READY }
-  | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] };
+  | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[]; stale?: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
@@ -109,6 +112,7 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   if (data.type === EDITOR_REVEAL) {
     return isLineOrColumn(data.line) && isLineOrColumn(data.col) ? { type: EDITOR_REVEAL, line: data.line, col: data.col } : null;
   }
+  if (data.type === EDITOR_SHOWN) return typeof data.shown === "boolean" ? { type: EDITOR_SHOWN, shown: data.shown } : null;
   if (data.type === EDITOR_THEME) {
     const theme = readTheme(data.theme);
     return theme ? { type: EDITOR_THEME, theme } : null;
@@ -128,7 +132,9 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   }
   if (data.type === EDITOR_DIAGNOSTICS) {
     const items = readFrameDiagnostics(data.items);
-    return items && isKey(data.key) && isDiskModelUri(data.uri) ? { type: EDITOR_DIAGNOSTICS, key: data.key, uri: data.uri, items } : null;
+    if (!items || !isKey(data.key) || !isDiskModelUri(data.uri)) return null;
+    const read = { type: EDITOR_DIAGNOSTICS, key: data.key, uri: data.uri, items } as const;
+    return data.stale === true ? { ...read, stale: true } : read;
   }
   if (data.type === EDITOR_TITLE) {
     return isKey(data.key) && isTitle(data.title) && typeof data.dirty === "boolean"

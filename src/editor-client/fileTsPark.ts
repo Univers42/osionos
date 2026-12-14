@@ -1,0 +1,143 @@
+// Parks a hidden TS/JS file frame's language worker (workbench amendment 1, WB46–WB48).
+// Monaco's TS worker never idles out, so 10 hidden TS tabs cost ~400 MiB of workers. Re-setting
+// the diagnostics options is the one public call that disposes it (Monaco 0.56
+// workerManager.js onDidChange → _stopWorker); the model is detached first so that, under
+// onlyVisible, the restarted adapter does not validate it again and wake a new worker.
+// Kept free of Monaco imports so the recipe is tested on mocks.
+
+export const PARK_AFTER_MS = 30_000;
+
+const PARKED_LANGUAGES = new Set(["typescript", "javascript"]);
+const TS_OWNERS = ["typescript", "javascript"] as const;
+
+type Model = { getLanguageId(): string };
+
+export type ParkTarget<M extends Model, V> = {
+  editor: {
+    getModel(): M | null;
+    setModel(model: M | null): void;
+    saveViewState(): V | null;
+    restoreViewState(state: V | null): void;
+    onDidDispose(listener: () => void): unknown;
+  };
+  markers: {
+    read(model: M, owner: string): readonly unknown[];
+    write(model: M, owner: string, markers: readonly unknown[]): void;
+  };
+  defaults: readonly {
+    getDiagnosticsOptions(): object;
+    setDiagnosticsOptions(options: object): void;
+  }[];
+};
+
+export type Parker = {
+  park(): boolean;
+  unpark(): void;
+  markersChanged(): void;
+  readonly parked: boolean;
+  readonly stale: boolean;
+};
+
+export function createParker<M extends Model, V>(target: ParkTarget<M, V>): Parker {
+  let parked: { model: M; view: V | null } | null = null;
+  let stale = false;
+  // A tab closed while parked: the editor is disposed before the problems hook's cleanup unparks,
+  // and setModel on a disposed editor would rebuild a view nobody frees.
+  target.editor.onDidDispose(() => {
+    parked = null;
+  });
+
+  function park(): boolean {
+    const model = target.editor.getModel();
+    if (parked || !model || !PARKED_LANGUAGES.has(model.getLanguageId())) return false;
+    const kept = TS_OWNERS.map((owner) => [owner, target.markers.read(model, owner)] as const);
+    const view = target.editor.saveViewState();
+    target.editor.setModel(null);
+    for (const defaults of target.defaults) {
+      defaults.setDiagnosticsOptions({ ...defaults.getDiagnosticsOptions(), onlyVisible: true });
+    }
+    // The adapter clears its owner's markers on detach and on restart; the last checked set
+    // goes back so the report keeps it (marked stale) instead of an empty list.
+    for (const [owner, markers] of kept) if (markers.length > 0) target.markers.write(model, owner, markers);
+    parked = { model, view };
+    stale = kept.some(([, markers]) => markers.length > 0);
+    return true;
+  }
+
+  function unpark(): void {
+    if (!parked) return;
+    const { model, view } = parked;
+    parked = null;
+    target.editor.setModel(model);
+    target.editor.restoreViewState(view);
+  }
+
+  return {
+    park,
+    unpark,
+    markersChanged: () => {
+      if (!parked) stale = false;
+    },
+    get parked() {
+      return parked !== null;
+    },
+    get stale() {
+      return stale;
+    },
+  };
+}
+
+export type ParkTimer = { shown(isShown: boolean): void; dispose(): void };
+
+// Caveat: "hidden" is whatever the host last posted; a host that never posts leaves the frame
+// shown forever, so its worker is never parked (over-spends memory, never loses markers).
+export function createParkTimer(parker: Pick<Parker, "park" | "unpark">): ParkTimer {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let parked = false;
+  const cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+  return {
+    shown(isShown) {
+      if (isShown) {
+        cancel();
+        if (parked) parker.unpark();
+        parked = false;
+        return;
+      }
+      if (timer !== null || parked) return;
+      timer = setTimeout(() => {
+        timer = null;
+        parked = parker.park();
+      }, PARK_AFTER_MS);
+    },
+    dispose: cancel,
+  };
+}
+
+// One frame shows one file, so its tab state is one value: what the host last posted (EDITOR_SHOWN).
+let shownNow = true;
+const shownListeners = new Set<(shown: boolean) => void>();
+
+export const frameShown = {
+  now: (): boolean => shownNow,
+  set(shown: boolean): void {
+    if (shown === shownNow) return;
+    shownNow = shown;
+    for (const listener of shownListeners) listener(shown);
+  },
+  listen(listener: (shown: boolean) => void): () => void {
+    shownListeners.add(listener);
+    return () => shownListeners.delete(listener);
+  },
+};
+
+// Parking re-sets the diagnostics options, which disposes the TS worker client; a check that asks
+// the disposed client to sync rejects with Monaco's canceled() error (editorWorkerService.js
+// workerWithSyncedResources), and the TS adapter's _doValidate never catches it. Only that exact
+// shape is swallowed; Monaco's own onUnexpectedError ignores the same error.
+export function ignoreStoppedWorkerRejection(event: { reason: unknown; preventDefault(): void }): void {
+  const { reason } = event;
+  if (reason instanceof Error && reason.name === "Canceled" && reason.message === "Canceled") event.preventDefault();
+}

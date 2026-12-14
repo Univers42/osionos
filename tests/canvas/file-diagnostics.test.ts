@@ -77,3 +77,13 @@ test("a problem opens its file's tab and asks it for the 1-based line", () => {
   assert.equal(fileProblemTarget("disk://r1/unknown.ts"), null);
   assert.equal(useIdeRevealBus.getState().pending, null);
 });
+
+test("WB48: a parked frame's kept problems are stored marked stale, and a fresh report clears the mark", () => {
+  reset();
+  const frame = Symbol("parked");
+  reportFileDiagnostics(frame, { key: KEY, uri: "disk://r1/a.ts", items: [item], stale: true });
+  assert.deepEqual(useDiagnosticsStore.getState().byUri["disk://r1/a.ts"], [{ uri: "disk://r1/a.ts", ...item, stale: true }]);
+  reportFileDiagnostics(frame, { key: KEY, uri: "disk://r1/a.ts", items: [item] });
+  assert.deepEqual(useDiagnosticsStore.getState().byUri["disk://r1/a.ts"], [{ uri: "disk://r1/a.ts", ...item }]);
+  dropFileDiagnostics(frame);
+});

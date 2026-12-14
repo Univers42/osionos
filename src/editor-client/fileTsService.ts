@@ -1,10 +1,27 @@
 // The files frame's TS/JS language service (ruling 2026-12-14 workbench, U2). Loaded only through
-// the TS_PROBLEMS_ON gate in fileLanguages.ts: Monaco's TS worker never idles out, so it stays off
-// until hidden tabs park it (amendment 1, WB46–WB53).
+// the TS_PROBLEMS_ON gate: Monaco's TS worker never idles out, so a hidden tab parks it
+// (fileTsPark.ts, amendment 1, WB46–WB53).
+import { editor } from "@/features/ide/model/monacoRuntime";
 import { javascriptDefaults, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
 import { TS_COMPILER_OPTIONS, TS_DIAGNOSTICS_OPTIONS } from "./fileLanguageOptions";
+import { createParker, ignoreStoppedWorkerRejection, type Parker } from "./fileTsPark";
 
-for (const defaults of [typescriptDefaults, javascriptDefaults]) {
+const TS_DEFAULTS = [typescriptDefaults, javascriptDefaults];
+
+for (const defaults of TS_DEFAULTS) {
   defaults.setCompilerOptions(TS_COMPILER_OPTIONS);
   defaults.setDiagnosticsOptions(TS_DIAGNOSTICS_OPTIONS);
+}
+window.addEventListener("unhandledrejection", ignoreStoppedWorkerRejection);
+
+/** Parks `codeEditor`'s TS/JS worker on request; other languages' workers stop on their own. */
+export function tsParkerFor(codeEditor: editor.IStandaloneCodeEditor): Parker {
+  return createParker({
+    editor: codeEditor,
+    markers: {
+      read: (model, owner) => editor.getModelMarkers({ resource: model.uri, owner }),
+      write: (model, owner, markers) => editor.setModelMarkers(model, owner, markers as editor.IMarkerData[]),
+    },
+    defaults: TS_DEFAULTS,
+  });
 }

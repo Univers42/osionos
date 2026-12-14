@@ -6,10 +6,11 @@
 import React from "react";
 
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
+import { useTabShown } from "@/shared/ui/tab-shown/tabShown";
 
 import { DESKTOP_FILES_PAGE } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
-import { EDITOR_DIAGNOSTICS, EDITOR_OPEN, EDITOR_OPEN_PAGE, EDITOR_REVEAL, EDITOR_TITLE, type EditorToApp } from "../model/editorFrameProtocol";
+import { EDITOR_DIAGNOSTICS, EDITOR_OPEN, EDITOR_OPEN_PAGE, EDITOR_REVEAL, EDITOR_SHOWN, EDITOR_TITLE, type EditorToApp } from "../model/editorFrameProtocol";
 import { useLocalMachinesStore } from "../model/localMachinesStore";
 import { dropFileDiagnostics, reportFileDiagnostics } from "../model/fileDiagnostics";
 import { fileFrameTitle, fileTabPageId, markMachineFile, takeFileReveal } from "../model/machineFileTab";
@@ -25,14 +26,19 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   const [frame] = React.useState(() => Symbol("file frame"));
   const { frameRef, starts, post } = useDesktopFilesFrame((message) => {
     if (message.type !== EDITOR_DIAGNOSTICS) onMessage(message);
-    else if (message.key === fileKey) reportFileDiagnostics(frame, { key: fileKey, uri: message.uri, items: message.items, ...(machine ? { machine } : {}) });
+    else if (message.key === fileKey) reportFileDiagnostics(frame, { key: fileKey, uri: message.uri, items: message.items, ...(message.stale ? { stale: true } : {}), ...(machine ? { machine } : {}) });
   });
   const machines = useLocalMachinesStore((state) => state.machines);
   const reveal = useIdeRevealBus((state) => state.pending);
+  const shown = useTabShown();
 
   React.useEffect(() => {
     if (starts > 0) post({ type: EDITOR_OPEN, key: fileKey });
   }, [starts, fileKey, post]);
+  // A hidden TS/JS page parks its checker after 30 s (amendment 1, WB47); a restarted page hears it again.
+  React.useEffect(() => {
+    if (starts > 0) post({ type: EDITOR_SHOWN, shown });
+  }, [starts, shown, post]);
   React.useEffect(() => () => dropFileDiagnostics(frame), [frame]);
   React.useEffect(() => {
     if (starts === 0 || reveal?.pageId !== fileTabPageId(fileKey)) return;

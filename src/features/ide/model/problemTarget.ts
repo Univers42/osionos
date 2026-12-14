@@ -31,7 +31,8 @@ export function defaultProblemTarget(uri: string, pages: PageByPath, workspaceId
   return uri.startsWith("disk://") ? fileProblemTarget(uri) : pageProblemTarget(uri, pages, workspaceId);
 }
 
-export type ProblemGroup = { uri: string; target: ProblemTarget; diags: readonly IdeDiagnostic[] };
+/** `stale`: some of the file's problems were kept from a check that is not running (WB48). */
+export type ProblemGroup = { uri: string; target: ProblemTarget; diags: readonly IdeDiagnostic[]; stale: boolean };
 
 // A uri no resolver owns still lists its problems; clicking it opens nothing.
 const unresolved = (uri: string): ProblemTarget => ({ label: uri.slice(uri.lastIndexOf("/") + 1), detail: uri, open: () => {} });
@@ -39,6 +40,6 @@ const unresolved = (uri: string): ProblemTarget => ({ label: uri.slice(uri.lastI
 export function problemGroups(byUri: Readonly<Record<string, readonly IdeDiagnostic[]>>, resolve: ProblemResolver): ProblemGroup[] {
   return Object.entries(byUri)
     .filter(([, diags]) => diags.length > 0)
-    .map(([uri, diags]) => ({ uri, target: resolve(uri) ?? unresolved(uri), diags }))
+    .map(([uri, diags]) => ({ uri, target: resolve(uri) ?? unresolved(uri), diags, stale: diags.some((diag) => diag.stale === true) }))
     .sort((a, b) => a.target.detail.localeCompare(b.target.detail));
 }

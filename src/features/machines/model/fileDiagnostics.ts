@@ -8,7 +8,8 @@ import { isDiskModelUri, type FrameDiagnostic } from "./frameDiagnostics";
 import { fileTabPageId, openMachineFile } from "./machineFileTab";
 
 type Report = { key: string; uri: string; machine?: string; items: IdeDiagnostic[] };
-export type FileReport = { key: string; uri: string; machine?: string; items: readonly FrameDiagnostic[] };
+/** `stale`: a parked frame's last checked items, kept rather than cleared (WB48). */
+export type FileReport = { key: string; uri: string; machine?: string; items: readonly FrameDiagnostic[]; stale?: true };
 
 // Insertion order is report order, so the last entry for a uri is its newest report.
 const reports = new Map<symbol, Report>();
@@ -18,11 +19,11 @@ const publish = (uri: string): void => useDiagnosticsStore.getState().setForUri(
 
 // Caveat: a file open in two panes has two buffers; the store shows the newest pane's problems
 // only, so a pane's own unsaved typos can hide behind the other's report until it reports again.
-export function reportFileDiagnostics(frame: symbol, { key, uri, machine, items }: FileReport): void {
+export function reportFileDiagnostics(frame: symbol, { key, uri, machine, items, stale }: FileReport): void {
   if (!isDiskModelUri(uri)) return;
   const before = reports.get(frame);
   reports.delete(frame);
-  if (items.length > 0) reports.set(frame, { key, uri, items: items.map((found) => ({ uri, ...found })), ...(machine ? { machine } : {}) });
+  if (items.length > 0) reports.set(frame, { key, uri, items: items.map((found) => ({ uri, ...found, ...(stale ? { stale } : {}) })), ...(machine ? { machine } : {}) });
   publish(uri);
   if (before && before.uri !== uri) publish(before.uri);
 }

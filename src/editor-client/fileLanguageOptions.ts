@@ -17,7 +17,12 @@ export const IGNORED_TS_CODES: readonly number[] = Object.freeze([2307, 2792]);
 
 // Semantic checks stay on: lib.d.ts ships inside the worker, so they need nothing fetched. No
 // extraLibs are ever set and Monaco has no type acquisition, so the TS worker asks for nothing.
+// onlyVisible: a model is checked only while an editor shows it, so a parked frame (fileTsPark.ts)
+// detaches its model and the worker restarts without re-checking it (WB56).
+// Caveat: a detached model's markers are no longer re-checked; the park keeps them as they were
+// and the app marks them stale ("not re-checked") until the tab is shown and checked again.
 export const TS_DIAGNOSTICS_OPTIONS: Ts.DiagnosticsOptions = {
+  onlyVisible: true,
   noSemanticValidation: false,
   noSyntaxValidation: false,
   diagnosticCodesToIgnore: [...IGNORED_TS_CODES],

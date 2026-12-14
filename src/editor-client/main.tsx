@@ -9,11 +9,12 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_SHOWN, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { requestReveal } from "./fileReveal";
+import { frameShown } from "./fileTsPark";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
@@ -44,6 +45,7 @@ const App: React.FC = () => {
       else if (message.type === EDITOR_OPEN) setFileKey(message.key);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
       else if (message.type === EDITOR_REVEAL) requestReveal({ line: message.line, col: message.col });
+      else if (message.type === EDITOR_SHOWN) frameShown.set(message.shown);
       return true;
     };
     const onState = (state: NodeFsState) => {

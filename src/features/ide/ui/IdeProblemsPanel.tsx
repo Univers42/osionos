@@ -81,6 +81,7 @@ export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ reso
           >
             <span className="truncate">{group.target.label}</span>
             <span className="min-w-0 truncate text-2xs text-[var(--osio-code-fg-muted)]">{group.target.detail}</span>
+            {group.stale && <span className="shrink-0 text-2xs italic text-[var(--osio-code-fg-muted)]">not re-checked</span>}
             <span className="ml-auto text-2xs tabular-nums text-[var(--osio-code-fg-muted)]">{group.diags.length}</span>
           </button>
           {group.diags

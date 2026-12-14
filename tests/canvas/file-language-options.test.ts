@@ -43,3 +43,11 @@ test("WB53: the TS service stays unregistered behind one gate until parking is g
   assert.doesNotMatch(source, /typescript\/register/);
   assert.match(source, /if \(TS_PROBLEMS_ON\)/);
 });
+
+test("WB56: TS checks only the attached model, semantics stay on, and the stale-marker trade is written down", async () => {
+  assert.equal(TS_DIAGNOSTICS_OPTIONS.onlyVisible, true);
+  assert.equal(TS_DIAGNOSTICS_OPTIONS.noSemanticValidation, false);
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../src/editor-client/fileLanguageOptions.ts", import.meta.url), "utf8");
+  assert.match(source, /Caveat:[^\n]*\n?[^\n]*stale/);
+});
