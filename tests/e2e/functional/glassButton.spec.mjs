@@ -35,18 +35,10 @@ const glassColour = (host) =>
     return [...canvas.getContext("2d").getImageData(Math.round((body.x - own.x + body.width / 2) * ratio), Math.round((body.y - own.y + body.height * 0.8) * ratio), 1, 1).data].slice(0, 3);
   });
 
-test("the Buttons are CSS ones until Appearance asks for glass; then each solid Button is glass of its own colour (G2-21, G2-5)", async ({ page, baseURL }) => {
+test("a new profile's solid Buttons are glass of their own colour, and Painted, once chosen, is kept and remembered as a choice (G3-9, G3-10, G2-5)", async ({ page, baseURL }) => {
   await openLiquidGlass(page, baseURL);
   await mountBoard(page, BOARD);
-  await expect(html(page)).not.toHaveAttribute("data-glass-controls");
-  await expect(page.locator("[data-glass-host]")).toHaveCount(0);
-  expect((await look(boardButtons(page).nth(1))).image, "the material's own gloss").toContain("linear-gradient");
-
-  await openSettings(page, "Appearance");
-  await region(page).getByRole("group", { name: "Glass buttons" }).getByRole("tab", { name: "Refracting" }).click();
-  await expect(html(page)).toHaveAttribute("data-glass-controls", "refracting");
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("osionos:appearance")).glassControls)).toBe("refracting");
-
+  await expect(html(page), "Refracting is the default with nothing stored").toHaveAttribute("data-glass-controls", "refracting");
   await expect(readyHosts(page)).toHaveCount(BOARD.count);
   const fills = {};
   for (const [tone, colour] of Object.entries(TONE_FILL)) fills[tone] = await paintedColour(page, colour);
@@ -57,6 +49,16 @@ test("the Buttons are CSS ones until Appearance asks for glass; then each solid 
     const nearest = Object.keys(fills).sort((a, b) => distance(seen, fills[a]) - distance(seen, fills[b]))[0];
     expect(nearest, `Button ${index} (${tone}) shows ${seen}; fills ${JSON.stringify(fills)}`).toBe(tone);
   }
+
+  await openSettings(page, "Appearance");
+  await region(page).getByRole("group", { name: "Glass buttons" }).getByRole("tab", { name: "Painted" }).click();
+  await expect(html(page)).not.toHaveAttribute("data-glass-controls");
+  await expect(page.locator("[data-glass-host]")).toHaveCount(0);
+  expect((await look(boardButtons(page).nth(1))).image, "the material's own gloss").toContain("linear-gradient");
+  expect(await page.evaluate(() => ({ stored: JSON.parse(localStorage.getItem("osionos:appearance")).glassControls, chosen: JSON.parse(localStorage.getItem("osionos:appearance-chosen")) }))).toEqual({ stored: "plain", chosen: ["glassControls"] });
+
+  await page.reload();
+  await expect(html(page), "the boot script keeps a stored Painted").not.toHaveAttribute("data-glass-controls");
 });
 
 for (const [name, block] of [

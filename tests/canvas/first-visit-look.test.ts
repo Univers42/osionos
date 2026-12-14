@@ -26,7 +26,9 @@ const { DEFAULT_APPEARANCE } = await import("../../src/shared/config/theme.ts");
 
 const LIBRARY_KEY = "osionos:theme-library";
 const MARK = { [FIRST_VISIT_KEY]: FIRST_VISIT_VALUE };
-const BUILT_IN = [{ theme: "light", palette: "warm" }, {}];
+// A profile that never chose the glass controls boots Refracting (glass kit 3, G3-9), whatever the look.
+const REFRACTING = { glassControls: "refracting" };
+const BUILT_IN = [{ theme: "light", palette: "warm", ...REFRACTING }, {}];
 const compiled = (name: string) => compileTheme(parseThemeDoc(SHIPPED_THEMES.find((theme) => theme.name === name)).doc!);
 const liquidGlass = compiled(FIRST_VISIT_THEME_NAME);
 const asap = compiled(DEFAULT_THEME_NAME);
@@ -54,13 +56,13 @@ test("the first paint of a marked browser is Liquid Glass in the system's mode, 
   for (const storage of [{}, { ...MARK, "osionos:appearance": "{}" }]) {
     const painted = firstPaint(storage);
     assert.deepEqual(painted.vars, liquidGlass.vars);
-    assert.deepEqual(painted.dataset, { theme: "light", palette: "warm", material: "liquid-glass" });
+    assert.deepEqual(painted.dataset, { theme: "light", palette: "warm", material: "liquid-glass", ...REFRACTING });
   }
 });
 
 test("at first paint a stored mode or palette shows through the default, and a stored theme library ends it", () => {
   const chosen = firstPaint({ ...MARK, "osionos:theme-mode": "dark", "osionos:palette": "nord" });
-  assert.deepEqual(chosen.dataset, { theme: "dark", palette: "nord", material: "liquid-glass" });
+  assert.deepEqual(chosen.dataset, { theme: "dark", palette: "nord", material: "liquid-glass", ...REFRACTING });
   const builtIn = firstPaint({ ...MARK, [LIBRARY_KEY]: "{}" });
   assert.deepEqual([builtIn.dataset, builtIn.vars], BUILT_IN);
   const own = { v: 1, base: "light", vars: { "--osio-bg-page": "#ffffff" } };

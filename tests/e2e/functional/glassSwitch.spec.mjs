@@ -19,12 +19,14 @@ import { html } from "../support/surfaceProbes.mjs";
 const painted = (page) => page.evaluate(() => [...document.querySelectorAll('button[role="switch"]')].map((b) => b.hasAttribute("data-glass-painted")));
 const emulate = async (page, name, value) => (await cdp(page)).send("Emulation.setEmulatedMedia", { features: [{ name, value }] });
 
-// The lose-context extension of the renderer's shared WebGL2 context (after a loss getExtension answers null, so it is kept now).
+// The lose-context extension of the switch renderer's shared WebGL2 context (after a loss getExtension answers null, so it is kept now).
+// A new profile's Refracting Buttons draw with the kit engine's own contexts; those are not the switch's.
 const CAPTURE_GL = () => {
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) {
     const context = original.call(this, kind, ...rest);
-    if (kind === "webgl2" && context) (window.__glassGL ??= []).push(context.getExtension("WEBGL_lose_context"));
+    const byButtons = new Error("who").stack.includes("/glass/vendor/kit/");
+    if (kind === "webgl2" && context && !byButtons) (window.__glassGL ??= []).push(context.getExtension("WEBGL_lose_context"));
     return context;
   };
 };

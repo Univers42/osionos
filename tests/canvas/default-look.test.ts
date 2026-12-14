@@ -128,7 +128,7 @@ test("index.html paints ASAP before any module loads for a person who was here b
 
 test("index.html paints a chosen mode or the cached chosen theme, never ASAP over a choice", () => {
   const chosenMode = firstPaint({ "osionos:theme-mode": "light" });
-  assert.deepEqual([chosenMode.dataset, chosenMode.vars], [{ theme: "light", palette: "warm" }, {}]);
+  assert.deepEqual([chosenMode.dataset, chosenMode.vars], [{ theme: "light", palette: "warm", glassControls: "refracting" }, {}]);
   const own = { v: 1, base: "light", vars: { "--osio-bg-page": "#ffffff" } };
   assert.deepEqual(firstPaint({ "osionos:theme-library": "{}", [THEME_VARS_KEY]: JSON.stringify(own) }).vars, own.vars);
 });

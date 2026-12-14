@@ -132,7 +132,9 @@ export const DEFAULT_APPEARANCE: Appearance = {
   surface: "solid",
   elevation: "default",
   borders: "default",
-  glassControls: "plain",
+  // Refracting for a profile with nothing stored. A stored appearance is the whole object, so a
+  // profile that ever changed any axis keeps the "plain" it stored (ruling "glass kit 3", G3-9).
+  glassControls: "refracting",
   pageTransition: "none",
   overlayTransition: "default",
   motionSpeed: "default",
