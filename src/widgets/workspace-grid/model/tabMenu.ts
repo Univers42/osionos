@@ -16,7 +16,8 @@ export type TabMenuItem = { id: TabMenuItemId; label: string; group: number; dis
 type PaneTabs = { tabs: readonly WorkspaceTab[] };
 type MenuAt = { tab: WorkspaceTab; pane: PaneTabs; os: HostOs };
 
-const isSaved = (tab: WorkspaceTab) => !(tab.kind === "machine-file" && tab.title?.startsWith(UNSAVED_MARK));
+/** False for a file tab whose title carries the unsaved mark. */
+export const isSaved = (tab: WorkspaceTab) => !(tab.kind === "machine-file" && tab.title?.startsWith(UNSAVED_MARK));
 
 /** The ids of the tabs a close removes, in strip order; none when the clicked tab left the pane. */
 export function tabsToClose(pane: PaneTabs, tabId: string, scope: CloseScope): string[] {
