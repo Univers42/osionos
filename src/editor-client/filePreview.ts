@@ -18,13 +18,14 @@ import { EDITOR_OPEN_PREVIEW, type PreviewPlacement } from "../features/machines
 import { isPreviewUrl } from "../shared/lib/webTab/previewUrl";
 import { NO_ANSWER } from "./desktopHostActions";
 import { refusalLine } from "./diskRefusals";
+import { keyForFile } from "./fileKeys";
 import { opensFolderNatively } from "./desktopSession";
 import type { EditorSession } from "./session";
 
 export type { PreviewPlacement };
 
 type Client = { request(op: string, fields: Record<string, unknown>): Promise<unknown> };
-type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement };
+type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file: string };
 type Session = { client: Client; link: { tell(message: PreviewMessage): void } };
 
 // Case-sensitive, as main checks it: rev 1 previews these three only (LP22).
@@ -53,7 +54,7 @@ export function previewsOf(session: Session, root: string, tell: (line: string) 
   return async (rel: string, placement: PreviewPlacement, onRefused?: () => void): Promise<void> => {
     const answer = await askPreview(session.client, { root, rel });
     if ("url" in answer) {
-      session.link.tell({ type: EDITOR_OPEN_PREVIEW, url: answer.url, title: baseName(rel), placement });
+      session.link.tell({ type: EDITOR_OPEN_PREVIEW, url: answer.url, title: baseName(rel), placement, file: keyForFile({ root, rel }) });
       return;
     }
     tell(answer.line);

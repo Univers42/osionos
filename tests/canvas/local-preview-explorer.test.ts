@@ -15,10 +15,12 @@
 // the page only that URL and the file's base name. A refusal keeps the binary notice and says why.
 import assert from "node:assert/strict";
 import test from "node:test";
+import "./support/memory-local-storage.ts";
 
 import { desktopMenuItems, type MenuRoot } from "@/editor-client/desktopMenu";
 import { menuRunners } from "@/editor-client/DesktopRowMenu";
 import { askPreview, isPreviewable, opensAsPreview, previewsOf, type PreviewPlacement } from "@/editor-client/filePreview";
+import { keyForFile } from "@/editor-client/fileKeys";
 import { EDITOR_OPEN_PREVIEW } from "@/features/machines/model/editorFrameProtocol";
 import { wireError } from "@/features/ide/vfs/nodeFsClient";
 
@@ -93,13 +95,14 @@ test("each preview refusal is its own sentence, and no answer says so", async ()
   assert.deepEqual(silent, { line: "ASAP did not answer, so nothing was done. Try again." });
 });
 
-test("a preview main grants reaches the page as the url, the base name and the placement", async () => {
+test("a preview main grants reaches the page as the url, the base name, the placement and the file's opaque key", async () => {
   const told: unknown[] = [];
   const lines: string[] = [];
   const session = { client: { request: async () => ({ url: URL_OK }) }, link: { tell: (message: unknown) => told.push(message) } };
   let fellBack = false;
   await previewsOf(session, "r1", (line) => lines.push(line))("site/index.html", "beside", () => { fellBack = true; });
-  assert.deepEqual(told, [{ type: EDITOR_OPEN_PREVIEW, url: URL_OK, title: "index.html", placement: "beside" }]);
+  const file = keyForFile({ root: "r1", rel: "site/index.html" });
+  assert.deepEqual(told, [{ type: EDITOR_OPEN_PREVIEW, url: URL_OK, title: "index.html", placement: "beside", file }]);
   assert.deepEqual(lines, []);
   assert.equal(fellBack, false);
 });

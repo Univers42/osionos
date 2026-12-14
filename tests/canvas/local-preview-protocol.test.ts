@@ -92,6 +92,13 @@ test("the preview message is refused for a bad url, a title with a path, a bad p
   assert.equal(readEditorToApp({ type: EDITOR_OPEN_PREVIEW, url: good.url, title: good.title }), null);
 });
 
+test("a preview may name its file by an opaque key, never by anything else", () => {
+  const good = { type: EDITOR_OPEN_PREVIEW, url: `${BASE}doc.pdf`, title: "doc.pdf", placement: "here", file: "abcdefghij0123456789wxyz" };
+  assert.deepEqual(readEditorToApp(good), good);
+  assert.equal(readEditorToApp({ ...good, file: "r1:docs/doc.pdf" }), null);
+  assert.equal(readEditorToApp({ ...good, file: 7 }), null);
+});
+
 test("a typed asap-preview address is refused as a scheme (LP13)", () => {
   assert.deepEqual(readAddress(`${BASE}index.html`), { reason: "refused-scheme" });
 });

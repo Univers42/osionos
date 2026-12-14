@@ -58,7 +58,7 @@ export type EditorToApp =
   | { type: typeof EDITOR_SHOW_TERMINAL }
   | { type: typeof EDITOR_READY }
   | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] }
-  | { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement };
+  | { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file?: string };
 
 /** Beside the focused pane (the menu's Preview) or in it (Open Preview Full Size, a PDF opened). */
 export type PreviewPlacement = "beside" | "here";
@@ -132,9 +132,12 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
     return isKey(data.key) && isTitle(data.title) ? { type: EDITOR_OPEN_TAB, key: data.key, title: data.title } : null;
   }
   if (data.type === EDITOR_OPEN_PREVIEW) {
+    // `file` is the frame's opaque file key, so the page can tell two opens of one file apart from
+    // two files without ever learning a path (LP11); an older frame sends none.
     const placed = data.placement === "beside" || data.placement === "here";
-    return placed && isPreviewUrl(data.url) && isTitle(data.title)
-      ? { type: EDITOR_OPEN_PREVIEW, url: data.url, title: data.title, placement: data.placement as PreviewPlacement }
+    const filed = data.file === undefined || isKey(data.file);
+    return placed && filed && isPreviewUrl(data.url) && isTitle(data.title)
+      ? { type: EDITOR_OPEN_PREVIEW, url: data.url, title: data.title, placement: data.placement as PreviewPlacement, ...(data.file === undefined ? {} : { file: data.file as string }) }
       : null;
   }
   if (data.type === EDITOR_OPEN_PAGE) {

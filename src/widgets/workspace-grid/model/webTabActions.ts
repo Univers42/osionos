@@ -18,7 +18,7 @@ import {
   browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, webTabMode,
   type BrowserBackend, type WebTabIntent,
 } from "@/shared/lib/webTab";
-import { collectPanes, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
+import { collectPanes, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
 export const WEB_TAB_TITLE = "Web tab";
@@ -51,10 +51,22 @@ export function openWebTabBeside(): void {
   layout.splitWith(layout.activePaneId, "row", addressTab(null), "after");
 }
 
-/** A preview main granted (ADR 0112 LP13), in the focused pane or a new pane beside it, named by the file. */
-export function openPreviewTab(url: string, title: string, placement: "beside" | "here"): void {
+// Which file each preview tab shows, by the frame's opaque key: the URL names a token, not the
+// file, so it cannot tell two opens of one file apart. In memory like the intents: a restored preview
+// is ended (LP10), and focusing it would hide the fresh token behind the ended line.
+const previewFiles = new Map<string, string>();
+
+const previewIn = (root: LayoutNode, paneId: string, file: string): string | undefined =>
+  findPane(root, paneId)?.tabs.find((tab) => previewFiles.get(tab.tabId) === file)?.tabId;
+
+/** A preview main granted (ADR 0112 LP13), in the focused pane or a new pane beside it, named by the file;
+ *  a preview of the same file already in the focused pane is focused instead. */
+export function openPreviewTab(url: string, title: string, placement: "beside" | "here", file?: string): void {
   const layout = useWorkspaceLayout.getState();
+  const open = file !== undefined && placement === "here" ? previewIn(layout.root, layout.activePaneId, file) : undefined;
+  if (open !== undefined) return layout.setActiveTab(layout.activePaneId, open);
   const tab = { ...newWebTab(url, "preview"), title };
+  if (file !== undefined) previewFiles.set(tab.tabId, file);
   if (placement === "here") layout.openTab(tab, layout.activePaneId);
   else layout.splitWith(layout.activePaneId, "row", tab, "after");
 }
@@ -98,6 +110,7 @@ export function watchClosedWebTabs(backend: BrowserBackend): () => void {
   return useWorkspaceLayout.subscribe((state, prev) => {
     for (const tabId of removedWebTabIds(prev.root, state.root)) {
       forgetWebTabIntent(tabId);
+      previewFiles.delete(tabId);
       backend.close(tabId);
     }
   });

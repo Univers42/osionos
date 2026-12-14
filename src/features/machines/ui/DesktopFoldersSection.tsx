@@ -26,7 +26,7 @@ import { openPreviewTab } from "@/widgets/workspace-grid";
 export const onMessageFrom = (machineId: string | undefined) => (message: EditorToApp): void => {
   if (message.type === EDITOR_OPEN_TAB) openMachineFile(message.key, message.title, machineId);
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
-  else if (message.type === EDITOR_OPEN_PREVIEW && machineId === undefined) openPreviewTab(message.url, message.title, message.placement);
+  else if (message.type === EDITOR_OPEN_PREVIEW && machineId === undefined) openPreviewTab(message.url, message.title, message.placement, message.file);
   else if (message.type === EDITOR_SHOW_TERMINAL) useWorkbenchStore.getState().openDock("terminal");
 };
 

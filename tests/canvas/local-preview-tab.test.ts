@@ -28,7 +28,7 @@ import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { onMessageFrom } from "@/features/machines/ui/DesktopFoldersSection";
 import { EDITOR_OPEN_PREVIEW } from "@/features/machines/model/editorFrameProtocol";
 import { openPreviewTab } from "@/widgets/workspace-grid";
-import { collectPanes, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
+import { collectPanes, findPane, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 
 const PREVIEW = "asap-preview://pabcdefghijklm234567nopqrst/site/index.html";
@@ -111,6 +111,31 @@ test("a preview opens beside or here, titled by the file name, with the preview 
   const added = webTabs().slice(before);
   assert.deepEqual(added.map((tab) => [tab.title, tab.url]), [["index.html", PREVIEW], ["report.pdf", PREVIEW]]);
   for (const tab of added) assert.equal(webTabIntent(tab.tabId), "preview");
+});
+
+const PREVIEW_2 = "asap-preview://pzyxwvutsrqponmlkjihgfedcba/doc.pdf";
+const activeTabId = () => {
+  const layout = useWorkspaceLayout.getState();
+  return findPane(layout.root, layout.activePaneId)?.activeTabId;
+};
+
+test("a second preview of the same file in the same pane focuses the first, whatever its token", () => {
+  const before = webTabs().length;
+  openPreviewTab(PREVIEW, "doc.pdf", "here", "filekeyaaaaaaaaaaaaaaaaa");
+  const first = activeTabId();
+  openPreviewTab(PREVIEW_2, "other.pdf", "here", "filekeybbbbbbbbbbbbbbbbb");
+  openPreviewTab(PREVIEW_2, "doc.pdf", "here", "filekeyaaaaaaaaaaaaaaaaa");
+  assert.equal(webTabs().length, before + 2);
+  assert.equal(activeTabId(), first);
+});
+
+test("a preview with no file key, or beside, still opens its own tab", () => {
+  const before = webTabs().length;
+  openPreviewTab(PREVIEW, "doc.pdf", "here");
+  openPreviewTab(PREVIEW, "doc.pdf", "here");
+  openPreviewTab(PREVIEW, "doc.pdf", "beside", "filekeyccccccccccccccccc");
+  openPreviewTab(PREVIEW, "doc.pdf", "beside", "filekeyccccccccccccccccc");
+  assert.equal(webTabs().length, before + 4);
 });
 
 test("only This computer's frame opens a preview; a machine's frame is ignored", () => {
