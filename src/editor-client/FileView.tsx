@@ -14,19 +14,17 @@ import { MarkdownDocument } from "../features/ide/ui/MarkdownDocument";
 import { MarkdownPreviewSplit, PreviewModeToggle, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
 import { replaceEditorText, useMonacoEditor, type EditorStatus } from "../features/ide/ui/useMonacoEditor";
 import "../features/ide/ui/monacoEditor.css";
-import { decodeEditable, sha256Hex } from "../features/ide/vfs/diskBytes";
+import { sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
-import { isFsError } from "../features/ide/vfs/errors";
-import { collectBytes, textToBytes } from "../features/ide/vfs/bytes";
-import { buildVPath } from "../features/ide/vfs/vpath";
+import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { DISK_SCHEME } from "../features/ide/vfs/diskProvider";
 import { useArmGate } from "./armGate";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { failureOf, isMissing, pathOf, readFile, type Load, type Loaded } from "./fileLoad";
 import { useFileReveal } from "./fileReveal";
 import { usePlace } from "./fileTabPlace";
 import { useFileProblems } from "./useFileProblems";
@@ -35,33 +33,14 @@ import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
-type Loaded = { text: string; hash: string };
-type Load = { kind: "loading" } | { kind: "ready"; loaded: Loaded } | { kind: "missing" } | { kind: "notText" } | { kind: "tooLarge" } | { kind: "interrupted" } | { kind: "failed" };
-
 // The status bar is 24px tall, so its buttons are 20px, not the code card's 24px.
 const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio-radius-control)] px-1.5 " +
   "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
-const pathOf = (file: DiskFile) => buildVPath(DISK_SCHEME, file.root, file.rel.split("/"));
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
 // What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
 const lockOf = (armed: boolean) => ({ readOnly: !armed, readOnlyMessage: { value: "Click in the file to edit it." } });
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
-
-async function readFile(provider: DiskProvider, file: DiskFile): Promise<Loaded | "notText"> {
-  const bytes = await collectBytes(await provider.read(pathOf(file)));
-  const text = decodeEditable(bytes);
-  return text === null ? "notText" : { text, hash: await sha256Hex(bytes) };
-}
-
-const isMissing = (error: unknown): boolean => isFsError(error) && error.code === "NotFound";
-
-function failureOf(error: unknown): Load {
-  if (isFsError(error) && error.code === "NotFound") return { kind: "missing" };
-  if (isFsError(error) && error.code === "TooLarge") return { kind: "tooLarge" };
-  if (isFsError(error) && error.code === "Interrupted") return { kind: "interrupted" };
-  return { kind: "failed" };
-}
 
 const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean }> = ({ session, provider, file, fileKey, loaded, gone }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
