@@ -1,7 +1,8 @@
 // What the app and the node's editor page may say to each other (devil verdict 2026-11-01 editor on
 // disk, F1): the app's half of the rule that no app code holds a path, a listing or file content.
 // Past the terminal's credential messages, the app may ask to show a file by an opaque key, ask for
-// the picker, and send its theme. The page may name a file's base name and whether it has unsaved
+// the picker, send its theme, and, from a right-click menu, name one of main's host items or a
+// reveal for a key. The page may name a file's base name and whether it has unsaved
 // changes, and, in the desktop files edition, the id of a page the local page API already serves
 // (groot ADR 0100, LF45): an id is not a path, and the app opens it only if its own store knows it.
 // Each reader takes unknown input and answers null for anything else, so a new message
@@ -20,6 +21,15 @@ export const EDITOR_CHANNEL = "osionos-editor";
 export const EDITOR_SHOW_TERMINAL = "osionos-editor/show-terminal";
 /** The desktop files page is listening: a message posted on the frame's `load` may beat its listener. */
 export const EDITOR_READY = "osionos-editor/ready";
+/** A tab's or the editor's right-click menu (WB3): a file frame runs one of main's host items on its file. */
+export const EDITOR_HOST = "osionos-editor/host";
+/** A folders frame shows the file a key names: its folders open and its row takes the focus. */
+export const EDITOR_REVEAL = "osionos-editor/reveal";
+/** A file frame asks the app to show its file in the Explorer view. */
+export const EDITOR_REVEAL_IN_EXPLORER = "osionos-editor/reveal-in-explorer";
+/** main's host items, run from root + rel (LF25): the only ones a message may name. */
+export const FRAME_HOST_ITEMS = ["copyPath", "copyRelPath", "reveal", "openTerminal"] as const;
+export type FrameHostItem = (typeof FRAME_HOST_ITEMS)[number];
 
 const KEY = /^[a-z0-9]{16,32}$/;
 // A page id as the local page API serves it: a UUID, or one with the mark of a duplicated file.
@@ -38,10 +48,13 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string }
   | { type: typeof EDITOR_PICK }
-  | { type: typeof EDITOR_THEME; theme: EditorTheme };
+  | { type: typeof EDITOR_THEME; theme: EditorTheme }
+  | { type: typeof EDITOR_HOST; key: string; item: FrameHostItem }
+  | { type: typeof EDITOR_REVEAL; key: string };
 
 export type EditorToApp =
-  | { type: typeof EDITOR_OPEN_TAB; key: string; title: string }
+  | { type: typeof EDITOR_OPEN_TAB; key: string; title: string; side?: true }
+  | { type: typeof EDITOR_REVEAL_IN_EXPLORER; key: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
   | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
   | { type: typeof EDITOR_SHOW_TERMINAL }
@@ -49,6 +62,7 @@ export type EditorToApp =
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
+const isHostItem = (value: unknown): value is FrameHostItem => (FRAME_HOST_ITEMS as readonly unknown[]).includes(value);
 // A base name, nothing that could carry a path: the page may only ever name the file's own name.
 const isTitle = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= MAX_TITLE && !value.includes("/") && !value.includes("\\");
@@ -96,6 +110,8 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
   if (data.type === EDITOR_OPEN) return isKey(data.key) ? { type: EDITOR_OPEN, key: data.key } : null;
+  if (data.type === EDITOR_REVEAL) return isKey(data.key) ? { type: EDITOR_REVEAL, key: data.key } : null;
+  if (data.type === EDITOR_HOST) return isKey(data.key) && isHostItem(data.item) ? { type: EDITOR_HOST, key: data.key, item: data.item } : null;
   if (data.type === EDITOR_THEME) {
     const theme = readTheme(data.theme);
     return theme ? { type: EDITOR_THEME, theme } : null;
@@ -107,8 +123,10 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_SHOW_TERMINAL) return { type: EDITOR_SHOW_TERMINAL };
   if (data.type === EDITOR_READY) return { type: EDITOR_READY };
+  if (data.type === EDITOR_REVEAL_IN_EXPLORER) return isKey(data.key) ? { type: EDITOR_REVEAL_IN_EXPLORER, key: data.key } : null;
   if (data.type === EDITOR_OPEN_TAB) {
-    return isKey(data.key) && isTitle(data.title) ? { type: EDITOR_OPEN_TAB, key: data.key, title: data.title } : null;
+    if (!isKey(data.key) || !isTitle(data.title)) return null;
+    return { type: EDITOR_OPEN_TAB, key: data.key, title: data.title, ...(data.side === true ? { side: true as const } : {}) };
   }
   if (data.type === EDITOR_OPEN_PAGE) {
     return typeof data.pageId === "string" && PAGE_ID.test(data.pageId) ? { type: EDITOR_OPEN_PAGE, pageId: data.pageId } : null;
