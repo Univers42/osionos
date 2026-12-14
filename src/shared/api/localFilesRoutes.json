@@ -42,5 +42,11 @@
   "POST /api/integrations/connections",
   "DELETE /api/integrations/connections/:id",
   "POST /api/integrations/run",
-  "POST /api/integrations/options"
+  "POST /api/integrations/options",
+  "GET /api/integrations/composio",
+  "POST /api/integrations/composio",
+  "DELETE /api/integrations/composio",
+  "POST /api/integrations/composio/search",
+  "POST /api/integrations/composio/connect-app",
+  "POST /api/integrations/composio/run"
 ]

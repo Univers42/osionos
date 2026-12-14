@@ -2,7 +2,7 @@
 // tried right after it is made. The desktop runs the piece; this page sends typed props only.
 import React, { useEffect, useId, useMemo, useState } from "react";
 import { Button, Checkbox, Input, Select, Textarea } from "@/shared/ui";
-import { dropdownChoices, runAction, type AppConnection, type DropdownChoices, type Piece, type PieceAction, type PieceProp } from "@/features/integrations/api/localIntegrations";
+import { dropdownChoices, runAction, type AppConnection, type DropdownChoices, type Piece, type PieceAction, type PieceProp, type Target } from "@/features/integrations/api/localIntegrations";
 import { fillableProps, initialValues, integrationError, typedProps, type FormValues } from "@/features/integrations/model/actionForm";
 import { FIELD_LABEL, MCP_BOX, MCP_TEXT_DANGER_SM, MCP_TEXT_MUTED_SM, MCP_TITLE } from "../ai/aiPanelClasses";
 
@@ -42,7 +42,7 @@ const Field: React.FC<{ id: string; prop: PieceProp; value: string | boolean; ch
 };
 
 // One action's form; keyed by connection and action, so its state starts fresh for each.
-const ActionForm: React.FC<{ source: Source; action: PieceAction }> = ({ source, action }) => {
+export const ActionForm: React.FC<{ target: Target; action: PieceAction }> = ({ target, action }) => {
   const id = useId();
   const [values, setValues] = useState<FormValues>(() => initialValues(action));
   const [choices, setChoices] = useState<Record<string, DropdownChoices>>({});
@@ -53,18 +53,18 @@ const ActionForm: React.FC<{ source: Source; action: PieceAction }> = ({ source,
   useEffect(() => {
     let active = true;
     for (const p of fillableProps(action).filter((q) => q.type === "DROPDOWN")) {
-      dropdownChoices(source.target, action.name, p.name, {})
+      dropdownChoices(target, action.name, p.name, {})
         .then((c) => { if (active) setChoices((prev) => ({ ...prev, [p.name]: c })); })
         .catch((e: unknown) => { if (active) setError(integrationError(e)); });
     }
     return () => { active = false; };
-  }, [source, action]);
+  }, [target, action]);
 
   const run = async () => {
     const typed = typedProps(action, values);
     if ("field" in typed) { setError(`Check "${typed.field}": ${typed.reason === "required" ? "it is required" : typed.reason === "number" ? "it must be a number" : "it must be valid JSON"}.`); return; }
     setBusy(true); setError(""); setOutput(null);
-    try { setOutput(JSON.stringify((await runAction(source.target, action.name, typed.props)).output, null, 2)); }
+    try { setOutput(JSON.stringify((await runAction(target, action.name, typed.props)).output, null, 2)); }
     catch (e) { setError(integrationError(e)); }
     finally { setBusy(false); }
   };
@@ -105,7 +105,7 @@ export const LocalActionRunner: React.FC<{ sources: Source[] }> = ({ sources }) 
             {source.piece.actions.map((a) => <option key={a.name} value={a.name}>{a.displayName}</option>)}
           </Select></div>
       </div>
-      <ActionForm key={`${source.key}:${action.name}`} source={source} action={action} />
+      <ActionForm key={`${source.key}:${action.name}`} target={source.target} action={action} />
     </div>
   );
 };

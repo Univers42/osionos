@@ -6,6 +6,7 @@ import { Button, Input } from "@/shared/ui";
 import { connectApp, disconnectApp, listConnections, listPieces, type Connections, type Piece } from "@/features/integrations/api/localIntegrations";
 import { DISCONNECT_NOTE, integrationError } from "@/features/integrations/model/actionForm";
 import { FIELD_LABEL, MCP_BOX, MCP_TEXT_DANGER_SM, MCP_TEXT_MUTED_SM, MCP_TEXT_MUTED_XS, MCP_TITLE, MCP_TOOL_LIST } from "../ai/aiPanelClasses";
+import { ComposioSection } from "./ComposioSection";
 import { LocalActionRunner, runSources } from "./LocalActionRunner";
 
 const KeyForm: React.FC<{ piece: Piece; onDone: () => void; onCancel: () => void }> = ({ piece, onDone, onCancel }) => {
@@ -98,6 +99,7 @@ export const LocalAppsSection: React.FC = () => {
       </div>
       {error ? <p role="alert" className={MCP_TEXT_DANGER_SM}>{error}</p> : null}
       <LocalActionRunner key={state.connections.map((c) => c.id).join(",")} sources={runSources(pieces, state.connections)} />
+      <ComposioSection />
     </section>
   );
 };

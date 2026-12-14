@@ -58,13 +58,23 @@ const MESSAGES: Record<string, string> = {
   provider_auth: "The provider refused the saved key. Disconnect and connect again with a new key.",
   provider_rate_limited: "The provider is limiting requests. Try again in a moment.",
   piece_failed: "The app answered with an error.",
-  declined: "Not connected: the confirmation was cancelled.",
+  declined: "Cancelled in the confirmation box: nothing was sent.",
   connection_not_found: "This connection no longer exists.",
   piece_timeout: "The app took too long to answer.",
   busy: "Several actions are already running. Try again in a moment.",
   output_too_large: "The answer was too large to show.",
   pieces_host_failing: "Connected apps keep failing to start. Try again in a minute.",
   keychain_locked: "The keychain did not open ASAP's saved keys. Quit ASAP, open it again and choose Allow.",
+  unknown_prop: "This action does not take one of the fields sent.",
+  unknown_action: "This action is no longer offered.",
+  composio_not_connected: "Connect your Composio key first.",
+  app_not_connected: "Sign in to this app through Composio first, then run the action again.",
+  composio_auth: "Composio refused the saved key. Disconnect and connect again with a new key.",
+  composio_failed: "Composio answered with an error.",
+  composio_timeout: "Composio took too long to answer.",
+  composio_unreachable: "Composio could not be reached. Check the internet connection.",
+  composio_unsupported: "This Composio key does not offer the tools ASAP uses.",
+  composio_connected: "A Composio key is already connected. Disconnect it first to use another.",
 };
 
 /** A person-readable line for a failed call. The desktop sends a code only, never the provider's text. */
@@ -75,3 +85,8 @@ export function integrationError(error: unknown): string {
 
 /** Shown with the connected apps (ruling p1-pieces C7): forgetting a key here does not revoke it. */
 export const DISCONNECT_NOTE = "Disconnect makes ASAP forget the key on this computer. The key still works until you delete it in the provider's own settings.";
+
+/** Shown before a Composio key is kept (ruling integrations IN29); the desktop's own box says it again. */
+export const COMPOSIO_NOTE = "With Composio, the apps you sign in to keep their logins on Composio's cloud, not on this computer. Composio sees what each action sends and what it answers, and Composio's own terms apply.";
+/** Shown with a kept Composio key: forgetting it here does not sign out of anything at Composio. */
+export const COMPOSIO_DISCONNECT_NOTE = "Disconnect makes ASAP forget your Composio key on this computer. The key and the apps you signed in to stay active until you remove them in Composio's own dashboard.";

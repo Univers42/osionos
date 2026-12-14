@@ -54,8 +54,21 @@ export interface DropdownChoices {
   options: Array<{ label: string; value: unknown }>;
 }
 
+export interface ComposioStatus {
+  sealed: boolean;
+  connected: boolean;
+}
+
+/** An app Composio offers for a search, and whether the owner has signed in to it there. */
+export interface ComposioApp {
+  toolkit: string;
+  description: string;
+  connected: boolean;
+}
+
 const jwt = () => getActiveJwt() ?? undefined;
-type Target = { connectionId: string };
+/** A saved connection's id, or the owner's Composio key (its tools are named by their slug). */
+export type Target = { connectionId: string } | { composio: true };
 
 export const listPieces = async () => (await api.get<{ pieces: Piece[] }>("/api/integrations/pieces", jwt())).pieces;
 export const listConnections = () => api.get<Connections>("/api/integrations/connections", jwt());
@@ -63,6 +76,16 @@ export const connectApp = (piece: string, secret: string, label?: string) =>
   api.post<{ sealed: boolean; connection: AppConnection; verified: boolean }>("/api/integrations/connections", { piece, secret, ...(label ? { label } : {}) }, jwt());
 export const disconnectApp = (id: string) => api.delete<void>(`/api/integrations/connections/${encodeURIComponent(id)}`, jwt());
 export const runAction = (target: Target, action: string, props: Record<string, unknown>) =>
-  api.post<{ output: unknown }>("/api/integrations/run", { ...target, action, props }, jwt());
+  "composio" in target
+    ? api.post<{ output: unknown }>("/api/integrations/composio/run", { tool: action, args: props }, jwt())
+    : api.post<{ output: unknown }>("/api/integrations/run", { ...target, action, props }, jwt());
 export const dropdownChoices = (target: Target, action: string, prop: string, props: Record<string, unknown>) =>
   api.post<DropdownChoices>("/api/integrations/options", { ...target, action, prop, props }, jwt());
+
+export const composioStatus = () => api.get<ComposioStatus>("/api/integrations/composio", jwt());
+export const connectComposio = (secret: string) => api.post<{ sealed: boolean }>("/api/integrations/composio", { secret }, jwt());
+export const disconnectComposio = () => api.delete<void>("/api/integrations/composio", jwt());
+export const searchComposio = (query: string) =>
+  api.post<{ apps: ComposioApp[]; actions: PieceAction[] }>("/api/integrations/composio/search", { query }, jwt());
+/** The desktop opens Composio's sign-in page for the app in the owner's browser. */
+export const signInComposioApp = (toolkit: string) => api.post<{ opened: boolean }>("/api/integrations/composio/connect-app", { toolkit }, jwt());

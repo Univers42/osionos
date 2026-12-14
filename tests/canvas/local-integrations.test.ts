@@ -4,7 +4,7 @@ import test from "node:test";
 import { ApiError } from "@/shared/api/client";
 import { SERVER_ONLY_SECTIONS } from "@/features/settings/model/sections";
 import type { PieceAction } from "@/features/integrations/api/localIntegrations";
-import { DISCONNECT_NOTE, fillableProps, initialValues, integrationError, typedProps } from "@/features/integrations/model/actionForm";
+import { COMPOSIO_DISCONNECT_NOTE, COMPOSIO_NOTE, DISCONNECT_NOTE, fillableProps, initialValues, integrationError, typedProps } from "@/features/integrations/model/actionForm";
 
 const prop = (name: string, type: string, extra: Record<string, unknown> = {}) =>
   ({ name, type, displayName: name, description: "", required: false, defaultValue: null, fillable: true, ...extra });
@@ -43,7 +43,7 @@ test("a missing required field, a bad number and bad JSON name their field", () 
 test("errors read as sentences from the desktop's code alone", () => {
   assert.equal(integrationError(new ApiError("key_refused", 400)), "The provider refused this key.");
   assert.equal(integrationError(new ApiError("an unknown code", 500)), "Something went wrong.");
-  assert.equal(integrationError(new ApiError("declined", 403)), "Not connected: the confirmation was cancelled.");
+  assert.equal(integrationError(new ApiError("declined", 403)), "Cancelled in the confirmation box: nothing was sent.");
   assert.equal(integrationError(new Error("x")), "Something went wrong.");
 });
 
@@ -54,4 +54,12 @@ test("the connected list says a disconnect does not revoke the key at the provid
 
 test("ASAP Local shows the Connections section, which serves the desktop's apps", () => {
   assert.equal(SERVER_ONLY_SECTIONS.has("connections"), false);
+});
+
+test("Composio's codes read as plain lines, and its notes say where logins live and what Disconnect does not do", () => {
+  assert.equal(integrationError(new ApiError("app_not_connected", 409)), "Sign in to this app through Composio first, then run the action again.");
+  assert.equal(integrationError(new ApiError("composio_not_connected", 409)), "Connect your Composio key first.");
+  assert.equal(integrationError(new ApiError("declined", 403)), "Cancelled in the confirmation box: nothing was sent.");
+  assert.match(COMPOSIO_NOTE, /Composio's cloud, not on this computer/);
+  assert.match(COMPOSIO_DISCONNECT_NOTE, /stay active until you remove them in Composio's own dashboard/);
 });
