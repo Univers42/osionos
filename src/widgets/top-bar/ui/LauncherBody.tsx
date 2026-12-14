@@ -18,7 +18,7 @@
 // (L4) covers the list; this owns the stack's keys: Esc pops before it closes,
 // Backspace pops from an empty input (LC6, LC18).
 
-import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AtSign, ChevronLeft, CircleQuestionMark, Hash, Search, SlidersHorizontal, Sparkles, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import type { PaletteCommand } from "../model/commands";
@@ -35,6 +35,9 @@ import { useSiteVisits } from "../model/useSiteVisits";
 import { useInlineCompletion } from "../model/useInlineCompletion";
 import { useCompletionSources } from "../model/useCompletionSources";
 import { useWebSuggestions } from "../model/useWebSuggestions";
+import { useAiGuess } from "../model/useAiGuess";
+import { firstGray } from "../model/launcher/completion";
+import { localCompletion } from "../model/launcher/completionIndex";
 import { CompletionOverlay } from "./CompletionOverlay";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { ViewDone } from "./LauncherViews";
@@ -124,10 +127,18 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const form = top && isFormView(top) ? top : undefined;
   const sources = useCompletionSources(commands, frecency.table, visits);
   const web = useWebSuggestions({ open, query, mode, formOpen: form !== undefined, sources });
-  const completion = useInlineCompletion({ open, query, setQuery, mode, sources, later: web.candidates });
+  // LS7 order: the AI is asked only when neither local nor web gray text would be drawn.
+  const earlierGray = useMemo(
+    () => (sources !== null && localCompletion(sources, query) !== null) || firstGray(query, web.candidates) !== "",
+    [sources, query, web.candidates],
+  );
+  const ai = useAiGuess({ open, query, mode, formOpen: form !== undefined, earlierGray });
+  const later = useMemo(() => [...web.candidates, ...ai.candidates], [web.candidates, ai.candidates]);
+  const completion = useInlineCompletion({ open, query, setQuery, mode, sources, later });
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") ai.abort();
     // ⌘K while open toggles the action panel (L3) and must never re-open the bar: that resets the query (F3).
     if (isModChord(event, "k", false)) { event.preventDefault(); keyHandler.current?.(event); return; }
     if (isModChord(event, "p", true)) { event.preventDefault(); openCommand(); return; }
@@ -169,7 +180,10 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           onChange={(event) => setQuery(event.target.value)}
           onFocus={touch ? () => setOpen(true) : undefined}
           // A form view hides the input, which blurs it: that must not close the bar under the form.
-          onBlur={touch ? () => { if (!usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false); } : undefined}
+          onBlur={() => {
+            ai.abort();
+            if (touch && !usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false);
+          }}
           onKeyDown={onKeyDown}
           {...completion.inputProps}
           className={cx(
