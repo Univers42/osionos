@@ -4,13 +4,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { HOST_ITEMS, desktopMenuItems, heldReason, osOfAgent, type MenuRoot } from "@/editor-client/desktopMenu";
+import { HELD, HOST_ITEMS, desktopMenuItems, heldReason, osOfAgent, type MenuRoot } from "@/editor-client/desktopMenu";
 
 const LOCAL: MenuRoot = { kind: "local", readOnly: false };
 const MACHINE: MenuRoot = { kind: "machine", readOnly: false };
 const WINDOWS: MenuRoot = { kind: "local", readOnly: true };
 const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const open = { held: null, edits: true } as const;
+const HELD_READ_ONLY = HELD.readOnly;
 
 test("a file on this computer: Open, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
@@ -27,10 +28,16 @@ test("the empty area and a folder header add Collapse Folders, and no Rename or 
     ["newFile", "newFolder", "reveal", "openTerminal", "paste", "copyPath", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
-test("a machine's folder keeps Copy Relative Path only: no local item to reveal, no shell grant", () => {
+test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
-  assert.deepEqual(items, ["open", "newFile", "newFolder", "copyRelPath", "rename", "delete", "makeReadOnly"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "copyRelPath", "collapse", "makeReadOnly"]);
+  assert.deepEqual(items, ["open", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "makeReadOnly"]);
+});
+
+test("a machine's folder with edits off holds Cut, Paste and Duplicate, and still allows Copy (MW21)", () => {
+  const items = desktopMenuItems({ row: true, file: true, held: HELD_READ_ONLY, edits: false, root: MACHINE });
+  const disabled = items.filter((item) => item.disabled).map((item) => item.id);
+  assert.deepEqual(disabled, ["cut", "paste", "duplicate", "rename", "delete"]);
 });
 
 test("a Windows folder is read-only: no create, cut, paste, rename, delete or edits switch; Copy and the host items stay", () => {

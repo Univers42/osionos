@@ -1,7 +1,8 @@
 // What the desktop tree's right-click menu offers (rulings disk-file-tabs LF60, workbench WB3), as one
 // table: an item is one row. Reveal, Copy Path and Open in Integrated Terminal are run by main from
 // root + rel, so no absolute path ever enters the frame (LF25). Cut, Copy, Paste and Duplicate name a
-// root and a rel to main, which holds the clip itself (machines-writes MW21).
+// root and a rel to main, which holds the clip itself (machines-writes MW21), on this computer or a
+// machine alike: main carries a paste across the two (MW21-MW32).
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -43,10 +44,10 @@ const ROWS: Row[] = [
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
   { id: "reveal", group: 1, label: (at) => REVEAL_LABEL[at.os], shows: local },
   { id: "openTerminal", group: 1, label: () => "Open in Integrated Terminal", shows: local },
-  { id: "cut", group: 2, label: () => "Cut", shows: (at) => at.row && local(at) && writable(at), held: true },
-  { id: "copy", group: 2, label: () => "Copy", shows: (at) => at.row && local(at), held: "arm" },
-  { id: "paste", group: 2, label: () => "Paste", shows: (at) => local(at) && writable(at), held: true },
-  { id: "duplicate", group: 2, label: () => "Duplicate", shows: (at) => at.row && local(at) && writable(at), held: true },
+  { id: "cut", group: 2, label: () => "Cut", shows: (at) => at.row && writable(at), held: true },
+  { id: "copy", group: 2, label: () => "Copy", shows: (at) => at.row, held: "arm" },
+  { id: "paste", group: 2, label: () => "Paste", shows: writable, held: true },
+  { id: "duplicate", group: 2, label: () => "Duplicate", shows: (at) => at.row && writable(at), held: true },
   { id: "copyPath", group: 3, label: () => "Copy Path", shows: local },
   { id: "copyRelPath", group: 3, label: () => "Copy Relative Path", shows: () => true },
   { id: "rename", group: 4, label: () => "Rename", shows: (at) => at.row && writable(at), held: true },
