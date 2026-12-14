@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import { browserBackend, forgetWebTabIntent, isSearchIntent, lastBrowserState, normalizeBrowserUrl, typedSearchTemplate, webTabIntent, type BrowserBackend, type BrowserState, type OpenResult } from "@/shared/lib/webTab";
 import { ensureClosedWebTabWatch, useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 
-import { openRefusalMessage, paneView, startWebTab, type PaneView, type WebTabRef } from "./browserPaneView";
+import { openRefusalMessage, paneView, startWebTab, storedTabPatch, type PaneView, type WebTabRef } from "./browserPaneView";
 
 export interface WebTab {
   state: BrowserState | null;
@@ -37,8 +37,8 @@ function useBackendState(backend: BrowserBackend, tabId: string): BrowserState |
 
 function useStoredInStep(tab: WebTabRef & { title?: string }, state: BrowserState | null): void {
   useEffect(() => {
-    if (!state || (state.url === tab.url && state.title === tab.title)) return;
-    useWorkspaceLayout.getState().updateTabsForPage(webTabPageId(tab.tabId), { url: state.url, title: state.title });
+    const patch = storedTabPatch({ tabId: tab.tabId, url: tab.url, title: tab.title }, state);
+    if (patch) useWorkspaceLayout.getState().updateTabsForPage(webTabPageId(tab.tabId), patch);
   }, [state, tab.tabId, tab.url, tab.title]);
 }
 

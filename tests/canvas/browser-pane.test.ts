@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { EMBED_REFERRER_POLICY, THIRD_PARTY_SANDBOX } from "@/shared/lib/embed";
 import { chooseBrowserBackend, forgetWebTabIntent, lastBrowserState, markWebTabIntent, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type OpenResult } from "@/shared/lib/webTab";
-import { chordAction, openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
+import { chordAction, openRefusalMessage, paneView, problemMessage, startWebTab, storedTabPatch } from "@/widgets/browser-pane/model/browserPaneView";
 import { BrowserPane } from "@/widgets/browser-pane/ui/BrowserPane";
 import { LoadPrompt, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
@@ -147,4 +147,13 @@ test("a web tab mounted again over a view main still holds shows the page, not L
   backend.close("tab-moved");
   assert.equal(lastBrowserState("tab-moved"), null);
   assert.deepEqual(calls, ["close tab-moved"]);
+});
+
+test("a report with no title yet keeps the stored title; one that matches the tab changes nothing", () => {
+  const stored = { tabId: "tab-1", url: URL_A, title: "Example" };
+  assert.deepEqual(storedTabPatch(stored, live({ url: "https://example.com/next", title: "" })), { url: "https://example.com/next", title: "Example" });
+  assert.deepEqual(storedTabPatch(stored, live({ title: "Example Domain" })), { url: URL_A, title: "Example Domain" });
+  assert.equal(storedTabPatch(stored, live({ title: "" })), null);
+  assert.equal(storedTabPatch(stored, live({ title: "Example" })), null);
+  assert.equal(storedTabPatch(stored, null), null);
 });

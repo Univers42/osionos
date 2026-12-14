@@ -78,3 +78,11 @@ export function startWebTab(backend: Pick<BrowserBackend, "open" | "search">, ta
   if (isSearchIntent(intent)) return backend.search(tab.tabId, intent.template, intent.search);
   return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
 }
+
+// A page with no <title> yet reports "", which would wipe the tab's stored name mid-load.
+/** The url and title to store for `tab` after `state`, null when nothing changes. */
+export function storedTabPatch(tab: WebTabRef & { title?: string }, state: BrowserState | null): { url: string; title: string | undefined } | null {
+  if (!state) return null;
+  const title = state.title || tab.title;
+  return state.url === tab.url && title === tab.title ? null : { url: state.url, title };
+}
