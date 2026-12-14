@@ -192,7 +192,7 @@ test.describe("dock header", () => {
     const frame = dock.locator('[data-osio-terminal] iframe[title="Terminal"]');
     await expect(frame).toHaveCount(1);
     await frame.evaluate((el) => { el.dataset.mountMark = "first"; });
-    await dock.getByRole("tab", { name: "Output" }).click();
+    await dock.getByRole("tab", { name: "Problems" }).click();
     await expect(dock.locator("#dock-panel-terminal")).toBeHidden();
     await expect(frame).toHaveCount(1);
     expect(await frame.getAttribute("data-mount-mark")).toBe("first");
