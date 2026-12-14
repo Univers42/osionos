@@ -46,7 +46,10 @@ export function useFileProblems({ enabled, editorRef, link, fileKey, uri, name }
     }).catch((error: unknown) => console.warn("[editor] the language services did not load; this file shows no problems", error));
     return () => {
       live = false;
-      for (const stop of stops) (typeof stop === "function" ? stop() : stop.dispose());
+      for (const stop of stops) {
+        if (typeof stop === "function") stop();
+        else stop.dispose();
+      }
       parker?.unpark();
       parker = null;
       tell([]);
