@@ -19,6 +19,7 @@
 // nothing that brings its own language smarts (no inline completions, no code
 // lens, no sticky scroll, no minimap). The TS/JSON/CSS/HTML services are not
 // registered here: the theme editor registers JSON (theme-editor/model/monacoJson.ts);
+// the desktop files edition registers all four for its open files (editor-client/fileLanguages.ts);
 // the web IDE registers none, so its labels never leave the editor worker.
 // Everything importing this module is reached only through LazyCodeFileView or
 // the theme editor's lazy chunk, so none of it lands on the warm pane path.
