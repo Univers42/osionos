@@ -16,16 +16,17 @@
 
 import { useAutomationStore } from "@/features/automations/model/useAutomationStore";
 import { getCurrentPageAccessContext } from "@/shared/lib/auth/pageAccess";
-import { chooseSearchEngine } from "@/shared/lib/webTab";
+import { chooseSearchEngine, webTabMode } from "@/shared/lib/webTab";
 import { noticingWriter } from "@/shared/lib/storage-full/noticingWrite";
 import { trySettingsGet, trySettingsPatch } from "@/store/settings/settingsStoreUtils";
+import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 
 import type { PaletteCommand } from "../commands";
 import { mergeLauncherChange, type LauncherChange } from "./launcherChange";
 import { EMPTY_LAUNCHER_PREFS, normaliseLauncherPrefs, type LauncherAlias, type LauncherPrefs } from "./launcherPrefs";
 import * as sync from "./launcherSync";
-import { openQuicklink, quicklinkUrl } from "./quicklinks";
+import { openQuicklinkIn, quicklinkUrl } from "./quicklinks";
 
 const PATH = "/api/account/launcher-settings";
 const writePrefs = noticingWriter("Launcher aliases and quicklinks");
@@ -76,7 +77,7 @@ export function saveLauncherPrefs(prefs: LauncherPrefs): Promise<void> {
 
 function openTemplate(template: string, query: string): void {
   const url = quicklinkUrl(template, query);
-  if (url) openQuicklink(url);
+  if (url) openQuicklinkIn(url, { mode: webTabMode(), webTab: openWebTab, open: (...args) => window.open(...args) });
   else useToastStore.getState().push({ kind: "error", title: "This quicklink does not open an http or https page" });
 }
 

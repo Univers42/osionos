@@ -13,7 +13,8 @@
 // Quicklinks (H5, ruling HC42): a URL template with `{query}`. The query is
 // percent-encoded before it lands in the URL, and the result opens only when the
 // URL parser reads an http(s) scheme, so no template or query reaches a
-// javascript:, data: or vbscript: URL. There is no bridge redirect route.
+// javascript:, data: or vbscript: URL. There is no bridge redirect route. On the
+// desktop the http(s) URL opens in a web tab instead (ADR 0109 D5).
 
 const PLACEHOLDER = /\{query\}/g;
 const SAFE_PROTOCOLS = new Set(["http:", "https:"]);
@@ -38,4 +39,15 @@ type Opener = (url: string, target: string, features: string) => unknown;
 
 export function openQuicklink(url: string, open: Opener = (...args) => window.open(...args)): void {
   open(url, "_blank", "noopener,noreferrer");
+}
+
+export interface QuicklinkTarget {
+  mode: "desktop" | "web";
+  webTab: (url: string) => void;
+  open: Opener;
+}
+
+export function openQuicklinkIn(url: string, target: QuicklinkTarget): void {
+  if (target.mode === "desktop") target.webTab(url);
+  else openQuicklink(url, target.open);
 }
