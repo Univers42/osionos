@@ -3,6 +3,7 @@
 // root + rel, so no absolute path ever enters the frame (LF25). Cut, Copy, Paste and Duplicate name a
 // root and a rel to main, which holds the clip itself (machines-writes MW21), on this computer or a
 // machine alike: main carries a paste across the two (MW21-MW32).
+import { agentOs, revealLabel, type HostOs } from "../shared/lib/hostOs";
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -11,27 +12,16 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "open" | "openToSide" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
   | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
-export type MenuOs = "mac" | "windows" | "linux";
+export type MenuOs = HostOs;
 type MenuAt = { row: boolean; file?: boolean; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
 
 /** The items main runs from root + rel; they write nothing on disk, so the arm and edits gates do not hold them. */
 export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath"];
-
-const REVEAL_LABEL: Record<MenuOs, string> = {
-  mac: "Reveal in Finder",
-  windows: "Reveal in File Explorer",
-  linux: "Open Containing Folder",
-};
-
-export function osOfAgent(agent: string): MenuOs {
-  if (/Macintosh|Mac OS X/.test(agent)) return "mac";
-  return /Windows/.test(agent) ? "windows" : "linux";
-}
 
 /** `held`: true waits for the arm gate and edits; "arm" only for the arm gate, for an item that writes nothing. */
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true | "arm" };
@@ -40,9 +30,10 @@ const writable = (at: Required<MenuAt>) => !at.root.readOnly;
 
 const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
+  { id: "openToSide", group: 0, label: () => "Open to the Side", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
-  { id: "reveal", group: 1, label: (at) => REVEAL_LABEL[at.os], shows: local },
+  { id: "reveal", group: 1, label: (at) => revealLabel(at.os), shows: local },
   { id: "openTerminal", group: 1, label: () => "Open in Integrated Terminal", shows: local },
   { id: "cut", group: 2, label: () => "Cut", shows: (at) => at.row && writable(at), held: true },
   { id: "copy", group: 2, label: () => "Copy", shows: (at) => at.row, held: "arm" },
@@ -63,10 +54,6 @@ export function heldReason(state: { armed: boolean; edits: boolean }): string | 
   return state.edits ? null : HELD.readOnly;
 }
 
-function agentOs(): MenuOs {
-  return typeof navigator === "undefined" ? "linux" : osOfAgent(navigator.userAgent);
-}
-
 /** A row gets its own items; the empty area and a folder header get create, the host items, Paste
  *  and Collapse. Create and the host items are never held (LF60); Copy writes nothing, so it waits
  *  only for the arm gate. A writable folder's menu ends with the edits switch (MW40): Make read-only
@@ -79,33 +66,4 @@ export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
     const reason = row.held === "arm" && full.held !== HELD.unarmed ? null : full.held;
     return row.held && reason !== null ? { ...item, disabled: true, reason } : item;
   });
-}
-
-/** A key inside the open menu: the index to focus next, "close", or null for a key it does not use. */
-export function menuKeyStep(key: string, index: number, count: number): number | "close" | null {
-  switch (key) {
-    case "ArrowDown": return (index + 1) % count;
-    case "ArrowUp": return (index - 1 + count) % count;
-    case "Home": return 0;
-    case "End": return count - 1;
-    case "Escape":
-    case "Tab": return "close";
-    default: return null;
-  }
-}
-
-export const MENU_EDGE = 8;
-
-/**
- * Where the menu sits for a press at `at`: at the pointer, kept MENU_EDGE inside the window, and no
- * taller than the window so a long menu in a short frame scrolls instead of being cut off. Sized by
- * its layout box, not getBoundingClientRect: the layout effect runs under the pop-in's first frame,
- * scale(0.98), and the scaled rect left the menu 3-4 px from the edge instead of 8 (packaged smoke).
- */
-export function clampedMenuPlace(at: { x: number; y: number }, menu: { offsetWidth: number; offsetHeight: number }, view: { innerWidth: number; innerHeight: number }) {
-  return {
-    left: Math.max(MENU_EDGE, Math.min(at.x, view.innerWidth - menu.offsetWidth - MENU_EDGE)),
-    top: Math.max(MENU_EDGE, Math.min(at.y, view.innerHeight - menu.offsetHeight - MENU_EDGE)),
-    maxHeight: view.innerHeight - 2 * MENU_EDGE,
-  };
 }

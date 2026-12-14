@@ -20,8 +20,9 @@ import getThemeServiceOverride from "@codingame/monaco-vscode-theme-service-over
 import getViewsServiceOverride from "@codingame/monaco-vscode-views-service-override";
 import getWorkspaceTrustOverride from "@codingame/monaco-vscode-workspace-trust-service-override";
 import type { ITerminalBackend } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
+import { mainClipboardOverride, type ClipboardRead } from "./mainClipboard";
 
-export function terminalModeServices(backend: ITerminalBackend): IEditorOverrideServices {
+export function terminalModeServices(backend: ITerminalBackend, readClipboard?: ClipboardRead): IEditorOverrideServices {
   return {
     ...getBaseServiceOverride(),
     // First: it spreads its own keybindings override, which the one below must replace.
@@ -42,6 +43,7 @@ export function terminalModeServices(backend: ITerminalBackend): IEditorOverride
     ...getWorkspaceTrustOverride(),
     ...getFilesServiceOverride(),
     ...getHostServiceOverride(),
+    ...(readClipboard ? mainClipboardOverride(readClipboard) : {}),
   };
 }
 

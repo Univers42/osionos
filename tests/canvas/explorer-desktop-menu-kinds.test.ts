@@ -4,7 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { HELD, HOST_ITEMS, desktopMenuItems, heldReason, osOfAgent, type MenuRoot } from "@/editor-client/desktopMenu";
+import { HELD, HOST_ITEMS, desktopMenuItems, heldReason, type MenuRoot } from "@/editor-client/desktopMenu";
+import { osOfAgent } from "@/shared/lib/hostOs";
 
 const LOCAL: MenuRoot = { kind: "local", readOnly: false };
 const MACHINE: MenuRoot = { kind: "machine", readOnly: false };
@@ -13,9 +14,9 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const open = { held: null, edits: true } as const;
 const HELD_READ_ONLY = HELD.readOnly;
 
-test("a file on this computer: Open, reveal, terminal, both paths, then Rename and Delete", () => {
+test("a file on this computer: Open, Open to the Side, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
-    ["open", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
 });
 
 test("a folder on this computer has no Open: a click already expands it", () => {
@@ -30,7 +31,7 @@ test("the empty area and a folder header add Collapse Folders, and no Rename or 
 
 test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
-  assert.deepEqual(items, ["open", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+  assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete", "makeReadOnly"]);
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
@@ -43,7 +44,7 @@ test("a machine's folder with edits off holds Cut, Paste and Duplicate, and stil
 test("a Windows folder is read-only: no create, cut, paste, rename, delete or edits switch; Copy and the host items stay", () => {
   for (const edits of [true, false]) {
     assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, held: null, edits, root: WINDOWS })),
-      ["open", "reveal", "openTerminal", "copy", "copyPath", "copyRelPath"]);
+      ["open", "openToSide", "reveal", "openTerminal", "copy", "copyPath", "copyRelPath"]);
     assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, held: null, edits, root: WINDOWS })),
       ["reveal", "openTerminal", "copyPath", "copyRelPath", "collapse"]);
   }
@@ -59,7 +60,7 @@ test("held writes stay greyed with the reason; the host items are never held, th
 test("groups follow VS Code: open/create, reveal/terminal, clip, paths, edits, view", () => {
   const items = desktopMenuItems({ row: true, file: true, held: null, edits: false, root: LOCAL });
   const groups = items.map((item) => `${item.id}:${item.group}`);
-  assert.deepEqual(groups, ["open:0", "newFile:0", "newFolder:0", "reveal:1", "openTerminal:1", "cut:2", "copy:2", "paste:2", "duplicate:2", "copyPath:3", "copyRelPath:3", "rename:4", "delete:4", "allowEdits:5"]);
+  assert.deepEqual(groups, ["open:0", "openToSide:0", "newFile:0", "newFolder:0", "reveal:1", "openTerminal:1", "cut:2", "copy:2", "paste:2", "duplicate:2", "copyPath:3", "copyRelPath:3", "rename:4", "delete:4", "allowEdits:5"]);
 });
 
 test("Reveal is named as the OS names it", () => {

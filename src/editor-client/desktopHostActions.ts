@@ -3,6 +3,7 @@
 import { EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import type { HostItemId } from "./DesktopRowMenu";
 import { refusalLine, type HostOp } from "./diskRefusals";
+import { fileForKey } from "./fileKeys";
 
 type Client = { request(op: string, fields: Record<string, unknown>): Promise<unknown> };
 type At = { root: string; rel: string };
@@ -35,4 +36,10 @@ export function hostItemsOf(session: Session, root: string, tell: (line: string)
     if (line !== null) tell(line);
     else if (id === "openTerminal") session.link.tell({ type: EDITOR_SHOW_TERMINAL });
   };
+}
+
+/** A host item the app names by a file tab's key: run on the file that key means here, or not at all. */
+export async function runKeyedHostItem(session: Session, key: string, id: HostItemId, tell: (line: string) => void): Promise<void> {
+  const file = fileForKey(key);
+  if (file) await hostItemsOf(session, file.root, tell)(id, file.rel);
 }
