@@ -55,3 +55,18 @@ test("LS8: a large index answers every prefix length", () => {
   // frecency 6 at i ≡ 6 (mod 7); the first such under "page 00" is 6.
   assert.equal(bestCompletion(index, "page 00")?.text, "page 0006");
 });
+
+test("LS8: a corrupt (NaN) frecency ranks as never picked, below any real pick", () => {
+  const index = buildPrefixIndex([
+    { text: "pya", key: "page:a", frecency: Number.NaN },
+    { text: "pybb", key: "page:b", frecency: 5 },
+    { text: "pyc", key: "page:c", frecency: -Infinity },
+  ]);
+  assert.equal(bestCompletion(index, "py")?.key, "page:b");
+  assert.equal(bestCompletion(index, "pya")?.key ?? null, null);
+  const unpicked = buildPrefixIndex([
+    { text: "pyaa", key: "page:a", frecency: Number.NaN },
+    { text: "pyb", key: "page:b", frecency: -Infinity },
+  ]);
+  assert.equal(bestCompletion(unpicked, "py")?.key, "page:b");
+});
