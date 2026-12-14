@@ -17,6 +17,7 @@ import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { useArmGate } from "./armGate";
 import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
+import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
@@ -28,8 +29,9 @@ import type { EditorSession } from "./session";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
 /** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). `allowEdits`:
- *  its owner said yes in main's own box; until then rename and delete are held (LF60). */
-type Root = { id: string; label: string; path?: string; missing?: boolean; workspace?: boolean; allowEdits?: boolean };
+ *  its owner said yes in main's own box; until then rename and delete are held (LF60). `readOnly`: main
+ *  takes no write here at all (Windows, LF49), so the menu offers none. */
+type Root = { id: string; label: string; path?: string; missing?: boolean; workspace?: boolean; allowEdits?: boolean; readOnly?: boolean };
 type Layout = Record<string, { collapsed?: boolean; weight?: number }>;
 
 const LAYOUT_KEY = "osionos.machine-explorer";
@@ -95,10 +97,10 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
 
 type RootTreeProps = {
   session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
-  armed: boolean; handle(tree: ExplorerAreaHandle | null): void;
+  armed: boolean; handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
 };
 
-const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle }) => {
+const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle, tell }) => {
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
   // A yes heard here counts until the next roots answer, which then carries it (main's record).
   const [granted, setGranted] = React.useState(false);
@@ -122,6 +124,8 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const edits = root.allowEdits === true || granted;
   const held = session.desktop ? heldReason({ armed, edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
+  const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
+  const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
@@ -141,7 +145,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} onAllowEdits={() => void askEdits()} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onClose={() => setMenu(null)} />}
     </div>
   );
 };
@@ -239,11 +243,12 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     actions: (
       <>
         {root.path !== undefined && <IconButton size="xs" label="Open in terminal" onClick={() => { askTerminal(session, root.path as string); session.link.tell({ type: EDITOR_SHOW_TERMINAL }); }}><SquareTerminal size={14} /></IconButton>}
+        {session.desktop && session.machine === undefined && !root.missing && <IconButton size="xs" label="Open in Integrated Terminal" onClick={() => void hostItemsOf(session, root.id, setNotice)("openTerminal", "")}><SquareTerminal size={14} /></IconButton>}
         {session.desktop && !root.missing && !root.workspace && <IconButton size="xs" label="Open as workspace" onClick={() => openAsWorkspace(root)}><NotebookText size={14} /></IconButton>}
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} armed={armed} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} armed={armed} tell={setNotice} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
   }));
 
   return (
