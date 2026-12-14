@@ -1,5 +1,6 @@
 // A tab holding a file from this computer, or from a machine added over SSH, in the desktop files
-// edition: one frame of the files page per pane, told which file to show by its opaque key once the
+// edition: one frame of the files page per pane, in the file's own scope (MW71: main refuses a root
+// from the other scope), told which file to show by its opaque key once the
 // page listens (and again if the page restarts). The tab's title comes from the page and is only
 // ever a base name; the frame's title names the machine from the list the Explorer reads. Its
 // problems go to the Problems panel while the tab is open, and a click there shows the line here.
@@ -7,7 +8,7 @@ import React from "react";
 
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 
-import { DESKTOP_FILES_PAGE } from "../model/desktopFilesFrame";
+import { desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
 import {
   EDITOR_DIAGNOSTICS,
@@ -56,7 +57,7 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
 
   return (
     <div className="relative h-full min-h-0 w-full bg-[var(--osio-code-bg)]">
-      <iframe ref={frameRef} src={DESKTOP_FILES_PAGE} title={fileFrameTitle(machine, machines)} className="absolute inset-0 h-full w-full border-0" />
+      <iframe ref={frameRef} src={desktopFilesPage(machine)} title={fileFrameTitle(machine, machines)} className="absolute inset-0 h-full w-full border-0" />
     </div>
   );
 };

@@ -34,11 +34,20 @@ test("the tab's title follows the page's unsaved mark and stays a base name", ()
   assert.equal(fileTabs()[0].title, "notes.omd");
 });
 
-test("the pane frames exactly the files page, with no query and no key in its markup", () => {
+test("this computer's pane frames exactly the files page, with no query and no key in its markup", () => {
   const html = renderToStaticMarkup(React.createElement(DesktopFileTab, { fileKey: KEY }));
   assert.match(html, new RegExp(`<iframe[^>]* src="${DESKTOP_FILES_PAGE}"`));
   assert.equal(html.includes(KEY), false);
   assert.equal(html.includes("?"), false);
+});
+
+// MW71: main answers NotFound when a frame names a root outside its scope, so a machine's file is
+// framed in that machine's scope, the same page its folder section frames.
+test("a machine file's pane frames the files page in that machine's scope, still with no key", () => {
+  const machine = "0b1e4c2a-6f3d-4e8b-9a71-5c2d8e0f4b13";
+  const html = renderToStaticMarkup(React.createElement(DesktopFileTab, { fileKey: KEY, machine }));
+  assert.match(html, new RegExp(`<iframe[^>]* src="${DESKTOP_FILES_PAGE.replace(/[.?]/g, "\\$&")}\\?machine=${machine}"`));
+  assert.equal(html.includes(KEY), false);
 });
 
 test("F15: a file tab names the machine its file is on, and this computer's keeps its title", () => {
