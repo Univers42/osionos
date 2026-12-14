@@ -7,6 +7,7 @@
  * Kept free of the api client so the canvas runner can load it.
  */
 
+import { permissionDeniedMessage } from "@/shared/notion-database-sys/src/store/live/liveNotice";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 
 /** A refusal that the same request will meet again. 401 (session refresh), 408, 409 (handled
@@ -15,7 +16,9 @@ const LASTING_REFUSALS = new Set([400, 403, 413, 415, 422]);
 
 const warned = new Map<string, string>();
 
-function reasonFor(status: number): string {
+function reasonFor(status: number, code?: string): string {
+  const denied = permissionDeniedMessage({ status, code });
+  if (denied) return denied;
   if (status === 413) return "It is larger than the server accepts.";
   if (status === 403) return "The server's request filter refused its content.";
   return `The server refused it (${status}).`;
@@ -25,14 +28,20 @@ function reasonFor(status: number): string {
  * Toasts once per database and content version; a later edit that is refused again warns
  * again. Returns whether it toasted.
  */
-export function noticeRefusedDatabaseSave(dbKey: string, title: string, contentHash: string, status: number | undefined): boolean {
+export function noticeRefusedDatabaseSave(
+  dbKey: string,
+  title: string,
+  contentHash: string,
+  status: number | undefined,
+  code?: string,
+): boolean {
   if (status === undefined || !LASTING_REFUSALS.has(status)) return false;
   if (warned.get(dbKey) === contentHash) return false;
   warned.set(dbKey, contentHash);
   useToastStore.getState().push({
     kind: "error",
     title: `“${title || "Untitled database"}” was not saved`,
-    description: `${reasonFor(status)} Your edits are kept in this browser only; saving is retried after each change.`,
+    description: `${reasonFor(status, code)} Your edits are kept in this browser only; saving is retried after each change.`,
   });
   return true;
 }

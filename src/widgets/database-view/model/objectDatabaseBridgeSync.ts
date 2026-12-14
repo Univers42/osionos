@@ -120,7 +120,8 @@ async function pushItem(jwt: string, item: DirtyItem): Promise<void> {
       refreshAfterRefusal?.();
     } else {
       record.delete(item.dbKey); // keep dirty → retried next flush
-      noticeRefusedDatabaseSave(item.dbKey, item.title, item.hash, (error as { status?: number }).status);
+      const err = error as { status?: number; code?: string };
+      noticeRefusedDatabaseSave(item.dbKey, item.title, item.hash, err.status, err.code);
     }
   }
 }
