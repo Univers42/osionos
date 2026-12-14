@@ -19,15 +19,15 @@ const sheet = readAppFile("src/app/styles/liquid-glass-controls.css");
 // patches' own notes out of a match; never use it to prove what the code does at run time.
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
-test("every vendored file names its origin and licence, and the record lists the six patches", () => {
-  assert.deepEqual(kitFiles.sort(), ["dom-snapshot.ts", "engine.ts", "glass-layer.tsx"]);
+test("every vendored file names its origin and licence, and the record lists the patches", () => {
+  assert.deepEqual(kitFiles.sort(), ["dom-snapshot.ts", "engine.ts", "glass-layer.tsx", "glass-popup.tsx"]);
   for (const name of kitFiles) {
     assert.match(readAppFile(`${KIT}/${name}`).slice(0, 200), /Vendored from github\.com\/Univers42\/liquid-glass at 4fe6b2c \(MIT, see \.\.\/LICENSE\)/, name);
   }
   assert.match(readFileSync(new URL(`../../${GLASS}/vendor/LICENSE`, import.meta.url), "utf8"), /^MIT License/);
   const record = readAppFile(`${KIT}/VENDOR.md`);
   assert.match(record, /commit `4fe6b2c`/);
-  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
+  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
 });
 
 test("P1: the layer marks the host while it reads its fill, and the gloss steps aside for that read", () => {

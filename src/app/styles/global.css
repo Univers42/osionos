@@ -45,6 +45,7 @@
    lens, controls, then what is see-through. */
 @import "./liquid-glass.css";
 @import "./liquid-glass-controls.css";
+@import "./liquid-glass-popup.css";
 @import "./liquid-glass-surfaces.css";
 /* The desktop app's see-through window (macOS), which thins the canvas and raises the chrome's tint. */
 @import "./window-glass.css";

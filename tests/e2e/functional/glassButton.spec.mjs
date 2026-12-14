@@ -44,7 +44,8 @@ test("a new profile's solid Buttons are glass of their own colour, and Painted, 
   for (const [tone, colour] of Object.entries(TONE_FILL)) fills[tone] = await paintedColour(page, colour);
   for (const [index, tone] of ["default", "primary", "danger"].entries()) {
     const host = boardHosts(page).nth(index);
-    expect(await look(host)).toMatchObject({ image: "none", shadow: "none" });
+    // The CSS ground fades out once the glass is up: read it after the fade, not during it.
+    await expect.poll(() => look(host)).toMatchObject({ image: "none", shadow: "none" });
     const seen = await glassColour(host);
     const nearest = Object.keys(fills).sort((a, b) => distance(seen, fills[a]) - distance(seen, fills[b]))[0];
     expect(nearest, `Button ${index} (${tone}) shows ${seen}; fills ${JSON.stringify(fills)}`).toBe(tone);
