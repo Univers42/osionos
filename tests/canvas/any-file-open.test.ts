@@ -49,10 +49,25 @@ test("a binary file opens in hex, read-only, with its detection and the encoding
     bytes: PNG, detected: { kind: "binary", why: "extension" }, rel: "img/c.png", fileKey: "k", uri: "disk://r1/img/c.png",
   }));
   assert.match(html, /role="grid" aria-label="Bytes of c.png, read-only"/);
-  assert.match(html, /Detected: binary \(by name\)/);
-  assert.match(html, /role="status">Read-only: hex</);
+  assert.match(html, /title="Detected: binary \(by name\)"[^>]*><span class="sr-only">Detected: <\/span>binary \(by name\)</);
+  assert.match(html, /role="status"[^>]*>Read-only<span class="sr-only">: hex<\/span></);
   assert.match(html, />Open as text</);
-  assert.match(html, /<label for="([^"]+)">Reopen with encoding<\/label><select id="\1"/);
+  assert.match(html, /<label for="([^"]+)"[^>]*>Reopen with encoding<\/label><select id="\1"/);
   for (const { label } of ENCODINGS) assert.ok(html.includes(`>${label}</option>`), label);
   assert.match(html, /<option value="hex" selected="">Hex<\/option>/);
+});
+
+// At a 470 px pane the bar wrapped onto two lines and clipped (0.6.42). Node renders no layout, so this
+// pins the classes that keep it one line.
+test("the status bar is one line: nothing wraps, the path and detection give way first, the picker label hides when narrow", () => {
+  const html = renderToStaticMarkup(React.createElement(BytesView, {
+    bytes: LATIN1, detected: { kind: "text", encoding: "utf-16le", why: "bom", editable: false }, rel: "a/b.txt", fileKey: "k", uri: "disk://r1/a/b.txt", startInHex: true,
+  }));
+  const bar = /<div class="(@container [^"]*)"><span[^>]*title="a\/b.txt"/.exec(html)?.[1] ?? "";
+  for (const name of ["whitespace-nowrap", "overflow-hidden"]) assert.ok(bar.split(" ").includes(name), `${name} in ${bar}`);
+  assert.match(html, /<span class="min-w-0 truncate" title="Detected: UTF-16 LE \(BOM\)"><span class="sr-only">Detected: <\/span>UTF-16 LE \(BOM\)<\/span>/);
+  assert.match(html, /<span role="status" class="shrink-0 [^"]*border[^"]*">Read-only</);
+  assert.match(html, /<button type="button" class="[^"]*shrink-0[^"]*">Open as text</);
+  assert.match(html, /<label for="[^"]+" class="shrink-0 @max-xl:sr-only">Reopen with encoding</);
+  assert.match(html, /<select id="[^"]+" class="min-w-0 /);
 });

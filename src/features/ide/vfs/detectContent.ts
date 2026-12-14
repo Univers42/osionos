@@ -112,7 +112,7 @@ export function detectContent(bytes: Uint8Array, name: string): Detected {
 
 const TEXT_WHY = { bom: " (BOM)", "utf-8": "", pattern: " (no BOM)", legacy: " (not UTF-8)" } as const;
 
-export function detectedLine(detected: Detected): string {
-  if (detected.kind === "binary") return `Detected: binary${detected.why === "extension" ? " (by name)" : ""}`;
-  return `Detected: ${encodingLabel(detected.encoding)}${TEXT_WHY[detected.why]}`;
+export function detectedValue(detected: Detected): string {
+  if (detected.kind === "binary") return `binary${detected.why === "extension" ? " (by name)" : ""}`;
+  return `${encodingLabel(detected.encoding)}${TEXT_WHY[detected.why]}`;
 }

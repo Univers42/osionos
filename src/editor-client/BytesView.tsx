@@ -15,7 +15,7 @@
 // one choice away from being corrected.
 import React from "react";
 
-import { detectedLine, type Detected } from "../features/ide/vfs/detectContent";
+import { detectedValue, type Detected } from "../features/ide/vfs/detectContent";
 import { ENCODINGS, encodingLabel, type EncodingId } from "../features/ide/vfs/textEncodings";
 import { HexView } from "./HexView";
 
@@ -26,7 +26,8 @@ type Mode = { kind: "hex" } | { kind: "text"; encoding: EncodingId };
 
 const BAR_BTN = "inline-flex h-5 shrink-0 items-center rounded-[var(--osio-radius-control)] px-1.5 " +
   "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
-const SELECT = "h-5 rounded-[var(--osio-radius-control)] border border-[var(--osio-code-border)] bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]";
+const SELECT = "min-w-0 h-5 rounded-[var(--osio-radius-control)] border border-[var(--osio-code-border)] bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]";
+const BADGE = "shrink-0 rounded-[var(--osio-radius-control)] border border-[var(--osio-code-border)] px-1 leading-4";
 const HEX = "hex";
 
 const firstMode = (detected: Detected, startInHex: boolean): Mode =>
@@ -59,14 +60,16 @@ export const BytesView: React.FC<{
           ? <HexView bytes={bytes} name={name} />
           : <React.Suspense fallback={null}><ReadOnlyText key={mode.encoding} bytes={bytes} encoding={mode.encoding} name={name} fileKey={fileKey} uri={uri} /></React.Suspense>}
       </div>
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
+      {/* One line at any pane width: only the path, the detection and the picker shrink, and the
+          picker's visible label gives way below 36rem (the select keeps it as its name). */}
+      <div className="@container flex h-6 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
         <span className="min-w-0 flex-1 truncate" title={rel}>{rel}</span>
-        <span>{detectedLine(detected)}</span>
-        <span role="status">{mode.kind === "hex" ? "Read-only: hex" : `Read-only: ${encodingLabel(mode.encoding)}`}</span>
+        <span className="min-w-0 truncate" title={`Detected: ${detectedValue(detected)}`}><span className="sr-only">Detected: </span>{detectedValue(detected)}</span>
+        <span role="status" className={BADGE}>Read-only<span className="sr-only">{`: ${mode.kind === "hex" ? "hex" : encodingLabel(mode.encoding)}`}</span></span>
         {mode.kind === "hex"
           ? <button type="button" className={BAR_BTN} onClick={asText}>Open as text</button>
           : <button type="button" className={BAR_BTN} onClick={() => setMode({ kind: "hex" })}>Hex</button>}
-        <label htmlFor={selectId}>Reopen with encoding</label>
+        <label htmlFor={selectId} className="shrink-0 @max-xl:sr-only">Reopen with encoding</label>
         <select id={selectId} className={SELECT} value={mode.kind === "hex" ? HEX : mode.encoding} onChange={(event) => reopen(event.target.value)}>
           {ENCODINGS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
           <option value={HEX}>Hex</option>

@@ -34,7 +34,7 @@ const OVERSCAN = 4;
 const FIRST_VIEWPORT = 480;
 const MUTED = "text-[var(--osio-code-fg-muted,var(--osio-code-fg))]";
 const BAR_INPUT = "h-5 w-28 rounded-[var(--osio-radius-control)] border border-[var(--osio-code-border)] bg-[var(--osio-code-bg)] px-1 font-mono text-[var(--osio-code-fg)]";
-const BAR_BTN = "inline-flex h-5 items-center rounded-[var(--osio-radius-control)] px-1.5 hover:bg-[var(--osio-code-btn-hover)]";
+const BAR_BTN = "inline-flex h-5 shrink-0 items-center rounded-[var(--osio-radius-control)] px-1.5 hover:bg-[var(--osio-code-btn-hover)]";
 
 type Selection = { anchor: number; focus: number };
 
@@ -155,9 +155,9 @@ export const HexView: React.FC<{ bytes: Uint8Array; name: string }> = ({ bytes, 
         <div style={{ height: total * ROW_HEIGHT }} />
         {rows.map((row) => <ByteRow key={row} bytes={bytes} row={row} idBase={idBase} selection={selection} onPick={select} />)}
       </div>
-      <div className="flex h-7 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3">
-        <form onSubmit={goTo} className="flex items-center gap-1">
-          <label htmlFor={`${idBase}-goto`} className={MUTED}>Go to offset</label>
+      <div className="@container flex h-7 shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap border-t border-[var(--osio-code-border)] px-3">
+        <form onSubmit={goTo} className="flex shrink-0 items-center gap-1">
+          <label htmlFor={`${idBase}-goto`} className={`${MUTED} @max-md:sr-only`}>Go to offset</label>
           <input
             id={`${idBase}-goto`}
             value={jump}

@@ -15,7 +15,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CONTROL_RATIO, detectContent, detectedLine } from "../../src/features/ide/vfs/detectContent.ts";
+import { CONTROL_RATIO, detectContent, detectedValue } from "../../src/features/ide/vfs/detectContent.ts";
 import { ENCODINGS, decodeAs, decodeUtf32 } from "../../src/features/ide/vfs/textEncodings.ts";
 
 const ascii = (text: string) => Uint8Array.from(text, (ch) => ch.charCodeAt(0));
@@ -76,11 +76,11 @@ for (const row of TABLE) {
 
 test("the control-byte threshold is a stated constant", () => assert.equal(CONTROL_RATIO, 0.05));
 
-test("the status line names what was detected and why", () => {
-  assert.equal(detectedLine({ kind: "text", encoding: "utf-16le", why: "bom", editable: false }), "Detected: UTF-16 LE (BOM)");
-  assert.equal(detectedLine({ kind: "binary", why: "nul" }), "Detected: binary");
-  assert.equal(detectedLine({ kind: "binary", why: "extension" }), "Detected: binary (by name)");
-  assert.equal(detectedLine({ kind: "text", encoding: "windows-1252", why: "legacy", editable: false }), "Detected: Windows-1252 (not UTF-8)");
+test("the status line names what was detected and why, as a value: the bar's tooltip says Detected", () => {
+  assert.equal(detectedValue({ kind: "text", encoding: "utf-16le", why: "bom", editable: false }), "UTF-16 LE (BOM)");
+  assert.equal(detectedValue({ kind: "binary", why: "nul" }), "binary");
+  assert.equal(detectedValue({ kind: "binary", why: "extension" }), "binary (by name)");
+  assert.equal(detectedValue({ kind: "text", encoding: "windows-1252", why: "legacy", editable: false }), "Windows-1252 (not UTF-8)");
 });
 
 test("decodes each listed encoding by its label, the legacy ones by TextDecoder", () => {

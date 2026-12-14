@@ -43,3 +43,12 @@ test("a large file renders only the rows in view", () => {
   assert.equal(rows, 29, "480 px of 20 px rows plus 4 overscan, of 524 288");
   assert.match(html, /aria-rowcount="524288"/);
 });
+
+test("the hex status bar stays one line: its label hides when narrow, the byte readout gives way", () => {
+  const html = renderToStaticMarkup(React.createElement(HexView, { bytes: PNG, name: "logo.png" }));
+  const bar = /<div class="(@container [^"]*)"><form/.exec(html)?.[1].split(" ") ?? [];
+  assert.ok(bar.includes("whitespace-nowrap") && bar.includes("overflow-hidden"), bar.join(" "));
+  assert.match(html, /<label for="[^"]+-goto" class="[^"]*@max-md:sr-only[^"]*">Go to offset</);
+  assert.match(html, /<button type="button" class="[^"]*shrink-0[^"]*"[^>]*>Copy hex</);
+  assert.match(html, /role="status" class="min-w-0 flex-1 truncate"/);
+});
