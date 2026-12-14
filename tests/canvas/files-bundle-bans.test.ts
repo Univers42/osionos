@@ -21,6 +21,7 @@ test("every folder LF7 bans is caught by the files bundle's check", () => {
     "src/features/settings/ai/AiPanel.tsx",
     "src/features/page-file/model/frontMatter.ts",
     "src/entities/page/model.ts",
+    "packages/osionos-ui/src/glass/vendor/runtime.ts",
   ].map((rel) => `${root}${rel}`);
   assert.deepEqual(bannedEditorModules(banned), banned);
   const allowed = [`${root}src/features/ide/ui/WorkspaceExplorer.tsx`, `${root}src/editor-client/main.tsx`];

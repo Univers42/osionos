@@ -167,7 +167,7 @@ export const PageMenu: React.FC<PageMenuProps> = ({
       </div>
 
       <footer className="mt-1 flex items-center justify-between gap-2 border-t border-[var(--osio-border-default)] px-3 pt-2 text-xs text-[var(--osio-fg-subtle)]">
-        <span className="truncate">Edited {actions.editedAgo}</span>
+        <span className="truncate">{actions.editedLabel}</span>
         <span className="shrink-0 tabular-nums">{actions.wordCount} words</span>
       </footer>
     </div>

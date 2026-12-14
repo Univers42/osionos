@@ -23,10 +23,13 @@ import { defineConfig, type Plugin, type Rollup } from 'vite';
 const here = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
 // The desktop files edition serves this bundle at app://files, so LF7 (ruling 2026-12-11 local
-// folders) widens F2 to the repo's own services/ (the AI service) and to any ai/ folder.
+// folders) widens F2 to the repo's own services/ (the AI service) and to any ai/ folder. The
+// glass controls' WebGL renderer stays out too (ruling S-14, 2026-12-14): the frame never wears
+// the material, so the code could only cost it.
 const BANNED = [
   '/src/store/', '/src/features/page-file/', '/features/ide/model/ideSyncEngine', '/features/ide/model/lspMonaco',
   '/features/ide/vfs/bridgeTransport', '/ai/', '/src/services/', here('./services/'), '/src/shared/api/', '/src/entities/',
+  '/packages/osionos-ui/src/glass/',
 ];
 
 export function bannedEditorModules(moduleIds: readonly string[]): string[] {

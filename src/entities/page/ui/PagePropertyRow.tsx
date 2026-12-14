@@ -19,6 +19,10 @@ import { asStringArray, notionIconType } from "./pageProperties.helpers";
 import { PagePropertyValueField } from "./PagePropertyValueField";
 import { PageRelationField } from "./PageRelationField";
 
+export const RecordFieldContext = React.createContext<
+  ((pageId: string, key: string, editable: boolean) => React.ReactNode) | null
+>(null);
+
 interface Props {
   property: PagePropertyEntry;
   workspaceId: string;
@@ -30,6 +34,7 @@ interface Props {
 
 /** One row of the Notion-style page-properties table: [type icon · name] [value] [remove]. */
 export const PagePropertyRow: React.FC<Props> = ({ property, workspaceId, pageId, editable, onChangeValue, onRemove }) => {
+  const renderField = React.useContext(RecordFieldContext);
   const canEditValue = editable && !property.readOnly;
   return (
   <div data-property-key={property.key} className="group flex items-start gap-1 min-w-0 max-w-full">
@@ -38,7 +43,7 @@ export const PagePropertyRow: React.FC<Props> = ({ property, workspaceId, pageId
       <span className="truncate">{property.label}</span>
     </div>
     <div className="min-h-8 min-w-0 flex-1 py-1">
-      {property.type === "relation" && property.relationTarget === "database" ? (
+      {renderField?.(pageId, property.key, canEditValue) ?? (property.type === "relation" && property.relationTarget === "database" ? (
         // Database targets store names (a database, a view, a record's related rows), not
         // page ids: looked up as pages, every chip read "Untitled" (live Home, 2026-10-26; #162).
         <div className="flex flex-wrap items-center gap-1">
@@ -58,7 +63,7 @@ export const PagePropertyRow: React.FC<Props> = ({ property, workspaceId, pageId
           editable={canEditValue}
           onChange={(value) => onChangeValue(property.key, value)}
         />
-      )}
+      ))}
     </div>
     {editable ? (
       // Shown on hover AND whenever focus is in the row: a keyboard user could tab onto
