@@ -209,7 +209,7 @@ test("G7 types: binary/interval/geometry/vector read-only, bigint a number, time
   assert.equal(properties.opens_at.type, "text");
 });
 
-test("F1: non-inferred non-SQLite year column maps to number; inferred, SQLite and other unknown stay id", () => {
+test("F1: non-inferred non-SQLite year maps to number; SQLite year maps to text; inferred and other unknown stay id", () => {
   const schema: LiveTableSchema = {
     name: "t_year",
     primary_key: ["id"],
@@ -225,7 +225,7 @@ test("F1: non-inferred non-SQLite year column maps to number; inferred, SQLite a
   const { properties } = mapLiveTable(schema, "db-y");
   assert.equal(properties.yr.type, "number");
   assert.equal(properties.yr_inferred.type, "id");
-  assert.equal(properties.yr_sqlite.type, "id");
+  assert.equal(properties.yr_sqlite.type, "text");
   assert.equal(properties.yr_nocontract.type, "id");
   assert.equal(properties.other_unknown.type, "id");
 });
