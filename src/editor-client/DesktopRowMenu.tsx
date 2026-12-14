@@ -6,6 +6,7 @@ import React from "react";
 
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { clampedMenuPlace, desktopMenuItems, menuKeyStep, type DesktopMenuItemId, type MenuOs, type MenuRoot } from "./desktopMenu";
+import { pasteDirOf, type ClipActions } from "./diskClip";
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
 export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath";
@@ -16,6 +17,9 @@ type Props = {
   held: string | null;
   /** The folder takes writes: true ends the menu with Make read-only, false with Allow edits… */
   edits: boolean;
+  /** Main's clip for this root (MW21); a refusal comes back as its sentence through onClipFailed. */
+  clip: ClipActions;
+  onClipFailed(line: string): void;
   root?: MenuRoot;
   os?: MenuOs;
   onHost(id: HostItemId): void;
@@ -24,9 +28,10 @@ type Props = {
   onClose(): void;
 };
 
-type Handlers = { onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void };
+type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits, onMakeReadOnly }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly }: Handlers): Record<DesktopMenuItemId, () => void> {
+  const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
   return {
     open: request.open,
     reveal: () => onHost("reveal"),
@@ -36,6 +41,10 @@ export function menuRunners(request: ExplorerMenuRequest, { onHost, onAllowEdits
     collapse: request.collapseAll,
     newFile: () => request.create("file"),
     newFolder: () => request.create("dir"),
+    cut: () => told(clip.cut(request.rel)),
+    copy: () => told(clip.copy(request.rel)),
+    paste: () => told(clip.paste(pasteDirOf(request.kind, request.rel))),
+    duplicate: () => told(clip.duplicate(request.rel)),
     rename: request.rename,
     delete: request.remove,
     allowEdits: onAllowEdits,
@@ -52,12 +61,12 @@ function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number
   return place;
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, onHost, onAllowEdits, onMakeReadOnly, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onClose }) => {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
   const place = useClamped(menuRef, request);
   const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", held, edits, root, os });
-  const run = menuRunners(request, { onHost, onAllowEdits, onMakeReadOnly });
+  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly });
   const reason = items.find((item) => item.reason !== undefined)?.reason;
 
   const close = () => { onClose(); request.restoreFocus(); };

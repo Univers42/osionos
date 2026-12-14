@@ -7,7 +7,8 @@ import React from "react";
 
 import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
-import { StateBlock } from "../features/ide/ui/ExplorerStates";
+import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
+import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
 import type { ExplorerCopy, ExplorerHost } from "../features/ide/ui/explorerContext";
 import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
@@ -19,6 +20,7 @@ import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
+import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
@@ -95,6 +97,8 @@ const MissingRoot: React.FC<{ onRemove(): void }> = ({ onRemove }) => (
   </StateBlock>
 );
 
+const IS_MAC = typeof navigator !== "undefined" && isMacPlatform(navigator.userAgent);
+
 type RootTreeProps = {
   session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
   armed: boolean; handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
@@ -130,6 +134,18 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const edits = heard ?? root.allowEdits === true;
   const held = session.desktop ? heldReason({ armed, edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
+  const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
+  const [clipNotice, setClipNotice] = React.useState<string | null>(null);
+  const onClipKey = (event: React.KeyboardEvent) => {
+    const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
+    if (!action || event.target instanceof HTMLInputElement) return;
+    const row = event.target instanceof Element ? event.target.closest("[data-rel]") : null;
+    const rel = row?.getAttribute("data-rel") ?? "";
+    if (action !== "paste" && rel === "") return;
+    event.preventDefault();
+    const to = action === "paste" ? pasteDirOf(row?.hasAttribute("aria-expanded") ? "dir" : "page", rel) : rel;
+    clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
+  };
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
   const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
@@ -148,10 +164,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const pageIdOf = React.useCallback((rel: string, kind: string) => (kind === "dir" ? undefined : `${root.id}:${rel}`), [root.id]);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden">
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden" onKeyDown={onClipKey}>
+      {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onClose={() => setMenu(null)} />}
     </div>
   );
 };
