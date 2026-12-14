@@ -12,17 +12,21 @@
 
 // The one writer of a custom theme on <html>. Its `--osio-*` map goes on
 // <html style>, where an inline property beats every palette and accent
-// selector; the light/dark and palette it pins go through theme.ts. The map is
+// selector; the light/dark and palette it pins go through theme.ts. A theme's
+// `material` token is also mirrored to <html data-material>, which is what the
+// material's stylesheets select on (liquid-glass.css): only a value from
+// MATERIALS, compared whole, ever becomes the attribute. The map is
 // also cached for index.html, which writes it before first paint.
 // readCompiledTheme filters that cache the way index.html does, so a tampered
 // cache cannot do more than the app itself could.
 
 import { isSafeTokenValue } from "../../../scripts/bridge-theme-rules.mjs";
 
-import { compileDefaultTheme, hasExplicitLookChoice } from "./defaultLook";
+import { compileDefaultTheme, shownDefaultThemeName } from "./defaultLook";
 import { isThemesEnabled } from "./featureFlags";
 import { PALETTES, setThemeOverrides, subscribeThemeChoice } from "./theme";
 import type { CompiledTheme } from "./themeDoc";
+import { MATERIALS } from "./themeTokens";
 
 export const THEME_VARS_KEY = "osionos:theme-vars";
 const VAR_NAME = /^--osio-[a-z0-9-]{1,48}$/;
@@ -30,17 +34,20 @@ const VAR_NAME = /^--osio-[a-z0-9-]{1,48}$/;
 /** The properties this module wrote, so the next theme can remove what it no longer sets. */
 let applied: Record<string, string> = {};
 
-/** True while the implicit default paints: no theme was chosen and no mode or palette either. */
+/** True while the implicit default paints: the person's own choice has not replaced it (defaultLook.ts). */
 let showingImplicitDefault = false;
 
 /**
  * Writes only the properties whose value changes and removes the ones `theme` drops; null removes them all.
- * `yields` marks the implicit default, which pins nothing a person may choose.
+ * `yields` marks the implicit default, which pins nothing a person may choose and may give way to a choice.
  */
 export function applyCompiledTheme(theme: CompiledTheme | null, yields = false) {
   if (typeof document === "undefined") return;
-  const { style } = document.documentElement;
+  const { style, dataset } = document.documentElement;
   const next = theme?.vars ?? {};
+  const material = next["--osio-material"];
+  if (material !== undefined && MATERIALS.includes(material)) dataset.material = material;
+  else delete dataset.material;
   for (const name of Object.keys(applied)) {
     if (!Object.hasOwn(next, name)) style.removeProperty(name);
   }
@@ -92,14 +99,14 @@ export function isThemeSafeMode(): boolean {
  */
 export function applyStoredTheme() {
   const cached = readCompiledTheme();
-  const stored = cached ?? (hasExplicitLookChoice() ? null : compileDefaultTheme());
+  const stored = cached ?? compileDefaultTheme();
   // index.html wrote these before this module loaded; counting them as applied lets the null case remove them.
   if (stored) applied = { ...stored.vars, ...applied };
   applyCompiledTheme(isThemesEnabled() && !isThemeSafeMode() ? stored : null, cached === null);
 }
 
-// The first mode or palette a person picks is a choice of look (defaultLook.ts): the next visit
-// paints the built-in look with it, so this visit drops the default now and agrees.
+// A mode or palette a person picks may replace the default (defaultLook.ts says when): the next
+// visit then paints the built-in look with it, so this visit drops the default now and agrees.
 subscribeThemeChoice(() => {
-  if (showingImplicitDefault && hasExplicitLookChoice()) applyCompiledTheme(null);
+  if (showingImplicitDefault && shownDefaultThemeName() === null) applyCompiledTheme(null);
 });

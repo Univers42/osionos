@@ -77,6 +77,8 @@ test("group preset puts a new page back into the group it was created from", () 
   }
   assert.equal(groupPresetValue({ ...select, nullable: false }, "__unassigned__"), undefined);
   assert.equal(groupPresetValue({ id: "f", name: "F", type: "formula" } as SchemaProperty, "3"), undefined);
+  assert.deepEqual(groupPresetValue(num, "9007199254740993"), { value: "9007199254740993" });
+  assert.deepEqual(groupPresetValue(num, "42"), { value: 42 });
 });
 
 test("an empty 'No <prop>' group is hidden until a row loses its value", () => {

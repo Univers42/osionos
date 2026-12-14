@@ -13,7 +13,7 @@
 import React from "react";
 import { editor, KeyCode, KeyMod } from "../model/monacoRuntime";
 import { acquireModel, releaseModel } from "../model/monacoModels";
-import { loadMonacoLanguage } from "../model/monacoLanguages";
+import { registerMonacoLanguages } from "../model/monacoLanguages";
 import { indentsWithTabs } from "../model/ideLanguages";
 import { registerOpenCodeEditor } from "../model/openCodeEditors";
 import { editorFontFamily, OSIO_THEME, watchEditorTheme } from "./monacoTheme";
@@ -193,10 +193,10 @@ export function useMonacoEditor(
     };
   }, [hostRef, pageId, blockId]);
 
-  // The grammar is a lazy chunk; the model switches language once it is registered.
+  // The languages are registered by a lazy chunk; the model switches once they are known.
   React.useEffect(() => {
     let active = true;
-    void loadMonacoLanguage(monacoId).then(() => {
+    void registerMonacoLanguages().then(() => {
       const model = editorRef.current?.getModel();
       if (active && model && !model.isDisposed()) editor.setModelLanguage(model, monacoId);
     });

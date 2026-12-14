@@ -69,7 +69,7 @@ const Editor: React.FC<{ session: EditorSession; provider: DiskProvider; file: D
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
   const shown: SaveState = gone ? "gone" : saveState;
-  const language = languageForFileName(baseOf(file.rel));
+  const language = languageForFileName(baseOf(file.rel), /^.*/.exec(loaded.text)?.[0]);
   // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
   const [uri] = React.useState(() => pathOf(file).uri);
   const flavor = previewFlavorOf(baseOf(file.rel), language.id);

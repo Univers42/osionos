@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  convert,
   liveInsertColumns,
   liveInsertData,
   publishConfirmedInsert,
@@ -136,4 +137,32 @@ test("identity_always columns are omitted from insert fields and payload", () =>
   const payload = liveInsertData(t, { id: "99", title: "Hello" });
   assert.deepEqual(payload, { title: "Hello" });
   assert.equal(Object.hasOwn(payload, "id"), false);
+});
+
+test("insert follows cell number rules, text caps, and nullable empty clearing", () => {
+  const dec = column("amount", {
+    native_type: "decimal(20,6)",
+    normalized_type: "decimal",
+    contract: { family: "decimal", precision: 20, scale: 6 },
+  });
+  assert.equal(liveInsertValue(dec, "12345678901234.123456"), "12345678901234.123456");
+
+  const smallint = column("qty", {
+    native_type: "smallint",
+    normalized_type: "integer",
+    contract: { family: "integer", min: "-32768", max: "32767" },
+  });
+  assert.equal(liveInsertValue(smallint, "42"), 42);
+  assert.throws(() => liveInsertValue(smallint, "32768"), /between -32768 and 32767/);
+
+  const varchar5 = column("code", {
+    native_type: "varchar(5)",
+    normalized_type: "text",
+    contract: { family: "text", max_chars: 5, enforced: true },
+  });
+  assert.equal(liveInsertValue(varchar5, "😀😀😀😀😀"), "😀😀😀😀😀");
+  assert.throws(() => liveInsertValue(varchar5, "abcdef"), /code holds at most 5 characters\./);
+
+  assert.equal(convert(dec, ""), null);
+  assert.equal(convert(varchar5, ""), null);
 });

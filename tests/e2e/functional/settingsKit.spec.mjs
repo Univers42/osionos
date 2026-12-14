@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { enableAccountDelete } from "../support/accountDelete.mjs";
+import { visitedBefore } from "../support/look.mjs";
 import { closeSettings, nav, openSection as openSettingsSection, openSettings, region, searchSettings } from "../support/settingsHelpers.mjs";
 
 // Rendered behind AiWorkspaceGate / the AI-service check (src/features/settings/ai).
@@ -72,6 +73,9 @@ test.describe("settings use the kit", () => {
   });
 
   test("every panel's buttons take the control radius", async ({ page, baseURL }) => {
+    // A dropdown's trigger is a button that takes the field radius. The two tokens are one
+    // length in ASAP; Liquid Glass, a first visit's default, rounds buttons to pills.
+    await visitedBefore(page);
     await openFreshPage(page, baseURL);
     const radius = await resolvedToken(page, "border-radius", "--osio-control-radius");
     expect(radius).not.toBe("");

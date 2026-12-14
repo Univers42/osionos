@@ -13,6 +13,7 @@ Components style themselves with design tokens. Colour values are generated from
 | [type.css](type.css) | `osio-h1` .. `osio-h4`, the one heading look shared by the editor, the read-only renderer and toggle summaries | margins; the editor's block wrapper owns spacing |
 | [recipes.css](recipes.css) | the component tokens and the `osio-surface-overlay`, `osio-surface-panel`, `osio-control`, `osio-chip` and `osio-field` utilities | colours of its own; it aliases semantic tokens |
 | [menu-recipes.css](menu-recipes.css) | the `osio-menu-item`, `osio-menu-label`, `osio-menu-separator` utilities and the slash menu's entrance | tokens; it reads the ones recipes.css declares |
+| [liquid-glass.css](liquid-glass.css), [liquid-glass-controls.css](liquid-glass-controls.css) | the liquid-glass material a theme turns on with its `material` token: the rim, the gloss, the well, the travelling tab lens and the press spring, drawn on the controls by class and role | anything see-through: the blurred menus and the coloured canvas stay in `surface.css`, which names the material beside its own attribute |
 | [appearance.css](appearance.css) | the personal axes (density, corners, text size) and the custom accent hue, plus `accents.generated.css` | the palettes |
 | [collab.css](collab.css) | the collaborator identity palette `--collab-1` .. `--collab-8` (light and dark), the ink printed on each (`--collab-ink-N`), and the remote-caret motion, all gated by `prefers-reduced-motion: no-preference` | UI colours outside presence; `tests/canvas/collab-ink-contrast.test.ts` fails if any member colour and its ink drop under 4.5:1 |
 | [collab-activity.css](collab-activity.css) | what collaborators are doing: the three-dot typing badge on a roster avatar and the 700 ms fade over a block someone just edited, both with a still fallback (the dots stay, a 2 px bar replaces the tint) when `prefers-reduced-motion` is set | member colours (those are `collab.css`); `tests/canvas/collab-activity-motion.test.ts` fails if any motion escapes the `no-preference` block |
@@ -145,7 +146,11 @@ Put `osio-surface-overlay` on an element and remove its old `bg-*`, `border`, `r
 | `data-radius` | `sharp`, `round` | `osionos:appearance` | `--osio-radius-scale` 0.5 / 1.33 |
 | `data-ui-scale` | `small`, `large` | `osionos:appearance` | `--osio-font-size-ui` 13px / 15px |
 
+| `data-material` | `liquid-glass` | the active theme (`osionos:theme-vars`) | written by `themeApply.ts`, not `theme.ts`: the active theme's `material` token, mirrored only when it is exactly this value. `liquid-glass*.css` and the Frosted and Glass rules of `surface.css` select on it |
+
 A value at its default has no attribute. The custom accent also sets an inline `--osio-accent-hue` on `<html>`.
+
+The liquid-glass material keeps three rules, held by `tests/canvas/liquid-glass.test.ts`. Its knobs are `--lg-*`, outside the `--osio-` namespace, because a theme and the cached theme `index.html` paints can set any `--osio-*` property. Its two sheets add no see-through surface, no `filter` and no `backdrop-filter`. Outside a floating layer they add no outer shadow except on a pane: the desktop files edition frames another origin's page in panes and in the sidebar card, and Chromium treats a neighbour's shadow as covering that frame, which makes the framed page read-only (`shell.css`). It does not make panes or bars see-through and it does not refract; both wait for a measurement on the desktop app (groot ADR 0103).
 
 ## Spacing scale
 

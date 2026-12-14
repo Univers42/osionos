@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 import { clearAndTypePageTitle, explorerRow, openFreshPage } from "../../browser/core/app.mjs";
 import { tokenValue } from "../support/styleguideHelpers.mjs";
 import { openLauncher } from "../support/launcher.mjs";
+import { visitedBefore } from "../support/look.mjs";
 
 const CHROME_PROPERTIES = [
   "border-top-left-radius",
@@ -207,6 +208,9 @@ test.describe("shell menus draw the overlay chrome", () => {
 
 test.describe("home cards draw the panel chrome", () => {
   test("the panel recipe is the panel tokens", async ({ page, baseURL }) => {
+    // Held in a look with no material: Liquid Glass, a first visit's default, adds its rim to
+    // the shadow of a card (tests/canvas/liquid-glass.test.ts holds that form).
+    await visitedBefore(page);
     await page.goto(`${baseURL}/?home=workspace`, { waitUntil: "domcontentloaded" });
     await page.getByRole("tab", { name: "Home", exact: true }).waitFor();
     const want = await referenceChrome(page, "osio-surface-panel");

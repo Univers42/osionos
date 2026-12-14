@@ -67,11 +67,14 @@ test.describe("the page-file conflict banner", () => {
     expect(Math.abs(box.x - column.left)).toBeLessThanOrEqual(1);
     expect(Math.abs(box.x + box.width - column.right)).toBeLessThanOrEqual(1);
 
+    // A kit button reads the button's own token: a look may round buttons apart from the
+    // callout they sit in (Liquid Glass makes them pills).
+    const buttonRadius = await tokenValue(page, "border-top-left-radius", "--osio-control-radius");
     for (const name of ["Keep mine", "Take file"]) {
       const button = banner.getByRole("button", { name });
       const { height } = await button.boundingBox();
       expect(height).toBeGreaterThanOrEqual(MIN_TARGET_PX);
-      expect(await computed(button, "border-top-left-radius")).toBe(radius);
+      expect(await computed(button, "border-top-left-radius")).toBe(buttonRadius);
     }
   });
 });

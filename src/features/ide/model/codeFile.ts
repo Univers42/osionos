@@ -12,7 +12,7 @@
 
 import type { Block } from "@/entities/block";
 import type { PageEntry } from "@/entities/page";
-import { languageForFileName } from "./ideLanguages";
+import { languageById, languageForFileName, type IdeLanguage } from "./ideLanguages";
 
 /**
  * A `surface: "code"` page stores its whole file as ONE `code` block in
@@ -39,4 +39,13 @@ export function createCodeFileBlock(fileName: string, content = ""): Block {
 /** The single code block backing a code-surface page (the first `code` block). */
 export function codeBlockOf(page: PageEntry | undefined): Block | undefined {
   return page?.content?.find((b) => b.type === "code");
+}
+
+/** The language of a code page. Its name speaks first: the stored language is the name's answer
+ *  on the day the file was made, so a Makefile made before the editor knew Makefiles holds
+ *  "plaintext". For a name that says nothing, the `#!` line, then the stored language. */
+export function languageOfCodeFile(page: PageEntry | undefined): IdeLanguage {
+  const block = codeBlockOf(page);
+  const named = languageForFileName(page?.title ?? "", /^.*/.exec(block?.content ?? "")?.[0]);
+  return named.id === "plaintext" ? languageById(block?.language) : named;
 }

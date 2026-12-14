@@ -62,6 +62,7 @@ const { applyTheme, persistPalette, persistThemeMode, setThemeOverrides, toggleT
 const { THEME_VARS_KEY, applyCompiledTheme, applyStoredTheme, isThemeSafeMode, persistCompiledTheme, readCompiledTheme } =
   await import("../../src/shared/config/themeApply.ts");
 const { listThemes, resolveTheme, useThemeLibrary } = await import("../../src/features/theme/model/useThemeLibrary.ts");
+const { SHIPPED_THEMES } = await import("../../src/shared/config/themes/index.ts");
 
 beforeEach(() => {
   applyCompiledTheme(null);
@@ -191,7 +192,7 @@ test("listThemes puts the shipped themes first, and deleteTheme hands back the d
   library().saveTheme({ name: "Aurora" });
   library().setActiveTheme("Aurora");
   assert.deepEqual(listThemes().map((theme) => theme.name).slice(-2), ["Aurora", "Zebra"]);
-  assert.equal(listThemes()[0].name, "Harbor Night");
+  assert.equal(listThemes()[0].name, SHIPPED_THEMES[0].name);
   assert.deepEqual(library().deleteTheme("aurora"), { name: "Aurora" });
   assert.equal(library().activeTheme, null);
   assert.equal(library().deleteTheme("Meadow"), null);

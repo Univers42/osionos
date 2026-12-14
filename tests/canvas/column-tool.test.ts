@@ -14,15 +14,23 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  columnToolBadge, columnTools, describeColumnTool, FAMILIES, resolveColumnTool, TOOL,
+  cachedColumnHints, columnToolBadge, columnToolFor, columnTools, describeColumnTool,
+  FAMILIES, offersTextToggle, resolveColumnTool, TOOL,
   type FamilyName, type ToolKind, type ToolView,
 } from "../../src/shared/notion-database-sys/src/store/live/columnTool.ts";
-import { mapLiveColumn } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
+import { mapLiveColumn, mapLiveTable } from "../../src/shared/notion-database-sys/src/store/live/liveSchemaMapper.ts";
+import { commitNumberText } from "../../src/shared/notion-database-sys/src/store/live/numberCellEdit.ts";
+import { textCapOf } from "../../src/shared/notion-database-sys/src/store/live/textCap.ts";
 import type { LiveColumnSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
 type Contract = NonNullable<LiveColumnSchema["contract"]>;
 const raw = { mode: "raw" } as const;
 const varchar = { family: "text", affinity: "text", max_chars: 40, loose: true } as const;
+
+const liveColumn = (overrides: Partial<LiveColumnSchema>): LiveColumnSchema => ({
+  name: "id", native_type: "integer", normalized_type: "integer", nullable: false,
+  default: null, enum_values: null, references: null, inferred: false, ...overrides,
+});
 
 function resolve(typeContract: Contract, view: ToolView = raw) {
   const tool = resolveColumnTool({ typeContract }, view);
@@ -80,9 +88,24 @@ test("varchar distinguishes declared and enforced lengths", () => {
 
 test("decimal preserves scale", () => {
   const tool = resolve({ family: "decimal", affinity: "numeric", precision: 10, scale: 2, loose: true });
-  assert.equal(tool.kind, TOOL.decimal);
-  assert.equal(tool.scale, 2);
+  assert.deepEqual([tool.kind, tool.scale], [TOOL.decimal, 2]);
+  assert.deepEqual([tool.min, tool.max], ["-99999999.99", "99999999.99"]);
   assert.equal(describeColumnTool(tool), "Decimal number, 2 decimals");
+});
+
+test("decimal bounds fill only missing limits for supported precision and scale", () => {
+  const bounds = (options: Partial<Contract>) => {
+    const { min, max } = resolve({ family: "decimal", ...options });
+    return [min, max];
+  };
+  assert.deepEqual(bounds({ precision: 5, scale: 5 }), ["-0.99999", "0.99999"]);
+  assert.deepEqual(bounds({ precision: 3, scale: 0 }), ["-999", "999"]);
+  const limit = "9".repeat(35) + "." + "9".repeat(30);
+  assert.deepEqual(bounds({ precision: 65, scale: 30 }), ["-" + limit, limit]);
+  assert.deepEqual(bounds({ precision: 10, scale: 2, min: "0" }), ["0", "99999999.99"]);
+  for (const options of [{ scale: 2 }, { precision: 5, scale: 7 }, { precision: 5, scale: -2 }]) {
+    assert.deepEqual(bounds(options), [null, null]);
+  }
 });
 
 test("rowid preserves exact signed 64-bit bounds", () => {
@@ -130,12 +153,30 @@ test("smart hints respect explicit text mode and memoise each view independently
   assert.equal(year?.hinted, true);
   assert.equal(text?.kind, TOOL.text);
   assert.equal(text?.hinted, false);
+  assert.equal(text?.shownAsText, true);
+  assert.equal(offersTextToggle({ type: "text" }, plain, false), false);
+  assert.equal(offersTextToggle({ type: "text" }, year, false), true);
+  assert.equal(offersTextToggle({ type: "text" }, text, true), true);
   assert.ok(Object.isFrozen(year));
   assert.notEqual(plain, year);
   assert.equal(resolveColumnTool(property, { ...smart }), year);
   const date = resolveColumnTool(property, { ...smart, hint: "date" });
   assert.notEqual(date, year);
   assert.equal(date?.kind, TOOL.date);
+});
+
+test("Show as text respects loose numbers and excludes relations", () => {
+  const view = { ...raw, asText: true };
+  const numeric = { family: "decimal", affinity: "numeric", loose: true } as const;
+  const loose = resolve(numeric, view);
+  const strict = resolve({ family: "integer" }, view);
+  assert.deepEqual(commitNumberText("abc", 1, loose, false), { kind: "write", value: "abc" });
+  assert.deepEqual(commitNumberText(" 012 ", 1, loose, false), { kind: "write", value: " 012 " });
+  const refused = { kind: "refused", reason: "not_a_number" };
+  assert.deepEqual(commitNumberText("abc", 1, strict, false), refused);
+  assert.deepEqual(commitNumberText("abc", 1, resolve(numeric), false), refused);
+  assert.equal(offersTextToggle({ type: "number" }, strict, true), true);
+  assert.equal(offersTextToggle({ type: "relation" }, resolve(numeric), false), false);
 });
 
 test("smart hints leave boolean, date and binary tools alone", () => {
@@ -147,10 +188,7 @@ test("smart hints leave boolean, date and binary tools alone", () => {
 });
 
 test("mapping preserves native type and only attaches a supplied contract", () => {
-  const column: LiveColumnSchema = {
-    name: "name", native_type: "VARCHAR(40)", normalized_type: "text", nullable: false,
-    default: null, enum_values: null, references: null, inferred: false,
-  };
+  const column = liveColumn({ name: "name", native_type: "VARCHAR(40)", normalized_type: "text" });
   const mapped = mapLiveColumn({ ...column, contract: varchar }, "db");
   assert.equal(mapped.nativeType, column.native_type);
   assert.equal(mapped.typeContract, varchar);
@@ -160,10 +198,7 @@ test("mapping preserves native type and only attaches a supplied contract", () =
 });
 
 test("table tools retain declared labels and reuse equal views", () => {
-  const column: LiveColumnSchema = {
-    name: "count", native_type: "INTEGER", normalized_type: "integer", nullable: false,
-    default: null, enum_values: null, references: null, inferred: false,
-  };
+  const column = liveColumn({ name: "count", native_type: "INTEGER" });
   const properties = {
     count: mapLiveColumn({ ...column, contract: { family: "integer", affinity: "integer" } }, "db"),
     binary: mapLiveColumn({ ...column, name: "binary", native_type: "BLOB", contract: { family: "binary" } }, "db"),
@@ -216,14 +251,81 @@ test("identity, identity_always and unfamiliar auto values", () => {
   const identity = resolve({ family: "integer", auto: "identity" });
   assert.equal(identity.auto, true);
   assert.equal(identity.engineOnly, false);
+  assert.equal(identity.readOnly, false);
   assert.match(describeColumnTool(identity), /filled in by the database$/);
 
   const always = resolve({ family: "integer", auto: "identity_always" });
   assert.equal(always.auto, true);
   assert.equal(always.engineOnly, true);
+  assert.equal(always.readOnly, true);
   assert.equal(describeColumnTool(always), "Whole number, filled in by the database, cannot be changed");
 
   const unfamiliar = resolve({ family: "integer", auto: "something_new" } as unknown as Contract);
   assert.equal(unfamiliar.auto, false);
   assert.equal(unfamiliar.engineOnly, false);
+});
+
+function mapTitleTable(name: string, ...columns: LiveColumnSchema[]) {
+  return mapLiveTable({ name, primary_key: ["id"], columns }, "db");
+}
+
+test("a capped varchar title gets the text cap its contract declares", () => {
+  const { properties } = mapTitleTable("articles", liveColumn({}),
+    liveColumn({ name: "title", native_type: "varchar(40)", normalized_type: "text", contract: { ...varchar, enforced: true } }),
+  );
+  const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("title");
+  assert.ok(tool);
+  assert.equal(tool.kind, TOOL.text);
+  assert.equal(tool.readOnly, false);
+  assert.deepEqual(textCapOf(tool), { max: 40, hard: true });
+});
+
+test("an identity-always primary key picked as title is read only", () => {
+  const { properties, titlePropertyId } = mapTitleTable("counters",
+    liveColumn({ contract: { family: "integer", affinity: "integer", auto: "identity_always" } }),
+    liveColumn({ name: "value" }),
+  );
+  assert.equal(titlePropertyId, "id");
+  const tool = columnTools(properties, { mode: "raw", asText: new Set() }).get("id");
+  assert.ok(tool);
+  assert.equal(tool.engineOnly, true);
+  assert.equal(tool.readOnly, true);
+});
+
+test("a plain text title has no tool: editable and uncapped", () => {
+  const name = liveColumn({ name: "name", native_type: "text", normalized_type: "text" });
+  const { properties } = mapTitleTable("notes", liveColumn({}), name);
+  const tools = columnTools(properties, { mode: "raw", asText: new Set() });
+  assert.equal(tools.has("name"), false);
+  assert.equal(textCapOf(tools.get("name")), null);
+});
+
+test("columnToolFor matches the grid tool using cached hints in Smart, Raw, and Show as text", () => {
+  const properties = {
+    year: { id: "year", name: "Year", type: "text", nativeType: "TEXT", typeContract: { family: "text" } },
+  } as const;
+  const hints = new Map<string, FamilyName>([["year", "year"]]);
+  const smartView = { mode: "smart", asText: new Set<string>() } as const;
+  const gridSmart = columnTools(properties, smartView, hints).get("year");
+  const screenSmart = columnToolFor(properties.year, smartView, cachedColumnHints(properties));
+  assert.ok(gridSmart);
+  assert.equal(screenSmart, gridSmart);
+  assert.equal(screenSmart?.hinted, true);
+  assert.equal(screenSmart?.kind, TOOL.year);
+
+  const rawView = { mode: "raw", asText: new Set<string>() } as const;
+  const gridRaw = columnTools(properties, rawView, hints).get("year");
+  const screenRaw = columnToolFor(properties.year, rawView, cachedColumnHints(properties));
+  assert.equal(screenRaw, gridRaw);
+  assert.equal(screenRaw?.kind, TOOL.text);
+  assert.equal(screenRaw?.hinted, false);
+
+  const asTextView = { mode: "smart", asText: new Set(["year"]) } as const;
+  const gridAsText = columnTools(properties, asTextView, hints).get("year");
+  const screenAsText = columnToolFor(properties.year, asTextView, cachedColumnHints(properties));
+  assert.equal(screenAsText, gridAsText);
+  assert.equal(screenAsText?.kind, TOOL.text);
+  assert.equal(screenAsText?.shownAsText, true);
+  assert.equal(screenAsText?.hinted, false);
+  assert.equal(offersTextToggle(properties.year, screenAsText ?? null, true), true);
 });

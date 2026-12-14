@@ -130,10 +130,9 @@ export async function runDefaultTask(group?: "build" | "test"): Promise<void> {
 async function activeCodeFile(title: string, notCode: string) {
   const { workspaceId, store } = await workspaceContext();
   if (!workspaceId) return null;
-  const [{ useToastStore }, { codeBlockOf }, { languageById, languageForFileName }, { pagePathOf }] = await Promise.all([
+  const [{ useToastStore }, { codeBlockOf, languageOfCodeFile }, { pagePathOf }] = await Promise.all([
     import("@osionos/ui/primitives/useToastStore"),
     import("./codeFile"),
-    import("./ideLanguages"),
     import("./pagePathOf"),
   ]);
   const toast = (description: string): void => {
@@ -146,7 +145,7 @@ async function activeCodeFile(title: string, notCode: string) {
     return null;
   }
   const block = codeBlockOf(page);
-  const lang = block?.language ? languageById(block.language) : languageForFileName(page.title);
+  const lang = languageOfCodeFile(page);
   return { workspaceId, relPath: pagePathOf(page._id), text: block?.content ?? "", lang, toast };
 }
 

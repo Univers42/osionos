@@ -22,6 +22,7 @@ import { PrivateWorkspaceScreen, SigningInScreen } from "./SessionGateScreens";
 import { startDrawnCaret } from "@/features/theme/model/drawnCaret";
 import { applyStoredAppearance, watchSystemTheme } from "@/shared/config/theme";
 import { applyStoredTheme } from "@/shared/config/themeApply";
+import { dropMissingActiveTheme } from "@/features/theme/model/useThemeLibrary";
 import { watchLocalFiles } from "@/store/sync/localFilesWatch";
 
 const LazySignedInApp = React.lazy(() => import("./SignedInApp"));
@@ -57,6 +58,7 @@ const App: React.FC = () => {
   useEffect(() => {
     applyStoredAppearance();
     applyStoredTheme();
+    dropMissingActiveTheme();
     if (initialized) return;
     initUsers()
       .then(async () => {

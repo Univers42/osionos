@@ -14,7 +14,10 @@
 // the rows, and past the ceiling the column reads as text with every value intact.
 
 import assert from "node:assert/strict";
-import test from "node:test";
+import test, { afterEach, beforeEach } from "node:test";
+
+import { columnViewStore } from "../../src/shared/notion-database-sys/src/store/live/columnViewStore.ts";
+import { LiveMountAdapter } from "../../src/shared/notion-database-sys/src/store/live/liveMountAdapter.ts";
 
 import {
   buildLiveDatabase,
@@ -24,6 +27,11 @@ import { growTagOptions } from "../../src/shared/notion-database-sys/src/store/l
 import type { LiveColumnSchema, LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
 const MOUNT = { dbId: "db-1", table: "tickets" };
+
+const DATABASE_ID = "baas:db-1:tickets";
+
+beforeEach(() => columnViewStore.setMode(DATABASE_ID, "smart"));
+afterEach(() => columnViewStore.setMode(DATABASE_ID, "raw"));
 
 const col = (name: string, overrides: Partial<LiveColumnSchema> = {}): LiveColumnSchema => ({
   name,
@@ -137,4 +145,58 @@ test("an engine-declared enum keeps its declared options; the stray value still 
   assert.equal(database.properties.status.type, "select");
   assert.deepEqual(optionIds(database, "status"), ["A", "B"], "the engine enforces its own enum");
   assert.equal(buildLivePage(rows[120], table, database, MOUNT).properties.status, "C");
+});
+
+test("Raw preserves list text verbatim and keeps declared choices identical to Smart", () => {
+  const table: LiveTableSchema = {
+    ...TICKETS,
+    columns: [
+      ...TICKETS.columns,
+      col("tags"),
+      col("labels", { native_type: "text[]", normalized_type: "array" }),
+      col("priority", { native_type: "priority", normalized_type: "enum", enum_values: ["low", "high"] }),
+      col("flags", { native_type: "set('a','b')" }),
+    ],
+  };
+  const rows = abcRows().map(row => ({
+    ...row, tags: '["red", "blue"]', labels: ["red", "blue"], priority: "low", flags: "a,b",
+  }));
+  const smart = buildLiveDatabase(table, MOUNT, rows);
+  assert.equal(smart.properties.tags.type, "multi_select");
+  assert.equal(smart.properties.status.type, "select");
+
+  columnViewStore.setMode(DATABASE_ID, "raw");
+  const raw = buildLiveDatabase(table, MOUNT, rows);
+  assert.equal(raw.properties.tags.type, "text");
+  assert.equal(raw.properties.status.type, "text");
+  assert.equal(buildLivePage(rows[0], table, raw, MOUNT).properties.tags, '["red", "blue"]');
+  for (const name of ["labels", "priority", "flags"]) {
+    assert.equal(raw.properties[name].type, name === "priority" ? "select" : "multi_select");
+    assert.deepEqual(raw.properties[name], smart.properties[name]);
+  }
+});
+
+test("each subscriber gets one reload per connection mode flip", async (t) => {
+  const adapter = new LiveMountAdapter(DATABASE_ID);
+  const first: string[] = [];
+  const second: string[] = [];
+  t.after(adapter.subscribe(event => first.push(event.type)));
+  t.after(adapter.subscribe(event => second.push(event.type)));
+  t.after(() => columnViewStore.setAsText(DATABASE_ID, "tags", false));
+  t.after(() => columnViewStore.setMode("baas:other:tickets", "raw"));
+
+  columnViewStore.setAsText(DATABASE_ID, "tags", true);
+  columnViewStore.setMode("baas:other:tickets", "smart");
+  await Promise.resolve();
+  assert.deepEqual(first, []);
+  assert.deepEqual(second, []);
+
+  columnViewStore.setMode("baas:db-1:orders", "raw");
+  await Promise.resolve();
+  assert.deepEqual(first, ["state-replaced"]);
+  assert.deepEqual(second, first);
+  columnViewStore.setMode(DATABASE_ID, "smart");
+  await Promise.resolve();
+  assert.deepEqual(first, ["state-replaced", "state-replaced"]);
+  assert.deepEqual(second, first);
 });

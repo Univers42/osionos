@@ -20,6 +20,7 @@ import {
   toNumberValue,
 } from "../../src/shared/notion-database-sys/src/store/live/liveValueCodec.ts";
 import { formatLiveNumber } from "../../src/shared/notion-database-sys/src/utils/format.ts";
+import { decodeLivePlaceValue } from "../../src/shared/notion-database-sys/src/store/live/liveViewPresets.ts";
 import { buildLiveState } from "../../src/shared/notion-database-sys/src/store/live/liveStateBuilder.ts";
 import { parseLivePageId, type LiveTableSchema } from "../../src/shared/notion-database-sys/src/store/live/liveTypes.ts";
 
@@ -70,4 +71,70 @@ test("exact integer sort compares by numeric length and text", () => {
     values.sort((a, b) => compareValues(a, b, "asc")),
     ["-9007199254740993", 5, "9007199254740992", "9007199254740993"],
   );
+});
+
+// Caveat: wall-clock timing on a shared machine.
+test("sorting 100 000 plain numbers with compareValues stays under 150 ms", () => {
+  const values = Array.from({ length: 100_000 }, (_, i) => (i * 2654435761) % 100_000);
+  const t0 = performance.now();
+  values.sort((a, b) => compareValues(a, b, "asc"));
+  assert.ok(performance.now() - t0 < 150, "sort 100k plain numbers");
+  assert.equal(values[0], 0);
+});
+
+test("exact decimal and mixed numstring sort preserves numeric order without altering text strings", () => {
+  const values: unknown[] = ["-2.5", "10.25", "9.5", -3, "12345678901234.123456", "12345678901234.123455"];
+  assert.deepEqual(
+    values.sort((a, b) => compareValues(a, b, "asc")),
+    [-3, "-2.5", "9.5", "10.25", "12345678901234.123455", "12345678901234.123456"],
+  );
+  assert.ok(compareValues("9007199254740993", 9007199254740992, "asc") > 0);
+  // Non-canonical text ("007", "1e3") keeps localeCompare numeric collation rather than exact number parsing.
+  assert.ok(compareValues("007", "008", "asc") < 0);
+  assert.ok(compareValues("1e3", "2", "asc") < 0);
+});
+
+test("numeric coercion preserves decimal text whenever the JS double rounds it", () => {
+  assert.equal(toNumberValue("99999999999999.999999"), "99999999999999.999999");
+  assert.equal(toNumberValue("12345678901234.123456"), "12345678901234.123456");
+  assert.equal(toNumberValue("-0.1234567890123456789"), "-0.1234567890123456789");
+});
+
+test("numeric coercion still converts exact and canonical numeric text", () => {
+  assert.equal(toNumberValue("12.50"), 12.5);
+  assert.equal(toNumberValue("0.1"), 0.1);
+  assert.equal(toNumberValue("1e3"), 1000);
+  assert.equal(toNumberValue("007"), 7);
+  assert.equal(toNumberValue("9007199254740993"), "9007199254740993");
+  assert.equal(toNumberValue("9007199254740992"), 9007199254740992);
+});
+
+test("number encoding and decoding preserve exact decimal text", () => {
+  assert.equal(
+    encodeLiveValue("99999999999999.999999", numberProperty),
+    "99999999999999.999999",
+  );
+  assert.equal(
+    decodeLiveValue("12345678901234.123456", numberProperty, undefined, mount),
+    "12345678901234.123456",
+  );
+  assert.equal(decodeLiveValue(1.5, numberProperty, undefined, mount), 1.5);
+});
+
+test("live places reject missing or nonnumeric coordinates", () => {
+  for (const lat of ["", null, "abc"]) {
+    assert.equal(decodeLivePlaceValue({ lat, lng: 0 }, mount), null);
+  }
+  assert.equal(decodeLivePlaceValue({ lat: 0, lng: "   " }, mount), null);
+});
+
+test("live places convert decimal coordinates to numbers and preserve zero", () => {
+  assert.deepEqual(decodeLivePlaceValue({ lat: "48.856614", lng: "2.352222" }, mount), {
+    lat: 48.856614, lng: 2.352222, address: "",
+  });
+  const place = decodeLivePlaceValue({ lat: "48.85661400000000123", lng: 0 }, mount);
+  assert.ok(place && Number.isFinite(place.lat) && Math.abs(place.lat - 48.856614) < 1e-12);
+  assert.deepEqual(decodeLivePlaceValue({ lat: 0, lng: 0 }, mount), {
+    lat: 0, lng: 0, address: "",
+  });
 });

@@ -15,8 +15,7 @@ import { Play, Square, Trash2 } from "lucide-react";
 
 import { usePageStore } from "@/store/usePageStore";
 import { useUserStore } from "@/features/auth";
-import { codeBlockOf } from "../model/codeFile";
-import { languageById, languageForFileName } from "../model/ideLanguages";
+import { codeBlockOf, languageOfCodeFile } from "../model/codeFile";
 import { useCodeRunner } from "../model/useCodeRunner";
 import { streamClass } from "./RunConsole";
 
@@ -37,8 +36,7 @@ export const IdeRunPanel: React.FC = () => {
   const isCode = page?.surface === "code";
   const block = codeBlockOf(page);
   const contentLoaded = Array.isArray(page?.content);
-  const languageId = block?.language ?? (page ? languageForFileName(page.title).id : "plaintext");
-  const lang = languageById(languageId);
+  const lang = languageOfCodeFile(page);
 
   // Load the active code file's content so there's a source to run.
   React.useEffect(() => {

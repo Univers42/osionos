@@ -21,7 +21,8 @@ const BUILT_IN = 'Built-in';
 const matches = (filter: Filter, doc: ThemeDoc): boolean => {
   if (filter === 'all') return true;
   if (filter === 'yours') return !isShippedThemeName(doc.name);
-  return doc.base === filter;
+  // A theme with no base follows the person's mode: it is both a light theme and a dark one.
+  return doc.base === undefined || doc.base === filter;
 };
 
 /** The index a key moves to inside `count` cards, wrapping; -1 for a key that does not move. */

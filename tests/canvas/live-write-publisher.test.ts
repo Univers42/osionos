@@ -241,3 +241,58 @@ test("rejected row creation tells the owner how to retry with valid values", asy
     setLiveWriteNotifier(null);
   }
 });
+
+test("F5: 409 cell rejection surfaces one-line server message (capped at 200) or falls back", async () => {
+  const { queue, publisher } = makePublisher(PG_SCHEMA);
+  const longMsg = `Incorrect date value:\n${"x".repeat(220)}`;
+  queue.enqueueCell("orders", "1", { qty: 10 });
+  queue.enqueueCell("orders", "2", { qty: 20 });
+  mockFetch([
+    { status: 409, body: { message: longMsg } },
+    { status: 200, body: { rows: [{ id: 1, name: "A", qty: 1 }], affected_rows: 1 } },
+    { status: 409, body: {} },
+    { status: 200, body: { rows: [{ id: 2, name: "B", qty: 2 }], affected_rows: 1 } },
+  ]);
+  const notices: string[] = [];
+  setLiveWriteNotifier(({ message }) => { notices.push(message); });
+  try {
+    await publisher.drain();
+    assert.equal(notices.length, 2);
+    assert.ok(notices[0].includes("Incorrect date value: x"));
+    assert.ok(notices[0].includes("…) — the row was reset to the server's values."));
+    const reason = notices[0].slice(notices[0].indexOf("(") + 1, notices[0].lastIndexOf(")"));
+    assert.equal(reason.length, 200);
+    assert.ok(reason.endsWith("…"));
+    assert.ok(!notices[0].includes("\n"));
+    assert.ok(notices[1].includes("(server constraint) — the row was reset to the server's values."));
+  } finally {
+    publisher.stop();
+    setLiveWriteNotifier(null);
+  }
+});
+
+const rejection = "must be owner of table wone";
+const failed = "Schema change was not made or could not be confirmed. Check the database before trying again.";
+for (const [status, op, expected] of [
+  [400, "drop_column", rejection], [503, "drop_column", failed], [0, "alter_column_type", failed],
+] as const) {
+  test(`direct DDL ${status || "network failure"} reports once and refreshes without retry`, async t => {
+    const { queue, publisher, events } = makePublisher(PG_SCHEMA);
+    const fetch = t.mock.method(globalThis, "fetch", async () => {
+      if (!status) throw new Error("offline");
+      return new Response(JSON.stringify({ message: rejection }), { status });
+    });
+    const notices: string[] = [];
+    setLiveWriteNotifier(notice => { notices.push(notice.message); });
+    t.after(() => { publisher.stop(); setLiveWriteNotifier(null); });
+    const request = op === "drop_column" ? { op, table: "wone", column_name: "flag", confirm: true }
+      : { op, table: "wone", column: { name: "flag", type: "number" } };
+    assert.equal(await publisher.sendDdl({ table: "wone", request }), false);
+    assert.equal(queue.size(), 0);
+    await publisher.drain();
+    assert.deepEqual(notices, [expected]);
+    assert.deepEqual(events, [{ type: "state-replaced" }]);
+    assert.equal(queue.size(), 0);
+    assert.equal(fetch.mock.callCount(), 1);
+  });
+}

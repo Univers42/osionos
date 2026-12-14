@@ -1,0 +1,181 @@
+/* Liquid Glass: the material a theme turns on with the `material` token (themeApply.ts and
+   index.html mirror it to <html data-material="liquid-glass">).
+
+   What is see-through is not in this sheet. The blurred floating layers and the coloured
+   canvas are the Frosted and Glass rules of surface.css, which name this material beside
+   their own attribute: one blur, one aurora, one set of fallbacks. This sheet holds what those
+   rules have no word for (the rim, the gloss, the well, the lens) and
+   liquid-glass-controls.css paints the controls with them.
+
+   The look is after bilalgursen/liquid-glass (MIT, (c) 2026 Bilal Abdullah Gursen): a bright
+   top rim, a soft gloss, a spring under the finger. None of its code is here. Three of its
+   numbers are: the press scale (0.96), the release curve the Liquid Glass theme sets as
+   ease-standard, and the rim strength the light rim started from. Its WebGL engine is not
+   used: it redraws the DOM behind every control from getComputedStyle every 120 ms, which an
+   editor with hundreds of controls cannot pay.
+
+   Three rules shaped every selector in both sheets:
+   - The knobs are --lg-*, outside the --osio- namespace on purpose. A theme, and the cached
+     theme index.html paints before any module loads, may set any --osio-* property; none of
+     these is a theme's to set.
+   - Nothing here is see-through and nothing sets a backdrop-filter, an opacity, a filter or a
+     transform at rest.
+   - Outside a floating layer no rule adds an OUTER shadow, and two deepen one that was there:
+     a pane's own, and a filled button's while the pointer is on it. The desktop files edition
+     frames another origin's page in panes and in the sidebar card, that page takes typing only
+     while Chromium reports its frame unobscured, and Chromium counts a neighbour's shadow as
+     covering it (shell.css, groot ADR 0099 LF31). A pane's own shadow is clipped there; a
+     rim, a gloss and a well are inset and cover nothing.
+   tests/canvas/liquid-glass.test.ts holds the last two.
+   Caveat: the alphas are taste constants looked at on the Calm palette, light and dark; the
+   test proves text contrast on every palette, not that every palette looks good. */
+
+/* The token a theme sets. The rules select on the attribute, never on this property: a
+   property can be given any value, the attribute only the one themeApply.ts writes. */
+:root {
+  --osio-material: none;
+}
+
+:root[data-material="liquid-glass"] {
+  --lg-rim-hi: rgb(255 255 255 / 0.72);
+  --lg-rim-lo: rgb(255 255 255 / 0.2);
+  --lg-lip: rgb(var(--osio-shadow-rgb) / 0.08);
+  --lg-gloss: 0.2;
+  --lg-gloss-lit: 0.34;
+  --lg-shade: rgb(var(--osio-shadow-rgb) / 0.1);
+  /* Raised glass: a lit top edge, a darker lip under it, a hairline all round. */
+  --lg-rim: inset 0 1px 0 var(--lg-rim-hi), inset 0 -1px 0 var(--lg-lip), inset 0 0 0 1px var(--lg-rim-lo);
+  /* Sunk glass (a field, a track): the shade falls from the top edge instead. */
+  --lg-well: inset 0 1px 2px var(--lg-shade), inset 0 0 0 1px var(--lg-lip);
+  /* Secondary text on a see-through layer, lifted towards the primary by the share that keeps
+     4.5:1 at the tint surface.css gives that layer (measured least: 40% here; 8% and 26% in
+     dark). surface.css applies them; liquid-glass.test.ts recomputes them. */
+  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 44%, var(--osio-fg-subtle));
+
+  /* No !important: compact, zen, a phone and a chosen Depth (all !important) still win, and
+     so does the Glass surface's own edge when a person picks it on top. */
+  --osio-pane-shadow: var(--lg-rim), var(--osio-e2);
+  --osio-dock-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), var(--osio-e1);
+}
+
+:root[data-material="liquid-glass"][data-theme="dark"] {
+  --lg-rim-hi: rgb(255 255 255 / 0.16);
+  --lg-rim-lo: rgb(255 255 255 / 0.06);
+  --lg-lip: rgb(var(--osio-shadow-rgb) / 0.3);
+  --lg-gloss: 0.07;
+  --lg-gloss-lit: 0.13;
+  --lg-shade: rgb(var(--osio-shadow-rgb) / 0.4);
+  --lg-fg-muted: color-mix(in srgb, var(--osio-fg-default) 12%, var(--osio-fg-muted));
+  --lg-fg-subtle: color-mix(in srgb, var(--osio-fg-default) 30%, var(--osio-fg-subtle));
+}
+
+/* More contrast and forced colours draw edges their own way: the rim and the gloss go, the
+   system's borders stay. */
+@media (forced-colors: active), (prefers-contrast: more) {
+  :root[data-material="liquid-glass"] {
+    --lg-rim: 0 0 transparent;
+    --lg-well: 0 0 transparent;
+    --lg-gloss: 0;
+    --lg-gloss-lit: 0;
+  }
+}
+
+/* A floating layer condenses: it comes in a little small and out of focus. Only while the
+   person has not chosen a menu transition of their own (motion.css). */
+:root[data-material="liquid-glass"]:not([data-overlay-transition]) {
+  --osio-overlay-from-opacity: 0;
+  --osio-overlay-from-transform: translateY(6px) scale(0.955);
+  --osio-overlay-from-filter: blur(5px);
+}
+
+/* The lit top edge of a floating layer, drawn as its border so the layer's shadow token
+   (which Depth remaps) is left alone. Only while the person has not chosen Borders: None and
+   Strong set the layer's border token, and a border the rim repainted would ignore them. */
+:root[data-material="liquid-glass"]:not([data-borders]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"], [data-osio-popover], [data-modal-overlay] > [role="dialog"]) {
+  border-top-color: var(--lg-rim-hi);
+}
+
+/* Rows inside a floating layer: the pointed and the keyboard-active row take a lit edge, on
+   the corner the kit gives every row. The slash menu's keyboard-active row keeps its accent
+   bar beside it. */
+:root[data-material="liquid-glass"] .osio-menu-item:is(:hover, [data-active="true"]):not(:disabled, [aria-disabled="true"], [aria-selected="true"], :focus-visible) {
+  box-shadow: inset 0 1px 0 var(--lg-rim-lo);
+}
+
+:root[data-material="liquid-glass"] .osio-menu-item[aria-selected="true"]:not(:focus-visible) {
+  box-shadow: inset 2px 0 0 0 var(--osio-accent), inset 0 1px 0 var(--lg-rim-lo);
+}
+
+/* A card that rests inside a pane (osio-surface-panel, the kit Card): the rim on the shadow
+   it already has. */
+:root[data-material="liquid-glass"] :is(.osio-surface-panel, [class*="rounded-[var(--osio-radius-panel)]"][class*="bg-[var(--osio-bg-surface)]"][class*="shadow-[var(--osio-e1)]"]):not(:focus-visible) {
+  box-shadow: var(--lg-rim), var(--osio-e1);
+}
+
+/* The lens: one pill that travels to the selected tab instead of each tab painting its own.
+   The list names its selected tab as an anchor and draws the pill on it from ::before; when
+   the selection changes, the pill's four edges move there on a spring. The tab itself goes
+   clear so the pill shows through.
+   Three lists use it: the pane tab strip, the segmented control, the activity rail. Each sets
+   --lg-lens-fill (and may set --lg-lens-shadow) in liquid-glass-controls.css.
+   A tab strip in the middle of a drag opts out: dragged tabs move by transform, which an
+   anchor does not follow.
+   The list is not made a stacking context (no isolation, no z-index): the rail's Home menu
+   is a fixed layer inside the activity bar, and a context there put it under the sidebar
+   (measured: nine browser specs could not click it). The pill is the list's first positioned
+   box instead, and every tab is positioned, so the tabs paint over it in tree order.
+   Caveat: needs CSS anchor positioning with anchor-scope (Chromium 131, Safari 26); elsewhere
+   the selected tab keeps its own paint and nothing travels. A list with two selected tabs
+   would put the pill on the last one. */
+@supports (anchor-scope: --lg-lens) {
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"])) {
+    position: relative;
+    anchor-scope: --lg-lens;
+  }
+
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"])) :is(.osio-tab, [role="tab"]) {
+    position: relative;
+  }
+
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ) :is(.osio-tab[data-active], [role="tab"][aria-selected="true"]) {
+    anchor-name: --lg-lens;
+    background-color: transparent;
+  }
+
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ) :is(.osio-tab[data-active], [role="tab"][aria-selected="true"]):not(:focus-visible) {
+    box-shadow: none;
+  }
+
+  :root[data-material="liquid-glass"] :is(
+    [data-drop-list]:not(:has(> :is([data-drag-source], [data-drop-shift], [data-settling]))),
+    [role="tablist"][class*="bg-[var(--osio-bg-subtle)]"],
+    [role="tablist"][aria-label="Activity bar"]
+  ):has(:is(.osio-tab[data-active], [role="tab"][aria-selected="true"]))::before {
+    content: "";
+    position: absolute;
+    position-anchor: --lg-lens;
+    inset: anchor(top) anchor(right) anchor(bottom) anchor(left);
+    border-radius: var(--lg-lens-radius, var(--osio-radius-chip));
+    background-color: var(--lg-lens-fill, var(--osio-bg-hover));
+    background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--lg-gloss)), transparent 30%);
+    box-shadow: var(--lg-rim), var(--lg-lens-shadow, 0 0 transparent);
+    pointer-events: none;
+    transition: inset var(--osio-dur-slow) var(--osio-ease-spring);
+  }
+}

@@ -10,6 +10,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openFreshPage } from "../../browser/core/app.mjs";
+import { visitedBefore } from "../support/look.mjs";
 
 const SVG = Buffer.from(
   '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="60"><rect width="400" height="60" fill="teal"/></svg>',
@@ -23,6 +24,7 @@ const frame = (page, scope) => page.evaluate((testId) => {
 
 test.describe("profile README image blocks", () => {
   test("drawn without a frame in the README, framed on a normal page", async ({ page, baseURL }) => {
+    await visitedBefore(page);
     await openFreshPage(page, baseURL);
     const mount = await page.evaluateHandle(() => import("/tests/e2e/support/mountReadme.tsx"));
     await page.evaluate(({ module, asset }) => {

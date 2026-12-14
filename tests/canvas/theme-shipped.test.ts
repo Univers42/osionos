@@ -64,8 +64,9 @@ for (const { name, raw } of themes) {
   test(`${name} is a valid theme with every checked pair at AA or better`, () => {
     const { doc, issues } = parseThemeDoc(raw);
     assert.deepEqual(issues.filter((issue) => issue.severity === "error"), []);
-    assert.ok(doc?.base, "sets base");
     const colors = doc?.colors ?? {};
+    // A theme that sets no colour has no mode of its own to pin: it follows the person's.
+    assert.ok(doc?.base || Object.keys(colors).length === 0, "sets base, or sets no colour");
     const total = Object.keys(colors).length + Object.keys(doc?.layout ?? {}).length + Object.keys(doc?.fonts ?? {}).length;
     assert.ok(total >= 20, `${total} keys`);
     for (const [fg, bg] of CONTRAST_PAIRS) {

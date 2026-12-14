@@ -185,10 +185,12 @@ const SCOPE_ROLES: [string, SyntaxKey][] = [
   ["annotation", "comment"], ["meta", "comment"], ["metatag", "tag"], // `comment` itself gets the italic rule below
   ["entity.name.function", "function"], ["support.function", "function"], ["predefined", "function"], ["string.link", "function"],
   ["number", "number"],
-  ["constant", "literal"], ["constant.language", "literal"], ["variable.predefined", "literal"],
-  ["attribute.value", "property"], ["variable.name", "property"],
-  ["type", "type"], ["type.identifier", "type"], ["namespace", "type"], ["entity.name.type", "type"],
-  ["tag", "tag"], ["attribute.name", "attr"],
+  ["function", "function"],
+  ["constant", "literal"], ["constant.language", "literal"], ["variable.predefined", "literal"], ["literal", "literal"], ["constants", "literal"],
+  ["attribute.value", "property"], ["variable", "property"], ["variable.name", "property"],
+  ["type", "type"], ["type.identifier", "type"], ["namespace", "type"], ["entity.name.type", "type"], ["constructor", "type"],
+  ["tag", "tag"], ["attribute.name", "attr"], ["directive", "keyword"],
+  ["markup.inserted", "string"],
 ];
 
 export function buildEditorTheme(colors: EditorColors): EditorThemeData {
@@ -200,7 +202,7 @@ export function buildEditorTheme(colors: EditorColors): EditorThemeData {
   const comment = colors.syntax.comment;
   rules.push({ token: "comment", fontStyle: "italic", ...(comment ? { foreground: comment.slice(1, 7) } : {}) });
   rules.push({ token: "strong", fontStyle: "bold" }, { token: "emphasis", fontStyle: "italic" });
-  rules.push({ token: "invalid", foreground: colors.danger.slice(1, 7) });
+  rules.push({ token: "invalid", foreground: colors.danger.slice(1, 7) }, { token: "markup.deleted", foreground: colors.danger.slice(1, 7) });
   const transparent = withAlpha(colors.bg, 0);
   const listSelection = withAlpha(colors.accent, 0.25);
   return {

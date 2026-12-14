@@ -18,7 +18,10 @@
 
 import { COLOR_TOKEN_ROWS } from "./themeTokens.colors";
 
-export type ThemeTokenKind = "color" | "length" | "number" | "font" | "shadow" | "duration" | "easing" | "line-style" | "letter-case" | "font-style" | "text-line";
+export type ThemeTokenKind = "color" | "length" | "number" | "font" | "shadow" | "duration" | "easing" | "line-style" | "letter-case" | "font-style" | "text-line" | "material";
+
+/** Every value the `material` token takes. themeApply.ts mirrors one of these, and nothing else, to <html data-material>. */
+export const MATERIALS: readonly string[] = ["liquid-glass"];
 export type ThemeGroup = "colors" | "layout" | "fonts";
 
 export interface ThemeToken {
@@ -90,6 +93,7 @@ const LAYOUT_ROWS: Row[] = [
   ["statusbar-px", "length", "Side padding of the status bar"],
   ["statusbar-end", "length", "Space kept free at the status bar's right end"],
   ["topbar-h", "length", "Top bar height"],
+  ["material", "material", "Surface material: liquid-glass gives lit rims, glossy controls and see-through menus"],
   ["shadow", "shadow", "Default shadow of floating surfaces"],
   ["shadow-sm", "shadow", "Small shadow of raised controls"],
   ["shadow-menu", "shadow", "Menu shadow"],

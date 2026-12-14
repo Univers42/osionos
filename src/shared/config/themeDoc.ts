@@ -29,7 +29,7 @@ import {
 import { compileThemeDoc } from "../../../scripts/tokens/themeCompile.mjs";
 
 import { PALETTES } from "./theme";
-import { themeToken, type ThemeGroup, type ThemeTokenKind } from "./themeTokens";
+import { MATERIALS, themeToken, type ThemeGroup, type ThemeTokenKind } from "./themeTokens";
 
 export interface ThemeDoc {
   name: string;
@@ -74,6 +74,8 @@ const GRAMMAR: Record<ThemeTokenKind, { test: RegExp[]; property: string; expect
   "font-style": { test: [/^(?:normal|italic|oblique)$/], property: "font-style", expects: "normal, italic or oblique" },
   "text-line": { test: [/^(?:none|underline|overline)$/], property: "text-decoration-line", expects: "none, underline or overline" },
   duration: { test: [/^(?:\d+\.?\d*|\.\d+)(?:ms|s)$/], property: "transition-duration", expects: "a duration such as 120ms or .2s" },
+  // The property is the custom property itself: CSS.supports accepts any value for one, so the list above it is the whole check.
+  material: { test: [new RegExp(`^(?:${MATERIALS.join("|")})$`)], property: "--osio-material", expects: MATERIALS.join(" or ") },
   easing: {
     test: [
       /^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end)$/,

@@ -19,7 +19,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useLayoutModes } from "@/entities/block/ui/layoutModes";
 import { editor, Uri } from "@/features/ide/model/monacoRuntime";
-import { loadMonacoLanguage } from "@/features/ide/model/monacoLanguages";
+import { registerMonacoLanguages } from "@/features/ide/model/monacoLanguages";
 import { editorFontFamily, OSIO_THEME, watchEditorTheme } from "@/features/ide/ui/monacoTheme";
 import { EDITOR_OPTIONS, prefersReducedMotion } from "@/features/ide/ui/useMonacoEditor";
 import { consoleDiagnostics } from "../model/consoleDiagnostics";
@@ -42,7 +42,7 @@ function createConsoleModel(text: string): editor.ITextModel {
   const model = editor.createModel(text, "plaintext", Uri.from({ scheme: RAW_CONSOLE_SCHEME, path: `/source-${modelSerial}.md` }));
   // Monaco's default line ending follows the user agent; the save's parse expects "\n".
   model.setEOL(editor.EndOfLineSequence.LF);
-  void loadMonacoLanguage("markdown").then(() => {
+  void registerMonacoLanguages().then(() => {
     if (!model.isDisposed()) editor.setModelLanguage(model, "markdown");
   });
   return model;

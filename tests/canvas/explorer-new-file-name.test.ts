@@ -16,6 +16,12 @@ const table: Array<[string, string, "page" | "code"]> = [
   ["Dockerfile", "Dockerfile", "code"],
   ["notes.txt", "notes.txt", "code"],
   ["app.test.ts", "app.test.ts", "code"],
+  ["Java", "Java.omd", "page"],
+  ["Redis", "Redis.omd", "page"],
+  ["Jenkinsfile", "Jenkinsfile", "code"],
+  [".gitignore", ".gitignore", "code"],
+  [".env.local", ".env.local", "code"],
+  ["main.tf", "main.tf", "code"],
 ];
 
 for (const [typed, created, kind] of table) {

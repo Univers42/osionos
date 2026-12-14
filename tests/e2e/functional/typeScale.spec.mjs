@@ -23,6 +23,7 @@ import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, openFreshPage, openPageMenuPanel, shown } from "../../browser/core/app.mjs";
 import { insertInlineDatabase } from "../support/databaseHelpers.mjs";
+import { visitedBefore } from "../support/look.mjs";
 
 /** Computed `property` of a throwaway element declaring `property: value`,
  *  mounted under `parentSelector` so it inherits that subtree's variables. */
@@ -131,6 +132,9 @@ test.describe("type scale", () => {
   // them. A class that Tailwind compiles to a literal (not a var()) would pass
   // the keys test and still ignore the tokens.
   test("stock-named utilities resolve to tokens after the database stylesheet loads", async ({ page }) => {
+    // Bare `rounded` is Tailwind's own 4px, which is radius-xs in ASAP and not in every look
+    // (Liquid Glass, a first visit's default, sets 5px).
+    await visitedBefore(page);
     await insertInlineDatabase(page);
     const classes = await page.evaluate(() => {
       const read = (className, property) => {

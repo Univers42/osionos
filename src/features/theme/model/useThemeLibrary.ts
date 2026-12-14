@@ -26,8 +26,10 @@ import { THEME_LIMITS, themeSlug } from "../../../../scripts/bridge-theme-rules.
 import { applyCompiledTheme, persistCompiledTheme } from "@/shared/config/themeApply";
 import { compileTheme, parseThemeDoc, type ThemeDoc } from "@/shared/config/themeDoc";
 import { SHIPPED_THEMES } from "@/shared/config/themes";
-import { DEFAULT_THEME_NAME, initialActiveTheme } from "@/shared/config/defaultLook";
+import { defaultThemeName, shownDefaultThemeName } from "@/shared/config/defaultLook";
 import { subscribeThemeChoice } from "@/shared/config/theme";
+
+import { uniqueThemeName } from "./themeNaming";
 
 export type SaveThemeResult = { ok: true } | { ok: false; message: string };
 
@@ -61,11 +63,41 @@ function activate(doc: ThemeDoc | null) {
 
 const LIBRARY_KEY = "osionos:theme-library";
 
+type StoredLibrary = Pick<ThemeLibraryState, "themes" | "activeTheme">;
+
+/**
+ * What storage held, with a person's theme that now shares a shipped theme's slug renamed
+ * ("Liquid Glass" becomes "Liquid Glass 2"), so a theme shipped later never hides theirs.
+ * The active name follows the rename: while their theme held that slug no shipped theme
+ * did, so an active theme of that name was theirs.
+ * Storage is not typed: a library with an entry this cannot read (no name, not a theme) is
+ * returned as stored. Failing here would fail the store's hydration, and the next save would
+ * then write the empty library over the person's themes.
+ */
+export function renameShadowedThemes(stored: StoredLibrary): StoredLibrary {
+  try {
+    const shadowed = Object.keys(stored.themes ?? {}).filter((slug) => shippedBySlug(slug));
+    if (shadowed.length === 0) return stored;
+    const themes = { ...stored.themes };
+    let { activeTheme } = stored;
+    for (const slug of shadowed) {
+      const doc = themes[slug];
+      delete themes[slug];
+      const name = uniqueThemeName(doc.name, Object.values(themes).map((theme) => theme.name));
+      themes[themeSlug(name)] = { ...doc, name };
+      if (activeTheme !== null && themeSlug(activeTheme) === slug) activeTheme = name;
+    }
+    return { themes, activeTheme };
+  } catch {
+    return stored;
+  }
+}
+
 export const useThemeLibrary = create<ThemeLibraryState>()(
   persist(
     (set, get) => ({
       themes: {},
-      activeTheme: initialActiveTheme(),
+      activeTheme: shownDefaultThemeName(),
       setActiveTheme: (name) => {
         const doc = resolveTheme(name);
         activate(doc);
@@ -106,15 +138,25 @@ export const useThemeLibrary = create<ThemeLibraryState>()(
     }),
     // Caveat: a refused write evicts every workspace page cache (refetched on open) and may still
     // be refused; the state then lives in memory this session and the refusal is shown once.
-    { name: LIBRARY_KEY, storage: noticingJsonStorage("Themes", setItemEvictingPageCaches) },
+    {
+      name: LIBRARY_KEY,
+      storage: noticingJsonStorage("Themes", setItemEvictingPageCaches),
+      merge: (persisted, current) => {
+        const stored = { ...current, ...(persisted as Partial<ThemeLibraryState> | undefined) };
+        return { ...stored, ...renameShadowedThemes(stored) };
+      },
+    },
   ),
 );
 
-// A person on the implicit default who picks a palette has now chosen a look, and the next
-// visit shows the built-in one (defaultLook.ts); drop the default now so this visit agrees.
+// A person on the implicit default (nothing stored here yet) who picks a mode or palette that
+// replaces it will see the built-in look on the next visit (defaultLook.ts says when); drop
+// the default now so this visit agrees. A default that pins nothing is not replaced, and
+// nothing is written for it.
 subscribeThemeChoice(() => {
   const { activeTheme, setActiveTheme } = useThemeLibrary.getState();
-  if (activeTheme === DEFAULT_THEME_NAME && globalThis.localStorage?.getItem(LIBRARY_KEY) == null) setActiveTheme(null);
+  const implicit = activeTheme === defaultThemeName() && globalThis.localStorage?.getItem(LIBRARY_KEY) == null;
+  if (implicit && shownDefaultThemeName() === null) setActiveTheme(null);
 });
 
 /** A shipped theme or one of the person's, by name in any case; null when neither exists. */
@@ -122,6 +164,17 @@ export function resolveTheme(name: string | null): ThemeDoc | null {
   if (name === null) return null;
   const slug = themeSlug(name);
   return shippedBySlug(slug) ?? useThemeLibrary.getState().themes[slug] ?? null;
+}
+
+/**
+ * The boot guard (App mount, after applyStoredTheme has counted what index.html painted): a
+ * stored active theme that no longer exists gives way to the built-in look, and its cached
+ * variables go with it. Without it a rollback that withdraws a shipped theme keeps painting
+ * that theme from the cache on every visit, with nothing in Settings to turn it off.
+ */
+export function dropMissingActiveTheme(): void {
+  const { activeTheme, setActiveTheme } = useThemeLibrary.getState();
+  if (activeTheme !== null && resolveTheme(activeTheme) === null) setActiveTheme(null);
 }
 
 /** Every theme a person can pick: the shipped ones first, then theirs by name. */

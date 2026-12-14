@@ -16,7 +16,7 @@ export const MAX_IMPORT_CHARS = 150_000;
 const MODES: readonly ThemeMode[] = ['light', 'dark', 'system'];
 
 export type ImportResult =
-  | { ok: true; appearance: Appearance; palette?: string; mode?: ThemeMode; theme?: ThemeDoc; themeName?: string; warnings: string[]; count: number }
+  | { ok: true; appearance: Appearance; palette?: string; mode?: ThemeMode; theme?: ThemeDoc; themeName?: string | null; warnings: string[]; count: number }
   | { ok: false; error: string };
 
 const axisNames = (): (keyof Appearance)[] => Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[];
@@ -63,20 +63,25 @@ function parseJson(text: string): unknown {
   }
 }
 
-type ThemePart = { theme?: ThemeDoc; themeName?: string; warnings: string[] };
+type ThemePart = { theme?: ThemeDoc; themeName?: string | null; warnings: string[] };
 
-/** The theme an export carries: a valid own doc, or a shipped name; anything else is dropped, with a warning when a doc was present but invalid. */
+/**
+ * The theme an export carries: a valid own doc, a shipped name, or `themeName: null` when the
+ * file names no theme at all, which is how the built-in look is exported. A theme the file
+ * names but this build cannot use (an invalid doc, a name that is not shipped here) gives
+ * neither, with a warning, so the importer leaves the theme that shows.
+ */
 function readTheme(doc: Record<string, unknown>): ThemePart {
   const warnings: string[] = [];
-  let theme: ThemeDoc | undefined;
   if (doc.theme !== undefined) {
     const parsed = parseThemeDoc(doc.theme);
     const error = parsed.issues.find((issue) => issue.severity === 'error');
-    if (parsed.doc && !error) theme = parsed.doc;
-    else warnings.push(`The theme in this file was skipped: ${error ? `${error.path.join('.') || 'theme'}: ${error.message}` : 'not a theme'}`);
+    if (parsed.doc && !error) return { theme: parsed.doc, warnings };
+    warnings.push(`The theme in this file was skipped: ${error ? `${error.path.join('.') || 'theme'}: ${error.message}` : 'not a theme'}`);
   }
-  const themeName = typeof doc.themeName === 'string' && isShippedThemeName(doc.themeName) ? doc.themeName : undefined;
-  return { theme, themeName: theme ? undefined : themeName, warnings };
+  if (typeof doc.themeName === 'string' && isShippedThemeName(doc.themeName)) return { themeName: doc.themeName, warnings };
+  if (doc.themeName !== undefined) warnings.push('The theme this file names is not available here; your theme was left as it is.');
+  return doc.theme === undefined && doc.themeName === undefined ? { themeName: null, warnings } : { warnings };
 }
 
 /** Validates exported text. Unknown palette ids and modes are dropped, junk axis values fall back to their default; `count` is the number of axes that end up off default. */

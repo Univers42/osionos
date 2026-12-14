@@ -131,6 +131,55 @@ test("title fallback: first text column, else the primary key", () => {
   assert.equal(mapped.properties.id.type, "title"); // pk string-rendered as title
 });
 
+test("a varchar(40) title keeps nullable, nativeType and typeContract", () => {
+  const varchar40 = { family: "text", affinity: "text", max_chars: 40, enforced: true, loose: true };
+  const schema: LiveTableSchema = {
+    name: "articles",
+    primary_key: ["id"],
+    columns: [
+      col({ name: "id", native_type: "integer", normalized_type: "integer", nullable: false }),
+      col({ name: "title", native_type: "varchar(40)", normalized_type: "text", nullable: false, contract: varchar40 }),
+    ],
+  };
+  const { properties, titlePropertyId } = mapLiveTable(schema, "db-t");
+  assert.equal(titlePropertyId, "title");
+  const title = properties.title;
+  assert.equal(title.type, "title");
+  assert.equal(title.nullable, false);
+  assert.equal(title.nativeType, "varchar(40)");
+  assert.deepEqual(title.typeContract, varchar40);
+});
+
+test("an identity-always pk picked as title keeps its contract; a plain text title has none", () => {
+  const identity = { family: "integer", affinity: "integer", auto: "identity_always" };
+  const counters: LiveTableSchema = {
+    name: "counters",
+    primary_key: ["id"],
+    columns: [
+      col({ name: "id", native_type: "integer", normalized_type: "integer", nullable: false, contract: identity }),
+      col({ name: "value", native_type: "integer", normalized_type: "integer" }),
+    ],
+  };
+  const mapped = mapLiveTable(counters, "db-c");
+  assert.equal(mapped.titlePropertyId, "id");
+  assert.equal(mapped.properties.id.type, "title");
+  assert.deepEqual(mapped.properties.id.typeContract, identity);
+
+  const notes: LiveTableSchema = {
+    name: "notes",
+    primary_key: ["id"],
+    columns: [
+      col({ name: "id", native_type: "integer", normalized_type: "integer", nullable: false }),
+      col({ name: "name", native_type: "text", normalized_type: "text" }),
+    ],
+  };
+  const plain = mapLiveTable(notes, "db-n");
+  assert.equal(plain.titlePropertyId, "name");
+  assert.equal(plain.properties.name.type, "title");
+  assert.equal(plain.properties.name.nativeType, "text");
+  assert.equal("typeContract" in plain.properties.name, false);
+});
+
 test("humanizeName: snake/kebab/camel → Title Case", () => {
   assert.equal(humanizeName("order_items"), "Order Items");
   assert.equal(humanizeName("created-at"), "Created At");
@@ -158,4 +207,25 @@ test("G7 types: binary/interval/geometry/vector read-only, bigint a number, time
   }
   assert.equal(properties.counter.type, "number"); // PG DDL creates UI numbers as bigint
   assert.equal(properties.opens_at.type, "text");
+});
+
+test("F1: non-inferred non-SQLite year maps to number; SQLite year maps to text; inferred and other unknown stay id", () => {
+  const schema: LiveTableSchema = {
+    name: "t_year",
+    primary_key: ["id"],
+    columns: [
+      col({ name: "id", native_type: "int", normalized_type: "integer", nullable: false }),
+      col({ name: "yr", native_type: "year", normalized_type: "unknown", contract: { family: "year" } }),
+      col({ name: "yr_inferred", native_type: "year", normalized_type: "unknown", inferred: true, contract: { family: "year" } }),
+      col({ name: "yr_sqlite", native_type: "year", normalized_type: "unknown", contract: { family: "year", affinity: "integer" } }),
+      col({ name: "yr_nocontract", native_type: "year", normalized_type: "unknown" }),
+      col({ name: "other_unknown", native_type: "tsvector", normalized_type: "unknown", contract: { family: "text_search" } }),
+    ],
+  };
+  const { properties } = mapLiveTable(schema, "db-y");
+  assert.equal(properties.yr.type, "number");
+  assert.equal(properties.yr_inferred.type, "id");
+  assert.equal(properties.yr_sqlite.type, "text");
+  assert.equal(properties.yr_nocontract.type, "id");
+  assert.equal(properties.other_unknown.type, "id");
 });
