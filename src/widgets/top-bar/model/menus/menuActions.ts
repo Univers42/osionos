@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { activeTabOf, findPane, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
+import { closePaneAsking, closeTabsAsking } from "@/widgets/workspace-grid/model/closeTabsAsking";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { usePalette } from "../usePalette";
 import type { MenuAction } from "../menuTypes";
@@ -38,11 +39,10 @@ export function canCloseActiveTab(): boolean {
   return canCloseTab(state.root, state.activePaneId);
 }
 
-/** Close the active tab; a no-op on the last tab of the last pane, which would close the workspace. */
-export function closeActiveTab(): void {
-  const state = layout();
+/** Close the active tab, asking first when it is unsaved; a no-op on the last tab of the last pane. */
+export async function closeActiveTab(): Promise<void> {
   const tab = activeTab();
-  if (tab && canCloseActiveTab()) state.closeTab(state.activePaneId, tab.tabId);
+  if (tab && canCloseActiveTab()) await closeTabsAsking(layout().activePaneId, [tab.tabId]);
 }
 
 /** True while File › Close pane would leave a pane open. */
@@ -51,9 +51,8 @@ export function canCloseActivePane(): boolean {
 }
 
 /** Close the active pane; a no-op on the only pane, which would close the workspace. */
-export function closeActivePane(): void {
-  const state = layout();
-  if (canCloseActivePane()) state.closePane(state.activePaneId);
+export async function closeActivePane(): Promise<void> {
+  if (canCloseActivePane()) await closePaneAsking(layout().activePaneId);
 }
 
 /** The pane and tab one step from the active tab, or null with fewer than two tabs. */

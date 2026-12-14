@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EDITOR_DIAGNOSTICS, EDITOR_REVEAL, readAppToEditor, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
+import { EDITOR_DIAGNOSTICS, EDITOR_REVEAL_LINE, readAppToEditor, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
 import { MAX_DIAGNOSTICS, MAX_MESSAGE } from "../../src/features/machines/model/frameDiagnostics.ts";
 
 const KEY = "a1b2c3d4e5f6a7b8";
@@ -45,7 +45,7 @@ test("only the fields the store shows are carried over", () => {
 });
 
 test("the app may ask a file frame to show a 1-based line and column, nothing else", () => {
-  assert.deepEqual(readAppToEditor({ type: EDITOR_REVEAL, line: 3, col: 5 }), { type: EDITOR_REVEAL, line: 3, col: 5 });
+  assert.deepEqual(readAppToEditor({ type: EDITOR_REVEAL_LINE, line: 3, col: 5 }), { type: EDITOR_REVEAL_LINE, line: 3, col: 5 });
   const bad = [{ line: 0, col: 1 }, { line: 1, col: 0 }, { line: 1.5, col: 1 }, { line: "1", col: 1 }, { line: 1 }];
-  assert.deepEqual(bad.filter((at) => readAppToEditor({ type: EDITOR_REVEAL, ...at }) !== null), []);
+  assert.deepEqual(bad.filter((at) => readAppToEditor({ type: EDITOR_REVEAL_LINE, ...at }) !== null), []);
 });

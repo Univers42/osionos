@@ -132,16 +132,16 @@ export function canvasColours(tokens: Tokens, mode: Mode): string[] {
 }
 
 /** The grounds of glass chrome (the sidebar card, a tab strip, the search field): its tint over the canvas, with and without the sheen. */
-export function chromeGrounds(tokens: Tokens, mode: Mode, own = tokens["--osio-bg-surface"]): string[] {
+export function chromeGrounds(tokens: Tokens, mode: Mode, own = tokens["--osio-bg-surface"], tint = chrome[mode].tint): string[] {
   return canvasColours(tokens, mode).flatMap((canvas) => {
-    const ground = blend(own, chrome[mode].tint, canvas);
+    const ground = blend(own, tint, canvas);
     return [ground, blend("#ffffff", sheen[mode][0], ground)];
   });
 }
 
 /** The bottom panel's header and its text: the theme's code colours, or the app's when it sets none (global.css :root). */
-export function panelGrounds(tokens: Tokens, mode: Mode): string[] {
-  return chromeGrounds(tokens, mode, tokens["--osio-code-header-bg"] ?? tokens["--osio-bg-surface"]);
+export function panelGrounds(tokens: Tokens, mode: Mode, tint = chrome[mode].tint): string[] {
+  return chromeGrounds(tokens, mode, tokens["--osio-code-header-bg"] ?? tokens["--osio-bg-surface"], tint);
 }
 export function panelText(tokens: Tokens): Record<"default" | "muted", string> {
   const primary = tokens["--osio-code-fg"] ?? tokens["--osio-fg-default"];

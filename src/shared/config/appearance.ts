@@ -61,6 +61,10 @@ export type Elevation = (typeof ELEVATIONS)[number];
 /** The hairline round panes and menus: the palette's, none, or its stronger one. */
 export const BORDERS = ["default", "none", "strong"] as const;
 export type Borders = (typeof BORDERS)[number];
+/** What the solid buttons are made of under the Liquid Glass material: its painted gloss, or real
+ *  glass drawn by the liquid-glass engine, which bends light and swells under a press. */
+export const GLASS_CONTROLS = ["plain", "refracting"] as const;
+export type GlassControls = (typeof GLASS_CONTROLS)[number];
 
 /** How a page or tab comes in when it becomes the visible one. */
 export const PAGE_TRANSITIONS = ["none", "fade", "blur", "slide", "scale"] as const;
@@ -101,6 +105,7 @@ export interface Appearance {
   surface: Surface;
   elevation: Elevation;
   borders: Borders;
+  glassControls: GlassControls;
   pageTransition: PageTransition;
   overlayTransition: OverlayTransition;
   motionSpeed: MotionSpeed;
@@ -127,6 +132,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   surface: "solid",
   elevation: "default",
   borders: "default",
+  glassControls: "plain",
   pageTransition: "none",
   overlayTransition: "default",
   motionSpeed: "default",
@@ -172,6 +178,7 @@ export function parseAppearance(raw: string | null): Appearance {
     surface: oneOf(stored.surface, SURFACES, DEFAULT_APPEARANCE.surface),
     elevation: oneOf(stored.elevation, ELEVATIONS, DEFAULT_APPEARANCE.elevation),
     borders: oneOf(stored.borders, BORDERS, DEFAULT_APPEARANCE.borders),
+    glassControls: oneOf(stored.glassControls, GLASS_CONTROLS, DEFAULT_APPEARANCE.glassControls),
     pageTransition: oneOf(stored.pageTransition, PAGE_TRANSITIONS, DEFAULT_APPEARANCE.pageTransition),
     overlayTransition: oneOf(stored.overlayTransition, OVERLAY_TRANSITIONS, DEFAULT_APPEARANCE.overlayTransition),
     motionSpeed: oneOf(stored.motionSpeed, MOTION_SPEEDS, DEFAULT_APPEARANCE.motionSpeed),

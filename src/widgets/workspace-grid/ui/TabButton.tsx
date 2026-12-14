@@ -23,6 +23,8 @@ interface Props {
   active: boolean;
   onSelect: () => void;
   onClose: () => void;
+  /** Right-click: the strip opens the tab's menu at the pointer. */
+  onMenu?: (at: { x: number; y: number }) => void;
   /** Highlighted as the drop target that will be REPLACED by a dragged file. */
   replaceTarget?: boolean;
   /** The tab being carried: folded away (Slide) or dimmed (Line) until the drop. */
@@ -37,7 +39,7 @@ interface Props {
 /** One onglet: draggable between panes, click to focus, × to close. The Home tab
  *  is a normal tab now — its variant picker (Dashboard / Second Brain / Database /
  *  Gallery) moved to the activity rail's Home button (RailHomeButton). */
-export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onClose, replaceTarget, dragSource, dropShift, settling, onSettled }) => {
+export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onClose, onMenu, replaceTarget, dragSource, dropShift, settling, onSettled }) => {
   const beginTabDrag = useDragSession((s) => s.beginTabDrag);
   const endDrag = useDragSession((s) => s.endDrag);
   const title = tab.title || (tab.kind === "home" ? "Home" : "Untitled");
@@ -53,6 +55,7 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
       onDragEnd={endDrag}
       onAnimationEnd={settling ? (e) => { if (e.target === e.currentTarget) onSettled?.(); } : undefined}
       onClick={onSelect}
+      onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }); } : undefined}
       title={title}
       data-tab-id={tab.tabId}
       data-active={active ? "" : undefined}

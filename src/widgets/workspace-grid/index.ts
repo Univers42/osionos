@@ -13,5 +13,5 @@
 export { WorkspaceGrid } from "./ui/WorkspaceGrid";
 export { useWorkspaceLayout } from "./model/workspaceLayout";
 export { homeTab, trashTab } from "./model/layoutPersist";
-export { ensureClosedWebTabWatch, openWebSearch, openWebTab, openWebTabBeside, WEB_TAB_TITLE, webTabPageId } from "./model/webTabActions";
+export { ensureClosedWebTabWatch, openPreviewTab, openWebSearch, openWebTab, openWebTabBeside, WEB_TAB_TITLE, webTabPageId } from "./model/webTabActions";
 export type { WebSearchDeps } from "./model/webTabActions";

@@ -28,21 +28,25 @@ export interface BrowserToolbarProps {
   /** Why "Save to page" is off, null when it is on. */
   saveBlocked: string | null;
   onSave: () => void;
+  /** A local preview (ADR 0112): the field names the file and does not navigate, and its token URL
+   *  never goes to a system browser, where it means nothing. */
+  preview?: boolean;
 }
 
 const ToolButton: React.FC<{ label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }> = ({ label, disabled = false, onClick, children }) => (
   <button type="button" aria-label={label} title={label} disabled={disabled} onClick={onClick} className={TOOL_BUTTON}>{children}</button>
 );
 
-const AddressField: React.FC<Pick<BrowserToolbarProps, "address" | "addressRef" | "onSubmit">> = ({ address, addressRef, onSubmit }) => {
+const AddressField: React.FC<Pick<BrowserToolbarProps, "address" | "addressRef" | "onSubmit" | "preview">> = ({ address, addressRef, onSubmit, preview = false }) => {
   const [draft, setDraft] = useState<string | null>(null);
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (preview) return;
     void onSubmit(draft ?? address).then((opened) => { if (opened) setDraft(null); });
   };
   return (
     <form role="search" aria-label="Web tab address" onSubmit={submit} className="min-w-0 flex-1">
-      <input ref={addressRef} value={draft ?? address} onChange={(event) => setDraft(event.target.value)}
+      <input ref={addressRef} value={draft ?? address} readOnly={preview} onChange={(event) => setDraft(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Escape") setDraft(null); }}
         name="web-address" aria-label="Web address" placeholder="Type a web address or search" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} enterKeyHint="go"
         className="h-7 w-full rounded-[var(--osio-radius-sm)] border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--osio-focus-ring-color)]" />
@@ -60,7 +64,7 @@ const SaveButton: React.FC<Pick<BrowserToolbarProps, "saveBlocked" | "onSave">> 
 );
 
 /** Back and forward stay disabled on the web: a sandboxed iframe's history is not the app's to read. */
-export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, address, addressRef, onSubmit, onAct, saveBlocked, onSave }) => {
+export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, address, addressRef, onSubmit, onAct, saveBlocked, onSave, preview = false }) => {
   const desktop = mode === "desktop";
   const loading = state?.loading ?? false;
   const externalLabel = desktop ? "Open in system browser" : "Open in a new tab";
@@ -71,9 +75,9 @@ export const BrowserToolbar: React.FC<BrowserToolbarProps> = ({ mode, state, add
       <ToolButton label={loading ? "Stop" : "Reload"} disabled={state === null} onClick={() => onAct(loading ? "stop" : "reload")}>
         {loading ? <X size={16} aria-hidden /> : <RotateCw size={16} aria-hidden />}
       </ToolButton>
-      <AddressField address={address} addressRef={addressRef} onSubmit={onSubmit} />
+      <AddressField address={address} addressRef={addressRef} onSubmit={onSubmit} preview={preview} />
       <SaveButton saveBlocked={saveBlocked} onSave={onSave} />
-      <ToolButton label={externalLabel} disabled={state === null} onClick={() => onAct("external")}><ExternalLink size={16} aria-hidden /></ToolButton>
+      {preview ? null : <ToolButton label={externalLabel} disabled={state === null} onClick={() => onAct("external")}><ExternalLink size={16} aria-hidden /></ToolButton>}
     </div>
   );
 };

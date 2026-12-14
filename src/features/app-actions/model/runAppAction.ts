@@ -40,6 +40,11 @@ export function setActionGuardHandlers(
 	return guardHandlers;
 }
 
+/** Asks through the page's confirm box; with no box mounted the answer is no, so nothing unasked is lost. */
+export function askConfirm(req: ConfirmRequest): Promise<boolean> {
+	return guardHandlers.confirm ? guardHandlers.confirm(req) : Promise.resolve(false);
+}
+
 function callConfirm(fn: NonNullable<GuardHandlers["confirm"]>, req: ConfirmRequest): Promise<boolean> {
 	return fn(req);
 }

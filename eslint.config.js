@@ -95,7 +95,7 @@ const TOKEN_CATALOGS = ["src/shared/config/themeTokens.ts"];
 // Third-party code kept as its upstream wrote it (MIT, see the folder's LICENSE): Univers42/
 // liquid-glass's canvas renderer. Its hex values are the renderer's own defaults and its GLSL
 // text says "shadow"; neither is a class list or app styling, so the style-literal rules skip it.
-const VENDORED_RENDERERS = ["packages/osionos-ui/src/glass/vendor/**/*.ts"];
+const VENDORED_RENDERERS = ["packages/osionos-ui/src/glass/vendor/**/*.{ts,tsx}"];
 
 export default [
   {

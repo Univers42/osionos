@@ -1,12 +1,12 @@
 // What the files frame says when main refuses a write or a host action (writes contract, `why`; ADR 0109). One table, keyed by
-// `code:why` (the reason, whatever the op), by `op:code` (a code whose meaning depends on the op) and
+// `code:why` (the reason, whatever the op), by `op:why` (a reason only one op answers), by `op:code` (a code whose meaning depends on the op) and
 // by `code`. Every line is fixed here; nothing is built from what a server sent.
 import { isFsError } from "../features/ide/vfs/errors";
 import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
-export type HostOp = "reveal" | "copyPath" | "openTerminal";
+export type HostOp = "reveal" | "copyPath" | "openTerminal" | "preview";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -44,6 +44,11 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
   "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
   "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
+  // Main's preview refusals (groot ADR 0112 LP11 LP20 LP22), whatever code carries them.
+  "preview:not-previewable": "ASAP previews .html, .htm and .pdf files only.",
+  "preview:machine-root": "This folder is on another machine, so there is nothing on this computer to preview.",
+  "preview:no-web-tab": "Web tabs are turned off in this app, so this file cannot be previewed.",
+  "preview:NotFound": "This file is no longer there, so there is nothing to preview.",
   "openTerminal:PermissionDenied": "The terminal could not open here. Open the panel and try again.",
 
   AlreadyExists: "Something with this name is already there.",
@@ -61,7 +66,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
 /** The line for a refusal of `op`, or undefined when the error is not a refusal this table words. */
 export function refusalLine(op: DiskWrite | HostOp, error: unknown): string | undefined {
   if (!isFsError(error)) return undefined;
-  const byWhy = error.detail === undefined ? undefined : REFUSALS[`${error.code}:${error.detail}`];
+  const byWhy = error.detail === undefined ? undefined : REFUSALS[`${error.code}:${error.detail}`] ?? REFUSALS[`${op}:${error.detail}`];
   return byWhy ?? REFUSALS[`${op}:${error.code}`] ?? REFUSALS[error.code];
 }
 

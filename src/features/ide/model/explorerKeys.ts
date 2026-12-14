@@ -24,6 +24,11 @@ export function treeKeyOf(event: { key: string; shiftKey: boolean }, backspaceDe
   return backspaceDeletes && event.key === "Backspace" ? "Delete" : event.key;
 }
 
+/** Whether a click on a row activates it. The browser fires `click` for each press of a
+ *  double-click, so a file opened on both opened twice: a PDF preview gets a fresh token per open
+ *  and landed as two tabs. A folder keeps toggling per click; a keyboard click has detail 0. */
+export const clickActivates = (detail: number, kind: VisibleItem["row"]["kind"]): boolean => kind === "dir" || detail <= 1;
+
 /** WAI-ARIA tree keyboard map as a pure function of the visible list, so it is
  *  testable without a DOM. Moving items by keyboard is out of scope: drag-and-drop
  *  is the only move gesture today (rename to a new path is the keyboard route). */

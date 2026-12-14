@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { explorerKeyAction } from "../../src/features/ide/model/explorerKeys.ts";
+import { clickActivates, explorerKeyAction } from "../../src/features/ide/model/explorerKeys.ts";
 import type { VisibleItem } from "../../src/features/ide/model/explorerRows.ts";
 
 function makeItem(rel: string, kind: "dir" | "page" | "code" = "page", level = 1): VisibleItem {
@@ -50,4 +50,13 @@ test("explorerKeyAction: other keys unchanged", () => {
   assert.deepEqual(explorerKeyAction("Enter", visible, "a.omd", new Set()), { type: "activate", rel: "a.omd" });
   assert.deepEqual(explorerKeyAction("F2", visible, "a.omd", new Set()), { type: "rename", rel: "a.omd" });
   assert.deepEqual(explorerKeyAction("Delete", visible, "a.omd", new Set()), { type: "delete", rel: "a.omd" });
+});
+test("a double-click opens a file once: the second click of the pair is not a second open", () => {
+  assert.equal(clickActivates(1, "code"), true);
+  assert.equal(clickActivates(2, "code"), false);
+  assert.equal(clickActivates(3, "page"), false);
+  // Enter or Space on the row fires a click with detail 0.
+  assert.equal(clickActivates(0, "page"), true);
+  // A folder still toggles on every click, as before.
+  assert.equal(clickActivates(2, "dir"), true);
 });
