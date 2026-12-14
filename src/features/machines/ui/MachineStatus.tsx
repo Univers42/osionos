@@ -10,6 +10,7 @@ import { Button } from "@/shared/ui";
 import { machineNoteLines, machineStateCopy, type LocalMachine, type MachineState, type MachineStateCopy } from "../model/localMachines";
 import { reconnectMachine } from "../model/useLocalMachines";
 import { ForgetMachineButton } from "./ForgetMachineButton";
+import { MachineKeyHelp } from "./MachineKeyHelp";
 
 const DOT_TONE: Record<MachineStateCopy["tone"], string> = {
   success: "bg-[var(--osio-success)]",
@@ -50,6 +51,7 @@ export const MachineStatePanel: React.FC<{ machine: LocalMachine }> = ({ machine
   return (
     <div role="status" className="flex w-full flex-col items-start gap-2 overflow-y-auto p-3 text-sm text-[var(--osio-fg-muted)]">
       {copy.line && <p className="break-words">{copy.line}</p>}
+      {machine.state === "needs-key" && <MachineKeyHelp />}
       {copy.macLine && <p className="break-words">{copy.macLine}</p>}
       <MachineNotes machine={machine} />
       {copy.connect && <Button size="sm" onClick={() => void reconnectMachine(machine)}>{copy.connect}</Button>}
