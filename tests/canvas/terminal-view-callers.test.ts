@@ -10,7 +10,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 
-import { placeTerminalView, requestTerminalFocus, slotOwnsHit, slotPlacement } from "../../src/widgets/workbench/model/terminalView.ts";
+import { slotOwnsHit, slotPlacement } from "../../src/shared/lib/dom/nativeViewSlot.ts";
+import { placeTerminalView, requestTerminalFocus } from "../../src/widgets/workbench/model/terminalView.ts";
 
 const SRC = join(import.meta.dirname, "../../src");
 const sources = (readdirSync(SRC, { recursive: true }) as string[])

@@ -3,38 +3,10 @@
 // covered or unmounted, so the native view never sits over something the page drew.
 import React from "react";
 
-import { hasTerminalView, onTerminalFocusRequest, placeTerminalView, slotOwnsHit, slotPlacement } from "@/widgets/workbench/model/terminalView";
+import { watchNativeViewSlot } from "@/shared/lib/dom/nativeViewSlot";
+import { hasTerminalView, onTerminalFocusRequest, placeTerminalView } from "@/widgets/workbench/model/terminalView";
 
-// Caveat: the slot re-measures on its own resize, a window resize (zoom included), a DOM change
-// (childList, or hidden/open toggled), a CSS transition or animation ending, a pointer or key
-// release, and a focus request. A move or an overlay driven only by a style change outside those
-// is caught at the next of them, not at once; until then the view keeps its last place.
-function watchSlot(slot: HTMLElement): () => void {
-  let frame = 0;
-  const measure = () => {
-    frame = 0;
-    const { x, y, width, height } = slot.getBoundingClientRect();
-    const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
-    placeTerminalView(slotPlacement({ x, y, width, height }, ownsPoint));
-  };
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
-  const resizes = new ResizeObserver(schedule);
-  resizes.observe(slot);
-  const mutations = new MutationObserver(schedule);
-  mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
-  const events = ["resize", "transitionend", "animationend", "pointerup", "keyup"] as const;
-  for (const name of events) window.addEventListener(name, schedule, true);
-  const stopWaking = onTerminalFocusRequest(schedule);
-  schedule();
-  return () => {
-    cancelAnimationFrame(frame);
-    resizes.disconnect();
-    mutations.disconnect();
-    for (const name of events) window.removeEventListener(name, schedule, true);
-    stopWaking();
-    placeTerminalView(null);
-  };
-}
+const watchSlot = (slot: HTMLElement) => watchNativeViewSlot(slot, (rect) => placeTerminalView(rect), onTerminalFocusRequest);
 
 export const TerminalViewSlot: React.FC = () => {
   const slotRef = React.useRef<HTMLDivElement>(null);
