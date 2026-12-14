@@ -1,7 +1,8 @@
-// The liquid-glass material: a theme's `material` token becomes <html data-material> only
-// as the one known value, the stylesheets that select on it add no see-through surface, no
-// blur and no outer shadow of their own, and text on the see-through menus keeps 4.5:1 over
-// black and over white on every palette (groot ADR 0103, LG7 to LG12 and LG16).
+// The liquid-glass material: what puts <html data-material> on (a theme's `material` token, or
+// the Liquid Glass surface on a theme that does not refuse it), and what the two paint-only
+// sheets may do: no see-through surface, no blur and no outer shadow of their own (groot ADR
+// 0103, LG7 to LG12). liquid-glass-surfaces.test.ts holds the see-through sheet and
+// liquid-glass-contrast.test.ts the text contrast on it.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -10,26 +11,23 @@ import test, { beforeEach } from "node:test";
 
 import { appSources } from "./app-sources.ts";
 import { firstPaint } from "./first-paint.ts";
-import { html, resetPage } from "./page-stub.ts";
+import { html, locationStub, resetPage, stored } from "./page-stub.ts";
 import { readAppFile } from "./tokens-css.ts";
 import "./window-events.ts";
 
-const { resolvedTokens } = await import("../../scripts/tokens/aliases.mjs");
-const { contrastRatio, hexToRgb, rgbToHex } = await import("../../scripts/tokens/oklch.mjs");
-const { MODES, PALETTES } = await import("../../scripts/tokens/palettes.mjs");
 const { applyCompiledTheme, THEME_VARS_KEY } = await import("../../src/shared/config/themeApply.ts");
 const { compileTheme, parseThemeDoc } = await import("../../src/shared/config/themeDoc.ts");
 const { MATERIALS, themeToken } = await import("../../src/shared/config/themeTokens.ts");
 const { SHIPPED_THEMES } = await import("../../src/shared/config/themes/index.ts");
 const { renameShadowedThemes } = await import("../../src/features/theme/model/useThemeLibrary.ts");
 const { exportAppearance, importAppearance } = await import("../../src/features/theme/model/appearanceTransfer.ts");
-const { DEFAULT_APPEARANCE } = await import("../../src/shared/config/theme.ts");
+const { applyAppearance, DEFAULT_APPEARANCE, previewAppearance } = await import("../../src/shared/config/theme.ts");
+const { parseAppearance, SURFACES } = await import("../../src/shared/config/appearance.ts");
 const { buildThemeSchema } = await import("../../src/features/theme-editor/model/themeSchema.ts");
 
 const SHEETS = ["src/app/styles/liquid-glass.css", "src/app/styles/liquid-glass-controls.css"];
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const sheets = SHEETS.map((path) => withoutComments(readAppFile(path)));
-const surface = withoutComments(readAppFile("src/app/styles/surface.css"));
 const LIQUID_GLASS = SHIPPED_THEMES.find((theme) => theme.name === "Liquid Glass");
 
 beforeEach(() => {
@@ -37,11 +35,11 @@ beforeEach(() => {
   resetPage();
 });
 
-test("only the one known material becomes the attribute; anything else, and no theme, removes it", () => {
-  assert.deepEqual(MATERIALS, ["liquid-glass"]);
+test("only a known material becomes the attribute; anything else, a refusal and no theme remove it", () => {
+  assert.deepEqual(MATERIALS, ["liquid-glass", "none"]);
   applyCompiledTheme({ vars: { "--osio-material": "liquid-glass" } });
   assert.equal(html.dataset.material, "liquid-glass");
-  for (const value of ["Liquid-Glass", " liquid-glass", "liquid-glass ", "glass", ""]) {
+  for (const value of ["Liquid-Glass", " liquid-glass", "liquid-glass ", "glass", "none", ""]) {
     applyCompiledTheme({ vars: { "--osio-material": value } });
     assert.equal(html.dataset.material, undefined, JSON.stringify(value));
   }
@@ -53,28 +51,79 @@ test("only the one known material becomes the attribute; anything else, and no t
   assert.equal(html.dataset.material, undefined, "no theme");
 });
 
+test("the Liquid Glass surface wears the material on any theme that does not refuse it", () => {
+  const liquid = { ...DEFAULT_APPEARANCE, surface: "liquid" as const };
+  applyAppearance(liquid);
+  assert.deepEqual([html.dataset.surface, html.dataset.material], ["liquid", "liquid-glass"], "no theme");
+  applyCompiledTheme({ vars: { "--osio-radius": "4px" } });
+  assert.equal(html.dataset.material, "liquid-glass", "a theme with no say");
+  applyCompiledTheme({ vars: { "--osio-material": "none" } });
+  assert.equal(html.dataset.material, undefined, "a theme that refuses");
+  applyCompiledTheme(null);
+  for (const surface of SURFACES.filter((value) => value !== "liquid")) {
+    applyAppearance({ ...DEFAULT_APPEARANCE, surface });
+    assert.equal(html.dataset.material, undefined, surface);
+  }
+  previewAppearance({ surface: "liquid" });
+  assert.equal(html.dataset.material, "liquid-glass", "hovering the option in Settings previews it");
+  previewAppearance(null);
+  assert.equal(html.dataset.material, undefined, "and leaving it puts the stored surface back");
+  const highContrast = SHIPPED_THEMES.find((theme) => theme.name === "High Contrast");
+  assert.equal(highContrast?.layout?.material, "none", "High Contrast refuses it");
+});
+
+test("safe mode and the themes switch write no material, from a theme or from the surface", () => {
+  for (const search of ["?theme=safe", "?osio.themes=0"]) {
+    locationStub.search = search;
+    applyAppearance({ ...DEFAULT_APPEARANCE, surface: "liquid" });
+    assert.equal(html.dataset.material, undefined, `${search}: the surface`);
+    applyCompiledTheme({ vars: { "--osio-material": "liquid-glass" } });
+    assert.equal(html.dataset.material, undefined, `${search}: a theme`);
+    applyCompiledTheme(null);
+  }
+});
+
+// The rollback path: a build that does not know a stored surface shows Solid and leaves the
+// stored value alone, here and in its index.html, whose list of surfaces it is not in.
+test("a surface this build does not know reads as Solid", () => {
+  stored.set("osionos:appearance", JSON.stringify({ surface: "liquid-2" }));
+  assert.equal(parseAppearance(stored.get("osionos:appearance") ?? null).surface, "solid");
+  assert.equal(firstPaint({ "osionos:appearance": JSON.stringify({ surface: "liquid-2" }) }).dataset.surface, undefined);
+  assert.equal(parseAppearance(JSON.stringify({ surface: "liquid" })).surface, "liquid");
+});
+
 test("the token is a layout token whose grammar is the list of materials", () => {
   assert.equal(themeToken("material")?.group, "layout");
-  const ok = parseThemeDoc({ name: "Mine", layout: { material: "liquid-glass" } });
-  assert.deepEqual(ok.issues, []);
-  assert.equal(compileTheme(ok.doc!).vars["--osio-material"], "liquid-glass");
-  for (const value of ["Liquid-Glass", "frosted", "liquid-glass; x", "none"]) {
+  for (const value of MATERIALS) {
+    const ok = parseThemeDoc({ name: "Mine", layout: { material: value } });
+    assert.deepEqual(ok.issues, [], value);
+    assert.equal(compileTheme(ok.doc!).vars["--osio-material"], value);
+  }
+  for (const value of ["Liquid-Glass", "frosted", "liquid-glass; x", "None"]) {
     const bad = parseThemeDoc({ name: "Mine", layout: { material: value } });
     assert.equal(bad.doc?.layout?.material, undefined, value);
     assert.ok(bad.issues.some((issue) => issue.path.join(".") === "layout.material"), value);
   }
   const schema = JSON.stringify(buildThemeSchema(() => ""));
-  assert.match(schema, /"enum":\["liquid-glass"\]/, "the editor offers the value");
+  assert.match(schema, /"enum":\["liquid-glass","none"\]/, "the editor offers the values");
 });
 
-test("index.html mirrors the cached material before first paint, compared whole, and not in safe mode", () => {
+test("index.html mirrors the material before first paint, compared whole, and not in safe mode", () => {
   const cache = (material: string) => ({ "osionos:theme-library": "{}", [THEME_VARS_KEY]: JSON.stringify({ v: 1, vars: { "--osio-material": material, "--osio-radius-pane": "18px" } }) });
   assert.equal(firstPaint(cache("liquid-glass")).dataset.material, "liquid-glass");
-  for (const value of ["Liquid-Glass", " liquid-glass", "glass"]) assert.equal(firstPaint(cache(value)).dataset.material, undefined, value);
+  for (const value of ["Liquid-Glass", " liquid-glass", "glass", "none"]) assert.equal(firstPaint(cache(value)).dataset.material, undefined, value);
   const safe = firstPaint(cache("liquid-glass"), "?theme=safe");
   assert.deepEqual([safe.dataset.material, safe.vars], [undefined, {}]);
   const off = firstPaint({ ...cache("liquid-glass"), "osio.themes": "0" });
   assert.deepEqual([off.dataset.material, off.vars], [undefined, {}]);
+
+  const liquid = { "osionos:appearance": JSON.stringify({ surface: "liquid" }) };
+  const onDefault = firstPaint({ ...liquid, "osionos:palette": "nord" });
+  assert.deepEqual([onDefault.dataset.surface, onDefault.dataset.material], ["liquid", "liquid-glass"], "the surface, with no theme");
+  assert.equal(firstPaint({ ...liquid, ...cache("glass") }).dataset.material, "liquid-glass", "the surface, on a theme with no say");
+  assert.equal(firstPaint({ ...liquid, ...cache("none") }).dataset.material, undefined, "the surface, on a theme that refuses");
+  assert.equal(firstPaint(liquid, "?theme=safe").dataset.material, undefined, "the surface, in safe mode");
+  assert.equal(firstPaint({ ...liquid, "osio.themes": "off" }).dataset.material, undefined, "the surface, with themes off");
 });
 
 test("Liquid Glass ships as layout and motion only: it follows the person's mode and palette", () => {
@@ -203,55 +252,3 @@ test("every class and hook the material's selectors name still exists in the app
   assert.ok(literals.size >= 8 && hooks.size >= 8 && classes.size >= 4);
   for (const wanted of [...literals, ...hooks, ...classes]) assert.ok(code.includes(wanted), `nothing in the app spells ${wanted}`);
 });
-
-const blend = (front: string, share: number, back: string): string => {
-  const [fg, bg] = [hexToRgb(front), hexToRgb(back)];
-  const channel = (key: "r" | "g" | "b") => Math.round(fg[key] * share + bg[key] * (1 - share));
-  return rgbToHex({ r: channel("r"), g: channel("g"), b: channel("b") });
-};
-
-/** The first capture of `pattern` in `css`, as a share between 0 and 1. */
-function share(css: string, pattern: RegExp, what: string): number {
-  const found = pattern.exec(css);
-  assert.ok(found, `${what} not found`);
-  return Number(found[1]) / 100;
-}
-
-const CONSUMERS = String.raw`:where\(\.osio-surface-overlay, \[class\*="bg-\[var\(--osio-overlay-bg\)\]"\]\)\s*\{`;
-const TINT = String.raw`\s*background-color: color-mix\(in srgb, var\(--osio-overlay-bg\) (\d+)%, transparent\);`;
-const tint = {
-  light: share(surface, new RegExp(String.raw`\[data-material="liquid-glass"\] ${CONSUMERS}${TINT}\s*--osio-fg-subtle: var\(--lg-fg-subtle\);`), "the light tint with its lifted subtle text"),
-  dark: share(surface, new RegExp(String.raw`\[data-material="liquid-glass"\]\[data-theme="dark"\] ${CONSUMERS}${TINT}\s*--osio-fg-muted: var\(--lg-fg-muted\);`), "the dark tint with its lifted muted text"),
-};
-const [lightRoot, darkRoot] = sheets[0].split(':root[data-material="liquid-glass"][data-theme="dark"]');
-const LIFT = (tone: string) => new RegExp(String.raw`--lg-fg-${tone}: color-mix\(in srgb, var\(--osio-fg-default\) (\d+)%, var\(--osio-fg-${tone}\)\);`);
-const lift = {
-  light: { muted: 0, subtle: share(lightRoot, LIFT("subtle"), "light subtle lift") },
-  dark: { muted: share(darkRoot, LIFT("muted"), "dark muted lift"), subtle: share(darkRoot, LIFT("subtle"), "dark subtle lift") },
-};
-
-test("the see-through menu keeps most of its own colour: at least 60% in light, 70% in dark", () => {
-  assert.ok(tint.light >= 0.6 && tint.dark >= 0.7, JSON.stringify(tint));
-  assert.match(readAppFile("src/app/styles/recipes.css"), /--osio-overlay-bg: var\(--osio-bg-elevated\);/);
-  assert.match(surface, /\[data-material="liquid-glass"\]\) :where\(.*\)\s*\{[^}]*--osio-fg-muted: inherit;\s*--osio-fg-subtle: inherit;/, "the solid fallback gives the text its own colours back");
-});
-
-for (const palette of PALETTES) {
-  for (const mode of MODES as readonly ("light" | "dark")[]) {
-    test(`palette "${palette.id}" ${mode}: text on the see-through menu reaches 4.5:1 over black and over white`, () => {
-      const tokens = resolvedTokens(palette, mode);
-      const text = {
-        default: tokens["--osio-fg-default"],
-        muted: blend(tokens["--osio-fg-default"], lift[mode].muted, tokens["--osio-fg-muted"]),
-        subtle: blend(tokens["--osio-fg-default"], lift[mode].subtle, tokens["--osio-fg-subtle"]),
-      };
-      for (const backdrop of ["#000000", "#ffffff"]) {
-        const ground = blend(tokens["--osio-bg-elevated"], tint[mode], backdrop);
-        for (const [tone, colour] of Object.entries(text)) {
-          const ratio = contrastRatio(colour, ground);
-          assert.ok(ratio >= 4.5, `${tone} text ${colour} on ${ground} (over ${backdrop}) is ${ratio.toFixed(2)}:1`);
-        }
-      }
-    });
-  }
-}

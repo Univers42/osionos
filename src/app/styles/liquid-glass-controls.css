@@ -51,7 +51,7 @@
     background-color var(--osio-dur-fast) var(--osio-ease-standard),
     border-color var(--osio-dur-fast) var(--osio-ease-standard),
     color var(--osio-dur-fast) var(--osio-ease-standard),
-    box-shadow var(--osio-dur-base) var(--osio-ease-standard),
+    box-shadow var(--lg-shadow-dur, var(--osio-dur-base)) var(--osio-ease-standard),
     --lg-gloss-now var(--osio-dur-base) var(--osio-ease-standard),
     scale var(--osio-dur-base) var(--osio-ease-spring);
 }
@@ -126,7 +126,56 @@
   }
 }
 
-/* Small solid pieces take the lit edge only. */
-:root[data-material="liquid-glass"] :is(.osio-chip, [data-testid="launcher-trigger"]):not(:focus-visible) {
+/* A chip takes the lit edge only; the search field, a capsule of glass, takes the whole rim. */
+:root[data-material="liquid-glass"] .osio-chip:not(:focus-visible) {
   box-shadow: inset 0 1px 0 var(--lg-rim-lo);
+}
+
+:root[data-material="liquid-glass"] [data-testid="launcher-trigger"]:not(:focus-visible) {
+  box-shadow: var(--lg-rim);
+}
+
+/* The press light: while a control is held, two colours bloom in from opposite corners (the
+   accent and its neighbour, --lg-bloom-*), as light does through the edge of thick glass. They
+   are inset shadows, so they cover nothing outside the control, need no layer and no script,
+   and fade out on the control's own box-shadow transition. The light comes in fast
+   (--lg-shadow-dur) so a quick click still shows it. The second layer is an empty outer
+   shadow: it pairs with the drop a filled button casts at rest, so the list interpolates
+   instead of jumping, and the button loses that drop while it is down.
+   While it is on, secondary text inside the control takes the primary colour: the light
+   changes the ground, and only the primary keeps 4.5:1 over it on every palette.
+   Not on: anything in the danger colour and a toned menu row (their colour is the signal, and
+   it is not proven over the light), the keyboard-active row of a listbox (its accent bar is a
+   shadow too), anything draggable (a drag holds :active), a focus ring, and a person's own
+   Press feedback. */
+:root[data-material="liquid-glass"] .osio-menu-item {
+  transition:
+    background-color var(--osio-dur-fast) var(--osio-ease-standard),
+    box-shadow var(--lg-shadow-dur, var(--osio-dur-base)) var(--osio-ease-standard);
+}
+
+:root[data-material="liquid-glass"]:not([data-press-feedback]) :is(
+  [data-osio-button]:not([class*="var(--osio-danger)"]),
+  .osio-menu-item:not([aria-selected="true"], [data-tone]),
+  [role="tab"],
+  [data-testid="launcher-trigger"]
+):active:not(:disabled, [aria-disabled="true"], [draggable="true"], :focus-visible) {
+  --lg-shadow-dur: var(--osio-dur-instant);
+  --osio-fg-muted: var(--osio-fg-default);
+  --osio-fg-subtle: var(--osio-fg-default);
+  box-shadow: var(--lg-rim), 0 0 transparent, inset 10px -14px 22px -10px var(--lg-bloom-a), inset -10px 14px 22px -10px var(--lg-bloom-b);
+}
+
+/* On a filled button the light stays on the edge: its label may be light or dark, so no
+   colour under it is safe on every palette. Two neighbours of the accent run along opposite
+   corners and reach 5px in (liquid-glass-contrast.test.ts holds that number).
+   Caveat: a label closer than 6px to its button's edge would sit on the light; the kit's
+   buttons keep 8px. */
+:root[data-material="liquid-glass"] [data-osio-button][class*="bg-[var(--osio-accent)]"] {
+  --lg-bloom-a: oklch(from var(--osio-accent) max(l, 0.8) c calc(h + 70) / calc(0.95 * var(--lg-bloom-on)));
+  --lg-bloom-b: oklch(from var(--osio-accent) max(l, 0.8) c calc(h - 55) / calc(0.85 * var(--lg-bloom-on)));
+}
+
+:root[data-material="liquid-glass"]:not([data-press-feedback]) [data-osio-button][class*="bg-[var(--osio-accent)]"]:active:not(:disabled, [aria-disabled="true"], [draggable="true"], :focus-visible) {
+  box-shadow: var(--lg-rim), 0 0 transparent, inset 2px -2px 3px 0 var(--lg-bloom-a), inset -2px 2px 3px 0 var(--lg-bloom-b);
 }

@@ -102,7 +102,7 @@ export function inlineSettings(): InlineSetting[] {
     axisSetting("density", ["spacing", "compact"]),
     axisSetting("radius", ["rounded", "radius"]),
     axisSetting("uiScale", ["font", "zoom", "scale"]),
-    axisSetting("surface", ["glass", "blur", "transparency"]),
+    axisSetting("surface", ["glass", "liquid", "blur", "transparency"]),
     axisSetting("elevation", ["shadow", "elevation"]),
     axisSetting("borders", ["outline"]),
     axisSetting("caretColor", ["cursor"]),

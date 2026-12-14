@@ -28,12 +28,17 @@ const FROSTED = 'color-mix(in srgb, var(--osio-bg-elevated) 55%, transparent)';
 const AURORA =
   'radial-gradient(70% 90% at 15% 10%, color-mix(in srgb, var(--osio-accent) 35%, transparent), transparent 70%), radial-gradient(70% 90% at 90% 90%, color-mix(in srgb, var(--osio-accent) 25%, transparent), transparent 70%), var(--osio-bg-canvas)';
 
+/** The Liquid Glass canvas in small: the accent and two of its neighbours, one per corner. */
+const LIT =
+  'radial-gradient(60% 80% at 8% 6%, color-mix(in srgb, var(--osio-accent) 45%, transparent), transparent 72%), radial-gradient(60% 80% at 94% 0%, color-mix(in srgb, oklch(from var(--osio-accent) l c calc(h + 70)) 38%, transparent), transparent 72%), radial-gradient(60% 80% at 90% 100%, color-mix(in srgb, oklch(from var(--osio-accent) l c calc(h - 55)) 32%, transparent), transparent 72%), var(--osio-bg-canvas)';
+
 const LOOKS: Record<StyleId, Look> = {
   calm: { radius: '6px', shadow: 'var(--osio-e1)', border: '1px solid var(--osio-border-default)', card: SOLID },
   paper: { radius: '1px', shadow: 'none', border: '1px solid var(--osio-border-strong)', card: SOLID },
   soft: { radius: '10px', shadow: 'var(--osio-e4)', border: '1px solid transparent', card: SOLID },
   frost: { radius: '6px', shadow: 'var(--osio-e1)', border: '1px solid var(--osio-border-default)', card: FROSTED },
   aurora: { radius: '10px', shadow: 'var(--osio-e4)', border: '1px solid transparent', card: FROSTED, canvas: AURORA },
+  liquid: { radius: '10px', shadow: 'inset 1px 1px 0 rgb(255 255 255 / 0.5), var(--osio-e2)', border: '1px solid transparent', card: FROSTED, canvas: LIT },
 };
 
 /** A static miniature of one style: a canvas, a sidebar strip and a page card. No blur: the translucency is a colour mix over a coloured blob. */

@@ -13,7 +13,7 @@ export const PREFERENCE_SETTINGS_SECTIONS: readonly SettingsSection[] = [
     subtitle: `Theme, color, density and background of ${BRAND.name}`, icon: Palette,
     anchors: [
       { id: "appearance", label: "Theme", keywords: ["appearance", "theme", "dark", "light"] },
-      { id: "style", label: "Style", keywords: ["preset", "classic", "paper", "soft", "frost", "frosted", "aurora", "glass", "surface", "depth", "shadow", "borders"] },
+      { id: "style", label: "Style", keywords: ["preset", "classic", "paper", "soft", "frost", "frosted", "aurora", "glass", "liquid", "surface", "depth", "shadow", "borders"] },
       { id: "color", label: "Color", keywords: ["accent", "caret", "cursor", "color", "colour", "hue", "palette"] },
       { id: "layout", label: "Layout and text", keywords: ["density", "compact", "corners", "radius", "round", "text size", "font size", "zoom"] },
       { id: "backgrounds", label: "Background", keywords: ["background", "wallpaper", "pattern", "photo", "unsplash", "gradient", "messenger", "sidebar"] },

@@ -20,8 +20,8 @@ import { COLOR_TOKEN_ROWS } from "./themeTokens.colors";
 
 export type ThemeTokenKind = "color" | "length" | "number" | "font" | "shadow" | "duration" | "easing" | "line-style" | "letter-case" | "font-style" | "text-line" | "material";
 
-/** Every value the `material` token takes. themeApply.ts mirrors one of these, and nothing else, to <html data-material>. */
-export const MATERIALS: readonly string[] = ["liquid-glass"];
+/** Every value the `material` token takes: a material <html data-material> can wear, or "none", a theme's refusal of the one the Liquid Glass surface would put on it (material.ts). */
+export const MATERIALS: readonly string[] = ["liquid-glass", "none"];
 export type ThemeGroup = "colors" | "layout" | "fonts";
 
 export interface ThemeToken {

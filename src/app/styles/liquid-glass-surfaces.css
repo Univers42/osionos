@@ -1,0 +1,171 @@
+/* Liquid Glass, what is see-through: the lit canvas, the chrome that lets it through (the
+   sidebar card, a pane's tab strip, the search field) and the floating layers, which are the
+   only ones that blur. liquid-glass.css holds the knobs. This is the one sheet of the material
+   allowed a translucent colour, a backdrop-filter or an outer shadow, and
+   tests/canvas/liquid-glass-surfaces.test.ts lists every selector that has one.
+
+   What stays opaque, and why:
+   - A pane's reading ground. Text scrolls on it, and a backdrop-filter under the scrolling page
+     cost 59.0 -> 24.4 fps (backgrounds.css). The tab strip above it is see-through with no
+     filter: the canvas behind it is a static gradient, so there is nothing to blur.
+   - The dock and every code surface (--osio-code-bg): a framed file page is transparent and
+     shows that ground (groot ADR 0099).
+   - Everything under compact density, zen and a phone: no frame gap, so no canvas to show.
+   Reduced transparency, forced colours and more contrast put every ground back solid (the last
+   block). A browser that does not know one of those features keeps the glass: it cannot signal
+   the preference.
+   Caveat: the tints and the light strengths are sized so text keeps 4.5:1 on the 13 palettes
+   and on every shipped theme that does not refuse the material; a person's own theme is not
+   checked, and the theme editor's contrast report does not model a see-through ground. */
+
+@supports (color: oklch(from red l c h)) {
+  /* The four lights are the accent held in a band of lightness, then turned 70, -55 and 160
+     degrees. The band is near the canvas's own lightness (pale on a light canvas, deep on a
+     dark one), which is what lets a light be strong and the glass over it thin while text
+     still reads; it also keeps a near-black or near-white accent (Mono) a light and not a
+     smudge.
+     Caveat: at these lightnesses most hues leave sRGB at the accent's chroma and the browser
+     maps them back its own way; the contrast test computes both the clipped and the
+     chroma-reduced colour. */
+  :root[data-material="liquid-glass"] {
+    --lg-light: oklch(from var(--osio-accent) clamp(0.8, l, 0.9) c h);
+  }
+
+  :root[data-material="liquid-glass"][data-theme="dark"] {
+    --lg-light: oklch(from var(--osio-accent) clamp(0.3, l, 0.46) calc(c * 1.3) h);
+  }
+
+  /* One light per corner, centred where the glass chrome is (the sidebar's head and foot, the
+     ends of the tab strips), and no two overlap (the test checks their boxes): the strongest
+     colour anywhere on the canvas is one light at its own strength, which is what the chrome
+     tint is sized against. Static: no animation, no fixed attachment. The grain is 7% noise,
+     so gradients this wide do not band in 8 bits. */
+  :root[data-material="liquid-glass"] [data-osio-shell] {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      radial-gradient(48% 56% at 12% 8%, color-mix(in srgb, var(--lg-light) 64%, transparent), transparent 72%),
+      radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
+      radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
+      radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%),
+      var(--osio-bg-canvas);
+  }
+}
+
+/* Chrome, only where the frame gap exists. Each sets its own ground and never
+   --osio-bg-surface, so sticky headers, menus and inputs inside stay opaque. Secondary text is
+   lifted towards the primary on these grounds (--lg-fg-*, liquid-glass.css). Peek floats over
+   the page and stays solid. */
+@media (width > 767.98px) {
+  :root:not([data-density="compact"])[data-material="liquid-glass"] aside:not([data-sidebar-mode="peek"]) [data-osio-sidebar-card] {
+    background-color: color-mix(in srgb, var(--osio-bg-surface) var(--lg-chrome-tint), transparent);
+    background-image: linear-gradient(140deg, var(--lg-sheen), transparent 36%);
+    --osio-fg-muted: var(--lg-fg-muted);
+    --osio-fg-subtle: var(--lg-fg-subtle);
+  }
+
+  /* The pane's ground is glass at its top edge and solid from the bottom of the tab strip
+     (2.25rem, TabStrip's h-9) down: the page reads on an opaque ground. */
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-pane] {
+    background-color: transparent;
+    background-image:
+      linear-gradient(140deg, var(--lg-sheen), transparent 22%),
+      linear-gradient(to bottom, color-mix(in srgb, var(--osio-bg-surface) var(--lg-chrome-tint), transparent), var(--osio-bg-surface) 2.25rem);
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-tabstrip] {
+    --osio-fg-muted: var(--lg-fg-muted);
+    --osio-fg-subtle: var(--lg-fg-subtle);
+  }
+
+  /* The search field: a capsule of the same glass, brighter under the pointer. */
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"] {
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--osio-bg-surface) var(--lg-chrome-tint), transparent);
+    transition:
+      background-color var(--osio-dur-base) var(--osio-ease-standard),
+      color var(--osio-dur-fast) var(--osio-ease-standard),
+      box-shadow var(--lg-shadow-dur, var(--osio-dur-base)) var(--osio-ease-standard);
+    --osio-fg-muted: var(--lg-fg-muted);
+    --osio-fg-subtle: var(--lg-fg-subtle);
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"]:hover {
+    background-color: color-mix(in srgb, var(--osio-bg-surface) 82%, transparent);
+  }
+}
+
+/* Floating layers (menus, popovers, dropdown lists, dialogs): the one real blur. The backdrop
+   is blurred, saturated, then squeezed into a band of lightness (contrast, brightness) so the
+   tint over it can be thinner than a plain blur allows and text still keeps 4.5:1 over a black
+   and over a white backdrop (least tints: 71% light, 64% dark; a plain blur needs 88% and
+   94%). A lit band falls from the top edge in light; in dark any white over the ground costs
+   more contrast than some palettes have, so the top edge is lit by the rim alone.
+   Precedence, one declaration per element: this rule comes after surface.css with the same
+   specificity, so on a person who also picked Frosted or Glass the material's ground and
+   filter win whole. Every number in the filter is a literal: no theme token reaches it.
+   Caveat: keyed on the consumer spellings surface.css keys on; a floating layer spelled any
+   other way stays opaque. */
+@media (width > 767.98px) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    :root:not([data-density="compact"])[data-material="liquid-glass"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      background-color: color-mix(in srgb, var(--osio-overlay-bg) 75%, transparent);
+      background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--lg-float-lit)), transparent 3.5rem);
+      -webkit-backdrop-filter: blur(28px) saturate(1.8) contrast(0.3) brightness(1.6);
+      backdrop-filter: blur(28px) saturate(1.8) contrast(0.3) brightness(1.6);
+      --osio-fg-muted: var(--lg-fg-muted);
+      --osio-fg-subtle: var(--lg-fg-subtle);
+    }
+
+    :root:not([data-density="compact"])[data-material="liquid-glass"][data-theme="dark"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      background-color: color-mix(in srgb, var(--osio-overlay-bg) 70%, transparent);
+      -webkit-backdrop-filter: blur(28px) saturate(1.8) brightness(0.35);
+      backdrop-filter: blur(28px) saturate(1.8) brightness(0.35);
+    }
+  }
+}
+
+/* A sticky header inside a floating layer (the launcher's section labels) wears the consumer
+   class so the rows passing under it do not show through. On glass that class would tint, light
+   and blur it a second time, and a filter nested in a filtered layer redraws the layer's own
+   tint: the label showed as a band (measured in dark, both with the consumer rule and with a
+   blur of its own). So the label takes no ground and scrolls with its rows instead of pinning.
+   :is(*, [data-theme]) lifts the rule over the dark one above. */
+@media (width > 767.98px) {
+  @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+    :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme]) [class*="sticky"][class*="bg-[var(--osio-overlay-bg)]"] {
+      position: static;
+      background-color: transparent;
+      background-image: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+  :root[data-material="liquid-glass"] [data-osio-shell] {
+    background: var(--osio-bg-canvas);
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] aside:not([data-sidebar-mode="peek"]) [data-osio-sidebar-card],
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-pane],
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"]:is(*, :hover) {
+    background-color: var(--osio-bg-surface);
+    background-image: none;
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"] aside:not([data-sidebar-mode="peek"]) [data-osio-sidebar-card],
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-tabstrip],
+  :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"],
+  :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    --osio-fg-muted: inherit;
+    --osio-fg-subtle: inherit;
+  }
+
+  :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    background-color: var(--osio-overlay-bg);
+    background-image: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

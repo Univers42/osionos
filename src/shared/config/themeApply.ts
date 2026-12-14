@@ -13,10 +13,9 @@
 // The one writer of a custom theme on <html>. Its `--osio-*` map goes on
 // <html style>, where an inline property beats every palette and accent
 // selector; the light/dark and palette it pins go through theme.ts. A theme's
-// `material` token is also mirrored to <html data-material>, which is what the
-// material's stylesheets select on (liquid-glass.css): only a value from
-// MATERIALS, compared whole, ever becomes the attribute. The map is
-// also cached for index.html, which writes it before first paint.
+// `material` token is also handed to material.ts, the one writer of
+// <html data-material>: only a value from MATERIALS, compared whole, is
+// passed on. The map is also cached for index.html, which writes it before first paint.
 // readCompiledTheme filters that cache the way index.html does, so a tampered
 // cache cannot do more than the app itself could.
 
@@ -24,6 +23,7 @@ import { isSafeTokenValue } from "../../../scripts/bridge-theme-rules.mjs";
 
 import { compileDefaultTheme, shownDefaultThemeName } from "./defaultLook";
 import { isThemesEnabled } from "./featureFlags";
+import { gateMaterial, setThemeMaterial } from "./material";
 import { PALETTES, setThemeOverrides, subscribeThemeChoice } from "./theme";
 import type { CompiledTheme } from "./themeDoc";
 import { MATERIALS } from "./themeTokens";
@@ -43,11 +43,10 @@ let showingImplicitDefault = false;
  */
 export function applyCompiledTheme(theme: CompiledTheme | null, yields = false) {
   if (typeof document === "undefined") return;
-  const { style, dataset } = document.documentElement;
+  const { style } = document.documentElement;
   const next = theme?.vars ?? {};
   const material = next["--osio-material"];
-  if (material !== undefined && MATERIALS.includes(material)) dataset.material = material;
-  else delete dataset.material;
+  setThemeMaterial(material !== undefined && MATERIALS.includes(material) ? material : undefined);
   for (const name of Object.keys(applied)) {
     if (!Object.hasOwn(next, name)) style.removeProperty(name);
   }
@@ -91,6 +90,8 @@ export function readCompiledTheme(): CompiledTheme | null {
 export function isThemeSafeMode(): boolean {
   return /[?&]theme=safe(?:&|$)/.test(globalThis.location?.search ?? "");
 }
+
+gateMaterial(() => isThemesEnabled() && !isThemeSafeMode());
 
 /**
  * The boot pass (App mount): applies the cached theme, else the default theme to a person who

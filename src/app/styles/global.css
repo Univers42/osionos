@@ -41,9 +41,11 @@
 @import "./backgrounds.css";
 @import "./bots.css";
 @import "./motion.css";
-/* The liquid-glass material a theme turns on (the `material` token): rim, gloss, lens, controls. */
+/* The liquid-glass material (a theme's `material` token, or the Liquid Glass surface): rim, gloss,
+   lens, controls, then what is see-through. */
 @import "./liquid-glass.css";
 @import "./liquid-glass-controls.css";
+@import "./liquid-glass-surfaces.css";
 /* Settings section motion and the phone list that pushes a section over it. */
 @import "./settings.css";
 @import "./launcher.css";

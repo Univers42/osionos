@@ -1,6 +1,6 @@
 import type { Appearance } from "./theme";
 
-export type StyleId = "calm" | "paper" | "soft" | "frost" | "aurora";
+export type StyleId = "calm" | "paper" | "soft" | "frost" | "aurora" | "liquid";
 
 export interface StylePreset {
   id: StyleId;
@@ -18,6 +18,7 @@ export const STYLE_PRESETS: readonly StylePreset[] = [
   { id: "soft", label: "Soft", description: "Round corners, deep shadows, no lines", patch: { surface: "solid", elevation: "deep", borders: "none", radius: "round" } },
   { id: "frost", label: "Frost", description: "Frosted, see-through panels", patch: { surface: "frosted", elevation: "default", borders: "default", radius: "default" } },
   { id: "aurora", label: "Aurora", description: "Glass panels over a glowing canvas", patch: { surface: "glass", elevation: "deep", borders: "none", radius: "round" } },
+  { id: "liquid", label: "Liquid Glass", description: "Lit canvas, glass chrome, blurred menus, on any theme", patch: { surface: "liquid", elevation: "default", borders: "default", radius: "round" } },
 ];
 
 /** The id of the style whose surface, depth and borders the appearance matches, or null ("Custom"). Corners are applied by a preset but not compared: a later corner tweak keeps the style. Derived, never stored. */

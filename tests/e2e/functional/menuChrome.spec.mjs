@@ -264,7 +264,15 @@ test.describe("editor menu chrome", () => {
     expect(style.weight).toBe("500");
     expect(style.spacing).toBe("normal");
     expect(style.size).toBe(await resolveToken(page, "font-size", "--osio-font-size-xs"));
-    expect(style.color).toBe(await resolveToken(page, "color", "--osio-fg-muted"));
+    // Resolved where the label sits: a floating layer may re-scope the muted colour (Liquid Glass lifts it for its glass).
+    const muted = await label.evaluate((el) => {
+      const probe = el.parentElement.appendChild(document.createElement("span"));
+      probe.style.color = "var(--osio-fg-muted)";
+      const colour = getComputedStyle(probe).color;
+      probe.remove();
+      return colour;
+    });
+    expect(style.color).toBe(muted);
   });
 
   for (const mode of ["light", "dark"]) {
