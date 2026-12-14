@@ -9,7 +9,7 @@
 /*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
-// ADR 0110 BM1/BM2: which hosts count as private. Hosts go through the WHATWG URL parser first, so
+// ADR 0111 BM1/BM2: which hosts count as private. Hosts go through the WHATWG URL parser first, so
 // 2130706433 and 0x7f.1 are read as 127.0.0.1, the way Chromium connects to them. Same rules as groot's
 // apps/osionos-electron/desktop-browser-url.js.
 import { parseUrl } from "./browserUrl";

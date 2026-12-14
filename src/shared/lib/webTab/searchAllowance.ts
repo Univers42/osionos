@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// ADR 0110 BD9: the custom search templates this device's owner has allowed. Device-local on
+// ADR 0111 BD9: the custom search templates this device's owner has allowed. Device-local on
 // purpose: a template that arrives by sync must be seen here before it is used, so the record
 // of "seen" can never travel with it.
 

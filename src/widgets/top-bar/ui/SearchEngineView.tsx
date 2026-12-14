@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's "Web search engine" view (ADR 0110 BD7): pick one of the five fixed engines
+// The launcher's "Web search engine" view (ADR 0111 BD7): pick one of the five fixed engines
 // or type a custom template. A refused template is explained in place and changes nothing.
 
 import React, { useLayoutEffect, useRef, useState } from "react";

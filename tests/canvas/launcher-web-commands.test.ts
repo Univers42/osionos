@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 // The launcher's web tab commands and the "Web search engine" setting's decision
-// (ADR 0110 BD7): the five fixed engines, or a custom template only when it is one.
+// (ADR 0111 BD7): the five fixed engines, or a custom template only when it is one.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";

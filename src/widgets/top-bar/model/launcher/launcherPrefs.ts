@@ -22,7 +22,7 @@ import { isQuicklinkTemplate } from "./quicklinks";
 
 export interface LauncherAlias { alias: string; commandId: string }
 export interface Quicklink { id: string; name: string; keyword: string; template: string }
-/** `searchEngine` is the web search template (ADR 0110 BD7); absent means the default engine. */
+/** `searchEngine` is the web search template (ADR 0111 BD7); absent means the default engine. */
 export interface LauncherPrefs { aliases: LauncherAlias[]; quicklinks: Quicklink[]; searchEngine?: string }
 
 type AliasTarget = Pick<PaletteCommand, "id" | "label" | "destructive">;

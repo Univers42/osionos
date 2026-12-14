@@ -1,4 +1,4 @@
-// The web tab's backend seam (ADR 0110): the desktop's native view when the bridge has a
+// The web tab's backend seam (ADR 0111): the desktop's native view when the bridge has a
 // `browser`, an iframe otherwise. The iframe never frames the app itself, never tries an
 // http page under an https app, and opens the system browser without an opener.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// The web tab pane (ADR 0110): a restored tab loads nothing until Load is pressed (BD14), a view
+// The web tab pane (ADR 0111): a restored tab loads nothing until Load is pressed (BD14), a view
 // the desktop closed asks again (WM2/WM3), the web frame keeps the third-party sandbox, and the
 // pane places its native view through the shared slot detector (BD12).
 import assert from "node:assert/strict";

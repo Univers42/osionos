@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// ADR 0110 BD7/BD9: the web search engine is a launcher pref. A template that fails BD7 is
+// ADR 0111 BD7/BD9: the web search engine is a launcher pref. A template that fails BD7 is
 // refused with one line and the previous engine stays; the account copy wins a sync, and it
 // travels in its own patch so a bridge without the key still saves aliases and quicklinks.
 import assert from "node:assert/strict";

@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 // The desktop web tab's placeholder: the native view is drawn over this box wherever it is
-// visible, and taken away (place null) while it is covered, hidden or unmounted (ADR 0110 BD12).
+// visible, and taken away (place null) while it is covered, hidden or unmounted (ADR 0111 BD12).
 import React, { useEffect, useRef } from "react";
 
 import { watchNativeViewSlot } from "@/shared/lib/dom/nativeViewSlot";

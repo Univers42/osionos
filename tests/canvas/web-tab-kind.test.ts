@@ -1,4 +1,4 @@
-// The web tab as a tab kind (ADR 0110): it opens in the focused pane with an address or a
+// The web tab as a tab kind (ADR 0111): it opens in the focused pane with an address or a
 // search, keeps its url and title across a reload, comes back as an empty web tab when the
 // stored url is no longer an address, is never an ActivePage (so never in recents), and its
 // view is closed whenever the tab leaves the layout, by any path.

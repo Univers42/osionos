@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// What a web tab shows, decided from plain data so the restore rule (ADR 0110 BD14) is
+// What a web tab shows, decided from plain data so the restore rule (ADR 0111 BD14) is
 // tested without a DOM: no page loads until the user asked for it in this session.
 import { isSearchIntent, type BrowserBackend, type BrowserChord, type BrowserProblem, type BrowserState, type OpenResult, type ProblemKind, type WebTabIntent } from "@/shared/lib/webTab";
 

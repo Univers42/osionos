@@ -12,7 +12,7 @@
 
 // Opening a web tab, and closing its view when the tab leaves the layout. The watch hangs on
 // the layout store rather than on each close button, so the strip, the desktop's close chord,
-// a pane closed whole or an identity switch all release the view the same way (ADR 0110 WM4).
+// a pane closed whole or an identity switch all release the view the same way (ADR 0111 WM4).
 import { displayHost } from "@/shared/lib/embed";
 import {
   browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, webTabMode,

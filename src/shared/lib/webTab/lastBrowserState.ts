@@ -1,4 +1,4 @@
-// The last state each web tab's view reported (ADR 0110). The view outlives its pane: moving a
+// The last state each web tab's view reported (ADR 0111). The view outlives its pane: moving a
 // tab to another pane or splitting remounts the pane while main's view stays live, and the
 // bridge has no state getter. A remounted pane starts from this entry, so it shows the page
 // rather than Load, and pressing Load can no longer reload a page that is already there.

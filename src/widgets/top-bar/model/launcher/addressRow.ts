@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The launcher's "Open <address>" row (ADR 0110): text the web tab reads as an address opens
+// The launcher's "Open <address>" row (ADR 0111): text the web tab reads as an address opens
 // in a web tab. Plain search only; the prefix modes never see it.
 import { normalizeBrowserUrl } from "@/shared/lib/webTab";
 

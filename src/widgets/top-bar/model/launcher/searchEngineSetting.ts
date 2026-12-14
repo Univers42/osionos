@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// The "Web search engine" setting (ADR 0110 BD7): one of the five fixed engines, or a custom
+// The "Web search engine" setting (ADR 0111 BD7): one of the five fixed engines, or a custom
 // template that isSearchTemplate accepts. A refused one changes nothing, so searches keep
 // the engine they had and the user reads one line saying why.
 
