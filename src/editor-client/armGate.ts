@@ -44,20 +44,32 @@ export interface ArmDeps {
   page: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState">;
   observe(target: Element, onEntry: (entry: VisibilityEntry) => void): () => void;
   onChange(armed: boolean): void;
+  /** Each change of the frame being drawn unobscured, armed or not. */
+  onVisible?(visible: boolean): void;
+  /** The page turned hidden; a blur is not reported here (MW86). */
+  onHidden?(): void;
 }
 
+export type VisibilityListener = { setVisible(visible: boolean): void; pageHidden(): void };
+
 /** Follows the frame's own events; the answer stops following. */
-export function watchArm({ target, view, page, observe, onChange }: ArmDeps): () => void {
+export function watchArm({ target, view, page, observe, onChange, onVisible, onHidden }: ArmDeps): () => void {
   let state = UNARMED;
   const feed = (event: ArmEvent) => {
     const next = nextArm(state, event);
     const changed = next.armed !== state.armed;
+    const seen = next.visible !== state.visible;
     state = next;
     if (changed) onChange(state.armed);
+    if (seen) onVisible?.(state.visible);
   };
   const onPointer = (event: Event) => feed({ type: "pointerdown", trusted: event.isTrusted });
   const onBlur = () => feed({ type: "blur" });
-  const onVisibility = () => { if (page.visibilityState === "hidden") feed({ type: "hidden" }); };
+  const onVisibility = () => {
+    if (page.visibilityState !== "hidden") return;
+    feed({ type: "hidden" });
+    onHidden?.();
+  };
   view.addEventListener("pointerdown", onPointer, true);
   view.addEventListener("blur", onBlur);
   page.addEventListener("visibilitychange", onVisibility);
@@ -78,13 +90,15 @@ export function observeVisibility(target: Element, onEntry: (entry: VisibilityEn
   return () => observer.disconnect();
 }
 
-/** Whether this frame may change its file now; always true where no gate applies (the node's own page). */
-export function useArmGate(gated: boolean, targetRef: React.RefObject<Element | null>): boolean {
+/** Whether this frame may change its file now; always true where no gate applies (the node's own page),
+ *  where `seen` is told the frame is visible too. `seen` is a dependency of the watch: pass a stable one. */
+export function useArmGate(gated: boolean, targetRef: React.RefObject<Element | null>, seen?: VisibilityListener): boolean {
   const [armed, setArmed] = React.useState(!gated);
   React.useEffect(() => {
     const target = targetRef.current;
+    if (!gated) seen?.setVisible(true);
     if (!gated || !target) return undefined;
-    return watchArm({ target, view: window, page: document, observe: observeVisibility, onChange: setArmed });
-  }, [gated, targetRef]);
+    return watchArm({ target, view: window, page: document, observe: observeVisibility, onChange: setArmed, onVisible: seen?.setVisible, onHidden: seen?.pageHidden });
+  }, [gated, targetRef, seen]);
   return armed;
 }

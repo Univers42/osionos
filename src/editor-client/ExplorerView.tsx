@@ -185,11 +185,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
 type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
 
 /** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
- *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
+ *  dragged row moves only when armed at its start, with no arming since, and still visible (MW86). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
   const viewRef = React.useRef<HTMLDivElement>(null);
-  const armed = useArmGate(props.session.desktop === true, viewRef);
   const [ledger] = React.useState(() => createDragLedger());
+  const armed = useArmGate(props.session.desktop === true, viewRef, ledger);
   React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
   return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };

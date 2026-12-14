@@ -50,6 +50,7 @@ function fakeFrame(visibilityState = "visible") {
   const listeners = new Map<string, (event: Event) => void>();
   const target = {} as Element;
   const changes: boolean[] = [];
+  const seen: string[] = [];
   let report: (value: VisibilityEntry) => void = () => {};
   let observing = false;
   const page = { visibilityState, addEventListener: (type: string, run: (event: Event) => void) => { listeners.set(type, run); }, removeEventListener: (type: string) => { listeners.delete(type); } };
@@ -58,9 +59,11 @@ function fakeFrame(visibilityState = "visible") {
     target, view: view as never, page: page as never,
     observe: (_target, onEntry) => { report = onEntry; observing = true; return () => { observing = false; }; },
     onChange: (armed) => changes.push(armed),
+    onVisible: (visible) => seen.push(visible ? "visible" : "covered"),
+    onHidden: () => seen.push("hidden"),
   });
   const fire = (type: string, isTrusted = true) => listeners.get(type)?.({ isTrusted } as Event);
-  return { changes, page, fire, report: (value: VisibilityEntry) => report(value), stop, listeners, isObserving: () => observing };
+  return { changes, seen, page, fire, report: (value: VisibilityEntry) => report(value), stop, listeners, isObserving: () => observing };
 }
 
 test("the watcher reports each change once and follows the frame's own events", () => {
@@ -87,6 +90,18 @@ test("a page that turns hidden disarms; one that stays visible does not", () => 
   frame.page.visibilityState = "hidden";
   frame.fire("visibilitychange");
   assert.deepEqual(frame.changes, [true, false]);
+});
+
+test("the watcher tells visibility apart from a blur, and a hidden page apart from both (MW86)", () => {
+  const frame = fakeFrame();
+  frame.report(entry(true));
+  frame.fire("pointerdown");
+  frame.fire("blur");
+  frame.report(entry(true, 1, 1));
+  frame.report(entry(true));
+  frame.page.visibilityState = "hidden";
+  frame.fire("visibilitychange");
+  assert.deepEqual(frame.seen, ["visible", "covered", "visible", "hidden"]);
 });
 
 test("stopping removes every listener and the observer", () => {

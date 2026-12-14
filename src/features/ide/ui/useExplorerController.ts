@@ -26,7 +26,7 @@ import { useExplorerFocus } from "./useExplorerFocus";
 import { useExplorerKeyDown } from "./useExplorerKeyDown";
 import { useExplorerReveal } from "./useExplorerReveal";
 import { useExplorerVirtualizer } from "./useExplorerVirtualizer";
-import { EXPLORER_DRAG_MIME } from "./WorkspaceExplorerRow";
+import { EXPLORER_DRAG_MIME, droppedRow } from "./WorkspaceExplorerRow";
 
 /** Payload sent to the host widget when a row requests its page actions menu.
  *  The widget builds the PageContextMenu from this; the explorer stays generic. */
@@ -190,7 +190,7 @@ export function useExplorerController(props: ExplorerControllerProps) {
     if (event.dataTransfer.types.includes(EXPLORER_DRAG_MIME) && drags.accepts()) event.preventDefault();
   };
   const onRootDrop = (event: React.DragEvent): void => {
-    const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
+    const from = droppedRow(drags, event.dataTransfer, event.nativeEvent.isTrusted);
     if (!from) return;
     event.preventDefault();
     if (parentOf(from) !== "") actions.moveTo(from, "");
