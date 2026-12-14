@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { MAX_PTY_WRITE, chunkPtyInput, hasLocalTerminal, localPtyApi, ptyDimension } from "../../src/features/ide/model/localPty.ts";
+import { MAX_PTY_WRITE, chunkPtyInput, hasLocalTerminal, localPtyApi, ptyDimension, ticketedPtyApi } from "../../src/features/ide/model/localPty.ts";
 import { fakePty } from "./support/local-pty-fakes.ts";
 
 function withDesktop<T>(desktop: unknown, run: () => T): T {
@@ -58,4 +58,14 @@ test("a chunk never ends between the two halves of one character", () => {
 
 test("a size reaches the shell as an integer from 1 to 1000", () => {
   assert.deepEqual([ptyDimension(0), ptyDimension(12.7), ptyDimension(1001), ptyDimension(Number.NaN)], [1, 12, 1000, 1]);
+});
+
+test("main's cwd ticket rides the next create only, and never a later one", async () => {
+  const desktop = fakePty(["p1", "p2", "p3"]);
+  const view = ticketedPtyApi(desktop.api);
+  await view.api.create(80, 24);
+  view.hold("t-1");
+  await view.api.create(100, 30);
+  await view.api.create(80, 24);
+  assert.deepEqual(desktop.of("create"), [["create", 80, 24], ["create", 100, 30, "t-1"], ["create", 80, 24]]);
 });

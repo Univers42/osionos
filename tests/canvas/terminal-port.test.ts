@@ -25,7 +25,7 @@ async function until(arrived: () => boolean) {
 
 const SELF = { name: "the app's window" };
 
-function panel(created: Array<string | null | Error> = ["p1", "p2"], portWaitMs?: number) {
+function panel(created: Array<string | null | Error | { why: string }> = ["p1", "p2"], portWaitMs?: number) {
   const desktop = fakePty(created);
   const control = fakePort("control");
   const router = servePtyToFrame(control, desktop.api, SELF, portWaitMs);
@@ -153,6 +153,16 @@ test("a refused create answers null, a failed one answers failed", async () => {
   p.ask(2);
   await settle();
   assert.deepEqual(p.replies(), [{ op: "created", req: 1, id: null }, { op: "created", req: 2, id: null, failed: true }]);
+  p.router.stop();
+});
+
+test("a full window answers refused and a refused ticket answers failed, never a shell", async () => {
+  const p = panel([{ why: "terminal-full" }, { why: "ticket" }]);
+  p.ask(1);
+  p.ask(2);
+  await settle();
+  assert.deepEqual(p.replies(), [{ op: "created", req: 1, id: null }, { op: "created", req: 2, id: null, failed: true }]);
+  assert.equal(p.desktop.of("kill").length, 0);
   p.router.stop();
 });
 

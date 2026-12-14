@@ -5,11 +5,30 @@
 // A shell's I/O never crosses this API: after create, the preload posts that pty's own port to this
 // window (`PTY_PORT_MESSAGE`, ptyPortRouter.ts), and keystrokes and output travel on it.
 
+/** Why main refused a shell: the window holds eight already, or its cwd ticket was not one it minted. */
+export type PtyRefusal = { why: string };
+
 export interface LocalPtyApi {
-  /** A pty id, or null when refused (eight already open in this window). */
-  create(cols: number, rows: number): Promise<string | null>;
+  /** A pty id, or null / a refusal when main started none. A ticket (groot ADR 0109) starts the
+   *  shell in the folder main resolved for it; the page never sees that folder. */
+  create(cols: number, rows: number, ticket?: string): Promise<string | null | PtyRefusal>;
   kill(id: string): void;
   onExit(id: string, cb: (exitCode: number) => void): () => void;
+  /** The files edition's view only: main asks for a terminal in a folder, by ticket. */
+  onOpen?(cb: (ticket: string) => void): void;
+}
+
+/** `api` whose next create carries the ticket main sent, once.
+ *  Caveat: the ticket goes to whichever create comes next; a "+" clicked in the same instant
+ *  opens in the folder and the asked-for terminal at home. */
+export function ticketedPtyApi(api: LocalPtyApi): { api: LocalPtyApi; hold(ticket: string): void } {
+  let pending: string | null = null;
+  const create = (cols: number, rows: number) => {
+    const ticket = pending;
+    pending = null;
+    return ticket === null ? api.create(cols, rows) : api.create(cols, rows, ticket);
+  };
+  return { api: { ...api, create }, hold: (ticket) => { pending = ticket; } };
 }
 
 /** The pty host drops a write longer than this. */
