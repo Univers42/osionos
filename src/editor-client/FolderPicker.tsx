@@ -20,7 +20,8 @@ const describe = (error: unknown): string => {
 const join = (base: string, name: string): string => (base ? `${base}/${name}` : name);
 const parent = (path: string): string => path.split("/").slice(0, -1).join("/");
 
-export const FolderPicker: React.FC<{ client: NodeFsClient; onOpened(): void; onCancel(): void }> = ({ client, onOpened, onCancel }) => {
+/** `hiddenFolders` is false where the host refuses them: a machine over SSH (MS22). */
+export const FolderPicker: React.FC<{ client: NodeFsClient; hiddenFolders: boolean; onOpened(): void; onCancel(): void }> = ({ client, hiddenFolders, onOpened, onCancel }) => {
   const [path, setPath] = React.useState("");
   const [hidden, setHidden] = React.useState(false);
   const [filter, setFilter] = React.useState("");
@@ -105,9 +106,11 @@ export const FolderPicker: React.FC<{ client: NodeFsClient; onOpened(): void; on
         {status.kind === "ready" && status.listing.truncated && <p className="px-1 py-1 text-xs text-[var(--osio-fg-muted)]">Showing the first 2000 folders. Filter to narrow it down.</p>}
       </div>
       {failure && <p role="alert" className="text-xs text-[var(--osio-danger)]">{failure}</p>}
-      <label className="flex items-center gap-1.5 text-xs text-[var(--osio-fg-muted)]">
-        <input name="show-hidden-folders" type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Show hidden folders
-      </label>
+      {hiddenFolders && (
+        <label className="flex items-center gap-1.5 text-xs text-[var(--osio-fg-muted)]">
+          <input name="show-hidden-folders" type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Show hidden folders
+        </label>
+      )}
       <div className="flex justify-end gap-1.5">
         <Button size="sm" onClick={onCancel}>Cancel</Button>
         <Button size="sm" tone="primary" disabled={!canOpen} onClick={openSelection}>{path ? "Open this folder" : "Open selected"}</Button>

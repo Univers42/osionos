@@ -174,7 +174,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRe
   }, [picking, native, session, loadRoots]);
 
   if (picking && native) return null;
-  if (picking) return <FolderPicker client={session.client} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
+  if (picking) return <FolderPicker client={session.client} hiddenFolders={session.machine === undefined} onCancel={() => setPicking(false)} onOpened={() => { setPicking(false); loadRoots(); session.peers.postMessage({ type: "roots-changed" }); }} />;
   if (roots === null) return null;
   if (roots.length === 0) {
     return (
