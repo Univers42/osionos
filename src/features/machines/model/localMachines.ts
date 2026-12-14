@@ -131,6 +131,9 @@ const ADD_FAILURES: Record<string, string> = {
   "403:system_declined": "You declined this machine in ASAP's box, so nothing was added.",
   "409:routes_disagree": "These routes reach different computers. Keep only the routes to this machine.",
   "409:system_exists": "This machine is already in the Explorer.",
+  // One box at a time across the app (MS47): the add's own box was refused while another was open.
+  "429:busy": "Answer the box ASAP is already showing, then try again.",
+  "503:locked": "The keychain did not open ASAP's saved machines. Quit ASAP, open it again and choose Allow.",
 };
 const ADD_REFUSED = "ASAP refused these details. Check the name, user, port and addresses.";
 const ADD_FAILED = "ASAP could not add this machine. Try again.";

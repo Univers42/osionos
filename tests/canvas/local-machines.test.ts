@@ -116,6 +116,8 @@ test("each refusal of an add reads as its own fixed line, never the desktop's te
   assert.equal(said(403, "system_declined"), "You declined this machine in ASAP's box, so nothing was added.");
   assert.equal(said(409, "routes_disagree"), "These routes reach different computers. Keep only the routes to this machine.");
   assert.equal(said(409, "system_exists"), "This machine is already in the Explorer.");
+  assert.equal(said(429, "busy"), "Answer the box ASAP is already showing, then try again.");
+  assert.equal(said(503, "locked"), "The keychain did not open ASAP's saved machines. Quit ASAP, open it again and choose Allow.");
   assert.equal(said(422, "bad_label"), "ASAP refused these details. Check the name, user, port and addresses.");
   assert.equal(said(500, "kaboom"), "ASAP could not add this machine. Try again.");
   assert.equal(addFailure(new Error("network down 10.0.0.2")), "ASAP could not add this machine. Try again.");
