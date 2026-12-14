@@ -12,7 +12,7 @@
 
 // What a web tab shows, decided from plain data so the restore rule (ADR 0109 BD14) is
 // tested without a DOM: no page loads until the user asked for it in this session.
-import type { BrowserBackend, BrowserChord, BrowserProblem, BrowserState, OpenResult, ProblemKind, WebTabIntent } from "@/shared/lib/webTab";
+import { isSearchIntent, type BrowserBackend, type BrowserChord, type BrowserProblem, type BrowserState, type OpenResult, type ProblemKind, type WebTabIntent } from "@/shared/lib/webTab";
 
 export type PaneView = "blank" | "load" | "page" | "problem";
 
@@ -48,6 +48,7 @@ const REFUSAL_MESSAGE: Readonly<Record<Exclude<OpenResult, { ok: true }>["reason
   "refused-scheme": "Web tabs open http and https addresses only.",
   "too-long": "That address is too long.",
   off: "Web tabs are turned off in this app.",
+  "refused-template": "The web search engine is not an https address with {query} in it.",
 };
 
 export const openRefusalMessage = (result: OpenResult): string | null => (result.ok ? null : REFUSAL_MESSAGE[result.reason]);
@@ -67,7 +68,9 @@ export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
 
 export interface WebTabRef { tabId: string; url?: string }
 
-/** A tab opened in this session with an address loads at once; any other waits for a click. */
-export function startWebTab(backend: Pick<BrowserBackend, "open">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+/** A tab opened in this session with an address loads at once, one opened for a search searches;
+ *  any other waits for a click. */
+export function startWebTab(backend: Pick<BrowserBackend, "open" | "search">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+  if (isSearchIntent(intent)) return backend.search(tab.tabId, intent.template, intent.search);
   return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
 }

@@ -8,13 +8,14 @@ import "./support/memory-local-storage.ts";
 
 import type { BrowserBackend } from "../../src/shared/lib/webTab/index.ts";
 import { forgetWebTabIntent, webTabIntent } from "../../src/shared/lib/webTab/index.ts";
-import { openWebTab, webTabMode } from "../../src/widgets/workspace-grid/index.ts";
+import { openWebSearch, openWebTab, openWebTabBeside, webTabMode } from "../../src/widgets/workspace-grid/index.ts";
 import { pruneUnrestorableTabs } from "../../src/widgets/workspace-grid/model/layoutSanitize.ts";
 import { tabToActivePage } from "../../src/widgets/workspace-grid/model/layoutSync.ts";
 import { collectPanes, type LayoutNode, type WorkspaceTab } from "../../src/widgets/workspace-grid/model/layoutTree.ts";
 import { removedWebTabIds, watchClosedWebTabs } from "../../src/widgets/workspace-grid/model/webTabActions.ts";
 import { useWorkspaceLayout } from "../../src/widgets/workspace-grid/model/workspaceLayout.ts";
 
+const GOOGLE = "https://www.google.com/search?q={query}";
 const webTabs = () => collectPanes(useWorkspaceLayout.getState().root).flatMap((pane) => pane.tabs).filter((tab) => tab.kind === "browser");
 const lastWebTab = () => webTabs().at(-1) as WorkspaceTab;
 const pane = (tabs: WorkspaceTab[]): LayoutNode => ({ type: "pane", id: "pane-a", tabs, activeTabId: tabs[0]?.tabId ?? null });
@@ -31,9 +32,51 @@ test("an address opens in the focused pane, focused, and loads at once", () => {
   assert.equal(webTabIntent(tab.tabId), "load");
 });
 
-test("words that are not an address open the default search", () => {
+test("words that are not an address open an empty web tab; searching is openWebSearch's", () => {
   openWebTab("cats and dogs");
-  assert.equal(lastWebTab().url, "https://duckduckgo.com/?q=cats%20and%20dogs");
+  const tab = lastWebTab();
+  assert.equal(tab.url, undefined);
+  assert.equal(webTabIntent(tab.tabId), "address");
+});
+
+test("openWebSearch on the desktop opens a web tab that searches with the template on mount", () => {
+  const opened: string[] = [];
+  const done = openWebSearch(" cats ", { mode: "desktop", template: GOOGLE, openWindow: (url) => { opened.push(url); } });
+  const tab = lastWebTab();
+  assert.equal(done, true);
+  assert.deepEqual(opened, []);
+  assert.equal(tab.url, "https://www.google.com/search?q=cats");
+  assert.equal(tab.title, "google.com");
+  assert.deepEqual(webTabIntent(tab.tabId), { search: "cats", template: GOOGLE });
+});
+
+test("openWebSearch in a plain browser opens a new browser tab with noopener and no web tab", () => {
+  const opened: string[] = [];
+  const before = webTabs().length;
+  const done = openWebSearch("cats", { mode: "web", template: GOOGLE, openWindow: (url, target, features) => { opened.push(`${url} ${target} ${features}`); } });
+  assert.equal(done, true);
+  assert.deepEqual(opened, ["https://www.google.com/search?q=cats _blank noopener"]);
+  assert.equal(webTabs().length, before);
+});
+
+test("openWebSearch refuses blank words or an unusable template and opens nothing", () => {
+  const opened: string[] = [];
+  const before = webTabs().length;
+  const openWindow = (url: string) => { opened.push(url); };
+  assert.equal(openWebSearch("cats", { mode: "desktop", template: "http://example.com/?q={query}", openWindow }), false);
+  assert.equal(openWebSearch("  ", { mode: "web", template: GOOGLE, openWindow }), false);
+  assert.deepEqual(opened, []);
+  assert.equal(webTabs().length, before);
+});
+
+test("openWebTabBeside splits the focused pane and puts an empty web tab after it", () => {
+  const panes = collectPanes(useWorkspaceLayout.getState().root).length;
+  openWebTabBeside();
+  const state = useWorkspaceLayout.getState();
+  const tab = lastWebTab();
+  assert.equal(collectPanes(state.root).length, panes + 1);
+  assert.equal(tab.url, undefined);
+  assert.equal(webTabIntent(tab.tabId), "address");
 });
 
 test("null opens an empty web tab that focuses its address field", () => {

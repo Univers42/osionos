@@ -26,7 +26,7 @@ const live = (patch: Partial<BrowserState> = {}): BrowserState => ({
 });
 const opener = () => {
   const calls: string[] = [];
-  const backend: Pick<BrowserBackend, "open"> = { open: (tabId, text) => { calls.push(`${tabId} ${text}`); return Promise.resolve<OpenResult>({ ok: true, url: text }); } };
+  const backend: Pick<BrowserBackend, "open" | "search"> = { search: () => Promise.resolve<OpenResult>({ ok: false, reason: "refused-template" }), open: (tabId, text) => { calls.push(`${tabId} ${text}`); return Promise.resolve<OpenResult>({ ok: true, url: text }); } };
   return { calls, backend };
 };
 const noop = () => undefined;
@@ -49,6 +49,17 @@ test("a web tab opened this session with an address loads at once", () => {
   assert.equal(startWebTab(backend, { tabId: "tab-2" }, "load"), null);
   assert.equal(paneView({ state: null, url: URL_A, requested: true }), "page");
   assert.equal(paneView({ state: null, url: undefined, requested: false }), "blank");
+});
+
+test("a web tab opened for a search asks the backend to search, not to open", () => {
+  const calls: string[] = [];
+  const backend: Pick<BrowserBackend, "open" | "search"> = {
+    open: (tabId, text) => { calls.push(`open ${tabId} ${text}`); return Promise.resolve<OpenResult>({ ok: true, url: text }); },
+    search: (tabId, template, query) => { calls.push(`search ${tabId} ${template} ${query}`); return Promise.resolve<OpenResult>({ ok: false, reason: "refused-template" }); },
+  };
+  const template = "https://www.google.com/search?q={query}";
+  assert.notEqual(startWebTab(backend, tab, { search: "cats", template }), null);
+  assert.deepEqual(calls, [`search tab-1 ${template} cats`]);
 });
 
 test("WM2/WM3: a view the desktop closed (live false) shows Load again", () => {
@@ -90,7 +101,7 @@ test("the toolbar is real buttons with names and a labelled url field; the web h
 
 test("refusals and chords read as the pane acts on them", () => {
   assert.equal(openRefusalMessage({ ok: true, url: URL_A }), null);
-  for (const reason of ["not-an-address", "refused-scheme", "too-long", "off"] as const) assert.ok(openRefusalMessage({ ok: false, reason }));
+  for (const reason of ["not-an-address", "refused-scheme", "too-long", "off", "refused-template"] as const) assert.ok(openRefusalMessage({ ok: false, reason }));
   assert.equal(chordAction("address"), "address");
   assert.equal(chordAction("close-tab"), "close");
   assert.equal(chordAction("launcher"), null);

@@ -17,6 +17,7 @@ function fakeBridge(calls: string[]): DesktopBrowserBridge {
     close: (tabId) => { calls.push(`close ${tabId}`); },
     onState: () => () => undefined,
     onChord: () => () => undefined,
+    search: async (tabId, template, query) => { calls.push(`search ${tabId} ${template} ${query}`); return { ok: false, reason: "refused-template" }; },
   };
 }
 
@@ -91,4 +92,30 @@ test("reload sends a fresh state, and close forgets the tab", async () => {
   backend.close("tab-1");
   backend.act("tab-1", "reload");
   assert.equal(states.length, 2);
+});
+
+const ENGINE = "https://search.example.org/find?q={query}";
+
+test("a search reaches the desktop bridge with the template and the words, and its refusal comes back", async () => {
+  const calls: string[] = [];
+  const backend = chooseBrowserBackend({ osionosDesktop: { browser: fakeBridge(calls) } });
+  assert.deepEqual(await backend.search("tab-1", ENGINE, "two words"), { ok: false, reason: "refused-template" });
+  assert.deepEqual(calls, [`search tab-1 ${ENGINE} two words`]);
+});
+
+test("a desktop bridge from before search fills the template here and opens the address", async () => {
+  const calls: string[] = [];
+  const { search: _unused, ...older } = fakeBridge(calls);
+  const backend = chooseBrowserBackend({ osionosDesktop: { browser: older } });
+  await backend.search("tab-1", ENGINE, "a b");
+  assert.deepEqual(calls, ["open tab-1 https://search.example.org/find?q=a%20b"]);
+  calls.length = 0;
+  assert.deepEqual(await backend.search("tab-1", "http://search.example.org/?q={query}", "a"), { ok: false, reason: "refused-template" });
+  assert.deepEqual(calls, []);
+});
+
+test("the web backend searches by filling the template, and refuses a template that fails BD7", async () => {
+  const backend = webBackend();
+  assert.deepEqual(await backend.search("tab-1", ENGINE, "x&y"), { ok: true, url: "https://search.example.org/find?q=x%26y" });
+  assert.deepEqual(await backend.search("tab-1", "https://10.0.0.1/?q={query}", "x"), { ok: false, reason: "refused-template" });
 });

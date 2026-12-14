@@ -16,10 +16,10 @@
 import type { ViewRect } from "@/shared/lib/dom/nativeViewSlot";
 import { appForbiddenOrigins } from "@/shared/lib/embed";
 import type { AddressRefusal } from "./browserUrl";
-import { createWebBackend } from "./webBackend";
+import { createWebBackend, searchByOpen } from "./webBackend";
 
 export type BrowserAction = "back" | "forward" | "reload" | "stop" | "external" | "focus";
-export type OpenResult = { ok: true; url: string } | { ok: false; reason: AddressRefusal | "off" };
+export type OpenResult = { ok: true; url: string } | { ok: false; reason: AddressRefusal | "off" | "refused-template" };
 export type ProblemKind = "certificate" | "blocked" | "failed" | "crashed";
 export interface BrowserProblem { kind: ProblemKind; detail: string }
 
@@ -36,6 +36,8 @@ export interface BrowserState {
 
 export interface BrowserBackend {
   open(tabId: string, text: string): Promise<OpenResult>;
+  /** Fills `template` (BD7) with `query` and opens the result; a template that fails BD7 is refused. */
+  search(tabId: string, template: string, query: string): Promise<OpenResult>;
   place(tabId: string, rect: ViewRect | null): void;
   act(tabId: string, action: BrowserAction): void;
   close(tabId: string): void;
@@ -45,8 +47,10 @@ export interface BrowserBackend {
 export type BrowserChord = "address" | "launcher" | "close-tab";
 export interface ChordEvent { tabId: string; chord: string }
 
-/** `window.osionosDesktop.browser`, absent when the desktop has the web tab off. */
-export interface DesktopBrowserBridge extends BrowserBackend {
+/** `window.osionosDesktop.browser`, absent when the desktop has the web tab off. `search` is
+ *  absent in a desktop build from before it, which still opens the filled address. */
+export interface DesktopBrowserBridge extends Omit<BrowserBackend, "search"> {
+  search?: BrowserBackend["search"];
   onChord(listener: (event: ChordEvent) => void): () => void;
 }
 
@@ -61,8 +65,11 @@ export function webTabMode(scope?: BridgeScope): "desktop" | "web" {
 }
 
 function desktopBackend(bridge: DesktopBrowserBridge): BrowserBackend {
+  const open: BrowserBackend["open"] = (tabId, text) => bridge.open(tabId, text);
+  const { search } = bridge;
   return {
-    open: (tabId, text) => bridge.open(tabId, text),
+    open,
+    search: search ? (tabId, template, query) => search(tabId, template, query) : searchByOpen(open),
     place: (tabId, rect) => bridge.place(tabId, rect),
     act: (tabId, action) => bridge.act(tabId, action),
     close: (tabId) => bridge.close(tabId),

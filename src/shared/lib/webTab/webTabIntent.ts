@@ -11,8 +11,13 @@
 /* ************************************************************************** */
 
 // What a web tab does on its first mount, kept outside the persisted layout: a tab restored
-// from storage has none, so it shows "Load <host>" and waits for a click (ADR 0109 BD14).
-export type WebTabIntent = "load" | "address";
+// from storage has none, so it shows "Load <host>" and waits for a click (ADR 0109 BD14). A search
+// carries its words and template so the desktop fills the template itself (ADR 0109 BD7).
+export type WebTabIntent = "load" | "address" | { readonly search: string; readonly template: string };
+
+export type WebSearchIntent = Exclude<WebTabIntent, string>;
+
+export const isSearchIntent = (intent: WebTabIntent | null): intent is WebSearchIntent => intent !== null && typeof intent === "object";
 
 const intents = new Map<string, WebTabIntent>();
 

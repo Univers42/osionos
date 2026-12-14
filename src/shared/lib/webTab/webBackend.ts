@@ -16,6 +16,7 @@
 import { displayHost, frameableEmbedUrl } from "@/shared/lib/embed";
 import type { BrowserBackend, BrowserProblem, BrowserState } from "./browserBackend";
 import { readAddress } from "./browserUrl";
+import { fillSearchTemplate } from "./searchTemplate";
 
 export interface WebBackendDeps {
   forbiddenOrigins: readonly string[];
@@ -35,6 +36,14 @@ function stateFor(tabId: string, url: string, deps: WebBackendDeps): BrowserStat
   return { tabId, url, title: displayHost(url), canGoBack: false, canGoForward: false, loading: false, live: problem === null, problem };
 }
 
+/** A search as an open of the filled template; the open still checks the address. */
+export function searchByOpen(open: BrowserBackend["open"]): BrowserBackend["search"] {
+  return async (tabId, template, query) => {
+    const url = fillSearchTemplate(template, query);
+    return url === null ? { ok: false, reason: "refused-template" } : open(tabId, url);
+  };
+}
+
 export function createWebBackend(deps: WebBackendDeps): BrowserBackend {
   const urls = new Map<string, string>();
   const listeners = new Set<(state: BrowserState) => void>();
@@ -44,14 +53,16 @@ export function createWebBackend(deps: WebBackendDeps): BrowserBackend {
     const state = stateFor(tabId, url, deps);
     for (const listener of listeners) listener(state);
   };
+  const open: BrowserBackend["open"] = async (tabId, text) => {
+    const reading = readAddress(text);
+    if ("reason" in reading) return { ok: false, reason: reading.reason };
+    urls.set(tabId, reading.url);
+    emit(tabId);
+    return { ok: true, url: reading.url };
+  };
   return {
-    open: async (tabId, text) => {
-      const reading = readAddress(text);
-      if ("reason" in reading) return { ok: false, reason: reading.reason };
-      urls.set(tabId, reading.url);
-      emit(tabId);
-      return { ok: true, url: reading.url };
-    },
+    open,
+    search: searchByOpen(open),
     place: () => undefined,
     act: (tabId, action) => {
       const url = urls.get(tabId);
