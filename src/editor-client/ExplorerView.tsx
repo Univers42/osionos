@@ -25,7 +25,7 @@ import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
-import { opensAsPreview, previewsOf } from "./filePreview";
+import { openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
@@ -149,13 +149,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
   };
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
-  const previews = React.useMemo(() => previewsOf(session, root.id, setClipNotice), [session, root.id]);
+  const previews = React.useMemo(() => openerOf(session, root.id, setClipNotice), [session, root.id]);
   const menuRoot = { kind: session.machine === undefined ? "local" : "machine", readOnly: root.readOnly === true } as const;
 
   const openFile = React.useCallback((rel: string) => {
     const asText = () => session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
-    if (opensAsPreview(session, rel)) return void previews(rel, "here", asText);
-    if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return asText();
+    const opens = session.desktop ? () => void previews(rel, "here", asText) : asText;
+    if (!root.workspace || !rel.toLowerCase().endsWith(".omd")) return opens();
     void openKnownPage(session, { root: root.id, rel }).then((opened) => { if (!opened) asText(); });
   }, [session, root.id, root.workspace, previews]);
 
@@ -177,7 +177,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={menuRoot.kind === "local" ? (placement) => void previews(menu.rel, placement) : undefined} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
     </div>
   );
 };
@@ -185,11 +185,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
 type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
 
 /** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
- *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
+ *  dragged row moves only when armed at its start, with no arming since, and still visible (MW86). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
   const viewRef = React.useRef<HTMLDivElement>(null);
   const [ledger] = React.useState(() => createDragLedger(undefined, props.session.desktop ? props.session.client : undefined));
-  const armed = useArmGate(props.session.desktop === true, viewRef, ledger.setVisible);
+  const armed = useArmGate(props.session.desktop === true, viewRef, ledger);
   React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
   return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };

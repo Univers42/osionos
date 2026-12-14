@@ -1,12 +1,13 @@
 // What a dragged row of a "This computer" folder carries and which drops its trees take (ruling
 // 2026-12-13 amendment E): a token and nothing else (LF62), only a drag this document saw a
-// person start, in the same folder (LF63), armed from its start to its drop (LF64).
+// person start, in the same folder (LF63), armed at its start with no arming since and still visible at
+// its drop (LF64 as amendment 5 MW86 reads it).
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createDragLedger } from "../../src/editor-client/diskDrags.ts";
 import { PATH_DRAGS } from "../../src/features/ide/ui/explorerContext.ts";
-import { EXPLORER_DRAG_MIME, rowDragData } from "../../src/features/ide/ui/WorkspaceExplorerRow.tsx";
+import { EXPLORER_DRAG_MIME, droppedRow, rowDragData } from "../../src/features/ide/ui/WorkspaceExplorerRow.tsx";
 
 const ROOT_A = "d15c5a0be0000001";
 const ROOT_B = "d15c5a0be0000002";
@@ -14,6 +15,7 @@ const NONCE = /^[a-z0-9]{16,32}$/;
 
 function armedLedger() {
   const ledger = createDragLedger();
+  ledger.setVisible(true);
   ledger.setArmed(true);
   return ledger;
 }
@@ -65,18 +67,31 @@ test("LF63: only a drag this document saw a person start, in the same folder, is
   assert.equal(a.claim(real), null);
 });
 
-test("LF64: armed at the start and ever since, or nothing moves", () => {
+test("LF64 as MW86 reads it: armed at dragstart, no arming since, still visible", () => {
   const ledger = armedLedger();
   const a = ledger.forRoot(ROOT_A);
-  // Arm, dragstart, covered, shown again: being shown arms nothing, so the drop moves nothing.
+  // X blurs the window when it takes the pointer grab for the drag: the drop still moves.
+  const blurred = a.start("a/x", true);
+  ledger.setArmed(false);
+  assert.equal(a.claim(blurred), "a/x");
+  ledger.setArmed(true);
+  // Covered during the drag: the gate reads visibility false, and nothing moves.
   const covered = a.start("a/x", true);
+  ledger.setVisible(false);
   ledger.setArmed(false);
   assert.equal(a.claim(covered), null);
-  // Disarmed, then armed again by another press: a different arming from the drag's.
+  ledger.setVisible(true);
   ledger.setArmed(true);
+  // The page hidden during the drag takes the held drag with it, even once shown again.
+  const hidden = a.start("a/x", true);
+  ledger.pageHidden();
+  assert.equal(a.accepts(), false);
+  assert.equal(a.claim(hidden), null);
+  // A new arming (MW87) drops the held drag: another press is another gesture.
   const rearmed = a.start("a/x", true);
   ledger.setArmed(false);
   ledger.setArmed(true);
+  assert.equal(a.accepts(), false);
   assert.equal(a.claim(rearmed), null);
   // Never armed at the start.
   ledger.setArmed(false);
@@ -88,4 +103,12 @@ test("LF64: armed at the start and ever since, or nothing moves", () => {
   a.end();
   assert.equal(a.claim(ended), null);
   assert.equal(a.claim(a.start("a/x", true)), "a/x");
+});
+
+test("MW88: a scripted drop carrying the right token moves nothing", () => {
+  const a = armedLedger().forRoot(ROOT_A);
+  const token = a.start("a/x", true);
+  const data = { getData: (flavour: string) => (flavour === EXPLORER_DRAG_MIME ? token : "") };
+  assert.equal(droppedRow(a, data, false), null);
+  assert.equal(droppedRow(a, data, true), "a/x");
 });

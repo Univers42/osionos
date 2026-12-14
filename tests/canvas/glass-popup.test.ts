@@ -1,0 +1,41 @@
+// Glass kit 4, K4-0 (devil 2026-12-14): the library's GlassPopup, vendored as P7/P8. G4-4: each
+// change is recorded and pinned. G4-8: the frosted panel it falls back to keeps text 4.5:1.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { leastContrast } from "./glass-model.ts";
+import { tokenSets } from "./glass-token-sets.ts";
+
+const kit = "packages/osionos-ui/src/glass/vendor/kit";
+const popup = readFileSync(`${kit}/glass-popup.tsx`, "utf8");
+const record = readFileSync(`${kit}/VENDOR.md`, "utf8");
+const code = popup.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
+const css = readFileSync("src/app/styles/liquid-glass-popup.css", "utf8");
+
+test("G4-4: P7 and P8 are recorded and marked in the file", () => {
+  for (const patch of ["P7", "P8"]) {
+    assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
+    assert.ok(popup.includes(`osionos ${patch}`), `${patch} is marked`);
+  }
+});
+
+test("P7: the popup injects no stylesheet; its CSS is the app's own file", () => {
+  assert.ok(!/<style[\s>]/.test(code) && !code.includes("GlassStyles"));
+  assert.ok(readFileSync("src/app/styles/global.css", "utf8").includes("liquid-glass-popup.css"));
+});
+
+test("P8: the jolt moves in tenth-of-a-pixel steps and rests below half a step", () => {
+  assert.ok(popup.includes("Math.round(recoil.x * 32) / 32"));
+  assert.equal(popup.match(/Math\.abs\(recoil\.x\) < 1 \/ 64/g)?.length, 2);
+});
+
+test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set", () => {
+  assert.match(css, /\[data-glass-popup\]\[data-glass-off\]\{background:var\(--osio-overlay-bg\)/);
+  assert.match(readFileSync("src/app/styles/recipes.css", "utf8"), /--osio-overlay-bg: var\(--osio-bg-elevated\);/);
+  const low = tokenSets.flatMap(({ name, mode, tokens }) => ["--osio-fg-default", "--osio-fg-muted"]
+    .map((fg) => ({ where: `${name} ${mode} ${fg}`, ratio: leastContrast(tokens[fg], [tokens["--osio-bg-elevated"]]).ratio }))
+    .filter((row) => row.ratio < 4.5));
+  assert.equal(tokenSets.length >= 51, true, `${tokenSets.length} token sets`);
+  assert.deepEqual(low.map((row) => `${row.where} ${row.ratio.toFixed(2)}`), []);
+});

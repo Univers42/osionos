@@ -31,7 +31,7 @@ function reporting(api: TerminalPtyApi, link: TerminalAppLink): TerminalPtyApi {
   };
 }
 
-const THEME_MESSAGE = "osionos-terminal/theme";
+export const THEME_MESSAGE = "osionos-terminal/theme";
 
 export async function startOnTheWeb(start: (api: TerminalPtyApi, colors: TerminalColors) => Promise<void>, onTheme: (theme: CodeTheme) => void): Promise<void> {
   const self = await selfNode();

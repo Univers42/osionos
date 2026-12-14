@@ -1,0 +1,60 @@
+/* The desktop app's see-through window (macOS, opt-in, off by default; ruling "glass kit 2" of
+   2026-12-14, Part C). Main puts the OS's blurred desktop behind the page and its preload marks
+   <html data-window-glass="thin">; the page never sets the mark itself. Only the canvas between
+   and around the panels lets the desktop through, at 12%: a pane's reading ground, cards, menus
+   and code keep their own colour.
+
+   Under Liquid Glass the chrome is see-through as well (30% of its own colour, 35% in dark), and
+   its text is sized against the canvas behind it. A desktop can be black or white, so while the
+   window is see-through the chrome keeps more of its own colour: 40%, and 55% in dark, the least
+   multiples of 5 that hold (35% and 50% fall to 4.43:1 and 4.48:1). tests/canvas/window-glass.test.ts
+   holds them to 4.5:1 for every text tone, on every palette and shipped theme, over a black and
+   over a white desktop, under the strongest canvas light.
+
+   The top bar and the status bar hold text straight on the canvas. Over a see-through canvas they
+   take a ground of their own: under Liquid Glass the chrome's (the surface at the chrome tint,
+   the grounds the test above checks), otherwise the canvas's own colour, opaque, as they look
+   with the window off. Measured on the model: muted text straight on the see-through canvas
+   falls under 4.5:1 on 9 of 51 token sets (3.68:1 at worst, rose light).
+
+   The page behind the shell turns transparent only while the shell is mounted (:has): a sign-in
+   or loading screen keeps the page's own opaque ground.
+
+   Reduced transparency, more contrast and forced colours keep the window opaque from the page's
+   side (the query below does not match), whatever main painted behind it.
+
+   Caveat: the contrast model takes the desktop at its two extremes, flat black and flat white.
+   A photograph behind the window is blurred by the OS but is not flat, and only the owner sees
+   that screen. A background image the owner chose for the app covers the canvas, so nothing
+   shows through it. */
+
+@media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+  html[data-window-glass="thin"]:has([data-osio-shell]),
+  html[data-window-glass="thin"]:has([data-osio-shell]) body {
+    background: transparent;
+  }
+
+  html[data-window-glass="thin"] {
+    --osio-window-base: color-mix(in srgb, var(--osio-bg-canvas) 88%, transparent);
+  }
+
+  html[data-window-glass="thin"][data-material="liquid-glass"] {
+    --lg-chrome-tint: 40%;
+  }
+
+  html[data-window-glass="thin"][data-material="liquid-glass"][data-theme="dark"] {
+    --lg-chrome-tint: 55%;
+  }
+
+  html[data-window-glass="thin"] [data-osio-shell] {
+    background-color: var(--osio-window-base);
+  }
+
+  html[data-window-glass="thin"] [data-osio-bar] {
+    background-color: var(--osio-bg-canvas);
+  }
+
+  html[data-window-glass="thin"][data-material="liquid-glass"] [data-osio-bar] {
+    background-color: color-mix(in srgb, var(--osio-bg-surface) var(--lg-chrome-tint), transparent);
+  }
+}

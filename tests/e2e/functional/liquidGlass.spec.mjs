@@ -15,6 +15,16 @@ import { visitedBefore } from "../support/look.mjs";
 import { openSettings, region } from "../support/settingsHelpers.mjs";
 import { html, parseColor, probe, setAttrs } from "../support/surfaceProbes.mjs";
 
+/** Painted asked: the glass body is gone and the CSS capsule has finished fading back in (its ground and rim transition). */
+async function paintedSettled(page) {
+  await setAttrs(page, { glassControls: "plain" });
+  const field = page.getByTestId("launcher-trigger");
+  await expect(field).not.toHaveAttribute("data-glass-ready", "");
+  const look = () => field.evaluate((node) => `${getComputedStyle(node).backgroundColor}|${getComputedStyle(node).boxShadow}`);
+  let before = "";
+  await expect.poll(async () => { const now = await look(); const still = now === before; before = now; return still; }, { intervals: [250] }).toBe(true);
+}
+
 const card = (page, name) => region(page).getByRole("radiogroup", { name: "Theme", exact: true }).getByRole("radio", { name, exact: true });
 const lookKeys = (page) => page.evaluate(() => ["osionos:default-look", "osionos:theme-library", "osionos:theme-vars"].map((key) => localStorage.getItem(key)));
 const canvasColour = (page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--osio-bg-canvas").trim());
@@ -109,6 +119,9 @@ test.describe("liquid glass", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await openFreshPage(page, baseURL);
     await expect(html(page)).toHaveAttribute("data-material", "liquid-glass");
+    // Refracting (a new profile's default) paints the search field with the library's glass; this is the CSS material's.
+    await expect(page.getByTestId("launcher-trigger")).toHaveAttribute("data-glass-ready", "");
+    await paintedSettled(page);
     const sidebarCard = page.locator("[data-osio-sidebar-card]");
     const field = page.getByTestId("launcher-trigger");
     for (const glass of [sidebarCard, field]) {
@@ -136,6 +149,8 @@ test.describe("liquid glass", () => {
 
   test("a held control takes the press light and gives it back; reduced motion keeps the press without the colour", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
+    // The CSS press light; under Refracting the library's glass lights the press itself (P6).
+    await paintedSettled(page);
     const field = page.getByTestId("launcher-trigger");
     const shadow = () => field.evaluate((node) => getComputedStyle(node).boxShadow);
     const rest = await shadow();

@@ -3,11 +3,12 @@
 // whatever a drag carries can be read by whatever it is dropped on: that page, a text field,
 // another program. So a row carries a one-time token and nothing else (LF62), and a drop moves a
 // row only when this very document saw a person start that drag, on a row of the same folder
-// (LF63), with the frame armed then and never disarmed since (LF64).
+// (LF63), with the frame armed then, no arming since, and still drawn unobscured at the drop (LF64 as
+// amendment 5 MW86 reads it).
 // With main's client, a row may also land in another frame of the window (machines-writes MW69-
 // MW76): an armed, trusted dragstart tells main what the token names, and a drop elsewhere hands the
 // token back. A drag that lands nowhere revokes it, and so does the next arming; a disarm alone does
-// not, because X blurs the source window just after dragstart (amendment 4, MW79-MW80).
+// not, because X blurs the source window just after dragstart (amendment 4, MW79-MW80; MW86).
 import type { ExplorerDrags, ForeignDrops } from "../features/ide/ui/explorerContext";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { refusalLine } from "./diskRefusals";
@@ -23,8 +24,10 @@ export interface DragLedger {
   setArmed(armed: boolean): void;
   /** Read at send time, so a rename or delete is held by the gate as it is now, not as it was at render. */
   isArmed(): boolean;
-  /** Follows the gate's v2 visibility: a frame drawn under something takes no foreign drop (MW72). */
+  /** Follows the gate's v2 visibility: a frame drawn under something takes no drop (MW86). */
   setVisible(visible: boolean): void;
+  /** The page went hidden: the drag in flight goes with it, whatever is shown later (MW86). */
+  pageHidden(): void;
 }
 
 function randomNonce(): string {
@@ -73,11 +76,14 @@ export function createDragLedger(nonce: () => string = randomNonce, client?: Dra
         armings += 1;
         revoke();
         own = null;
+        // Arming takes a trusted press, which no drag in flight makes: a held drag is stale (MW87).
+        held = null;
       }
       arming = armed ? armings : null;
     },
     isArmed: () => arming !== null,
     setVisible(next) { visible = next; },
+    pageHidden() { held = null; },
     forRoot(rootId, drops) {
       const foreign = foreignOf(rootId, drops);
       return {
@@ -97,7 +103,7 @@ export function createDragLedger(nonce: () => string = randomNonce, client?: Dra
           held = null;
           if (!drag || drag.nonce !== value || drag.rootId !== rootId) return null;
           if (shared === value) revoke();
-          return drag.arm !== null && drag.arm === armOf() ? drag.rel : null;
+          return drag.arm !== null && drag.arm === armings && visible ? drag.rel : null;
         },
         end(dropEffect) {
           held = null;

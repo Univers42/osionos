@@ -121,8 +121,9 @@ test("every consumer of --osio-overlay-bg is a spelling the frosted rule covers"
       if (/--osio-overlay-bg\s*:/.test(line)) return;
       if (line.includes(COVERED[0])) return;
       if (file.endsWith("recipes.css") && ownerOf(lines, index).includes("osio-surface-overlay")) return;
-      // The surface sheets own the frosted and Liquid Glass tints of the token.
-      if (file.endsWith("surface.css") || file.endsWith("liquid-glass-surfaces.css")) return;
+      // The surface sheets own the frosted and Liquid Glass tints of the token; the glass popup's
+      // frosted fallback is the token itself, under the material (K4-0).
+      if (file.endsWith("surface.css") || file.endsWith("liquid-glass-surfaces.css") || file.endsWith("liquid-glass-popup.css")) return;
       strays.push(`${file}:${index + 1}: ${line.trim()}`);
     });
   }

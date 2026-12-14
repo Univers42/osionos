@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import { openFreshPage } from "../../browser/core/app.mjs";
 import { enableAccountDelete } from "../support/accountDelete.mjs";
 import { visitedBefore } from "../support/look.mjs";
+import { setAttrs } from "../support/surfaceProbes.mjs";
 import { closeSettings, nav, openSection as openSettingsSection, openSettings, region, searchSettings } from "../support/settingsHelpers.mjs";
 
 // Rendered behind AiWorkspaceGate / the AI-service check (src/features/settings/ai).
@@ -62,6 +63,8 @@ test.describe("settings use the kit", () => {
 
   test("a primary button is the accent colour at the kit's control height", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
+    // The CSS kit's colour: a new profile's Refracting Button is painted by the glass (glassButton.spec G2-5).
+    await setAttrs(page, { glassControls: "plain" });
     await openSettings(page, "Binocle");
 
     const upgrade = region(page).getByRole("button", { name: "Upgrade" }).first();

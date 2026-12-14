@@ -19,15 +19,15 @@ const sheet = readAppFile("src/app/styles/liquid-glass-controls.css");
 // patches' own notes out of a match; never use it to prove what the code does at run time.
 const code = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 
-test("every vendored file names its origin and licence, and the record lists the six patches", () => {
-  assert.deepEqual(kitFiles.sort(), ["dom-snapshot.ts", "engine.ts", "glass-layer.tsx"]);
+test("every vendored file names its origin and licence, and the record lists the patches", () => {
+  assert.deepEqual(kitFiles.sort(), ["dom-snapshot.ts", "engine.ts", "glass-layer.tsx", "glass-popup.tsx"]);
   for (const name of kitFiles) {
     assert.match(readAppFile(`${KIT}/${name}`).slice(0, 200), /Vendored from github\.com\/Univers42\/liquid-glass at 4fe6b2c \(MIT, see \.\.\/LICENSE\)/, name);
   }
   assert.match(readFileSync(new URL(`../../${GLASS}/vendor/LICENSE`, import.meta.url), "utf8"), /^MIT License/);
   const record = readAppFile(`${KIT}/VENDOR.md`);
   assert.match(record, /commit `4fe6b2c`/);
-  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
+  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
 });
 
 test("P1: the layer marks the host while it reads its fill, and the gloss steps aside for that read", () => {
@@ -74,7 +74,7 @@ test("P6: the light of a press falls only where the host's text is darker than i
 test("P6: the library's own press light takes light labels under 4.5:1, and under the rule no label loses contrast to a press", () => {
   const strength = { light: Number(/\n {2}strength: ([\d.]+),/.exec(engine)?.[1]), dark: Number(/\n {2}strengthDark: ([\d.]+),/.exec(engine)?.[1]) };
   assert.ok(strength.light > 0 && strength.dark > 0, "the engine's LIGHT strengths are read");
-  const tones = { default: ["--osio-bg-surface", "--osio-fg-default"], primary: ["--osio-accent", "--osio-accent-fg"], danger: ["--osio-danger", "--osio-accent-fg"] };
+  const tones = { default: ["--osio-bg-surface", "--osio-fg-default"], primary: ["--osio-accent", "--osio-accent-fg"], danger: ["--osio-danger", "--osio-danger-fg"] };
   const luminanceRank = (colour: string) => leastContrast(colour, ["#000000"]).ratio;
   const fell: { where: string; mode: string; tone: string; lit: number }[] = [];
   for (const { name, mode, tokens } of tokenSets) {

@@ -73,6 +73,11 @@ export function rowDragData(drags: ExplorerDrags, rel: string, pageId: string | 
   return data;
 }
 
+/** The row a drop moves: none for a drop a script made, even one carrying the right token (MW88). */
+export function droppedRow(drags: ExplorerDrags, data: Pick<DataTransfer, "getData">, trusted: boolean): string | null {
+  return trusted ? drags.claim(data.getData(EXPLORER_DRAG_MIME)) : null;
+}
+
 /** Drag source + drop target props for one row; a drop lands in the row itself
  *  when it is a folder, otherwise in its folder. */
 function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: string | undefined) {
@@ -98,7 +103,7 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
       event.preventDefault();
       event.stopPropagation();
       setDragOver(false);
-      const from = drags.claim(event.dataTransfer.getData(EXPLORER_DRAG_MIME));
+      const from = droppedRow(drags, event.dataTransfer, event.nativeEvent.isTrusted);
       if (from && from !== rel && parentOf(from) !== dropDir) moveTo(from, dropDir);
       else if (!from) dropForeign(drags, event, dropDir);
     },

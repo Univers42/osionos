@@ -11,7 +11,8 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { slotOwnsHit, slotPlacement, watchNativeViewSlot } from "../../src/shared/lib/dom/nativeViewSlot.ts";
-import { placeTerminalView, requestTerminalFocus } from "../../src/widgets/workbench/model/terminalView.ts";
+import { placeTerminalView, requestTerminalFocus, sendTerminalTheme } from "../../src/widgets/workbench/model/terminalView.ts";
+import type { CodeTheme } from "../../src/features/ide/model/codeTheme.ts";
 
 const SRC = join(import.meta.dirname, "../../src");
 const sources = (readdirSync(SRC, { recursive: true }) as string[])
@@ -39,6 +40,27 @@ test("TP12: only terminalView.ts touches the bridge's placeTerminal and showTerm
   const touches = linesWith(/\.(placeTerminal|showTerminal)\b/);
   assert.ok(touches.length >= 2);
   for (const line of touches) assert.ok(line.startsWith("widgets/workbench/model/terminalView.ts"), line);
+});
+
+// The owner's Mac terminal stayed black on every theme (2026-12-14): nothing ever sent the view one.
+test("only the dock's placeholder sends the view a theme, and only terminalView.ts touches themeTerminal", () => {
+  const calls = linesWith(/sendTerminalTheme\(/).filter((line) => !line.includes("export function sendTerminalTheme"));
+  assert.ok(calls.length > 0);
+  for (const line of calls) assert.ok(line.startsWith("widgets/workbench/ui/TerminalViewSlot.tsx"), line);
+  for (const line of linesWith(/\.themeTerminal\b/)) assert.ok(line.startsWith("widgets/workbench/model/terminalView.ts"), line);
+});
+
+test("a theme crosses to the view once per change", () => {
+  const sent: unknown[] = [];
+  Reflect.set(globalThis, "osionosDesktop", { themeTerminal: (theme: unknown) => { sent.push(theme); } });
+  try {
+    const light = { kind: "light", colors: { bg: "#ffffff" } } as unknown as CodeTheme;
+    const dark = { kind: "dark", colors: { bg: "#111317" } } as unknown as CodeTheme;
+    sendTerminalTheme(light);
+    sendTerminalTheme({ ...light });
+    sendTerminalTheme(dark);
+    assert.deepEqual(sent, [light, dark]);
+  } finally { Reflect.deleteProperty(globalThis, "osionosDesktop"); }
 });
 
 test("TP11: the separate window's opener is gone from the page", () => {

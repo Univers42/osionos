@@ -121,8 +121,9 @@ test.describe("appearance settings", () => {
     expect(stored.density).toBe("comfortable");
     expect(stored.caretShape).toBe("bar");
     expect(stored.motionSpeed).toBe("default");
-    const axes = await page.evaluate(() => Object.keys(document.documentElement.dataset).filter((key) => key !== "theme" && key !== "palette"));
-    expect(axes).toEqual([]);
+    const axes = await page.evaluate(() => Object.fromEntries(Object.entries(document.documentElement.dataset).filter(([key]) => key !== "theme" && key !== "palette")));
+    // The glass ask is the one axis written at its default: the sheets select on it (theme.ts MARKED_VALUE).
+    expect(axes).toEqual({ glassControls: "refracting" });
     await expect(region(page).locator('[data-settings-anchor="appearance-backup"]').getByText("Everything is at its default.")).toBeVisible();
   });
 

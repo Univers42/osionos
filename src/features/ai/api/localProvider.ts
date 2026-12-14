@@ -3,7 +3,7 @@
  * only one that calls the provider. The page reads and changes the provider's coordinates and
  * sends messages; it never holds the key after saving it, and it never sends a URL to chat with.
  */
-import { api, API_BASE, ApiError, getActiveJwt } from "@/shared/api/client";
+import { api, API_BASE, ApiError, getActivePageJwt } from "@/shared/api/client";
 
 export type ProviderWire = "openai" | "anthropic";
 
@@ -26,7 +26,8 @@ export interface LocalProviderInput {
 }
 
 const PATH = "/api/ai/local/provider";
-const jwt = () => getActiveJwt() ?? undefined;
+// ASAP Local's own session holds the page token only; activeJwt() is null there (0.6.46, measured).
+const jwt = () => getActivePageJwt() ?? undefined;
 
 export const readLocalProvider = () => api.get<LocalProvider>(PATH, jwt());
 export const saveLocalProvider = (input: LocalProviderInput) => api.put<LocalProvider>(PATH, input, jwt());
@@ -39,7 +40,7 @@ export interface ChatTurn {
 
 /** Opens the chat stream: an SSE response of OpenAI-style deltas, or an ApiError carrying the main process's code. */
 export async function openLocalChat(messages: ChatTurn[], signal?: AbortSignal): Promise<Response> {
-  const token = getActiveJwt();
+  const token = jwt();
   const response = await fetch(`${API_BASE}/api/ai/local/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
