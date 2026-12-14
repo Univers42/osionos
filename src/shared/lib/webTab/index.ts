@@ -13,3 +13,7 @@ export { MAX_URL, isBrowsableUrl, normalizeBrowserUrl, readAddress } from "./bro
 export type { AddressReading, AddressRefusal } from "./browserUrl";
 export { isPrivateAddress } from "./privateAddress";
 export { DEFAULT_SEARCH_TEMPLATE, fillSearchTemplate, isSearchTemplate } from "./searchTemplate";
+export { browserBackend, chooseBrowserBackend, desktopBrowserBridge, onBrowserChord, webTabMode } from "./browserBackend";
+export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, ProblemKind } from "./browserBackend";
+export { createWebBackend } from "./webBackend";
+export type { WebBackendDeps } from "./webBackend";
