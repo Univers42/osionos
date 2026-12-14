@@ -121,6 +121,8 @@ test("each refusal of an add reads as its own fixed line, never the desktop's te
   assert.equal(said(429, "busy"), "Answer the box ASAP is already showing, then try again.");
   assert.equal(said(503, "locked"), "The keychain did not open ASAP's saved machines. Quit ASAP, open it again and choose Allow.");
   assert.equal(said(422, "bad_label"), "ASAP refused these details. Check the name, user, port and addresses.");
+  assert.equal(said(422, "weak_host_key"), "This machine's host key is too weak for ASAP to trust (RSA under 2048 bits). Give it a newer key, then add it again.");
+  assert.equal(said(422, "system_refused"), "This ASAP cannot add machines on this system yet.");
   assert.equal(said(500, "kaboom"), "ASAP could not add this machine. Try again.");
   assert.equal(addFailure(new Error("network down 10.0.0.2")), "ASAP could not add this machine. Try again.");
 });
@@ -128,6 +130,7 @@ test("each refusal of an add reads as its own fixed line, never the desktop's te
 test("forgetting a machine still in use says so in a fixed line", () => {
   assert.equal(forgetFailure(new ApiError("system_in_use", 409, "API_ERROR")), "Databases attached from this machine still use it. Detach them in Settings, then forget it.");
   assert.equal(forgetFailure(new ApiError("x", 500, "API_ERROR")), "ASAP could not forget this machine. Try again.");
+  assert.equal(forgetFailure(new ApiError("machine_not_forgotten", 500, "API_ERROR")), "ASAP could not remove this machine's files, so it stays listed. Try again.");
 });
 
 test("polling is quick only while a machine's state can change on its own", () => {

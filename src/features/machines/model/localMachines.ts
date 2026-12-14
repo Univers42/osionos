@@ -136,21 +136,26 @@ const ADD_FAILURES: Record<string, string> = {
   // One box at a time across the app (MS47): the add's own box was refused while another was open.
   "429:busy": "Answer the box ASAP is already showing, then try again.",
   "503:locked": "The keychain did not open ASAP's saved machines. Quit ASAP, open it again and choose Allow.",
+  // The two 422s that are not about what was typed (MS42, MS27): the form's own line would send the person to the wrong fix.
+  "422:weak_host_key": "This machine's host key is too weak for ASAP to trust (RSA under 2048 bits). Give it a newer key, then add it again.",
+  "422:system_refused": "This ASAP cannot add machines on this system yet.",
 };
 const ADD_REFUSED = "ASAP refused these details. Check the name, user, port and addresses.";
 const ADD_FAILED = "ASAP could not add this machine. Try again.";
 
 export function addFailure(error: unknown): string {
   if (!(error instanceof ApiError)) return ADD_FAILED;
-  if (error.status === 422) return ADD_REFUSED;
   if (error.status === 502 && error.message === "unreachable") return [UNREACHABLE_LINE, ...unreachableRoutes(error)].join("\n");
-  return ADD_FAILURES[`${error.status}:${error.message}`] ?? ADD_FAILED;
+  return ADD_FAILURES[`${error.status}:${error.message}`] ?? (error.status === 422 ? ADD_REFUSED : ADD_FAILED);
 }
 
+const FORGET_FAILURES: Record<string, string> = {
+  "409:system_in_use": "Databases attached from this machine still use it. Detach them in Settings, then forget it.",
+  "500:machine_not_forgotten": "ASAP could not remove this machine's files, so it stays listed. Try again.",
+};
+
 export const forgetFailure = (error: unknown): string =>
-  error instanceof ApiError && error.status === 409 && error.message === "system_in_use"
-    ? "Databases attached from this machine still use it. Detach them in Settings, then forget it."
-    : "ASAP could not forget this machine. Try again.";
+  (error instanceof ApiError ? FORGET_FAILURES[`${error.status}:${error.message}`] : undefined) ?? "ASAP could not forget this machine. Try again.";
 
 // Caveat: 5 s while a machine is in a state the desktop leaves on its own and 30 s otherwise are
 // guesses, not measurements. A machine that drops between two slow polls shows as ready for up to
