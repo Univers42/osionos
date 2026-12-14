@@ -47,6 +47,10 @@ export type ExplorerMenuRequest = {
   restoreFocus(): void;
   /** Starts the inline create flow in the row's folder (the row itself when it is a folder). */
   create(kind: "file" | "dir"): void;
+  /** Opens the row as a click would; a folder only toggles. */
+  open(): void;
+  /** Collapses every folder of this tree. */
+  collapseAll(): void;
 };
 
 export type ExplorerControllerProps = {
@@ -132,6 +136,8 @@ export function useExplorerController(props: ExplorerControllerProps) {
     rename: () => startFlow({ type: "rename", rel }),
     remove: () => startFlow({ type: "delete", rel }),
     create: startCreateFrom(kind === "dir" ? rel : parentOf(rel)),
+    open: () => { if (kind !== "dir") onOpen(rel, kind); },
+    collapseAll: tree.collapseAll,
     restoreFocus: () => {
       const token = ++restoreToken.current;
       // Deferred one microtask: PageContextMenu runs onClose before action.run,
