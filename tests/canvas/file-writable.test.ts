@@ -24,10 +24,10 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 test("editorLock: the OS wins with its own message; otherwise the arm gate decides", () => {
   assert.equal(OS_READ_ONLY_MESSAGE, "Your system does not let you change this file.");
-  assert.deepEqual(editorLock({ osReadOnly: true, armed: true }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: true, armed: false }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: false, armed: true }), { readOnly: false, message: ARM_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: false, armed: false }), { readOnly: true, message: ARM_MESSAGE });
+  assert.deepEqual(editorLock({ osReadOnly: true, phase: "ARMED" }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
+  assert.deepEqual(editorLock({ osReadOnly: true, phase: "UNARMED" }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
+  assert.deepEqual(editorLock({ osReadOnly: false, phase: "ARMED" }), { readOnly: false, message: ARM_MESSAGE });
+  assert.deepEqual(editorLock({ osReadOnly: false, phase: "UNARMED" }), { readOnly: true, message: ARM_MESSAGE });
 });
 
 test("the stat reducer takes a good answer and keeps the last one when the stat failed", () => {
