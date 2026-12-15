@@ -64,8 +64,8 @@ function liveClip(element: Element | null, fallback: string): string {
   return clip && clip !== "none" ? clip : fallback;
 }
 
-/** Pins the open panel over the field and grows it out of it; false leaves the centred fallback. */
-export function openInPlace(panel: HTMLElement, field: HTMLElement): boolean {
+/** Pins the open panel over the field and grows it out of it (or lets the glass grow it, `glass`); false leaves the centred fallback. */
+export function openInPlace(panel: HTMLElement, field: HTMLElement, glass = false): boolean {
   const rect = field.getBoundingClientRect();
   if (rect.width === 0) return false;
   const menubar = document.querySelector('[aria-label="Application menu"]')?.getBoundingClientRect();
@@ -75,6 +75,7 @@ export function openInPlace(panel: HTMLElement, field: HTMLElement): boolean {
   panel.style.setProperty("--launcher-w", `${box.width}px`);
   panel.dataset.anchored = "";
   if (panel.parentElement) panel.parentElement.dataset.launcherAnchored = "";
+  if (glass) return true;
   const shell = document.querySelector<HTMLElement>(`.${SHELL}`);
   const from = liveClip(shell, fieldClip(field, panel.getBoundingClientRect()));
   shell?.remove();

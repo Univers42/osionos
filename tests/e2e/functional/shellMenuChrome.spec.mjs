@@ -9,6 +9,7 @@ import { clearAndTypePageTitle, explorerRow, openFreshPage } from "../../browser
 import { tokenValue } from "../support/styleguideHelpers.mjs";
 import { openLauncher } from "../support/launcher.mjs";
 import { visitedBefore } from "../support/look.mjs";
+import { setAttrs } from "../support/surfaceProbes.mjs";
 
 const CHROME_PROPERTIES = [
   "border-top-left-radius",
@@ -85,8 +86,10 @@ test.describe("shell menus draw the overlay chrome", () => {
     await expect(remove).toHaveCSS("color", await tokenValue(page, "color", "--osio-danger"));
   });
 
-  test("the top bar menu", async ({ page, baseURL }) => {
+  // Refracting (the default) draws it in the library's glass instead: glassMenus.spec.mjs.
+  test("the top bar menu, Painted", async ({ page, baseURL }) => {
     await openPage(page, baseURL);
+    await setAttrs(page, { glassControls: "plain" });
     await page.getByRole("navigation", { name: "Application menu" }).getByRole("button").first().click();
     const menu = page.getByRole("menu");
     await expectChrome(page, menu);

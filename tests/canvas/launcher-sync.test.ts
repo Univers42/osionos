@@ -84,3 +84,14 @@ test("a malformed local entry is dropped with a notice, and save writes then pat
   assert.deepEqual(fake.written, [prefs]);
   assert.deepEqual(fake.patches, [{ aliases: prefs.aliases, quicklinks: [] }]);
 });
+
+// ADR 0114 LS13: visited sites stay on this machine; nothing about them reaches the account copy.
+test("browsing history never rides the sync, even when a copy carries one", async () => {
+  const visits = [{ url: "https://python.org/", title: "Python", frecency: 1 }];
+  const fake = fakePort({ aliases: [alias("dup")], quicklinks: [], history: visits }, { aliases: [alias("cp")], history: visits }, [workflow("w1")]);
+  const prefs = await syncLauncherPrefs(fake.port);
+  await saveLauncherPrefs(fake.port, prefs);
+  const sent = JSON.stringify({ patches: fake.patches, written: fake.written });
+  assert.ok(fake.patches.length > 0, "the sync did send something");
+  assert.doesNotMatch(sent, /history|python\.org|visit/i);
+});

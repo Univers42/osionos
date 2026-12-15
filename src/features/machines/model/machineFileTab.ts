@@ -16,13 +16,31 @@ export function takeFileReveal(key: string): { line: number; col: number } | nul
 const fileTab = (key: string, title: string, machine?: string): WorkspaceTab =>
   ({ tabId: genId("tab"), pageId: fileTabPageId(key), workspaceId: "", kind: "machine-file", title, fileKey: key, ...(machine ? { machine } : {}) });
 
-export function openMachineFile(key: string, title: string, machine?: string): void {
+// Main's reason this file is not shown in a web tab, until its pane takes it (groot ADR 0113 BF44).
+// Not on the tab: a restored tab asks nothing and opens in the editor.
+const pendingWhys = new Map<string, string>();
+
+/** The reason the Explorer's click carried for this file, taken once. */
+export function takeFileWhy(key: string): string | null {
+  const why = pendingWhys.get(key) ?? null;
+  pendingWhys.delete(key);
+  return why;
+}
+
+const holdWhy = (key: string, why: string | undefined): void => {
+  if (why === undefined) pendingWhys.delete(key);
+  else pendingWhys.set(key, why);
+};
+
+export function openMachineFile(key: string, title: string, machine?: string, why?: string): void {
+  holdWhy(key, why);
   useWorkspaceLayout.getState().openTab(fileTab(key, title, machine));
 }
 
 // ponytail: always a new pane to the right of the active one, where VS Code reuses a group already
 // there; upgrade by looking up the active pane's right-hand neighbour once someone asks.
-export function openMachineFileToSide(key: string, title: string, machine?: string): void {
+export function openMachineFileToSide(key: string, title: string, machine?: string, why?: string): void {
+  holdWhy(key, why);
   const layout = useWorkspaceLayout.getState();
   layout.splitWith(layout.activePaneId, "row", fileTab(key, title, machine), "after");
 }

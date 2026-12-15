@@ -19,11 +19,11 @@ export type EditorFramePhase = TerminalFramePhase | "idle";
 
 export function appTheme(): EditorTheme {
   const root = document.documentElement;
-  const { theme, palette, accent, density, radius, uiScale } = root.dataset;
+  const { theme, palette, accent, density, radius, uiScale, material, motion } = root.dataset;
   const accentHue = root.style.getPropertyValue("--osio-accent-hue").trim() || undefined;
   const tokens: Record<string, string> = {};
   for (const name of Array.from(root.style)) if (name.startsWith("--osio-")) tokens[name] = root.style.getPropertyValue(name).trim();
-  return { theme, palette, accent, density, radius, uiScale, accentHue, tokens };
+  return { theme, palette, accent, density, radius, uiScale, material, motion, accentHue, tokens };
 }
 
 export function useEditorFrame({ armed, mayPromptStepUp, onMessage }: {

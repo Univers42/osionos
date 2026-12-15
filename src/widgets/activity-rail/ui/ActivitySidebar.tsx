@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useUIStore, PANEL_MAX_WIDTH } from "@/shared/config/uiStore";
+import { useUIStore, PANEL_MAX_WIDTH, clampPanelWidth } from "@/shared/config/uiStore";
 import { PHONE_QUERY } from "@/shared/config/useResponsiveSidebar";
 import { useEffectiveSidebarSide } from "@/shared/config/useSidebarSide";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
@@ -54,6 +54,7 @@ export const ActivitySidebar: React.FC<Props> = ({ onOpenSettings, peek = false 
   const side = useEffectiveSidebarSide();
   const sign = side === "right" ? -1 : 1;
   const panelRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const draggingRef = useRef(false);
   // The peek shows the panel whatever mode the docked sidebar was last in.
@@ -80,8 +81,12 @@ export const ActivitySidebar: React.FC<Props> = ({ onOpenSettings, peek = false 
     if (panelRef.current && !draggingRef.current) panelRef.current.style.width = `${panelWidth}px`;
   }, [panelWidth]);
 
+  // The content follows the drag too (it used to keep its width until release, then jump: measured
+  // on 0.6.55, the files frame stayed 258 px through an 800 ms drag). Under the panel's narrowest
+  // width the content stops there and the card clips it, as the fold to the rail starts.
   const setLivePanel = (px: number) => {
     if (panelRef.current) panelRef.current.style.width = `${Math.max(0, px)}px`;
+    if (innerRef.current) innerRef.current.style.width = `${clampPanelWidth(px)}px`;
   };
 
   // Drag in total-sidebar pixels (rail + panel), the unit the thresholds are in.
@@ -90,6 +95,8 @@ export const ActivitySidebar: React.FC<Props> = ({ onOpenSettings, peek = false 
   }, []);
   const onCommit = useCallback((total: number) => {
     draggingRef.current = false;
+    // The drag wrote the content's width by hand; the store's width wins again, even when it did not change.
+    if (innerRef.current) innerRef.current.style.width = `${useUIStore.getState().sidebarWidth}px`;
     if (total < RAIL_HIDE_WIDTH) {
       hide();
     } else if (total < PANEL_TRANSITION_WIDTH) {
@@ -131,7 +138,7 @@ export const ActivitySidebar: React.FC<Props> = ({ onOpenSettings, peek = false 
     <ActivityRail key="rail" onOpenSettings={onOpenSettings} />,
     <div key="panel" ref={panelRef} tabIndex={-1} className={styles.panel} data-osio-sidebar-card hidden={!showPanel}>
       {panelMounted ? (
-        <div className={styles.panelInner} style={{ width: sidebarWidth }}>
+        <div ref={innerRef} className={styles.panelInner} style={{ width: sidebarWidth }}>
           <SidebarPanel peek={peek} />
         </div>
       ) : null}

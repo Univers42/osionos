@@ -87,7 +87,7 @@ export const AgentButton: React.FC<{ ctx: MenuContext }> = ({ ctx }) => {
           <ChevronDown size={14} aria-hidden />
         </button>
       </div>
-      {open && <MenuDropdown items={agentMenuItems(agents, ctx)} onSelect={handleSelect} align="right" scroll />}
+      <MenuDropdown open={open} glass items={agentMenuItems(agents, ctx)} onSelect={handleSelect} align="right" scroll />
     </div>
   );
 };

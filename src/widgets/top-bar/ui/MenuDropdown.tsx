@@ -13,6 +13,7 @@
 import React from "react";
 import { Check, ChevronRight } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
+import { useGlassPresence } from "@osionos/ui/hooks/useGlassPresence";
 import { isMacPlatform } from "@/features/ide/model/previewKeys";
 import { acceleratorLabel } from "@/shared/lib/keyboard/acceleratorLabel";
 import { isSubmenu, type MenuAction, type MenuItem, type MenuSubmenu } from "../model/menuTypes";
@@ -30,19 +31,31 @@ export interface MenuDropdownProps {
   align?: "left" | "right";
   /** Cap the height and scroll (a long, data-driven list). */
   scroll?: boolean;
+  /** Whether the menu is open: a top menu in the glass stays mounted while the glass takes it back. */
+  open?: boolean;
+  /** A top menu swells out of its trigger (the sibling `data-menu-trigger`) in the library's popup glass. */
+  glass?: boolean;
 }
+
+// The glass brings rows in one after another; past the eighth they come in together (G4-12).
+const STAGGER_CAP = 8;
+const staggered = (index: number) => ({ "--glass-i": Math.min(index, STAGGER_CAP) }) as React.CSSProperties;
 
 interface RowProps {
   item: MenuAction;
   withCheckSlot: boolean;
   onSelect: (item: MenuAction) => void;
   onHover: () => void;
+  index: number;
 }
 
+// Rows and triggers follow a pointer that moves, never one the glass moves rows under: the
+// browser sends pointerenter to a still pointer when a row slides beneath it, and that closed the
+// submenu a key had just opened. pointermove is only sent when the pointer itself moves.
 const ACCELERATOR = "pl-6 font-mono text-xs text-[var(--osio-fg-subtle)]";
 
 /** A runnable row: `aria-disabled` rows stay focusable and never run; `checked` rows are checkboxes. */
-const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover }) => {
+const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover, index }) => {
   const disabled = item.disabled?.() ?? false;
   const checked = item.checked?.();
   return (
@@ -54,8 +67,9 @@ const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover 
       tabIndex={-1}
       data-menu-id={item.id}
       data-menu-label={item.label}
-      onPointerEnter={onHover}
+      onPointerMove={onHover}
       onClick={() => { if (!disabled) onSelect(item); }}
+      style={staggered(index)}
       className={cx("osio-menu-item justify-between", disabled && "opacity-50")}
     >
       <span className="flex items-center gap-2">
@@ -72,13 +86,14 @@ interface SubmenuRowProps {
   open: boolean;
   onSelect: (item: MenuAction) => void;
   onSub: (id: string | null) => void;
+  index: number;
 }
 
 /** A row that opens a one-level panel to its right while `open`. A click only
  *  opens: the pointer that clicks has already opened it on enter, so a toggle
  *  shut it whenever the hover render committed before the click. */
-const SubmenuRow: React.FC<SubmenuRowProps> = ({ item, open, onSelect, onSub }) => (
-  <div className="relative" onPointerEnter={() => onSub(item.id)}>
+const SubmenuRow: React.FC<SubmenuRowProps> = ({ item, open, onSelect, onSub, index }) => (
+  <div className="relative" onPointerMove={() => onSub(item.id)}>
     <button
       type="button"
       role="menuitem"
@@ -88,6 +103,7 @@ const SubmenuRow: React.FC<SubmenuRowProps> = ({ item, open, onSelect, onSub }) 
       data-menu-id={item.id}
       data-menu-label={item.label}
       onClick={() => onSub(item.id)}
+      style={staggered(index)}
       className={cx("osio-menu-item justify-between", open && "bg-[var(--osio-bg-hover)]")}
     >
       <span>{item.label}</span>
@@ -97,26 +113,39 @@ const SubmenuRow: React.FC<SubmenuRowProps> = ({ item, open, onSelect, onSub }) 
   </div>
 );
 
-/** One menu panel (popover tier, token-styled); a submenu renders only while open. */
-export const MenuDropdown: React.FC<MenuDropdownProps> = ({ items, onSelect, level = 0, subId = null, onSub, align = "left", scroll }) => {
+/** One menu panel (popover tier, token-styled); a submenu renders only while open. While a glass
+ *  menu closes it is hidden from the keyboard and from assistive tech, and is not a menu: the
+ *  menubar finds the one that is open (menuDom's level query) and never the one leaving. */
+export const MenuDropdown: React.FC<MenuDropdownProps> = ({ items, onSelect, level = 0, subId = null, onSub, align = "left", scroll, open = true, glass = false }) => {
+  const presence = useGlassPresence(open, glass && level === 0);
   const withCheckSlot = items.some((item) => !isSubmenu(item) && item.checked !== undefined);
   const closeSub = (): void => onSub?.(null);
+  if (!presence.shown) return null;
+  const { closing, glassy } = presence;
   return (
     <div
-      role="menu"
-      data-menu-level={level}
+      ref={(node) => presence.bind(node, node?.parentElement?.querySelector<HTMLElement>("[data-menu-trigger]") ?? null)}
+      role={closing ? undefined : "menu"}
+      aria-hidden={closing || undefined}
+      inert={closing || undefined}
+      data-menu-level={closing ? undefined : level}
+      data-glass-popup={glassy ? "" : undefined}
+      data-open={glassy && open ? "" : undefined}
+      data-ending-style={glassy && closing ? "" : undefined}
       className={cx(
-        "osio-surface-overlay absolute z-[var(--osio-z-popover)] min-w-[210px]",
+        "osio-surface-overlay absolute z-[var(--osio-z-popover)] w-max min-w-[210px]",
         level === 0 ? "top-full mt-1" : "left-full top-0 ml-1",
         level === 0 && (align === "right" ? "right-0" : "left-0"),
         scroll && "max-h-72 overflow-y-auto",
+        closing && "pointer-events-none",
       )}
     >
-      {items.map((item) => (
+      {presence.glass}
+      {items.map((item, index) => (
         <React.Fragment key={item.id}>
           {isSubmenu(item)
-            ? <SubmenuRow item={item} open={subId === item.id} onSelect={onSelect} onSub={(id) => onSub?.(id)} />
-            : <ActionRow item={item} withCheckSlot={withCheckSlot} onSelect={onSelect} onHover={closeSub} />}
+            ? <SubmenuRow item={item} open={subId === item.id} onSelect={onSelect} onSub={(id) => onSub?.(id)} index={index} />
+            : <ActionRow item={item} withCheckSlot={withCheckSlot} onSelect={onSelect} onHover={closeSub} index={index} />}
           {item.separatorAfter && <div className="osio-menu-separator" aria-hidden />}
         </React.Fragment>
       ))}

@@ -14,7 +14,7 @@
 // keyboard navigation, the footer and its action panel (L3). Its own lazy chunk (LC1): LauncherBody
 // renders the input before this has loaded, and this registers the keys it handles.
 
-import React, { useLayoutEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { useUserStore } from "@/features/auth";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
@@ -28,16 +28,21 @@ import { actionsOf, withPageActions } from "../model/launcher/actions";
 import { launcherRoster, quickAiFromQuery } from "../model/launcher/botMention";
 import { startQuickAi } from "../model/launcher/quickAiRun";
 import type { LauncherView } from "../model/launcher/views";
-import { topFrecent } from "../model/launcher/rootRows";
+import { remembersPick, topFrecent } from "../model/launcher/rootRows";
 import { pickSuggestions } from "../model/launcherSuggestions";
 import { isModChord, nextActiveIndex, sectionsOf } from "../model/launcherNav";
 import { LAUNCHER_PAGE_ACTIONS } from "../model/launcherPageActions";
 import { parsePaletteQuery } from "../model/paletteModes";
 import { commandRankIndex } from "../model/rootSearch";
-import { useLauncherFrecency } from "../model/useLauncherFrecency";
+import type { LauncherFrecency } from "../model/useLauncherFrecency";
+import { siteRanking } from "../model/launcher/siteHistory";
+import type { SiteVisit } from "@/shared/lib/webTab/historyBridge";
+import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
 import { usePalette } from "../model/usePalette";
 import type { LauncherKey, LauncherKeyHandler } from "../model/launcherKeyBuffer";
 import { usePaletteResults, type SettingsTable } from "../model/usePaletteResults";
+import type { WebSuggestions } from "../model/useWebSuggestions";
+import { WEB_NOTICE_ID } from "../model/launcher/webSuggestRows";
 import { LauncherActionPanel } from "./LauncherActionPanel";
 import { LauncherFooter, LauncherRow, SECTION_LABELS, SectionHeader, optionId, primaryLabel, type LauncherRowData } from "./LauncherRow";
 
@@ -68,6 +73,12 @@ interface LauncherResultsProps {
   /** Hands the input the keys this list handles; null when it unmounts. */
   registerKeys: (handler: LauncherKeyHandler | null) => void;
   touch: boolean;
+  /** Owned by the body, which also feeds the inline completion from the same table. */
+  frecency: LauncherFrecency;
+  /** Sites main recorded, read once per open (LS14). */
+  visits: readonly SiteVisit[];
+  /** Web suggestion rows and the notice, drawn after the results (LS24, LS26). */
+  web: WebSuggestions;
 }
 
 /** A page icon shown as-is when it is an emoji; an uploaded image URL falls back to the kind icon. */
@@ -114,18 +125,26 @@ function useComboboxAttributes(inputRef: LauncherResultsProps["inputRef"], activ
   }, [inputRef, activeId]);
 }
 
-export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch }) => {
+export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, settings, inputRef, registerKeys, touch, frecency, visits, web }) => {
   const { open, query, setQuery, close, setOpen, pushView } = usePalette();
-  const frecency = useLauncherFrecency(open);
-  const view = usePaletteResults(open, query, commands, settings, frecency.table);
+  const ranking = useMemo(() => {
+    const sites = siteRanking(visits, openWebTab, frecency.table);
+    return { frecency: sites.frecency, sites: sites.index };
+  }, [visits, frecency.table]);
+  const view = usePaletteResults(open, query, commands, settings, ranking);
   const suggesting = view.mode === "search" && query.trim().length === 0;
   const suggestions = useSuggestionRows(suggesting, commands, frecency.table);
   // Subscribed, so a favourite toggled elsewhere relabels the page's action.
   const favouriteIds = useFavoritesStore((state) => state.pageIds);
   const rows: LauncherRowData[] = useMemo(() => {
-    const listed = suggesting ? suggestions : view.results.map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }));
+    const listed = suggesting ? suggestions : [...view.results, ...web.rows].map((result) => ({ ...result, section: SECTION_LABELS[result.kind] }));
     return withPageActions(listed, { ...LAUNCHER_PAGE_ACTIONS, isFavourite: (pageId) => favouriteIds.includes(pageId) });
-  }, [suggesting, suggestions, view.results, favouriteIds]);
+  }, [suggesting, suggestions, view.results, web.rows, favouriteIds]);
+  const { noticeShown } = web;
+  const noticeDrawn = rows.some((row) => row.id === WEB_NOTICE_ID);
+  // Caveat: "drawn" means committed to the list, so a notice scrolled out of view still counts as
+  // seen; the list is short and the notice is its last section, so it is in view unless scrolled.
+  useEffect(() => { if (noticeDrawn) noticeShown(); }, [noticeDrawn, noticeShown]);
   const sections = useMemo(() => sectionsOf(rows.map((row) => row.section)), [rows]);
   // The active row belongs to the query it was picked under: a new query starts at the top.
   const [picked, setPicked] = useState({ query, index: 0 });
@@ -157,8 +176,7 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   /** Runs one of the row's actions, then closes like any chosen row. */
   function finish(row: LauncherRowData, run: () => void): void {
     setPanelRow(null);
-    // Answers and fallbacks are built from the query itself: nothing to rank next time.
-    if (row.kind !== "answer" && row.kind !== "fallback") frecency.record(row);
+    if (remembersPick(row.kind)) frecency.record(row);
     // A row may keep the caret (savedFocusRestorer) while it runs; after it, the row owns
     // focus (a page opens its editor), so the pre-open element must not take it back.
     run();

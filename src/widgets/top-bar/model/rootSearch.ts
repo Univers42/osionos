@@ -60,9 +60,11 @@ export interface RootSearchInput {
   people: readonly PaletteResult[];
   messages: readonly PaletteResult[];
   frecency?: ReadonlyMap<string, number>;
+  /** Visited sites, indexed once per snapshot (launcher/siteHistory.ts siteRanking). */
+  sites?: RankIndex<RowItem>;
 }
 
-/** Root search: local pages, commands, settings and the server rows ranked as one list. */
+/** Root search: local pages, commands, settings, visited sites and the server rows ranked as one list. */
 export function rootSearchRows(input: RootSearchInput): PaletteResult[] {
   const workspaceId = useUserStore.getState().activeWorkspace()?._id;
   const localPages = workspaceId ? [pageRankIndex(usePageStore.getState().pages, workspaceId)] : [];
@@ -73,6 +75,7 @@ export function rootSearchRows(input: RootSearchInput): PaletteResult[] {
     commandRankIndex(input.commands),
     buildRankIndex(settingOptionItems(input.settings ?? [])),
     rowsIndex(input.people),
+    ...(input.sites ? [input.sites] : []),
   ];
   return rankRootRows({
     indexes,

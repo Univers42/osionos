@@ -45,6 +45,8 @@ import { useConnectivityNotices } from "@/features/connectivity/model/useConnect
 import { useVariablesSync } from "@/features/variables/model/useVariablesSync";
 import { useDatabaseAutomationBridge } from "@/widgets/database-view/model/useDatabaseAutomationBridge";
 import { TopBar } from "@/widgets/top-bar";
+import { followHistoryOwner } from "@/widgets/top-bar/model/launcher/historyOwner";
+import { desktopHistoryBridge } from "@/shared/lib/webTab/historyBridge";
 import { BindingSourcesProvider } from "@/features/bindings/ui/BindingSourcesProvider";
 import { selectInferencePort } from "@/features/ai/model/aiInferencePort";
 import { localProviderPort } from "@/features/ai/model/localProviderPort";
@@ -94,6 +96,7 @@ function useSignedInServices({ persistedActivePage, objectDbPrevUser }: SignedIn
   useAutomationDispatcher();
   useVariablesSync();
   useDatabaseAutomationBridge();
+  useEffect(() => followHistoryOwner(desktopHistoryBridge(), useUserStore), []);
   useEffect(() => {
     if (activeUserId) void useFavoritesStore.getState().hydrate();
   }, [activeUserId]);

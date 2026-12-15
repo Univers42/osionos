@@ -69,6 +69,7 @@ test("askOpen names root and rel only, and takes a browser answer only with a to
 
 test("a file answer carries main's reason as a sentence, and no reason as nothing to say", async () => {
   assert.deepEqual(await askOpen(answering({ ok: true, viewer: "file", why: null }), { root: "r1", rel: "a.txt" }), { line: null });
+  assert.deepEqual(await askOpen(answering({ ok: true, viewer: "file", why: "media" }), { root: "r1", rel: "a.mp4" }), { line: openLine("media"), why: "media" });
   const reasons = ["mismatch", "machine-html", "no-web-tab", "too-large", "too-slow", "busy", "not-previewable"];
   const lines = new Set<string>();
   for (const why of reasons) {
@@ -109,14 +110,15 @@ test("a plain file opens its file tab and says nothing", async () => {
   assert.deepEqual([told, lines, asFile], [[], [], true]);
 });
 
-test("a browser type main could not show says why, then opens its file tab: never silent hex (BF9)", async () => {
+// The file tab's notice says why (BF44), so the Explorer does not say it a second time.
+test("a browser type main could not show opens its file tab with the reason: never silent hex (BF9)", async () => {
   const told: unknown[] = [];
   const lines: string[] = [];
-  let asFile = false;
-  await openerOf(sessionOf({ ok: true, viewer: "file", why: "too-large" }, told), "m1", (line) => lines.push(line))("book.pdf", "here", () => { asFile = true; });
+  const whys: unknown[] = [];
+  await openerOf(sessionOf({ ok: true, viewer: "file", why: "too-large" }, told), "m1", (line) => lines.push(line))("book.pdf", "here", (why) => whys.push(why));
   assert.deepEqual(told, []);
-  assert.deepEqual(lines, [openLine("too-large")]);
-  assert.equal(asFile, true);
+  assert.deepEqual(lines, []);
+  assert.deepEqual(whys, ["too-large"]);
 });
 
 test("the menu's Preview on a file with no preview says so instead of doing nothing", async () => {

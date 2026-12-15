@@ -30,6 +30,8 @@ import { WEB_SEARCH_ACTIONS } from "./launcher/webSearchActions";
 import { createPage } from "./menus/newPageAction";
 import type { PaletteCommand } from "./commands";
 import { askRows, helpRows, paletteModeHint, parsePaletteQuery, type PaletteMode, type PaletteScope } from "./paletteModes";
+import type { RankIndex } from "./launcher/rank";
+import type { RowItem } from "./launcher/rootRows";
 import { rootSearchRows } from "./rootSearch";
 import { invocationRow, matchCommands, searchMessagesPalette, searchPagesRemote, withoutArchived, type PaletteResult } from "./search";
 import { searchPeoplePalette } from "./searchPeople";
@@ -127,7 +129,13 @@ interface ModeInput {
   pages: PaletteResult[] | null;
   people: PaletteResult[] | null;
   messages: PaletteResult[] | null;
-  frecency?: ReadonlyMap<string, number>;
+  ranking?: LocalRanking;
+}
+
+/** What orders root search on this device: frecency (`kind:id` → f) and the visited sites. */
+export interface LocalRanking {
+  frecency: ReadonlyMap<string, number>;
+  sites?: RankIndex<RowItem>;
 }
 
 function settingRows(term: string, settings: SettingsTable): ModeRows {
@@ -144,7 +152,8 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
         term, commands,
         settings: Array.isArray(input.settings) ? input.settings : null,
         pages: input.pages ?? [], people: input.people ?? [], messages: input.messages ?? [],
-        frecency: input.frecency,
+        frecency: input.ranking?.frecency,
+        sites: input.ranking?.sites,
       });
       const pagesSettled = input.pages !== null;
       const invoked = aliasInvocation(term, commands);
@@ -161,9 +170,9 @@ function modeRows(mode: PaletteMode, input: ModeInput): ModeRows {
 }
 
 /** What the bar lists for `query`: the mode it selects, its rows, and the text shown when there are none.
- *  `frecency` (`kind:id` → f) orders root search; the prefix modes keep their own filters. */
+ *  `ranking` orders root search; the prefix modes keep their own filters. */
 export function usePaletteResults(
-  open: boolean, query: string, commands: PaletteCommand[], settings: SettingsTable, frecency?: ReadonlyMap<string, number>,
+  open: boolean, query: string, commands: PaletteCommand[], settings: SettingsTable, ranking?: LocalRanking,
 ): PaletteView {
   const scope = { messages: isUnifiedSearchEnabled() };
   const { mode, term } = parsePaletteQuery(query, scope);
@@ -171,7 +180,7 @@ export function usePaletteResults(
   const arrived = (fetched: Fetched) => (fetched.query === query ? fetched.rows : null);
   const livePages = useLivePages(remote.pages.rows);
   const { rows, waiting, status } = modeRows(mode, {
-    term, commands, settings, scope, frecency,
+    term, commands, settings, scope, ranking,
     pages: remote.pages.query === query ? livePages : null,
     people: arrived(remote.people),
     messages: arrived(remote.messages),

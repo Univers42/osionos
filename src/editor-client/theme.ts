@@ -1,7 +1,7 @@
 // The app's look on the node's page: the same token sheet, and the same attributes on <html>.
 import type { EditorTheme } from "../features/machines/model/editorFrameProtocol";
 
-const ATTRIBUTE: Record<string, string> = { theme: "theme", palette: "palette", accent: "accent", density: "density", radius: "radius", uiScale: "uiScale" };
+const ATTRIBUTE: Record<string, string> = { theme: "theme", palette: "palette", accent: "accent", density: "density", radius: "radius", uiScale: "uiScale", material: "material", motion: "motion" };
 
 export function applyTheme(theme: EditorTheme): void {
   const root = document.documentElement;

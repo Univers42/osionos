@@ -12,9 +12,9 @@
 
 // Asking main how a file opens (groot ADR 0113 BF4): main is the only resolver. It answers a token URL for a
 // type the web tab renders, or "file" with the reason a browser type could not be shown. The page gets the
-// URL and the file's base name, never a path. A reason is shown as a sentence; the file tab still opens.
+// URL and the file's base name, never a path. A reason travels to the file tab, which shows it as a notice (BF44).
 import { baseName } from "../features/ide/model/workspacePath";
-import { EDITOR_OPEN_PREVIEW, type PreviewPlacement } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN_PREVIEW, EDITOR_OPEN_TAB, type PreviewPlacement } from "../features/machines/model/editorFrameProtocol";
 import { isPreviewUrl } from "../shared/lib/webTab/previewUrl";
 import { NO_ANSWER } from "./desktopHostActions";
 import { openLine, refusalLine } from "./diskRefusals";
@@ -24,8 +24,9 @@ export type { PreviewPlacement };
 
 type Client = { request(op: string, fields: Record<string, unknown>): Promise<unknown> };
 type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file: string };
-type Session = { client: Client; link: { tell(message: PreviewMessage): void } };
-type OpenAnswer = { url: string } | { line: string | null };
+type TabMessage = { type: typeof EDITOR_OPEN_TAB; key: string; title: string; why?: string };
+type Session = { client: Client; link: { tell(message: PreviewMessage | TabMessage): void } };
+type OpenAnswer = { url: string } | { line: string | null; why?: string };
 
 const fieldOf = (answer: unknown, name: string): unknown =>
   typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>)[name] : undefined;
@@ -43,22 +44,32 @@ export async function askOpen(client: Client, at: { root: string; rel: string })
   if (viewer === "browser" && isPreviewUrl(url)) return { url };
   if (viewer !== "file") return { line: NO_ANSWER };
   const why = fieldOf(answer, "why");
-  return { line: typeof why === "string" ? openLine(why) : null };
+  return typeof why === "string" ? { line: openLine(why), why } : { line: null };
 }
 
 /**
- * One folder's opener. A browser answer goes to the page; otherwise the reason is told and `asFile` opens
- * the file tab. With no `asFile` (the menu's Preview) a file answer is told why nothing previews.
+ * One folder's opener. A browser answer goes to the page; otherwise `asFile` opens the file tab with main's
+ * reason, which its notice words, and any other line is told. With no `asFile` (the menu's Preview) a file
+ * answer is told why nothing previews.
  */
 export function openerOf(session: Session, root: string, tell: (line: string) => void) {
-  return async (rel: string, placement: PreviewPlacement, asFile?: () => void): Promise<void> => {
+  return async (rel: string, placement: PreviewPlacement, asFile?: (why?: string) => void): Promise<void> => {
     const answer = await askOpen(session.client, { root, rel });
     if ("url" in answer) {
       session.link.tell({ type: EDITOR_OPEN_PREVIEW, url: answer.url, title: baseName(rel), placement, file: keyForFile({ root, rel }) });
       return;
     }
-    const line = answer.line ?? (asFile ? null : openLine("not-previewable"));
+    const why = "why" in answer ? answer.why : undefined;
+    const line = asFile && why !== undefined ? null : answer.line ?? (asFile ? null : openLine("not-previewable"));
     if (line !== null) tell(line);
-    asFile?.();
+    asFile?.(why);
   };
+}
+
+/** The Explorer's click on a file: its web tab, or its file tab carrying main's reason (BF44). */
+export function clickOpenerOf(session: Session, root: string, tell: (line: string) => void) {
+  const opens = openerOf(session, root, tell);
+  return (rel: string): Promise<void> => opens(rel, "here", (why) => {
+    session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root, rel }), title: baseName(rel), ...(why === undefined ? {} : { why }) });
+  });
 }

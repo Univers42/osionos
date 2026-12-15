@@ -15,6 +15,7 @@
 // finds the chunk already there. Deep imports, never barrels (a barrel would
 // pull the editor renderer onto the warm chunk).
 
+import { hasDesktopLocalFolders } from "@/features/machines/model/desktopFilesFrame";
 import type { ActivePanel } from "@/shared/config/uiStore";
 
 export const PANEL_LOADERS = {
@@ -28,7 +29,10 @@ export const PANEL_LOADERS = {
   templates: () => import("@/widgets/templates-panel/ui/TemplatesPanel").then((m) => ({ default: m.TemplatesPanel })),
   notifications: () => import("@/widgets/notifications/ui/NotificationsPanel").then((m) => ({ default: m.NotificationsPanel })),
   tasks: () => import("@/widgets/tasks/ui/MyTasksPanel").then((m) => ({ default: m.MyTasksPanel })),
-  scm: () => import("@/features/ide/ui/IdeSourceControl").then((m) => ({ default: m.IdeSourceControl })),
+  // The files edition has no workspace sandbox; its git runs in main for this computer's folders (groot ADR 0109 U3).
+  scm: () => hasDesktopLocalFolders()
+    ? import("@/features/machines/ui/DesktopSourceControl").then((m) => ({ default: m.DesktopSourceControl }))
+    : import("@/features/ide/ui/IdeSourceControl").then((m) => ({ default: m.IdeSourceControl })),
   run: () => import("@/features/ide/ui/IdeRunPanel").then((m) => ({ default: m.IdeRunPanel })),
   problems: () => import("@/features/ide/ui/IdeProblemsPanel").then((m) => ({ default: m.IdeProblemsPanel })),
   issues: () => import("@/features/issues/ui/IssuesPanel").then((m) => ({ default: m.IssuesPanel })),

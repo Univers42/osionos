@@ -5,19 +5,17 @@
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
 // In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
 // and only text the person typed while armed is ever sent to the disk.
-import { FileWarning, NotebookText } from "lucide-react";
+import { FileWarning } from "lucide-react";
 import React from "react";
 
 import { languageForFileName } from "../features/ide/model/ideLanguages";
 import { previewFlavorOf } from "../features/ide/model/markdownPreview";
 import { MarkdownDocument } from "../features/ide/ui/MarkdownDocument";
-import { MarkdownPreviewSplit, PreviewModeToggle, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
+import { MarkdownPreviewSplit, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
 import { replaceEditorText, useMonacoEditor, type EditorStatus } from "../features/ide/ui/useMonacoEditor";
 import "../features/ide/ui/monacoEditor.css";
 import { detectContent } from "../features/ide/vfs/detectContent";
-import { sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
-import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { useArmGate } from "./armGate";
@@ -26,6 +24,7 @@ import { createDiskOps } from "./diskOps";
 import { useFileEditorActions } from "./fileEditorActions";
 import { readRetryingInterrupted } from "./fileReadRetry";
 import { FILES_REMOVED, type DiskFile } from "./fileKeys";
+import { RefusedNotice, downloadLine } from "./RefusedNotice";
 import { BytesView } from "./BytesView";
 import { failureOf, isMissing, pathOf, readBytes, readFile, type Load, type Loaded } from "./fileLoad";
 import { useFileReveal } from "./fileReveal";
@@ -33,12 +32,11 @@ import { usePlace } from "./fileTabPlace";
 import { useFileProblems } from "./useFileProblems";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
+import { FileStatusBar } from "./FileStatusBar";
+import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
+import { useFileWrite } from "./useFileWrite";
+import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
-
-// The status bar is 24px tall, so its buttons are 20px, not the code card's 24px.
-const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio-radius-control)] px-1.5 " +
-  "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
 // What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
@@ -51,8 +49,7 @@ type Notice = { notice: string | null; onNotice(line: string | null): void };
 const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean; onHex: (bytes: Uint8Array) => void }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice, onHex }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
   const rootRef = React.useRef<HTMLDivElement>(null);
-  const hash = React.useRef(loaded.hash);
-  const savedVersion = React.useRef(0);
+  const ledger = React.useRef<SaveLedger>(ledgerOf(loaded.hash, 0));
   const gated = session.desktop === true;
   const armed = useArmGate(gated, rootRef);
   const armedRef = React.useRef(armed);
@@ -88,24 +85,9 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  // Main's locking line, kept beside the "locked" state it explains.
-  const [lockedBy, setLockedBy] = React.useState<string | null>(null);
-  const write = React.useCallback(async (text: string, expect: string) => {
-    if (gated && !personEdited.current) return;
-    const bytes = textToBytes(text);
-    setSaveState("saving");
-    try {
-      await provider.saveOver(file.rel, bytes, expect);
-      hash.current = await sha256Hex(bytes);
-      savedVersion.current = editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? 0;
-      setSaveState("saved");
-      announce(false);
-    } catch (error) {
-      setLockedBy(lockedLine(error));
-      setSaveState(saveStateOf(error));
-      if (gated && isMissing(error)) setMissingAt(file.rel);
-    }
-  }, [gated, provider, file.rel, announce]);
+  const { write, save, lockedBy, setLockedBy } = useFileWrite({
+    gated, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
+  });
 
   const editorRef = useMonacoEditor(hostRef, {
     pageId: fileKey,
@@ -114,12 +96,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     uri,
     readInitialText,
     onText,
-    onSave: (text) => { void write(text, hash.current); },
+    onSave: () => { void save(); },
     onStatus: (next) => {
       setStatus(next);
       const version = editorRef.current?.getModel()?.getAlternativeVersionId();
-      if (version !== undefined && savedVersion.current === 0) savedVersion.current = version;
-      else if (version !== undefined && version !== savedVersion.current) announce(true);
+      if (version !== undefined && ledger.current.version === 0) ledger.current = ledgerOf(ledger.current.hash, version);
+      else if (version !== undefined && isDirty(ledger.current, version)) announce(true);
     },
     onRun: () => undefined,
     onFormat: () => undefined,
@@ -138,13 +120,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const fresh = await readFile(provider, file).catch(() => null);
     const instance = editorHandle.current?.current;
     if (!fresh || "bytes" in fresh || !instance) return;
-    hash.current = fresh.hash;
     // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
     replaceEditorText(instance, fresh.text);
     instance.updateOptions(lockOf(armedRef.current));
     personEdited.current = false;
-    savedVersion.current = instance.getModel()?.getAlternativeVersionId() ?? 0;
+    ledger.current = ledgerOf(fresh.hash, instance.getModel()?.getAlternativeVersionId() ?? 0);
     setSaveState("saved");
     announce(false);
   }, [provider, file, announce]);
@@ -157,11 +138,10 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const onChange = () => {
       void readFile(provider, file).then((fresh) => {
         setMissingAt((at) => (at === file.rel ? null : at));
-        if ("bytes" in fresh || fresh.hash === hash.current) return;
-        const model = editorRef.current?.getModel();
-        const clean = model?.getAlternativeVersionId() === savedVersion.current;
-        if (clean) void takeDisk();
-        else setSaveState("conflict");
+        if ("bytes" in fresh) return;
+        const news = diskNews(ledger.current, fresh.hash, editorRef.current?.getModel()?.getAlternativeVersionId() ?? 0);
+        if (news === "reload") void takeDisk();
+        if (news === "conflict") setSaveState("conflict");
       }).catch((error: unknown) => { if (gated && isMissing(error)) setMissingAt(file.rel); });
     };
     const onPeers = (event: MessageEvent) => { if (event.data?.type === FILES_REMOVED) onChange(); };
@@ -176,7 +156,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     if (named.current === file.rel) return;
     named.current = file.rel;
     const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId();
-    announce(version !== undefined && version !== savedVersion.current);
+    announce(version !== undefined && isDirty(ledger.current, version));
   }, [file.rel, announce]);
 
   // The desktop never saves blind (LF35): keeping mine means saving over the disk as it is now.
@@ -192,12 +172,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const allowEdits = React.useCallback(async () => {
     const answer: unknown = await session.client.request("allowEdits", { root: file.root }).catch((error: unknown) => error);
     const next = afterAllowEdits(answer);
-    if (next === "save") await write(editorHandle.current?.current?.getValue() ?? "", hash.current);
+    if (next === "save") await save();
     if (next === "locked") {
       setLockedBy(lockedLine(answer));
       setSaveState("locked");
     }
-  }, [session.client, file.root, write]);
+  }, [session.client, file.root, save, setLockedBy]);
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
@@ -212,15 +192,8 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
       >
         <div ref={hostRef} className="h-full min-h-0 overflow-hidden" />
       </MarkdownPreviewSplit>
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
-        <span className="min-w-0 flex-1 truncate" title={file.rel}>{file.rel}</span>
-        <span role="status">{SAVE_WORDS[shown]}</span>
-        <span>Ln {status.line}, Col {status.col}</span>
-        {gated && flavor === "omd" && <button type="button" className={BAR_BTN} title="Write in the document itself, as a page of this folder" onClick={editAsPage}><NotebookText size={12} aria-hidden /> Edit as page</button>}
-        {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
-        <button type="button" className={BAR_BTN} title="Its bytes as saved on disk, read-only; unsaved edits stay here" onClick={showHex}>Hex</button>
-        <span>{language.label}</span>
-      </div>
+      <FileStatusBar rel={file.rel} saveState={shown} status={status} languageLabel={language.label} flavor={flavor}
+        preview={preview} onEditAsPage={gated ? editAsPage : null} onHex={showHex} />
     </div>
   );
 };
@@ -229,7 +202,9 @@ const Message: React.FC<{ title: string; children?: React.ReactNode }> = ({ titl
   <div className="flex h-full items-center justify-center bg-[var(--osio-code-bg)]"><StateBlock icon={FileWarning} title={title} tone="code">{children}</StateBlock></div>
 );
 
-export const FileView: React.FC<Notice & { session: EditorSession; fileKey: string | null; epoch: number }> = ({ session, fileKey, epoch, notice, onNotice }) => {
+type BodyProps = Notice & { session: EditorSession; fileKey: string | null; epoch: number };
+
+const FileBody: React.FC<BodyProps> = ({ session, fileKey, epoch, notice, onNotice }) => {
   const file = usePlace(fileKey, session.peers);
   const rootId = file?.root;
   const provider = React.useMemo(() => (rootId ? createDiskOps(session.client, rootId).provider : null), [session.client, rootId]);
@@ -285,4 +260,23 @@ export const FileView: React.FC<Notice & { session: EditorSession; fileKey: stri
       </div>
     </div>
   );
+};
+
+// A file opened with main's reason it is not in a web tab shows that reason first (groot ADR 0113 BF44),
+// and is read only once the owner picks the editor: a refused machine file costs no read until then.
+export const FileView: React.FC<BodyProps & { why: string | null }> = ({ why, ...body }) => {
+  const file = usePlace(body.fileKey, body.session.peers);
+  const [refused, setRefused] = React.useState(why);
+  const [line, setLine] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setRefused(why);
+    setLine(null);
+  }, [why, body.fileKey]);
+  const download = React.useCallback(() => {
+    if (!file) return;
+    setLine(null);
+    void downloadLine(body.session.client, { root: file.root, rel: file.rel }).then(setLine);
+  }, [body.session.client, file]);
+  if (refused === null || !file) return <FileBody {...body} />;
+  return <RefusedNotice why={refused} name={baseOf(file.rel)} line={line} onEditor={() => setRefused(null)} onDownload={download} />;
 };

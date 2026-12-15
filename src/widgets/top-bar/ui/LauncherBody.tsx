@@ -18,17 +18,27 @@
 // (L4) covers the list; this owns the stack's keys: Esc pops before it closes,
 // Backspace pops from an empty input (LC6, LC18).
 
-import React, { Suspense, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AtSign, ChevronLeft, CircleQuestionMark, Hash, Search, SlidersHorizontal, Sparkles, SquareChevronRight, type LucideIcon } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import type { PaletteCommand } from "../model/commands";
 import { isUnifiedSearchEnabled } from "@/shared/config/featureFlags";
 import { forgetFocus } from "../model/focusReturn";
 import { isFormView, shouldPopOnBackspace, viewTitle } from "../model/launcher/views";
-import { createKeyBuffer, isListKey, type LauncherKeyHandler } from "../model/launcherKeyBuffer";
+import { createKeyBuffer, type LauncherKeyHandler } from "../model/launcherKeyBuffer";
+import { routeInputKey } from "../model/launcher/completionKeys";
 import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
 import { usePalette } from "../model/usePalette";
+import { useLauncherFrecency } from "../model/useLauncherFrecency";
+import { useSiteVisits } from "../model/useSiteVisits";
+import { useInlineCompletion } from "../model/useInlineCompletion";
+import { useCompletionSources } from "../model/useCompletionSources";
+import { useWebSuggestions } from "../model/useWebSuggestions";
+import { useAiGuess } from "../model/useAiGuess";
+import { firstGray } from "../model/launcher/completion";
+import { localCompletion } from "../model/launcher/completionIndex";
+import { CompletionOverlay } from "./CompletionOverlay";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { ViewDone } from "./LauncherViews";
 
@@ -72,6 +82,8 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const { open, query, focusSeq, views, announcement, setQuery, setOpen, openCommand, close, popView } = usePalette();
   const ownRef = useRef<HTMLInputElement>(null);
   const inputRef = givenRef ?? ownRef;
+  const frecency = useLauncherFrecency(open);
+  const visits = useSiteVisits(open);
   const keyHandler = useRef<LauncherKeyHandler | null>(null);
   const earlyKeys = useRef(createKeyBuffer());
   useEffect(() => { const keys = earlyKeys.current; return () => keys.clear(); }, []);
@@ -110,27 +122,40 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   };
 
   const showList = open || !touch;
+  const { mode } = parsePaletteQuery(query, { messages: isUnifiedSearchEnabled() });
   const top = views.at(-1)?.view;
   const form = top && isFormView(top) ? top : undefined;
+  const sources = useCompletionSources(commands, frecency.table, visits);
+  const web = useWebSuggestions({ open, query, mode, formOpen: form !== undefined, sources });
+  // LS7 order: the AI is asked only when neither local nor web gray text would be drawn.
+  const earlierGray = useMemo(
+    () => (sources !== null && localCompletion(sources, query) !== null) || firstGray(query, web.candidates) !== "",
+    [sources, query, web.candidates],
+  );
+  const ai = useAiGuess({ open, query, mode, formOpen: form !== undefined, earlierGray });
+  const later = useMemo(() => [...web.candidates, ...ai.candidates], [web.candidates, ai.candidates]);
+  const completion = useInlineCompletion({ open, query, setQuery, mode, sources, later });
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") ai.abort();
     // ⌘K while open toggles the action panel (L3) and must never re-open the bar: that resets the query (F3).
     if (isModChord(event, "k", false)) { event.preventDefault(); keyHandler.current?.(event); return; }
     if (isModChord(event, "p", true)) { event.preventDefault(); openCommand(); return; }
-    if (touch && event.key === "Escape" && views.length === 0) { setOpen(false); inputRef.current?.blur(); return; }
-    if (!keyHandler.current || earlyKeys.current.size() > 0) {
-      // The list chunk has not mounted (or is still replaying): hold the key, in order.
-      if (isListKey(event) && showList && !form) { event.preventDefault(); earlyKeys.current.push(event); }
-      return;
-    }
-    keyHandler.current(event);
+    // Gray text takes Tab/→/Esc first, so neither the list nor the early-key buffer (which
+    // holds keys until the list chunk mounts) can send them to Quick AI (LS3).
+    routeInputKey(event, {
+      completion,
+      handler: keyHandler,
+      buffer: earlyKeys.current,
+      holdsListKeys: showList && !form,
+      escape: touch && views.length === 0 ? () => { setOpen(false); inputRef.current?.blur(); } : undefined,
+    });
   }
-
-  const { mode } = parsePaletteQuery(query, { messages: isUnifiedSearchEnabled() });
   const Icon = MODE_ICONS[mode];
   const named = mode !== "search";
   const label = paletteModeLabel(mode);
+  const box = cx(touch ? "h-11 rounded-md border pl-10 text-base" : "h-10 pl-10 text-base", named ? "pr-28" : "pr-4");
   return (
     <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
       <div hidden={form !== undefined} className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
@@ -145,7 +170,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           type="text"
           role="combobox"
           aria-expanded={false}
-          aria-autocomplete="list"
+          aria-autocomplete={completion.sourceOn ? "both" : "list"}
           aria-label="Search pages or run a command"
           aria-describedby={named ? "osio-topbar-mode" : undefined}
           placeholder="Search, or type ? for modes"
@@ -155,17 +180,20 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           onChange={(event) => setQuery(event.target.value)}
           onFocus={touch ? () => setOpen(true) : undefined}
           // A form view hides the input, which blurs it: that must not close the bar under the form.
-          onBlur={touch ? () => { if (!usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false); } : undefined}
+          onBlur={() => {
+            ai.abort();
+            if (touch && !usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false);
+          }}
           onKeyDown={onKeyDown}
+          {...completion.inputProps}
           className={cx(
-            touch
-              ? "h-11 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] pl-10 text-base"
-              : "h-10 bg-transparent pl-10 text-base",
+            box,
+            touch ? "border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)]" : "bg-transparent",
             "w-full text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none",
             touch && "focus-visible:ring-2 focus-visible:ring-[var(--osio-accent)]",
-            named ? "pr-28" : "pr-4",
           )}
         />
+        <CompletionOverlay inputRef={inputRef} query={query} gray={completion.gray} boxClassName={box} />
         {named && (
           <span
             id="osio-topbar-mode"
@@ -177,6 +205,8 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
         {/* Speaks a mode change only: empty while searching, and emptied when the bar closes. */}
         <span className="sr-only" aria-live="polite">{open && named ? `${label} mode` : ""}</span>
       </div>
+      {/* Reads the gray text once typing pauses (LS5); the overlay itself is aria-hidden. */}
+      <span className="sr-only" aria-live="polite">{open ? completion.live : ""}</span>
       {/* Speaks each push and pop of a view (LC18). */}
       <span className="sr-only" aria-live="polite">{open ? announcement : ""}</span>
       {showList && (
@@ -192,7 +222,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           <Suspense fallback={null}>
             {form
               ? <LauncherViews view={form} commands={commands} onDone={closeLauncher} />
-              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} />}
+              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} frecency={frecency} visits={visits} web={web} />}
           </Suspense>
         </div>
       )}

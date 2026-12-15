@@ -20,11 +20,16 @@ export interface WebTabCommandActions {
   open: () => void;
   /** An empty web tab in a new pane beside the focused one. */
   openBeside: () => void;
+  /** Deletes the desktop's visited-sites record; absent where there is none (ADR 0114 LS15). */
+  clearHistory?: () => void;
 }
 
 const WEB_WORDS = ["browser", "website", "address", "url", "internet"];
 
 export function webTabCommands(actions: WebTabCommandActions): PaletteCommand[] {
+  const history: PaletteCommand[] = actions.clearHistory
+    ? [{ id: "web.clear-history", label: "Clear browsing history", group: "Web", keywords: ["history", "visited", "sites", "forget"], run: actions.clearHistory }]
+    : [];
   return [
     { id: "web.open", label: "Open web tab", group: "Web", keywords: WEB_WORDS, run: actions.open },
     { id: "web.open-beside", label: "Open web tab beside this page", group: "Web", keywords: [...WEB_WORDS, "split"], run: actions.openBeside },
@@ -37,5 +42,6 @@ export function webTabCommands(actions: WebTabCommandActions): PaletteCommand[] 
       // Only the launcher lists this command, and it pushes the view instead of calling run.
       run: () => undefined,
     },
+    ...history,
   ];
 }

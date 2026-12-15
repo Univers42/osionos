@@ -24,16 +24,24 @@ export type ExplorerAreaHandle = {
   openAreaMenu(at: { x: number; y: number }, returnTo?: HTMLElement | null): void;
   /** Opens the folders above `rel` and focuses its row. */
   reveal(rel: string): void;
+  /** The toolbar's actions, for a header that carries them in place of the toolbar row. */
+  newFile(): void;
+  newFolder(): void;
+  refresh(): void;
+  collapseAll(): void;
 };
 
-export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy; handle?: React.Ref<ExplorerAreaHandle> };
+/** `toolbar={false}`: the caller's header carries the actions through `handle`, so no second row. */
+export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: ExplorerCopy; handle?: React.Ref<ExplorerAreaHandle>; toolbar?: boolean };
 
 /** The one workspace tree: lazy, keyboard-navigable (WAI-ARIA tree), reads and
  *  writes only through `ops`. `onOpen` gets a path: the caller maps it to a page
  *  or editor. */
-export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, handle, ...props }) => {
+export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, handle, toolbar = true, ...props }) => {
   const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, openAreaMenu, reveal, rows, scrollRef, virtualizer } = useExplorerController(props);
-  React.useImperativeHandle(handle, () => ({ openAreaMenu, reveal }));
+  React.useImperativeHandle(handle, () => ({
+    openAreaMenu, reveal, newFile: newIn("file"), newFolder: newIn("dir"), refresh: () => void tree.refresh(), collapseAll: tree.collapseAll,
+  }));
   // A row's own menu stops here first; an input keeps the native menu for its text.
   const onAreaContextMenu = (event: React.MouseEvent): void => {
     if (event.target instanceof HTMLInputElement) return;
@@ -54,7 +62,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
         onDrop={onRootDrop}
         className="flex min-h-32 flex-1 flex-col"
       >
-        <ExplorerToolbar
+        {toolbar && <ExplorerToolbar
           label={copy.toolbar}
           onNewFile={newIn("file")}
           onNewFolder={newIn("dir")}
@@ -62,7 +70,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
           onCollapseAll={tree.collapseAll}
           onImportFolder={props.onImportFolder}
           onExportZip={props.onExportZip}
-        />
+        />}
         {actions.notice && <ExplorerNotice message={actions.notice} onDismiss={actions.dismissNotice} />}
         {tree.watchNotice && <ExplorerNotice message={tree.watchNotice} />}
         <div ref={scrollRef} data-workspace-explorer-scroll onContextMenu={props.onAreaMenu ? onAreaContextMenu : undefined} className={props.ownScroll === false ? "flex-none overflow-visible" : "min-h-0 flex-1 overflow-auto"}>
