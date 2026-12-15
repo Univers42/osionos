@@ -15,7 +15,8 @@
 // the top-bar field grows and the list drops beneath it (launcherMotion, ADR 0012).
 // The shell is eager so the input exists in the frame ⌘K opens it.
 
-import React, { useEffect, useLayoutEffect, useRef } from "react";
+import React, { useContext, useEffect, useLayoutEffect, useRef } from "react";
+import { GlassPopupSlot } from "@osionos/ui/atoms/glassPopupSlot";
 import { Modal } from "@osionos/ui/primitives/Modal";
 import type { PaletteCommand } from "../model/commands";
 import { restoreFocus } from "../model/focusReturn";
@@ -30,6 +31,13 @@ export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: Settings
   const open = usePalette((state) => state.open);
   const close = usePalette((state) => state.close);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Glass kit 4, K4-1b: where the app gives the library's popup glass, the pill's glass grows
+  // into the launcher and goes back into it (ADR 0012's clip and closing shell step aside). A
+  // pill with no box (the phone shell, G4-16) keeps the clip.
+  const glassOffered = useContext(GlassPopupSlot) !== null;
+  const pill = glassOffered ? field() : null;
+  const glassAnchor = pill && pill.getBoundingClientRect().width > 0 ? pill : null;
+  const glassy = glassAnchor !== null;
   // Runs after the Modal's own restore (its cleanup runs first), so the element
   // focused before the open wins, caret included (LC5).
   useEffect(() => {
@@ -38,11 +46,11 @@ export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: Settings
   useLayoutEffect(() => {
     const panel = document.querySelector<HTMLElement>(".osio-launcher-panel");
     const trigger = field();
-    if (open && panel && trigger) openInPlace(panel, trigger);
-  }, [open]);
+    if (open && panel && trigger) openInPlace(panel, trigger, glassy);
+  }, [glassy, open]);
   // Fires inside close(), before React unmounts the panel, so the shell starts from its live clip.
   useEffect(() => usePalette.subscribe((state, prev) => {
-    if (prev.open && !state.open) closeInPlace(field());
+    if (prev.open && !state.open && !document.querySelector(".osio-launcher-panel[data-glass-popup]")) closeInPlace(field());
   }), []);
   return (
     <Modal
@@ -50,7 +58,8 @@ export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: Settings
       onClose={close}
       title="Search"
       placement="top"
-      panelClassName="max-w-[680px] osio-launcher-panel osio-launcher-in"
+      panelClassName={`max-w-[680px] osio-launcher-panel${glassy ? "" : " osio-launcher-in"}`}
+      glassAnchor={glassAnchor}
       initialFocusRef={inputRef as React.RefObject<HTMLElement>}
     >
       <LauncherBody commands={commands} settings={settings} inputRef={inputRef} />
