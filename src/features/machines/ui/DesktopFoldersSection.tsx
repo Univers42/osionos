@@ -2,14 +2,14 @@
 // one frame of the page main serves at app://files, which lists the folders the person picked. A
 // machine's frame carries its id in the query, and a machine that is not ready shows its state's
 // fixed line instead of a frame main would refuse (a frame already shown stays through a reconnect). The app never sees a path or a listing; it sends
-// the theme and the Open folder request, and opens a tab in the body for the file the frame names
+// the theme, the Open folder request and the header's Refresh and Collapse All, and opens a tab in the body for the file the frame names
 // by an opaque key and a base name, or for a page of a folder opened as a workspace, named by the
 // id the page API already serves it under.
 import React from "react";
 
 import { desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
-import { EDITOR_OPEN_PAGE, EDITOR_OPEN_PREVIEW, EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, type EditorToApp } from "../model/editorFrameProtocol";
+import { EDITOR_OPEN_PAGE, EDITOR_OPEN_PREVIEW, EDITOR_OPEN_TAB, EDITOR_PICK, EDITOR_SHOW_TERMINAL, EDITOR_TREES, type EditorToApp } from "../model/editorFrameProtocol";
 import type { LocalMachine } from "../model/localMachines";
 import { MACHINE_SECTION, machineSectionId, useMachineExplorer } from "../model/machineExplorerStore";
 import { folderFrames, useFrameMailbox } from "../model/frameMailboxes";
@@ -37,6 +37,8 @@ const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
   const sectionId = machine ? machineSectionId(machine.id) : MACHINE_SECTION;
   const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests[sectionId] ?? 0);
   const handled = React.useRef(openFolderRequests);
+  const treeRequest = useMachineExplorer((state) => state.treeRequests[sectionId]);
+  const treesHandled = React.useRef(treeRequest?.n ?? 0);
   useFrameMailbox(folderFrames, machine?.id ?? "", starts, post);
 
   React.useEffect(() => {
@@ -44,6 +46,12 @@ const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
     handled.current = openFolderRequests;
     post({ type: EDITOR_PICK });
   }, [starts, openFolderRequests, post]);
+
+  React.useEffect(() => {
+    if (starts === 0 || !treeRequest || treesHandled.current === treeRequest.n) return;
+    treesHandled.current = treeRequest.n;
+    post({ type: EDITOR_TREES, act: treeRequest.act });
+  }, [starts, treeRequest, post]);
 
   return (
     // The frame stays 1px inside its slot: at the slot's own edge the card's border and the

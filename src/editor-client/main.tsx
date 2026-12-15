@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_SCM, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { createEditorArm, EditorArmContext } from "./editorArm";
@@ -20,6 +20,7 @@ import { requestReveal } from "./fileReveal";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
+import type { TreesRequest } from "./treesRequest";
 import type { RevealRequest } from "./useRevealRequest";
 
 const queryView = new URLSearchParams(location.search).get("view");
@@ -41,6 +42,7 @@ const App: React.FC = () => {
   const [connected, setConnected] = React.useState(false);
   const [epoch, setEpoch] = React.useState(0);
   const [pickRequests, setPickRequests] = React.useState(0);
+  const [trees, setTrees] = React.useState<TreesRequest | null>(null);
   const [fileKey, setFileKey] = React.useState<string | null>(null);
   const [scm, setScm] = React.useState(false);
   const [why, setWhy] = React.useState<string | null>(null);
@@ -64,6 +66,7 @@ const App: React.FC = () => {
       }
       else if (message.type === EDITOR_SCM) setScm(true);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
+      else if (message.type === EDITOR_TREES) setTrees((last) => ({ act: message.act, n: (last?.n ?? 0) + 1 }));
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
       else if (message.type === EDITOR_REVEAL) setReveal((last) => ({ key: message.key, n: (last?.n ?? 0) + 1 }));
       else if (message.type === EDITOR_HOST && sessionRef.current) void runKeyedHostItem(sessionRef.current, message.key, message.item, setNotice);
@@ -95,7 +98,7 @@ const App: React.FC = () => {
   if (editorViewOf(desktop, queryView, fileKey) === "file") {
     return languagesReady ? <FileView session={session} fileKey={fileKey} why={why} epoch={epoch} notice={notice} onNotice={setNotice} /> : null;
   }
-  return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} reveal={reveal} />;
+  return <ExplorerView session={session} pickRequests={pickRequests} trees={trees} epoch={epoch} reveal={reveal} />;
 };
 
 createRoot(document.getElementById("root") as HTMLElement).render(<EditorArmContext.Provider value={arm}><App /></EditorArmContext.Provider>);

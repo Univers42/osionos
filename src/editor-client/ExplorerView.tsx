@@ -1,17 +1,15 @@
 // The machine half of the Explorer: the folders opened on this computer, one stack section each,
 // using the same tree as the cloud workspace. It runs on the node's own page, so the app sees a
 // frame and a file's base name when it opens a tab, never a listing or a path (F1).
-import { TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { Folder, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
-import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
 import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
-import type { ExplorerCopy, ExplorerHost } from "../features/ide/ui/explorerContext";
-import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
+import { PLAIN_EXPLORER_HOST, type ExplorerCopy, type ExplorerHost } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
@@ -30,6 +28,7 @@ import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
 import { TreeActions } from "./TreeActions";
+import { useTreesRequest, type TreesRequest } from "./treesRequest";
 import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
@@ -184,7 +183,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   );
 };
 
-type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
+type ViewProps = { session: EditorSession; pickRequests: number; trees: TreesRequest | null; epoch: number; reveal: RevealRequest | null };
 
 /** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
  *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
@@ -196,7 +195,7 @@ export const ExplorerView: React.FC<ViewProps> = (props) => {
   return <div ref={viewRef} data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, trees: treesRequest, epoch, reveal, ledger, armed }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -234,6 +233,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     requestAnimationFrame(() => { const tree = trees.current.get(id); if (tree) act(tree); });
   };
   useRevealRequest(reveal, (root, rel) => withSection(root, (tree) => tree.reveal(rel)));
+  useTreesRequest(treesRequest, trees, loadRoots);
 
   // This computer's frame in the files edition asks main for its native picker and never browses the
   // disk itself; a machine's frame browses that machine in FolderPicker, which main's box cannot show (MS26).
