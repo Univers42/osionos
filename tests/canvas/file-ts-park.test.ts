@@ -9,6 +9,7 @@ import {
   createParker,
   frameShown,
   ignoreStoppedWorkerRejection,
+  stopIdleEditorWorker,
   type ParkTarget,
 } from "../../src/editor-client/fileTsPark.ts";
 
@@ -62,6 +63,7 @@ function fakeTarget(language = "typescript") {
       },
     },
     defaults: [ts, js],
+    stopEditorWorker: () => calls.push("stop editor worker"),
   };
   const disposeEditor = () => {
     calls.push("editor disposed");
@@ -77,6 +79,48 @@ test("WB46: park saves the view, detaches the model and re-sets both defaults, w
   assert.equal(fake.attached(), null);
   assert.deepEqual(fake.calls.slice(0, 4), ["save view", "detach", "options ts", "options js"]);
   assert.equal(parker.parked, true);
+});
+
+test("park also stops the frame's editor worker, after the model is detached; unpark leaves it to restart on demand", () => {
+  const fake = fakeTarget();
+  const parker = createParker(fake.target);
+  parker.park();
+  assert.ok(fake.calls.indexOf("stop editor worker") > fake.calls.indexOf("detach"));
+  parker.unpark();
+  assert.equal(fake.calls.filter((call) => call === "stop editor worker").length, 1);
+});
+
+// Monaco 0.56 editorWorkerService.js WorkerManager, as far as the idle stop reads it.
+function fakeEditorWorkerService() {
+  const manager = {
+    disposed: 0,
+    _lastWorkerUsedTime: Date.now(),
+    _editorWorkerClient: { dispose: () => { manager.disposed += 1; } } as { dispose(): void } | null,
+    _checkStopIdleWorker() {
+      if (!this._editorWorkerClient) return;
+      if (Date.now() - this._lastWorkerUsedTime > 5 * 60 * 1000) {
+        this._editorWorkerClient.dispose();
+        this._editorWorkerClient = null;
+      }
+    },
+  };
+  return { service: { _workerManager: manager }, manager };
+}
+
+test("stopIdleEditorWorker runs Monaco's own idle stop now, so the next request starts a new worker", () => {
+  const { service, manager } = fakeEditorWorkerService();
+  assert.equal(stopIdleEditorWorker(service), true);
+  assert.equal(manager.disposed, 1);
+  assert.equal(manager._editorWorkerClient, null);
+  assert.equal(stopIdleEditorWorker(service), true);
+  assert.equal(manager.disposed, 1);
+});
+
+test("stopIdleEditorWorker is a no-op on a Monaco without that idle stop", () => {
+  assert.equal(stopIdleEditorWorker(null), false);
+  assert.equal(stopIdleEditorWorker({}), false);
+  assert.equal(stopIdleEditorWorker({ _workerManager: { _lastWorkerUsedTime: 1 } }), false);
+  assert.equal(stopIdleEditorWorker({ _workerManager: { _checkStopIdleWorker: () => undefined } }), false);
 });
 
 test("WB46/WB56: the re-set options keep everything but onlyVisible as they were", () => {

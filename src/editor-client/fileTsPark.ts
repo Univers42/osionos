@@ -2,7 +2,10 @@
 // Monaco's TS worker never idles out, so 10 hidden TS tabs cost ~400 MiB of workers. Re-setting
 // the diagnostics options is the one public call that disposes it (Monaco 0.56
 // workerManager.js onDidChange → _stopWorker); the model is detached first so that, under
-// onlyVisible, the restarted adapter does not validate it again and wake a new worker.
+// onlyVisible, the restarted adapter does not validate it again and wake a new worker. The frame's
+// editor worker (links, word completion) stops with it: Monaco keeps it 5 min after its last use, and
+// the files smoke's 10-tab step drops renderer PSS 7.6 MiB with it (median of 5 paired runs, 3 parked
+// frames, Linux xvfb packaged, 2026-12-15); the next request after unpark starts a new one.
 // Kept free of Monaco imports so the recipe is tested on mocks.
 
 export const PARK_AFTER_MS = 30_000;
@@ -28,6 +31,7 @@ export type ParkTarget<M extends Model, V> = {
     getDiagnosticsOptions(): object;
     setDiagnosticsOptions(options: object): void;
   }[];
+  stopEditorWorker(): void;
 };
 
 export type Parker = {
@@ -59,6 +63,7 @@ export function createParker<M extends Model, V>(target: ParkTarget<M, V>): Park
     // The adapter clears its owner's markers on detach and on restart; the last checked set
     // goes back so the report keeps it (marked stale) instead of an empty list.
     for (const [owner, markers] of kept) if (markers.length > 0) target.markers.write(model, owner, markers);
+    target.stopEditorWorker();
     parked = { model, view };
     stale = kept.some(([, markers]) => markers.length > 0);
     return true;
@@ -140,4 +145,20 @@ export const frameShown = {
 export function ignoreStoppedWorkerRejection(event: { reason: unknown; preventDefault(): void }): void {
   const { reason } = event;
   if (reason instanceof Error && reason.name === "Canceled" && reason.message === "Canceled") event.preventDefault();
+}
+
+type IdleStop = { _lastWorkerUsedTime?: unknown; _checkStopIdleWorker?: unknown };
+
+// Runs Monaco's own idle stop of the editor worker now instead of up to 7.5 min later (0.56
+// editorWorkerService.js WorkerManager: _checkStopIdleWorker disposes the client and withWorker
+// makes a new one on the next request). `service` is the frame's IEditorWorkerService.
+// Caveat: both fields are Monaco internals; on a Monaco without them this returns false and the
+// worker stays until Monaco stops it itself (memory only, no feature lost). The files smoke's
+// parked-frames-hold-no-editor-worker line is what notices an upgrade that drops them.
+export function stopIdleEditorWorker(service: unknown): boolean {
+  const manager = (service as { _workerManager?: IdleStop } | null)?._workerManager;
+  if (!manager || typeof manager._lastWorkerUsedTime !== "number" || typeof manager._checkStopIdleWorker !== "function") return false;
+  manager._lastWorkerUsedTime = 0;
+  (manager._checkStopIdleWorker as () => void).call(manager);
+  return true;
 }
