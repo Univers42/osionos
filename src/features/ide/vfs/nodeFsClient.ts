@@ -14,11 +14,14 @@ const WIRE_ERRORS = new Set<FsErrorCode>([
 // text ever reaches a screen.
 const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
-  "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name",
+  "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name", "cannot-repair",
   "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
 ]);
+
+export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server" | "special";
+const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server", "special"]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person.
  *  A delete main's box was asking about answers it too, when the item changed meanwhile. */
@@ -64,9 +67,15 @@ export interface NodeFsClient {
 
 /** A wire error code as the VFS taxonomy; an unknown code is Io, never trusted as-is. A `why` from
  *  the closed set becomes the error's detail; any other is dropped. */
-export function wireError(code: unknown, why?: unknown): Error {
+export function wireError(code: unknown, why?: unknown, repair?: unknown): Error {
   if (code === "Conflict") return new DiskConflict();
-  return fsError(WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io", undefined, WIRE_WHYS.has(why) ? (why as string) : undefined);
+  const error = fsError(
+    WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io",
+    undefined,
+    WIRE_WHYS.has(why) ? (why as string) : undefined,
+  );
+  if (WIRE_REPAIRS.has(repair)) return Object.assign(error, { repair: repair as MakePrivateRepair });
+  return error;
 }
 
 export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
@@ -111,7 +120,7 @@ export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
     if (!waiter) return;
     pending.delete(message.id as number);
     if (message.ok === true) waiter.resolve(message);
-    else waiter.reject(wireError(message.error, message.why));
+    else waiter.reject(wireError(message.error, message.why, message.repair));
   }
 
   function connect(): void {

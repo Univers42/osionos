@@ -76,9 +76,14 @@ export const ExplorerEmpty: React.FC<{ onNewFile: () => void; onNewFolder: () =>
   />
 );
 
-export const ExplorerNotice: React.FC<{ message: string; onDismiss?: () => void }> = ({ message, onDismiss }) => (
+export const ExplorerNotice: React.FC<{
+  message: string;
+  onDismiss?: () => void;
+  action?: { label: string; onClick(): void };
+}> = ({ message, onDismiss, action }) => (
   <div role="alert" className="mx-2 mb-1 flex items-center justify-between gap-2 rounded-[var(--osio-radius-sm)] bg-[var(--osio-bg-muted)] py-1 pl-2 pr-1 text-xs text-[var(--osio-fg-default)]">
-    <span className="min-w-0">{message}</span>
+    <span className="min-w-0 flex-1">{message}</span>
+    {action && <Button size="sm" onClick={action.onClick}>{action.label}</Button>}
     {onDismiss && <Button size="sm" tone="ghost" onClick={onDismiss} aria-label="Dismiss message">Dismiss</Button>}
   </div>
 );
