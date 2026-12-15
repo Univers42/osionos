@@ -130,7 +130,7 @@ const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onT
     section.onMenu({ x: event.clientX, y: event.clientY }, toggleRef.current);
   };
   return (
-    <div onContextMenu={onContextMenu} className="group/section flex h-7 shrink-0 items-center gap-0.5 pr-1 hover:bg-[var(--osio-bg-hover)] focus-within:bg-[var(--osio-bg-hover)]">
+    <div onContextMenu={onContextMenu} className="group/section relative flex h-7 shrink-0 items-center gap-0.5 pr-1 hover:bg-[var(--osio-bg-hover)] focus-within:bg-[var(--osio-bg-hover)]">
       <button
         ref={toggleRef}
         type="button"
@@ -148,8 +148,10 @@ const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onT
         {section.detail && <span className="min-w-0 truncate text-[var(--osio-fg-subtle)]">{section.detail}</span>}
         {section.status}
       </button>
+      {/* Hidden actions keep no room, or a folder's four tree actions would cut its name at rest; sr-only
+          keeps them in the accessibility tree and Tab reaches them, which reveals them. */}
       {section.actions && (
-        <div className="flex shrink-0 items-center gap-0.5 osio-reveal opacity-0 transition-opacity duration-[var(--osio-dur-fast)] group-hover/section:opacity-100 group-focus-within/section:opacity-100 [@media(hover:none)]:opacity-100">
+        <div className="sr-only flex shrink-0 items-center gap-0.5 group-hover/section:not-sr-only group-focus-within/section:not-sr-only [@media(hover:none)]:not-sr-only">
           {section.actions}
         </div>
       )}
