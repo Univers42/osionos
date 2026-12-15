@@ -64,7 +64,7 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 };
 
 export type AppToEditor =
-  | { type: typeof EDITOR_OPEN; key: string; why?: string }
+  | { type: typeof EDITOR_OPEN; key: string; why?: string; ts?: true }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_SCM }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
@@ -145,7 +145,9 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   if (data.type === EDITOR_SCM) return { type: EDITOR_SCM };
   if (data.type === EDITOR_OPEN) {
     const why = whyOf(data.why);
-    return isKey(data.key) && why ? { type: EDITOR_OPEN, key: data.key, ...why } : null;
+    // `ts` asks the frame to check TS/JS (WB73); sent only as true, so any other value is a fault.
+    const ts = data.ts === undefined ? {} : data.ts === true ? { ts: true as const } : null;
+    return isKey(data.key) && why && ts ? { type: EDITOR_OPEN, key: data.key, ...why, ...ts } : null;
   }
   if (data.type === EDITOR_REVEAL_LINE) {
     return isLineOrColumn(data.line) && isLineOrColumn(data.col) ? { type: EDITOR_REVEAL_LINE, line: data.line, col: data.col } : null;

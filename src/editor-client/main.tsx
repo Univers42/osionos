@@ -17,6 +17,7 @@ import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
 import { requestReveal } from "./fileReveal";
 import { frameShown } from "./fileTsPark";
+import { tsProblems } from "./fileTsSwitch";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
@@ -52,8 +53,10 @@ const App: React.FC = () => {
       if (!message) return false;
       if (message.type === EDITOR_THEME) applyTheme(message.theme);
       else if (message.type === EDITOR_OPEN) {
-        setFileKey(message.key);
-        setWhy(message.why ?? null);
+        const open = () => { setFileKey(message.key); setWhy(message.why ?? null); };
+        // The TS service registers before the file's model exists (fileTsSwitch.ts); a failed load still opens the file.
+        if (message.ts) void tsProblems.load().then(open);
+        else open();
       }
       else if (message.type === EDITOR_SCM) setScm(true);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);

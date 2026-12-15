@@ -7,6 +7,7 @@
 import React from "react";
 
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
+import { useUIStore } from "@/shared/config/uiStore";
 import { useTabShown } from "@/shared/ui/tab-shown/tabShown";
 
 import { desktopFilesPage } from "../model/desktopFilesFrame";
@@ -39,6 +40,8 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   const [frame] = React.useState(() => Symbol("file frame"));
   // Kept for the pane's life, so a page that restarts shows the same notice (groot ADR 0113 BF44).
   const [why] = React.useState(() => takeFileWhy(fileKey));
+  // Read once: the setting applies to tabs opened after it changes, and a restarted page hears the same.
+  const [ts] = React.useState(() => useUIStore.getState().tsProblems);
   const onMessage = React.useMemo(() => onMessageOn(machine), [machine]);
   const { frameRef, starts, post } = useDesktopFilesFrame((message) => {
     if (message.type !== EDITOR_DIAGNOSTICS) onMessage(message);
@@ -49,8 +52,8 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   const shown = useTabShown();
 
   React.useEffect(() => {
-    if (starts > 0) post({ type: EDITOR_OPEN, key: fileKey, ...(why === null ? {} : { why }) });
-  }, [starts, fileKey, post, why]);
+    if (starts > 0) post({ type: EDITOR_OPEN, key: fileKey, ...(why === null ? {} : { why }), ...(ts ? { ts: true as const } : {}) });
+  }, [starts, fileKey, post, why, ts]);
   // After the open above, so a menu request queued before the page listened finds its file shown.
   useFrameMailbox(fileTabFrames, fileKey, starts, post);
   // A hidden TS/JS page parks its checker after 30 s (amendment 1, WB47); a restarted page hears it again.

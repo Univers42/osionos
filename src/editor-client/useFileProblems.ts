@@ -7,8 +7,8 @@ import React from "react";
 import type { editor, IDisposable } from "../features/ide/model/monacoRuntime";
 import { EDITOR_DIAGNOSTICS } from "../features/machines/model/editorFrameProtocol";
 import type { FrameDiagnostic } from "../features/machines/model/frameDiagnostics";
-import { TS_PROBLEMS_ON } from "./fileLanguageOptions";
 import { createParkTimer, frameShown, type Parker } from "./fileTsPark";
+import { tsProblems } from "./fileTsSwitch";
 import type { EditorSession } from "./session";
 
 export type FileProblemsTarget = {
@@ -21,7 +21,7 @@ export type FileProblemsTarget = {
 };
 
 const loadParker = async (codeEditor: editor.IStandaloneCodeEditor): Promise<Parker | null> =>
-  TS_PROBLEMS_ON ? (await import("./fileTsService")).tsParkerFor(codeEditor) : null;
+  tsProblems.on() ? (await import("./fileTsService")).tsParkerFor(codeEditor) : null;
 
 export function useFileProblems({ enabled, editorRef, link, fileKey, uri, name }: FileProblemsTarget): void {
   React.useEffect(() => {
