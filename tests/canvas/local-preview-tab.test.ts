@@ -138,11 +138,11 @@ test("a preview with no file key, or beside, still opens its own tab", () => {
   assert.equal(webTabs().length, before + 4);
 });
 
-test("only This computer's frame opens a preview; a machine's frame is ignored", () => {
+test("a preview main minted opens from This computer's frame and from a machine's frame alike (ADR 0113 BF13)", () => {
   const count = () => webTabs().length;
   const before = count();
-  onMessageFrom("m1")({ type: EDITOR_OPEN_PREVIEW, url: PREVIEW, title: "index.html", placement: "here" });
-  assert.equal(count(), before);
-  onMessageFrom(undefined)({ type: EDITOR_OPEN_PREVIEW, url: PREVIEW, title: "index.html", placement: "here" });
+  onMessageFrom("m1")({ type: EDITOR_OPEN_PREVIEW, url: PREVIEW, title: "cv.pdf", placement: "here" });
   assert.equal(count(), before + 1);
+  onMessageFrom(undefined)({ type: EDITOR_OPEN_PREVIEW, url: PREVIEW, title: "index.html", placement: "here" });
+  assert.equal(count(), before + 2);
 });
