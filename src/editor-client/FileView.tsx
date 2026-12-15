@@ -5,13 +5,13 @@
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
 // In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
 // and only text the person typed while armed is ever sent to the disk.
-import { FileWarning, NotebookText } from "lucide-react";
+import { FileWarning } from "lucide-react";
 import React from "react";
 
 import { languageForFileName } from "../features/ide/model/ideLanguages";
 import { previewFlavorOf } from "../features/ide/model/markdownPreview";
 import { MarkdownDocument } from "../features/ide/ui/MarkdownDocument";
-import { MarkdownPreviewSplit, PreviewModeToggle, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
+import { MarkdownPreviewSplit, useMarkdownPreview } from "../features/ide/ui/MarkdownPreviewSplit";
 import { replaceEditorText, useMonacoEditor, type EditorStatus } from "../features/ide/ui/useMonacoEditor";
 import "../features/ide/ui/monacoEditor.css";
 import { detectContent } from "../features/ide/vfs/detectContent";
@@ -34,12 +34,9 @@ import { usePlace } from "./fileTabPlace";
 import { useFileProblems } from "./useFileProblems";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
-import { SAVE_WORDS, SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
+import { FileStatusBar } from "./FileStatusBar";
+import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
-
-// The status bar is 24px tall, so its buttons are 20px, not the code card's 24px.
-const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio-radius-control)] px-1.5 " +
-  "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
 // What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
@@ -213,15 +210,8 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
       >
         <div ref={hostRef} className="h-full min-h-0 overflow-hidden" />
       </MarkdownPreviewSplit>
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-[var(--osio-code-border)] px-3 text-xs text-[var(--osio-code-comment,var(--osio-code-fg))]">
-        <span className="min-w-0 flex-1 truncate" title={file.rel}>{file.rel}</span>
-        <span role="status">{SAVE_WORDS[shown]}</span>
-        <span>Ln {status.line}, Col {status.col}</span>
-        {gated && flavor === "omd" && <button type="button" className={BAR_BTN} title="Write in the document itself, as a page of this folder" onClick={editAsPage}><NotebookText size={12} aria-hidden /> Edit as page</button>}
-        {flavor !== null && <PreviewModeToggle mode={preview.mode} onMode={preview.setMode} buttonClass={BAR_BTN} />}
-        <button type="button" className={BAR_BTN} title="Its bytes as saved on disk, read-only; unsaved edits stay here" onClick={showHex}>Hex</button>
-        <span>{language.label}</span>
-      </div>
+      <FileStatusBar rel={file.rel} saveState={shown} status={status} languageLabel={language.label} flavor={flavor}
+        preview={preview} onEditAsPage={gated ? editAsPage : null} onHex={showHex} />
     </div>
   );
 };
