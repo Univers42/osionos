@@ -13,7 +13,7 @@ export type ClipActions = {
   duplicate(rel: string): Promise<void>;
 };
 export type ClipKey = keyof ClipActions;
-type Gate = { isArmed(): boolean; edits(): boolean };
+type Gate = { edits(): boolean };
 
 /** A paste on a folder goes into it; on a file, beside it; on the empty area (""), at the top. */
 export function pasteDirOf(kind: string, rel: string): string {
@@ -31,11 +31,10 @@ export function clipKeyOf(event: { key: string; ctrlKey: boolean; metaKey: boole
   return mod ? CLIP_KEYS[event.key.toLowerCase()] ?? null : null;
 }
 
-/** The four actions for one root. Each is read against LF31's gate at send time, like rename and
- *  delete; a refusal is thrown as its sentence. A Cancel in main's box answers ok and is not one. */
+/** The four actions for one root. A write is held while the folder's edits are off, read at send
+ *  time; a refusal is thrown as its sentence. A Cancel in main's box answers ok and is not one. */
 export function createClipActions(client: NodeFsClient, rootId: string, gate: Gate): ClipActions {
   const send = async (op: DiskWrite, fields: Record<string, unknown>, writes: boolean): Promise<void> => {
-    if (!gate.isArmed()) throw new Error(HELD.unarmed);
     if (writes && !gate.edits()) throw new Error(HELD.readOnly);
     try {
       await client.request(op, { root: rootId, ...fields });

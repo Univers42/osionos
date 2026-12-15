@@ -15,14 +15,13 @@ import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
-import { useArmGate } from "./armGate";
 import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
 import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
+import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { clickOpenerOf, openerOf } from "./filePreview";
@@ -92,10 +91,10 @@ const IS_MAC = typeof navigator !== "undefined" && isMacPlatform(navigator.userA
 
 type RootTreeProps = {
   session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
-  armed: boolean; handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
+  handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
 };
 
-const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle, tell }) => {
+const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, handle, tell }) => {
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id) }), [useIsActive, ledger, root.id]);
   // What main answered here counts until the next roots answer changes main's record (MW38, MW39).
   const [heard, setHeard] = React.useState<boolean | null>(null);
@@ -113,14 +112,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
     const onRemoved = () => session.peers.postMessage({ type: FILES_REMOVED });
     const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
-    // A folder its owner made read-only asks main's own box before a write leaves (MW39),
-    // and rename and delete leave only while LF31's gate is armed, read at send time (LF60).
-    return heldUnlessArmed(wordingRefusals(askingToEdit(told, askEdits)), ledger.isArmed);
-  }, [session.client, session.desktop, session.peers, root.id, askEdits, ledger]);
+    // A folder its owner made read-only asks main's own box before a write leaves (MW39).
+    return wordingRefusals(askingToEdit(told, askEdits));
+  }, [session.client, session.desktop, session.peers, root.id, askEdits]);
   const edits = heard ?? root.allowEdits === true;
-  const held = session.desktop ? heldReason({ armed, edits }) : null;
+  const held = session.desktop ? heldReason({ edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
-  const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
+  const clip = React.useMemo(() => createClipActions(session.client, root.id, { edits: () => edits }), [session.client, root.id, edits]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
   const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
   const onClipKey = (event: React.KeyboardEvent) => {
@@ -171,17 +169,14 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
 
 type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
 
-/** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
- *  dragged row moves only while the frame was armed at the drag's start and ever since (LF64). */
+/** The folders, with one drag ledger per document: a dragged row moves only within the folder whose
+ *  tree saw the person start that drag (LF63). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
-  const viewRef = React.useRef<HTMLDivElement>(null);
-  const armed = useArmGate(props.session.desktop === true, viewRef);
   const [ledger] = React.useState(() => createDragLedger());
-  React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
-  return <div ref={viewRef} data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
+  return <div data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRequests, epoch, reveal, ledger }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -274,7 +269,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} armed={armed} tell={setNotice} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} tell={setNotice} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
   }));
 
   return (

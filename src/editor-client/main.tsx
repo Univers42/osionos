@@ -12,7 +12,6 @@ import "./editor.css";
 import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
-import { createEditorArm, EditorArmContext } from "./editorArm";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
@@ -26,11 +25,6 @@ import type { RevealRequest } from "./useRevealRequest";
 
 const queryView = new URLSearchParams(location.search).get("view");
 const desktop = isDesktopFilesPage(location);
-let focusSession: EditorSession | null = null;
-const arm = desktop ? createEditorArm({
-  askMain: () => focusSession?.client.request("windowFocus", {}) ?? Promise.resolve(null),
-  now: () => performance.now(),
-}) : null;
 // Monaco asks for a language's services once, when a model first takes that language: they must be
 // registered before a file's model does, or that frame never checks it. A frame whose services fail
 // to load still shows its file, with no problems.
@@ -59,8 +53,6 @@ const App: React.FC = () => {
     const onAppMessage = (data: unknown): boolean => {
       const message = readAppToEditor(data);
       if (!message) return false;
-      if (message.type === EDITOR_OPEN) arm?.open(message.key);
-      else arm?.pageMessage(message.type);
       if (message.type === EDITOR_THEME) applyTheme(message.theme);
       else if (message.type === EDITOR_OPEN) {
         setFileKey(message.key);
@@ -80,10 +72,8 @@ const App: React.FC = () => {
       if (state === "open") setEpoch((count) => count + 1);
     };
     const keep = (started: EditorSession | null) => { sessionRef.current = started; setSession(started); };
-    if (desktop) {
-      focusSession = startDesktopSession(onAppMessage, onState, setCrowded);
-      keep(focusSession);
-    } else void startEditorSession(onAppMessage, onState).then(keep);
+    if (desktop) keep(startDesktopSession(onAppMessage, onState, setCrowded));
+    else void startEditorSession(onAppMessage, onState).then(keep);
     void languagesLoaded.then(() => setLanguagesReady(true));
   }, []);
 
@@ -105,4 +95,4 @@ const App: React.FC = () => {
   return <ExplorerView session={session} pickRequests={pickRequests} epoch={epoch} reveal={reveal} />;
 };
 
-createRoot(document.getElementById("root") as HTMLElement).render(<EditorArmContext.Provider value={arm}><App /></EditorArmContext.Provider>);
+createRoot(document.getElementById("root") as HTMLElement).render(<App />);
