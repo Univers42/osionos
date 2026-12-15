@@ -66,3 +66,11 @@ test("G4-18h-4: a popup snaps on a key unless it asks keys: 'play', and only the
   walk("packages/osionos-ui/src");
   assert.deepEqual(askers, ["src/widgets/top-bar/ui/Launcher.tsx"]);
 });
+
+// G4-18i-2: a frame that echoes typing draws no glass, and never two such frames in a row.
+test("P11: typed text reaches the screen before the glass's frame, recorded in VENDOR.md", () => {
+  const engine = readFileSync(`${kit}/engine.ts`, "utf8");
+  assert.ok(engine.includes("window.addEventListener('input', () => { typed = true }, { passive: true, capture: true })"));
+  assert.ok(engine.includes("if (typed && !yielded) {"));
+  assert.match(record, /\*\*P11, typing comes first\*\*/);
+});
