@@ -8,10 +8,12 @@
 // whose preload alone holds the shell API (`window.osionosTerminal`). Framed anywhere else, or
 // never handed a port or a token, it draws nothing and takes no focus.
 import { updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
+import { initUserKeybindings } from "@codingame/monaco-vscode-keybindings-service-override";
 import { readCodeTheme, type CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
 import { EDITOR_CHANNEL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { cdCommand } from "./cdCommand";
+import { DESKTOP_TERMINAL_KEYBINDINGS } from "./desktopKeys";
 import { ITerminalGroupService, ITerminalService, IWorkbenchLayoutService, getService, initialize } from "@codingame/monaco-vscode-api";
 import "@codingame/monaco-vscode-theme-defaults-default-extension";
 import { SimpleTerminalBackend, SimpleTerminalProcess } from "@codingame/monaco-vscode-terminal-service-override";
@@ -137,6 +139,7 @@ function terminalSettings(colors: TerminalColors) {
 async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, readClipboard?: ClipboardRead) {
   if (colors.background && !theme.current()) document.body.style.background = colors.background;
   offerCreateInPanelMenu();
+  if (location.protocol === "app:") await initUserKeybindings(DESKTOP_TERMINAL_KEYBINDINGS);
   await initialize(terminalModeServices(new LocalShellBackend(api) as never, readClipboard), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
   theme.started();
   const layout = await getService(IWorkbenchLayoutService);
