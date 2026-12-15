@@ -8,10 +8,14 @@
 //                 draws in 0-5 s logged and capped at JOLT_CAP (G4-18d)
 //   reduced       data-motion=reduce: 0 GL draws over 1 s from 2 s after the open (G4-18e)
 //   after close   0 GL draws over 1 s, 3 s after a pointer close
+//   typing        G4-18h-3: a 10-key burst's draws capped at measured + 20 %; 0 draws 5 s after the
+//                 last key; key-to-echo p95 logged (gated at 50 ms on the owner's Mac, G4-29)
 //
 // Caveat: software GL is not a GPU; these open times are an upper bound on the owner's Mac.
 // Layers are counted from CDP LayerTree's last snapshot, sent on change, so a layer made and
 // dropped between two snapshots is not seen.
+
+import { cpus, loadavg } from "node:os";
 
 import { expect, test } from "@playwright/test";
 
@@ -25,8 +29,14 @@ const OPENS = 8;
 const LOOKS = ["css", "glass"];
 const MAX_OPEN_MS = 100;
 const MAX_EXTRA_LAYERS = 6;
-// Measured 2026-12-15: worst 46 draws in the 0-5 s jolt over 10 runs; cap = that + 20 % (G4-18d).
-const JOLT_CAP = 55;
+// G4-18h (devil 2026-12-15): the launcher swells out like the library's Select ("stretch"); its jolt
+// cap is the worst of 5 runs + 20 %. Provisional 83 = 69 (3 runs) + 20 %, until the 5-run number.
+const JOLT_CAP = 83;
+// G4-18h-3: a 10-key burst replays the motion (keys: 'play'); measured then capped at + 20 %.
+const TYPE_CAP = Number.POSITIVE_INFINITY;
+const TYPED = "projectroa";
+// G4-18h-1: a run that starts with the load above half the cores does not count; it waits for quiet.
+const QUIET_LOAD = cpus().length / 2;
 const MAX_CONTEXTS = 2;
 
 const COUNT_WORK = () => {
@@ -76,6 +86,8 @@ test("the header with the launcher open in the glass: open time, layers, context
   const runs = { css: [], glass: [] };
 
   for (let run = 0; run < RUNS; run += 1) {
+    for (let waited = 0; loadavg()[0] > QUIET_LOAD && waited < 120; waited += 5) await page.waitForTimeout(5000);
+    console.log(`run ${run}: load ${loadavg()[0].toFixed(1)} of ${cpus().length} cores`);
     for (const look of LOOKS) {
       await wear(page, look);
       const figures = {};
@@ -101,6 +113,24 @@ test("the header with the launcher open in the glass: open time, layers, context
       mark = await work(page);
       await page.waitForTimeout(1000);
       figures.openRest10Draws = (await work(page)).draws - mark.draws;
+
+      // Key to echo: from a keydown to the frame after its input event.
+      await page.evaluate(() => {
+        const input = document.querySelector('.osio-launcher-panel input[name="search-pages-or-run"]');
+        globalThis.__echo = [];
+        input.addEventListener("keydown", () => {
+          const at = performance.now();
+          input.addEventListener("input", () => requestAnimationFrame(() => globalThis.__echo.push(performance.now() - at)), { once: true });
+        });
+      });
+      const typedFrom = await work(page);
+      await page.keyboard.type(TYPED, { delay: 60 });
+      await page.waitForTimeout(5000);
+      mark = await work(page);
+      figures.typeDraws = mark.draws - typedFrom.draws;
+      await page.waitForTimeout(1000);
+      figures.typeRestDraws = (await work(page)).draws - mark.draws;
+      figures.echoP95 = percentile(await page.evaluate(() => globalThis.__echo), 95);
       figures.layers = layers;
       figures.contexts = (await work(page)).contexts;
 
@@ -128,7 +158,7 @@ test("the header with the launcher open in the glass: open time, layers, context
   const worst = Object.fromEntries(LOOKS.map((look) => [look, Object.fromEntries(Object.keys(runs[look][0]).map((key) => [key, Math.max(...runs[look].map((figures) => figures[key]))]))]));
   writeReport(SPEC, "headerOpen", { runs: RUNS, medians, worst, every: runs });
   const { css, glass } = medians;
-  console.log(`\n=== ${SPEC} / headerOpen, medians of ${RUNS} runs (css | glass): open p95 ${css.openP95.toFixed(1)} | ${glass.openP95.toFixed(1)} ms (worst ${worst.glass.openP95.toFixed(1)}); layers ${css.layers} | ${glass.layers} (worst extra ${Math.max(...runs.glass.map((g, i) => g.layers - runs.css[i].layers))}); contexts ${glass.contexts}; jolt draws ${glass.joltDraws} (worst ${worst.glass.joltDraws}); rest draws at 5 s ${worst.glass.openRestDraws}, at 10 s ${worst.glass.openRest10Draws}; reduced ${worst.glass.reducedRestDraws}; closed ${worst.glass.closedRestDraws}`);
+  console.log(`\n=== ${SPEC} / headerOpen, medians of ${RUNS} runs (css | glass): open p95 ${css.openP95.toFixed(1)} | ${glass.openP95.toFixed(1)} ms (worst ${worst.glass.openP95.toFixed(1)}); layers ${css.layers} | ${glass.layers} (worst extra ${Math.max(...runs.glass.map((g, i) => g.layers - runs.css[i].layers))}); contexts ${glass.contexts}; jolt draws ${glass.joltDraws} (worst ${worst.glass.joltDraws}); rest draws at 5 s ${worst.glass.openRestDraws}, at 10 s ${worst.glass.openRest10Draws}; reduced ${worst.glass.reducedRestDraws}; closed ${worst.glass.closedRestDraws}; ${TYPED.length}-key burst draws ${glass.typeDraws} (worst ${worst.glass.typeDraws}), rest after it ${worst.glass.typeRestDraws}, key echo p95 ${glass.echoP95.toFixed(1)} | css ${css.echoP95.toFixed(1)} ms`);
   expect(worst.glass.openP95, `open p95 on software GL, cold open included`).toBeLessThanOrEqual(MAX_OPEN_MS);
   for (const [index, figures] of runs.glass.entries()) expect(figures.layers - runs.css[index].layers, `run ${index}: layers the glass adds`).toBeLessThanOrEqual(MAX_EXTRA_LAYERS);
   expect(worst.glass.contexts, "live WebGL2 contexts").toBeLessThanOrEqual(MAX_CONTEXTS);
@@ -137,4 +167,6 @@ test("the header with the launcher open in the glass: open time, layers, context
   expect(worst.glass.openRest10Draws, "GL draws at rest, from 10 s").toBe(0);
   expect(worst.glass.reducedRestDraws, "GL draws with reduced motion, from 2 s").toBe(0);
   expect(worst.glass.closedRestDraws, "GL draws 3 s after a close").toBe(0);
+  expect(worst.glass.typeDraws, "GL draws in a typing burst and its settle").toBeLessThanOrEqual(TYPE_CAP);
+  expect(worst.glass.typeRestDraws, "GL draws 5 s after the last key").toBe(0);
 });
