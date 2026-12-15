@@ -15,9 +15,7 @@ import { MarkdownPreviewSplit, useMarkdownPreview } from "../features/ide/ui/Mar
 import { replaceEditorText, useMonacoEditor, type EditorStatus } from "../features/ide/ui/useMonacoEditor";
 import "../features/ide/ui/monacoEditor.css";
 import { detectContent } from "../features/ide/vfs/detectContent";
-import { sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
-import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { useArmGate } from "./armGate";
@@ -35,8 +33,9 @@ import { useFileProblems } from "./useFileProblems";
 import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { FileStatusBar } from "./FileStatusBar";
-import { diskNews, endSave, isDirty, ledgerOf, startSave, type SaveLedger } from "./saveLedger";
-import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, saveStateOf, shownSaveState, type SaveState } from "./SaveNotice";
+import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
+import { useFileWrite } from "./useFileWrite";
+import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
@@ -86,26 +85,9 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  // Main's locking line, kept beside the "locked" state it explains.
-  const [lockedBy, setLockedBy] = React.useState<string | null>(null);
-  const write = React.useCallback(async (text: string, expect: string) => {
-    if (gated && !personEdited.current) return;
-    const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? 0;
-    const bytes = textToBytes(text);
-    setSaveState("saving");
-    try {
-      ledger.current = startSave(ledger.current, await sha256Hex(bytes), version);
-      await provider.saveOver(file.rel, bytes, expect);
-      ledger.current = endSave(ledger.current);
-      setSaveState("saved");
-      announce(isDirty(ledger.current, editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? version));
-    } catch (error) {
-      ledger.current = endSave(ledger.current, false);
-      setLockedBy(lockedLine(error));
-      setSaveState(saveStateOf(error));
-      if (gated && isMissing(error)) setMissingAt(file.rel);
-    }
-  }, [gated, provider, file.rel, announce]);
+  const { write, lockedBy, setLockedBy } = useFileWrite({
+    gated, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
+  });
 
   const editorRef = useMonacoEditor(hostRef, {
     pageId: fileKey,
@@ -195,7 +177,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
       setLockedBy(lockedLine(answer));
       setSaveState("locked");
     }
-  }, [session.client, file.root, write]);
+  }, [session.client, file.root, write, setLockedBy]);
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">

@@ -1,0 +1,47 @@
+// How a file editor's text reaches the disk: each write is kept in the save ledger, so the folder
+// watcher tells its echo from another program's write, beside the lock main named when it refused one.
+import React from "react";
+
+import { textToBytes } from "../features/ide/vfs/bytes";
+import { sha256Hex } from "../features/ide/vfs/diskBytes";
+import type { DiskProvider } from "../features/ide/vfs/diskProvider";
+import type { useMonacoEditor } from "../features/ide/ui/useMonacoEditor";
+import { isMissing } from "./fileLoad";
+import { endSave, isDirty, startSave, type SaveLedger } from "./saveLedger";
+import { lockedLine, saveStateOf, type SaveState } from "./SaveNotice";
+
+type FileWriteOptions = {
+  gated: boolean;
+  provider: DiskProvider;
+  rel: string;
+  ledgerRef: { current: SaveLedger };
+  personEdited: { current: boolean };
+  editorHandle: { current: ReturnType<typeof useMonacoEditor> | null };
+  announce(dirty: boolean): void;
+  setSaveState(state: SaveState): void;
+  setMissingAt(rel: string): void;
+};
+
+export function useFileWrite(options: FileWriteOptions) {
+  const { gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt } = options;
+  const [lockedBy, setLockedBy] = React.useState<string | null>(null);
+  const write = React.useCallback(async (text: string, expect: string) => {
+    if (gated && !personEdited.current) return;
+    const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? 0;
+    const bytes = textToBytes(text);
+    setSaveState("saving");
+    try {
+      ledgerRef.current = startSave(ledgerRef.current, await sha256Hex(bytes), version);
+      await provider.saveOver(rel, bytes, expect);
+      ledgerRef.current = endSave(ledgerRef.current);
+      setSaveState("saved");
+      announce(isDirty(ledgerRef.current, editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? version));
+    } catch (error) {
+      ledgerRef.current = endSave(ledgerRef.current, false);
+      setLockedBy(lockedLine(error));
+      setSaveState(saveStateOf(error));
+      if (gated && isMissing(error)) setMissingAt(rel);
+    }
+  }, [gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt]);
+  return { write, lockedBy, setLockedBy };
+}
