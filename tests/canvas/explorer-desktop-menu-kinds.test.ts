@@ -16,7 +16,7 @@ const HELD_READ_ONLY = HELD.readOnly;
 
 test("a file on this computer: Open, Open to the Side, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
-    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeFileReadOnly", "makeReadOnly"]);
 });
 
 test("a folder on this computer has no Open: a click already expands it", () => {
@@ -53,7 +53,7 @@ test("a Windows folder is read-only: no create, cut, paste, rename, delete or ed
 test("held writes stay greyed with the reason; the host items are never held, they write nothing on disk", () => {
   const items = desktopMenuItems({ row: true, file: true, held: heldReason({ armed: false, edits: true }), edits: true, root: LOCAL });
   const disabled = items.filter((item) => item.disabled).map((item) => item.id);
-  assert.deepEqual(disabled, ["cut", "copy", "paste", "duplicate", "rename", "delete"]);
+  assert.deepEqual(disabled, ["cut", "copy", "paste", "duplicate", "rename", "delete", "makeFileReadOnly"]);
   for (const id of HOST_ITEMS) assert.equal(items.find((item) => item.id === id)?.disabled, false, id);
 });
 
@@ -72,4 +72,18 @@ test("Reveal is named as the OS names it", () => {
 
 test("the host items are exactly the ones main runs: reveal, terminal and both copies", () => {
   assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "copyPath", "copyRelPath"]);
+});
+
+test("Make file read-only shows only on a local file row with edits on, and is held while unarmed", () => {
+  const item = (at: Parameters<typeof desktopMenuItems>[0]) => desktopMenuItems(at).find((entry) => entry.id === "makeFileReadOnly");
+  const shown = item({ row: true, file: true, held: null, edits: true, root: LOCAL });
+  assert.deepEqual(shown, { id: "makeFileReadOnly", label: "Make file read-only", group: 5, disabled: false });
+  assert.equal(item({ row: true, file: false, held: null, edits: true, root: LOCAL }), undefined);
+  assert.equal(item({ row: false, file: false, held: null, edits: true, root: LOCAL }), undefined);
+  assert.equal(item({ row: true, file: true, held: null, edits: true, root: MACHINE }), undefined);
+  assert.equal(item({ row: true, file: true, held: null, edits: true, root: WINDOWS }), undefined);
+  assert.equal(item({ row: true, file: true, held: HELD_READ_ONLY, edits: false, root: LOCAL }), undefined);
+  assert.deepEqual(item({ row: true, file: true, held: HELD.unarmed, edits: true, root: LOCAL }), {
+    id: "makeFileReadOnly", label: "Make file read-only", group: 5, disabled: true, reason: HELD.unarmed,
+  });
 });

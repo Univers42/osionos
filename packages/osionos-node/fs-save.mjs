@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/01 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/11/01 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -16,13 +16,15 @@
 // are renamed over the file's realpath, so a symlinked file stays a symlink and a kill before the
 // rename leaves the original whole. A new file is linked into place, so it never replaces one that
 // appeared meanwhile. Up to 8 MiB arrives in 512 KiB chunks and is held in memory until the last.
+// A rename can replace a file the OS forbids us to write (measured 2026-12-15), so we check
+// the file's own write permission first.
 // Caveat: the hash check and the rename are two steps, so a program writing the file in between
 // loses that write; the window is one hash and one rename, and an editor save is a human action.
 // Caveat: a hard-linked file becomes a regular file of its own after a save (temp + rename).
 // Caveat: a staged save holds up to 8 MiB per socket, at most 8 sockets: 64 MiB in the worst case.
 import { createHash, randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { lstat, link, open, readFile, rename, unlink } from 'node:fs/promises';
+import { access, lstat, link, open, readFile, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 import { FS_LIMITS } from './fs-wire.mjs';
@@ -55,6 +57,8 @@ async function existing(root, rel) {
 async function replace(real, bytes, expect, hooks) {
 	const info = await lstat(real);
 	if (info.isDirectory()) throw fsFail('IsADirectory');
+	// `why: os` lets the page say the system refused, not a folder setting (FP5).
+	await access(real, constants.W_OK).catch((error) => { throw Object.assign(fsFail(error), { why: 'os' }); });
 	if (expect === null) throw fsFail('Conflict');
 	if (expect !== 'any' && (info.size > FS_LIMITS.maxFileBytes || sha256(await readFile(real)) !== expect)) throw fsFail('Conflict');
 	const temp = tempNear(real);

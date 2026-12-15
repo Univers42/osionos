@@ -14,7 +14,7 @@ export const HELD = {
 
 export type DesktopMenuItemId =
   | "open" | "openToSide" | "preview" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
-  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeReadOnly";
+  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
@@ -53,6 +53,7 @@ const ROWS: Row[] = [
   { id: "delete", group: 4, label: () => "Delete", shows: (at) => at.row && writable(at), held: true },
   { id: "collapse", group: 5, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
   { id: "allowEdits", group: 5, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
+  { id: "makeFileReadOnly", group: 5, label: () => "Make file read-only", shows: (at) => at.row && at.file && at.edits && local(at) && writable(at), held: true },
   { id: "makeReadOnly", group: 5, label: () => "Make read-only", shows: (at) => at.edits && writable(at) },
 ];
 

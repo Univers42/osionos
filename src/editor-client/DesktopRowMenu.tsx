@@ -27,15 +27,16 @@ type Props = {
   onHost(id: HostItemId): void;
   onAllowEdits(): void;
   onMakeReadOnly(): void;
+  onMakeFileReadOnly?(rel: string): void;
   onOpenToSide(): void;
   /** Absent where nothing previews (a machine's frame): the items then do nothing. */
   onPreview?(placement: PreviewPlacement): void;
   onClose(): void;
 };
 
-type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onOpenToSide(): void; onPreview?(placement: PreviewPlacement): void };
+type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onMakeFileReadOnly?(rel: string): void; onOpenToSide(): void; onPreview?(placement: PreviewPlacement): void };
 
-export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview }: Handlers): Record<DesktopMenuItemId, () => void> {
+export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onMakeFileReadOnly, onOpenToSide, onPreview }: Handlers): Record<DesktopMenuItemId, () => void> {
   const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
   return {
     open: request.open,
@@ -56,14 +57,15 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
     rename: request.rename,
     delete: request.remove,
     allowEdits: onAllowEdits,
+    makeFileReadOnly: () => onMakeFileReadOnly?.(request.rel),
     makeReadOnly: onMakeReadOnly,
   };
 }
 
-export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview, onClose }) => {
+export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onMakeFileReadOnly, onOpenToSide, onPreview, onClose }) => {
   const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os })
     .map((item) => (item.id === "delete" ? { ...item, destructive: true } : item));
-  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview });
+  const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onMakeFileReadOnly, onOpenToSide, onPreview });
   const close = () => { onClose(); request.restoreFocus(); };
   return <ContextMenu at={request} label="Explorer actions" items={items} onRun={(id) => run[id]()} onClose={close} />;
 };
