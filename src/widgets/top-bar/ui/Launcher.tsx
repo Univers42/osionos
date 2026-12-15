@@ -28,7 +28,9 @@ import { LauncherBody } from "./LauncherBody";
 import { closeInPlace, openInPlace } from "./launcherMotion";
 
 const field = () => document.querySelector<HTMLElement>('[data-testid="launcher-trigger"]');
-const SELECT_MOTION = { opening: "stretch", keys: "play" } as const;
+// The owner asked for the search bar itself to expand, not a second body under it (2026-12-15):
+// the pill's glass morphs into the panel, on a key too (P10).
+const EXPAND_MOTION = { opening: "morph", keys: "play" } as const;
 
 export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: SettingsTable }> = ({ commands, settings }) => {
   const open = usePalette((state) => state.open);
@@ -63,7 +65,7 @@ export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: Settings
       placement="top"
       panelClassName={`max-w-[680px] osio-launcher-panel${glassy ? "" : " osio-launcher-in"}`}
       glassAnchor={glassAnchor}
-      glassMotion={SELECT_MOTION}
+      glassMotion={EXPAND_MOTION}
       initialFocusRef={inputRef as React.RefObject<HTMLElement>}
     >
       <LauncherBody commands={commands} settings={settings} inputRef={inputRef} />
