@@ -49,7 +49,7 @@ export const ScmCommitBox: React.FC<BoxProps> = ({ writer, armed, hasStaged }) =
   };
   return (
     <div data-scm-commit="" className="flex shrink-0 flex-col gap-1 border-b border-[var(--osio-border-default)] px-2 py-1.5">
-      <textarea aria-label="Commit message" placeholder="Message" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} className="resize-y rounded border border-[var(--osio-border-default)] bg-transparent px-1.5 py-1" />
+      <textarea aria-label="Commit message" placeholder="Message" rows={2} value={message} onChange={(event) => setMessage(event.target.value)} name="scm-commit-message" className="resize-y rounded-sm border border-[var(--osio-border-default)] bg-transparent px-1.5 py-1" />
       <Button size="sm" className={CODE_BUTTON} disabled={!armed || writer.busy || !hasStaged} title={armed ? undefined : "Click inside this panel first"} onClick={() => void commit()}>Commit</Button>
       {line ? <p role="status" className="text-[var(--osio-fg-muted)]">{line}</p> : null}
     </div>
@@ -65,6 +65,6 @@ export const ScmStageButton: React.FC<FileButtonProps> = ({ writer, armed, rel, 
     title={staged ? "Unstage" : "Stage"}
     disabled={!armed || writer.busy}
     onClick={() => void writer.run(staged ? "gitUnstage" : "gitStage", { rels: [rel] })}
-    className="w-5 shrink-0 rounded font-mono hover:bg-[var(--osio-bg-hover)] disabled:opacity-40"
+    className="w-5 shrink-0 rounded-sm font-mono hover:bg-[var(--osio-bg-hover)] disabled:opacity-40"
   >{staged ? "−" : "+"}</button>
 );

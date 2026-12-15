@@ -114,11 +114,11 @@ type HeaderProps = { roots: Root[]; rootId: string | null; onRoot(id: string): v
 
 const ScmHeader: React.FC<HeaderProps> = ({ roots, rootId, onRoot, status, onRefresh }) => (
   <div className="flex shrink-0 items-center gap-2 border-b border-[var(--osio-border-default)] px-2 py-1.5">
-    <select aria-label="Folder" className="min-w-0 flex-1 truncate bg-transparent" value={rootId ?? ""} onChange={(event) => onRoot(event.target.value)}>
+    <select aria-label="Folder" name="scm-folder" className="min-w-0 flex-1 truncate bg-transparent" value={rootId ?? ""} onChange={(event) => onRoot(event.target.value)}>
       {roots.map((root) => <option key={root.id} value={root.id}>{root.label}</option>)}
     </select>
     {status ? <span data-scm-branch="" className="flex shrink-0 items-center gap-1 text-[var(--osio-fg-muted)]"><GitBranch size={12} aria-hidden="true" />{branchLabel(status)}</span> : null}
-    <button type="button" aria-label="Refresh" title="Refresh" className="shrink-0 rounded p-1 hover:bg-[var(--osio-bg-hover)]" onClick={onRefresh}>
+    <button type="button" aria-label="Refresh" title="Refresh" className="shrink-0 rounded-sm p-1 hover:bg-[var(--osio-bg-hover)]" onClick={onRefresh}>
       <RefreshCw size={12} aria-hidden="true" />
     </button>
   </div>
@@ -164,7 +164,7 @@ const ScmDiff: React.FC<{ shown: Shown; onClose(): void }> = ({ shown, onClose }
   <section data-scm-diff={shown.rel} aria-label={`Changes in ${shown.rel}`} className="flex min-h-0 flex-1 flex-col border-t border-[var(--osio-border-default)]">
     <div className="flex shrink-0 items-center gap-2 px-2 py-1">
       <span className="min-w-0 flex-1 truncate font-semibold">{shown.rel}{shown.staged ? " (staged)" : ""}</span>
-      <button type="button" className="shrink-0 rounded px-1 hover:bg-[var(--osio-bg-hover)]" onClick={onClose}>Close</button>
+      <button type="button" className="shrink-0 rounded-sm px-1 hover:bg-[var(--osio-bg-hover)]" onClick={onClose}>Close</button>
     </div>
     {shown.error ? <p role="status" className="px-2 text-[var(--osio-fg-muted)]">{shown.error}</p> : null}
     {shown.lines && shown.lines.length === 0 ? <p className="px-2 text-[var(--osio-fg-muted)]">No text changes to show.</p> : null}
