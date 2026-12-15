@@ -61,10 +61,10 @@ const Bar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void; onMakeWritable?: () => void };
+type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void; onMakeWritable?: () => void; onMakePrivate?: () => void };
 
 /** `refusal`: the locking line from `lockedLine`, shown while `state` is "locked". */
-export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits, onMakeWritable }) => {
+export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits, onMakeWritable, onMakePrivate }) => {
   if (state === "conflict") {
     return (
       <Bar>
@@ -94,6 +94,7 @@ export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, 
     return (
       <Bar>
         <span className="min-w-0 flex-1">{refusal ?? "This folder is read-only here."} Your changes are not saved.</span>
+        {onMakePrivate && <Button size="sm" onClick={onMakePrivate}>Make private…</Button>}
       </Bar>
     );
   }

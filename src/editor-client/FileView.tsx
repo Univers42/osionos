@@ -35,9 +35,10 @@ import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { FileStatusBar } from "./FileStatusBar";
 import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
-import { useFileWrite } from "./useFileWrite";
+import { isEditorDirty, useFileWrite } from "./useFileWrite";
+import { useMakePrivate } from "./useMakePrivate";
 import { useMakeWritable } from "./useMakeWritable";
-import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, shownSaveState, type SaveState } from "./SaveNotice";
+import { SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
@@ -91,7 +92,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  const { write, save, lockedBy, setLockedBy } = useFileWrite({
+  const { write, save, lockedBy, setLockedBy, lockWith, sharedPath, setSharedPath } = useFileWrite({
     gated, osReadOnly, refused, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
   });
 
@@ -186,19 +187,17 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const next = afterAllowEdits(answer);
     if (next === "save") await save();
     if (next === "locked") {
-      setLockedBy(lockedLine(answer));
+      lockWith(answer);
       setSaveState("locked");
     }
-  }, [session.client, file.root, save, setLockedBy]);
-  const checkDirty = React.useCallback(() => {
-    const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId();
-    return version !== undefined && isDirty(ledger.current, version);
-  }, []);
+  }, [session.client, file.root, save, lockWith]);
+  const checkDirty = React.useCallback(() => isEditorDirty(editorHandle, ledger), []);
   const onMakeWritable = useMakeWritable({ client: session.client, root: file.root, rel: file.rel, osReadOnly, refresh, allowEdits, save, isDirty: checkDirty, tell: onNotice });
+  const onMakePrivate = useMakePrivate({ client: session.client, machine: session.machine !== undefined, root: file.root, rel: file.rel, sharedPath, setSharedPath, setLockedBy, save });
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} onMakeWritable={onMakeWritable} />
+      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} onMakeWritable={onMakeWritable} onMakePrivate={onMakePrivate} />
       {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}

@@ -29,7 +29,9 @@ import { clickOpenerOf, openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
+import { RowMenu } from "./RowMenu";
 import { TreeActions } from "./TreeActions";
+import { useExplorerMakePrivate } from "./useMakePrivate";
 import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 import { useRootModeActions } from "./useRootModeActions";
 
@@ -74,21 +76,6 @@ function useActiveFile(peers: BroadcastChannel): string | null {
 }
 
 /** The web tree's menu, unchanged by the desktop one (pinned in explorer-desktop-menu.test.ts). */
-export const RowMenu: React.FC<{ request: ExplorerMenuRequest; onTerminal(): void; onClose(): void }> = ({ request, onTerminal, onClose }) => {
-  const item = "flex h-7 w-full items-center rounded-[var(--osio-radius-sm)] px-2 text-left text-sm hover:bg-[var(--osio-bg-hover)]";
-  const act = (run: () => void) => () => { onClose(); run(); };
-  return (
-    <>
-      <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={onClose} />
-      <div role="menu" className="osio-surface-panel fixed z-[var(--osio-z-raised)] w-44 p-1 text-[var(--osio-fg-default)]" style={{ top: Math.min(request.y, innerHeight - 110), left: Math.min(request.x, innerWidth - 180) }}>
-        {request.kind === "dir" && <button type="button" role="menuitem" className={item} onClick={act(onTerminal)}>Open in Terminal</button>}
-        <button type="button" role="menuitem" className={item} onClick={act(request.rename)}>Rename</button>
-        <button type="button" role="menuitem" className={`${item} text-[var(--osio-danger)]`} onClick={act(request.remove)}>Delete</button>
-      </div>
-    </>
-  );
-};
-
 // A closed dock has no terminal page listening yet, so the request also waits in storage for it.
 function askTerminal(session: EditorSession, path: string): void {
   try { localStorage.setItem(TERMINAL_REQUEST, JSON.stringify({ path, at: Date.now() })); } catch { /* an open dock still hears it */ }
@@ -169,12 +156,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     session.link.tell({ type: EDITOR_SHOW_TERMINAL });
   }, [session, root.path]);
 
+  const makePrivate = useExplorerMakePrivate(session.client, session.machine !== undefined, root.id);
   const pageIdOf = React.useCallback((rel: string, kind: string) => (kind === "dir" ? undefined : `${root.id}:${rel}`), [root.id]);
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden px-2" onKeyDown={onClipKey}>
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} makePrivate={makePrivate} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
       {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onMakeFileReadOnly={makeFileReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement, live) => void previews(menu.rel, placement, undefined, live)} onClose={() => setMenu(null)} />}
     </div>
