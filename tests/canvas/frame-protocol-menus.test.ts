@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  EDITOR_HOST, EDITOR_OPEN_TAB, EDITOR_REVEAL, EDITOR_REVEAL_IN_EXPLORER, readAppToEditor, readEditorToApp,
+  EDITOR_HOST, EDITOR_OPEN_TAB, EDITOR_REVEAL, EDITOR_REVEAL_IN_EXPLORER, EDITOR_THEME, readAppToEditor, readEditorToApp,
 } from "@/features/machines/model/editorFrameProtocol";
 
 const KEY = "abcdefghij0123456789";
@@ -31,4 +31,11 @@ test("a file's frame may ask the app to reveal its file in the Explorer, by key"
 test("an open-tab may ask for the side, and anything but true leaves it out", () => {
   assert.deepEqual(readEditorToApp({ type: EDITOR_OPEN_TAB, key: KEY, title: "a.md", side: true }), { type: EDITOR_OPEN_TAB, key: KEY, title: "a.md", side: true });
   assert.deepEqual(readEditorToApp({ type: EDITOR_OPEN_TAB, key: KEY, title: "a.md", side: "yes" }), { type: EDITOR_OPEN_TAB, key: KEY, title: "a.md" });
+});
+
+// Explorer fit (2026-12-15): a files frame painted the plain material's inks inside the Liquid Glass explorer.
+test("the app's material and motion reach a frame, and an unsafe value does not", () => {
+  const theme = { theme: "dark", material: "liquid-glass", motion: "reduce" };
+  assert.deepEqual(readAppToEditor({ type: EDITOR_THEME, theme }), { type: EDITOR_THEME, theme });
+  assert.equal(readAppToEditor({ type: EDITOR_THEME, theme: { material: "glass;color:red" } }), null);
 });
