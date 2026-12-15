@@ -144,7 +144,7 @@ test("BD12: a kept tab the grid marks inert takes its native view away without a
   const other = { contains: () => false };
   let top: unknown = slot;
   const saved = ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "ResizeObserver", "MutationObserver"].map((name) => [name, Reflect.get(globalThis, name)] as const);
-  Reflect.set(globalThis, "document", { body: {}, elementFromPoint: () => top });
+  Reflect.set(globalThis, "document", { body: {}, elementFromPoint: () => top, querySelectorAll: () => [] });
   Reflect.set(globalThis, "window", { addEventListener: () => undefined, removeEventListener: () => undefined });
   Reflect.set(globalThis, "requestAnimationFrame", (run: () => void) => frames.push(run));
   Reflect.set(globalThis, "cancelAnimationFrame", () => undefined);
