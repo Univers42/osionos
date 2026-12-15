@@ -7,8 +7,9 @@
 import React from "react";
 
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
+import { frameAllow } from "@/shared/lib/dom/frameAllow";
 
-import { desktopFilesPage } from "../model/desktopFilesFrame";
+import { DESKTOP_FILE_FRAME_PERMISSIONS, desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
 import {
   EDITOR_DIAGNOSTICS,
@@ -59,7 +60,7 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
 
   return (
     <div className="relative h-full min-h-0 w-full bg-[var(--osio-code-bg)]">
-      <iframe ref={frameRef} src={desktopFilesPage(machine)} title={fileFrameTitle(machine, machines)} className="absolute inset-0 h-full w-full border-0" />
+      <iframe ref={frameRef} src={desktopFilesPage(machine)} title={fileFrameTitle(machine, machines)} allow={frameAllow(DESKTOP_FILE_FRAME_PERMISSIONS)} className="absolute inset-0 h-full w-full border-0" />
     </div>
   );
 };

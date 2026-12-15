@@ -81,3 +81,10 @@ test("Open to the Side puts the file in a new pane to the right and leaves the c
   assert.equal(panes.findIndex((pane) => pane.id === side?.id), panes.findIndex((pane) => pane.id === from?.id) + 1);
   assert.equal(after.root.type === "split" && after.root.direction, "row");
 });
+
+// Monaco's Paste and Copy read and write the clipboard through the async Clipboard API, which a
+// frame gets only when its parent grants it (the audit's "blocked because of a permissions policy").
+test("a file pane grants its frame the clipboard, read and write, and nothing else", () => {
+  const html = renderToStaticMarkup(React.createElement(DesktopFileTab, { fileKey: KEY }));
+  assert.match(html, /<iframe[^>]* allow="clipboard-read; clipboard-write"/);
+});
