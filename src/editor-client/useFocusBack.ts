@@ -17,14 +17,14 @@
 // to the editor the person is looking at — never to a hidden tab's editor.
 import React from "react";
 
-export type FocusBackState = { active: Element | null; body: Element | null; shown: boolean };
+export type FocusBackState = { active: Element | null; body: Element | null; focused: boolean; shown: boolean };
 
-/** Focus goes back only when the frame holds nothing (body or no active element) and this editor is the shown one. */
-export function shouldFocusBack({ active, body, shown }: FocusBackState): boolean {
-  return shown && (active === null || active === body);
+/** Focus goes back only when the frame still holds focus at the deferred callback, holds nothing itself (body or no active element), and this editor is the shown one. */
+export function shouldFocusBack({ active, body, focused, shown }: FocusBackState): boolean {
+  return focused && shown && (active === null || active === body);
 }
 
-type FocusView = { addEventListener(type: "focus", run: () => void): void; removeEventListener(type: "focus", run: () => void): void };
+type FocusView = { addEventListener(type: "focus" | "blur", run: () => void): void; removeEventListener(type: "focus" | "blur", run: () => void): void };
 
 export interface FocusBackDeps {
   view: FocusView;
@@ -37,6 +37,10 @@ export interface FocusBackDeps {
 /** Watches the frame's own focus and gives it back to the shown editor; the returned stop ends the watch. */
 export function watchFocusBack({ view, frame, cancel, state, focus }: FocusBackDeps): () => void {
   let pending: number | null = null;
+  const drop = () => {
+    if (pending !== null) cancel(pending);
+    pending = null;
+  };
   const run = () => {
     pending = null;
     // The state is read here, not at the event: a press inside the frame can place the caret
@@ -44,7 +48,7 @@ export function watchFocusBack({ view, frame, cancel, state, focus }: FocusBackD
     if (shouldFocusBack(state())) focus();
   };
   const onFocus = () => {
-    if (pending !== null) cancel(pending);
+    drop();
     // Chromium focuses the frame before the page's iframe.focus() returns, so a focus taken
     // inside the event can be undone by the rest of the page's focus sequence; one frame lets
     // it settle.
@@ -52,10 +56,15 @@ export function watchFocusBack({ view, frame, cancel, state, focus }: FocusBackD
     // outlives the frame can still undo the focus.
     pending = frame(run);
   };
+  // A blur before the deferred frame runs means the page took focus (launcher input, measured
+  // on packaged 0.6.81); the give-back would steal it, so the pending frame dies with the blur.
+  const onBlur = () => drop();
   view.addEventListener("focus", onFocus);
+  view.addEventListener("blur", onBlur);
   return () => {
     view.removeEventListener("focus", onFocus);
-    if (pending !== null) cancel(pending);
+    view.removeEventListener("blur", onBlur);
+    drop();
   };
 }
 
@@ -67,7 +76,7 @@ export function useFocusBack(hostRef: React.RefObject<HTMLDivElement | null>, fo
     cancel: (id) => cancelAnimationFrame(id),
     state: () => {
       const host = hostRef.current;
-      return { active: document.activeElement, body: document.body, shown: host !== null && host.getClientRects().length > 0 };
+      return { active: document.activeElement, body: document.body, focused: document.hasFocus(), shown: host !== null && host.getClientRects().length > 0 };
     },
     focus: focusEditor,
   }), [hostRef, focusEditor]);
