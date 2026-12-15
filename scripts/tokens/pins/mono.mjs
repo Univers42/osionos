@@ -2,7 +2,9 @@
 // true black, and the states and syntax are greys with a whisper of hue. None of
 // that follows from a tone table, so it is pinned. The light text slots keep their
 // hand-written inks; only the subtle tier moved, to the lightest grey that reads on
-// every surface.
+// every surface. The syntax greys are what the Monochrome code-colours choice
+// keeps (syntax.mjs); for Theme, aliases.mjs swaps them for the quiet coloured
+// set so code keeps its colours in this grey UI.
 
 export default {
   light: {

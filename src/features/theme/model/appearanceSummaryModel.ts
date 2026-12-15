@@ -39,6 +39,7 @@ export function sectionFor(axis: string): string {
     case 'hovercards':
     case 'urlPaste':
       return 'accessibility';
+    case 'codeColours':
     default:
       return 'appearance';
   }
@@ -59,6 +60,8 @@ export function rowAnchorFor(axis: string): string | null {
       return 'motion-press';
     case 'dragMotion':
       return 'motion-drag';
+    case 'codeColours':
+      return 'code-colours';
     default:
       return null;
   }

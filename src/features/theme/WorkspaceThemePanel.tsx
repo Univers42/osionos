@@ -19,11 +19,14 @@
 import React from 'react';
 import { Monitor, Moon, Sun } from 'lucide-react';
 
+import { APPEARANCE_CHOICES } from '@/shared/config/appearanceChoices';
 import { shownDefaultThemeName } from '@/shared/config/defaultLook';
-import { DEFAULT_PALETTE, isThemeBasePinned, PALETTES, type ThemeMode } from '@/shared/config/theme';
+import { DEFAULT_PALETTE, isThemeBasePinned, PALETTES, type CodeColours, type ThemeMode } from '@/shared/config/theme';
+import { useAppearance } from './AppearanceControls';
 import { useThemeLibrary, resolveTheme } from './model/useThemeLibrary';
 import type { ThemeSelection } from './model/useThemeSelection';
-import { AppearanceRow } from './ui/AppearanceRow';
+import { AppearanceRow, AxisRow } from './ui/AppearanceRow';
+import { Segmented } from './ui/Segmented';
 import { ThemeLibraryControls } from './ui/ThemeLibraryControls';
 import { ThemePreview } from './ui/ThemePreview';
 
@@ -98,8 +101,9 @@ const PaletteGrid: React.FC<{ palette: string; onSelect: (id: string) => void }>
   </div>
 );
 
-/** Preview, Mode, Color theme and the theme library, driven by the shared theme selection. */
+/** Preview, Mode, Color theme, Code colours and the theme library, driven by the shared theme selection. */
 export const ThemeSettings: React.FC<{ theme: ThemeSelection }> = ({ theme }) => {
+  const [appearance, change] = useAppearance();
   const activeThemeName = useThemeLibrary((s) => s.activeTheme);
   const activeThemeDoc = activeThemeName ? resolveTheme(activeThemeName) : null;
   // Caveat: the theme document is read as well as the runtime pin (theme.ts
@@ -134,6 +138,21 @@ export const ThemeSettings: React.FC<{ theme: ThemeSelection }> = ({ theme }) =>
         {pinnedPalette ? <p className="mb-2 text-xs text-[var(--osio-fg-muted)]">Set by {activeThemeName}</p> : null}
         <PaletteGrid palette={theme.palette} onSelect={theme.selectPalette} />
       </AppearanceRow>
+      <AxisRow
+        title="Code colours"
+        description="Syntax highlighting in editors and code blocks: the palette's own, one vivid set, or greys."
+        appearance={appearance}
+        axes={['codeColours']}
+        onChange={change}
+        anchor="code-colours"
+      >
+        <Segmented<CodeColours>
+          label="Code colours"
+          value={appearance.codeColours}
+          options={APPEARANCE_CHOICES.codeColours.options}
+          onChange={(codeColours) => change({ codeColours })}
+        />
+      </AxisRow>
       <div className="border-t border-[var(--osio-border-default)] py-3 empty:hidden">
         <ThemeLibraryControls mode={theme.mode} />
       </div>

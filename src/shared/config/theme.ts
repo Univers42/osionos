@@ -192,10 +192,10 @@ export * from "./appearance";
 const APPEARANCE_STORAGE_KEY = "osionos:appearance";
 
 /** What a MutationObserver on <html> watches to follow an appearance change: the accent,
- *  density, corner and text-size attributes, and `style`, which carries the custom hue. The
- *  accessibility axes are not in it: none of them changes a colour, and the
+ *  density, corner and text-size attributes, the syntax set, and `style`, which carries the
+ *  custom hue. The accessibility axes are not in it: none of them changes a colour, and the
  *  editor's theme must not be rebuilt because somebody turned motion off. */
-export const APPEARANCE_ATTRIBUTES = ["data-accent", "data-density", "data-radius", "data-ui-scale", "style"] as const;
+export const APPEARANCE_ATTRIBUTES = ["data-accent", "data-density", "data-radius", "data-ui-scale", "data-code-colours", "style"] as const;
 
 export function readStoredAppearance(): Appearance {
   if (globalThis.window === undefined) return DEFAULT_APPEARANCE;
@@ -215,7 +215,7 @@ export function persistAppearance(appearance: Appearance) {
 export const ATTRIBUTE_AXES = [
   "accent", "density", "radius", "uiScale", "linkUnderline", "scrollbars", "motion", "animatedImages", "hovercards",
   "caretColor", "caretShape", "caretBlink", "surface", "elevation", "borders", "glassControls",
-  "pageTransition", "overlayTransition", "motionSpeed", "easing", "pressFeedback", "dragMotion",
+  "pageTransition", "overlayTransition", "motionSpeed", "easing", "pressFeedback", "dragMotion", "codeColours",
 ] as const;
 
 /** The appearance as it stands. applyAppearance() keeps it up to date, so a

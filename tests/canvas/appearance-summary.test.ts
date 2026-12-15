@@ -15,7 +15,8 @@ import {
   valueLabel,
 } from "../../src/features/theme/model/appearanceSummaryModel.ts";
 
-const SECTIONS = ["style", "color", "layout", "motion", "accessibility"];
+// "appearance" is the Theme section, which renders the Code colours row beside the palette grid.
+const SECTIONS = ["style", "color", "layout", "motion", "accessibility", "appearance"];
 const NO_ROW: Record<string, string> = {};
 
 test("every axis a section renders maps to that section", () => {
@@ -31,11 +32,13 @@ test("known axes land in the section that renders them", () => {
   assert.equal(sectionFor("surface"), "style");
   assert.equal(sectionFor("motion"), "accessibility");
   assert.equal(sectionFor("motionSpeed"), "motion");
+  assert.equal(sectionFor("codeColours"), "appearance");
   assert.equal(sectionFor("somethingNew"), "appearance");
 });
 
 test("motion axes with a row anchor use it, the rest do not", () => {
   assert.equal(rowAnchorFor("motionSpeed"), "motion-speed");
+  assert.equal(rowAnchorFor("codeColours"), "code-colours");
   assert.equal(rowAnchorFor("radius"), null);
 });
 
