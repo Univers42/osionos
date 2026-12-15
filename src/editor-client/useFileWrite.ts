@@ -7,7 +7,7 @@ import { sha256Hex } from "../features/ide/vfs/diskBytes";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import type { useMonacoEditor } from "../features/ide/ui/useMonacoEditor";
 import { isMissing } from "./fileLoad";
-import { endSave, isDirty, startSave, type SaveLedger } from "./saveLedger";
+import { askSave, endSave, isDirty, startSave, takeQueued, type SaveLedger } from "./saveLedger";
 import { lockedLine, saveStateOf, type SaveState } from "./SaveNotice";
 
 type FileWriteOptions = {
@@ -43,5 +43,14 @@ export function useFileWrite(options: FileWriteOptions) {
       if (gated && isMissing(error)) setMissingAt(rel);
     }
   }, [gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt]);
-  return { write, lockedBy, setLockedBy };
+  // The autosave and the save after "allow edits": one asked during a slow save waits for it, then
+  // writes the text as it is by then over what that save put on the disk.
+  const save = React.useCallback(async () => {
+    for (let ask = askSave(ledgerRef.current); ; ask = takeQueued(ledgerRef.current)) {
+      ledgerRef.current = ask.ledger;
+      if (ask.expect === null) return;
+      await write(editorHandle.current?.current?.getValue() ?? "", ask.expect);
+    }
+  }, [ledgerRef, editorHandle, write]);
+  return { write, save, lockedBy, setLockedBy };
 }

@@ -85,7 +85,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  const { write, lockedBy, setLockedBy } = useFileWrite({
+  const { write, save, lockedBy, setLockedBy } = useFileWrite({
     gated, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
   });
 
@@ -96,7 +96,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     uri,
     readInitialText,
     onText,
-    onSave: (text) => { void write(text, ledger.current.hash); },
+    onSave: () => { void save(); },
     onStatus: (next) => {
       setStatus(next);
       const version = editorRef.current?.getModel()?.getAlternativeVersionId();
@@ -172,12 +172,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const allowEdits = React.useCallback(async () => {
     const answer: unknown = await session.client.request("allowEdits", { root: file.root }).catch((error: unknown) => error);
     const next = afterAllowEdits(answer);
-    if (next === "save") await write(editorHandle.current?.current?.getValue() ?? "", ledger.current.hash);
+    if (next === "save") await save();
     if (next === "locked") {
       setLockedBy(lockedLine(answer));
       setSaveState("locked");
     }
-  }, [session.client, file.root, write, setLockedBy]);
+  }, [session.client, file.root, save, setLockedBy]);
 
   return (
     <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
