@@ -35,6 +35,7 @@ import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { FileStatusBar } from "./FileStatusBar";
 import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
 import { isEditorDirty, useFileWrite } from "./useFileWrite";
+import { useFocusBack } from "./useFocusBack";
 import { useMakePrivate } from "./useMakePrivate";
 import { useMakeWritable } from "./useMakeWritable";
 import { SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
@@ -120,6 +121,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     editorRef.current?.updateOptions(lockOf(osReadOnly));
   }, [osReadOnly, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
+  useFocusBack(hostRef, focusEditor);
   const takeDisk = React.useCallback(async () => {
     const fresh = await readFile(provider, file).catch(() => null);
     const instance = editorHandle.current?.current;
