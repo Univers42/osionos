@@ -70,6 +70,23 @@ function fakeOsWatch() {
   };
 }
 
+test("a stat taken before a chmod that answers after a newer one does not lock the tab again", async () => {
+  const changes: boolean[] = [];
+  const answers: Array<(value: { readOnly: boolean }) => void> = [];
+  const watch = watchOsReadOnly({
+    stat: () => new Promise((resolve) => { answers.push(resolve); }),
+    view: { addEventListener: () => undefined, removeEventListener: () => undefined },
+    onChange: (osReadOnly) => changes.push(osReadOnly),
+  });
+  watch.refresh();
+  watch.refresh();
+  answers[1]({ readOnly: false });
+  answers[0]({ readOnly: true });
+  await tick();
+  assert.deepEqual(changes, []);
+  watch.stop();
+});
+
 test("the watcher keeps the last answer through a failed stat, and re-stats on an OS refusal and on focus", async () => {
   const os = fakeOsWatch();
   os.setAnswer(true);

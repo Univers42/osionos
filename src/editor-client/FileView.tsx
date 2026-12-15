@@ -179,7 +179,8 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     };
     const onPeers = (event: MessageEvent) => { if (event.data?.type === FILES_REMOVED) onChange(); };
     session.peers.addEventListener("message", onPeers);
-    void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else stop = answer; }).catch(() => undefined);
+    // A chmod between the first stat and the watch going live sends no change: ask once more then.
+    void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else { stop = answer; refresh(); } }).catch(() => undefined);
     return () => { gone = true; stop?.(); session.peers.removeEventListener("message", onPeers); };
   }, [gated, session.peers, provider, file, editorRef, takeDisk, refresh]);
 

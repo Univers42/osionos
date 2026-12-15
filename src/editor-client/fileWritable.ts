@@ -66,6 +66,9 @@ export interface OsWatch {
 export function watchOsReadOnly({ stat, view, onChange }: OsWatchDeps): OsWatch {
   let last = false;
   let live = true;
+  // A focus and a watch change can ask twice at once: only the newest ask may answer, or a stat
+  // taken before a chmod lands after the one taken after it and locks the tab again.
+  let asked = 0;
   const apply = (answer: { readOnly: boolean } | null) => {
     const next = osReadOnlyAfter(last, answer);
     if (next === last) return;
@@ -73,9 +76,10 @@ export function watchOsReadOnly({ stat, view, onChange }: OsWatchDeps): OsWatch 
     onChange(next);
   };
   const refresh = () => {
+    const ask = ++asked;
     void stat().then(
-      (answer) => { if (live) apply(answer); },
-      () => { if (live) apply(null); },
+      (answer) => { if (live && ask === asked) apply(answer); },
+      () => { if (live && ask === asked) apply(null); },
     );
   };
   const onFocus = () => refresh();
