@@ -5,7 +5,7 @@ import { test } from "node:test";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
-import { FRAME_SECTION_MIN_PX, SASH_CLASS, SECTION_HEADER_PX, STACK_CLASS, sectionStyle, shareWeight } from "../../src/features/ide/ui/ExplorerStack";
+import { FRAME_SECTION_MIN_PX, FRAME_TREE_SECTION_MIN_PX, SASH_CLASS, SECTION_HEADER_PX, STACK_CLASS, sectionStyle, shareWeight } from "../../src/features/ide/ui/ExplorerStack";
 import { EXPLORER_TOOLBAR_HEIGHT_PX } from "../../src/features/ide/ui/ExplorerToolbar";
 import { EXPLORER_ROW_HEIGHT_PX } from "../../src/features/ide/ui/WorkspaceExplorerRow";
 import { WorkspaceExplorer } from "../../src/features/ide/ui/WorkspaceExplorer.tsx";
@@ -29,19 +29,20 @@ test("a sash reaches into the header below it and never over the section above",
 });
 
 // Under two rows a tree cannot take a drag past its edge: the browser's 20 px autoscroll bands
-// cover it. A section at its minimum keeps its header, the tree's toolbar and four rows; one whose
-// body is a files frame also keeps that frame's own section header and its add-a-folder row.
+// cover it. A section at its minimum keeps its header, the tree's toolbar and four rows. A files
+// frame draws no toolbar and no add-a-folder row: its folder section keeps its header and four rows,
+// and the section wrapping the frame keeps exactly that, so it neither scrolls nor wastes 59 px.
 const FOUR_ROWS = 4 * EXPLORER_ROW_HEIGHT_PX;
 const BORDER = 1;
-const ADD_FOLDER_ROW = BORDER + SECTION_HEADER_PX;
 const FRAME_INSET = 2;
 
 test("an open section at its minimum shows four rows of its tree", () => {
   const tree = sectionStyle({ collapsed: false, weight: 1 });
   assert.ok(Number(tree.minHeight) >= BORDER + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + FOUR_ROWS, JSON.stringify(tree));
   const frame = sectionStyle({ collapsed: false, weight: 1, minHeight: FRAME_SECTION_MIN_PX });
-  const inner = BORDER + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + FOUR_ROWS;
-  assert.ok(Number(frame.minHeight) >= BORDER + SECTION_HEADER_PX + FRAME_INSET + inner + ADD_FOLDER_ROW, JSON.stringify(frame));
+  const inner = sectionStyle({ collapsed: false, weight: 1, minHeight: FRAME_TREE_SECTION_MIN_PX });
+  assert.equal(inner.minHeight, BORDER + SECTION_HEADER_PX + FOUR_ROWS);
+  assert.equal(frame.minHeight, BORDER + SECTION_HEADER_PX + FRAME_INSET + FRAME_TREE_SECTION_MIN_PX);
   assert.equal(sectionStyle({ collapsed: false, weight: 3 }).flex, "3 1 0");
 });
 

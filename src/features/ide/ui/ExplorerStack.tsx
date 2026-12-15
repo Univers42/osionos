@@ -33,13 +33,14 @@ const SECTION_BORDER_PX = 1;
 // An open section never shrinks below four rows of its tree: under two the tree was not usable
 // (the old 7rem left 54 px under the toolbar). Below the sum of the minimums the stack scrolls.
 export const TREE_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + 4 * EXPLORER_ROW_HEIGHT_PX;
+// A files frame's folder section draws no toolbar: its header carries the tree's actions.
+export const FRAME_TREE_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + 4 * EXPLORER_ROW_HEIGHT_PX;
 const FRAME_INSET_PX = 2;
-const ADD_FOLDER_ROW_PX = SECTION_BORDER_PX + SECTION_HEADER_PX;
-// A section that holds a files frame wraps the frame's own stack: its first folder section, at its
-// minimum, plus the frame's "Add a folder" row.
+// A section that holds a files frame wraps the frame's own stack, which has no "Add a folder" row:
+// its first folder section at its minimum is all this section keeps.
 // Caveat: a notice shown in the frame, or a second folder in it, does not fit; the frame's own
 // stack scrolls then rather than growing this section.
-export const FRAME_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + FRAME_INSET_PX + TREE_SECTION_MIN_PX + ADD_FOLDER_ROW_PX;
+export const FRAME_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + FRAME_INSET_PX + FRAME_TREE_SECTION_MIN_PX;
 
 export function sectionStyle(section: Pick<ExplorerStackSection, "collapsed" | "weight" | "minHeight">): React.CSSProperties {
   if (section.collapsed) return { flex: "0 0 auto" };

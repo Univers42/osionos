@@ -6,7 +6,7 @@ import { Folder, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
 import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
-import { ExplorerStack, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
+import { ExplorerStack, FRAME_TREE_SECTION_MIN_PX, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
 import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
@@ -278,7 +278,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     icon: <Folder size={14} />,
     collapsed: layout[root.id]?.collapsed === true,
     onMenu: session.desktop && !root.missing ? (at, returnTo) => openHeaderMenu(root.id, at, returnTo) : undefined,
-    weight: layout[root.id]?.weight ?? 1,
+    weight: layout[root.id]?.weight ?? 1, minHeight: FRAME_TREE_SECTION_MIN_PX,
     actions: (
       <>
         {!root.missing && <TreeActions act={(run) => withSection(root.id, run)} />}
