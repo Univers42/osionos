@@ -3,7 +3,7 @@
 // key only; main labels them from its own table, so this frame never puts words in main's menu.
 import { HELD, type DesktopMenuItem, type DesktopMenuItemId } from "./desktopMenu";
 
-export type MenuWire = { items: { id: DesktopMenuItemId; disabled: boolean }[]; held: keyof typeof HELD | null };
+export type MenuWire<Id extends string = DesktopMenuItemId> = { items: { id: Id; disabled: boolean }[]; held: keyof typeof HELD | null };
 
 const HELD_KEYS = Object.keys(HELD) as (keyof typeof HELD)[];
 
@@ -36,12 +36,12 @@ export function watchPointerMenus(target: PointerTarget, now: () => number = Dat
   };
 }
 
-export type NativeMenu = (wire: MenuWire) => Promise<unknown>;
+export type NativeMenu<Id extends string = DesktopMenuItemId> = (wire: MenuWire<Id>) => Promise<unknown>;
 
 /** True once main drew the menu (the chosen item, if any, has run); false when the frame must draw its
  *  own: an older main without the op, an unfocused window, or an answer of another shape. Only an id
  *  the wire offered enabled runs, so a confused answer cannot run a held item. */
-export async function popNative(native: NativeMenu, wire: MenuWire, run: (id: DesktopMenuItemId) => void): Promise<boolean> {
+export async function popNative<Id extends string>(native: NativeMenu<Id>, wire: MenuWire<Id>, run: (id: Id) => void): Promise<boolean> {
   let answer: unknown;
   try {
     answer = await native(wire);
