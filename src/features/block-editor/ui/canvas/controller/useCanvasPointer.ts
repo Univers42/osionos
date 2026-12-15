@@ -21,12 +21,12 @@ import { resizeCursorForEdge, type CanvasResizeEdge } from "../view/CanvasResize
 import type { CanvasInteractionStore } from "./interactionStore";
 import {
   clearGestureVars,
-  createVerticalAutoScroller,
   moveSnap,
   resizeDeltas,
   setGestureVars,
 } from "./useCanvasPointer.helpers";
 import { toCssPx } from "@/shared/lib/dom/cssZoom";
+import { createVerticalAutoScroller } from "@/shared/lib/dom/verticalAutoScroller";
 
 export interface CanvasPointerHandlers {
   startMove: (event: React.PointerEvent<HTMLElement>, cellId: string) => void;

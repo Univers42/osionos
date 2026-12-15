@@ -16,7 +16,7 @@
 // than the visible page. Replaying dragenter/dragover/drop with a constructed
 // DataTransfer keeps every existing drop target working unchanged.
 
-import { createVerticalAutoScroller } from "./canvas/controller/useCanvasPointer.helpers";
+import { createVerticalAutoScroller } from "@/shared/lib/dom/verticalAutoScroller";
 
 const DRAG_THRESHOLD_PX = 4;
 

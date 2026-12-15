@@ -24,8 +24,6 @@ export interface GestureDeltas {
 }
 
 const SNAP_GUIDE_THRESHOLD_PX = 6;
-const AUTOSCROLL_ZONE_PX = 72;
-const AUTOSCROLL_MAX_SPEED = 28;
 
 /** Per-edge resize deltas in frame space, clamped to the minimum cell size. */
 export function resizeDeltas(edge: CanvasResizeEdge, delta: { x: number; y: number }, start: CanvasFrame): GestureDeltas {
@@ -78,45 +76,4 @@ export function clearGestureVars(element: HTMLElement): void {
   element.style.removeProperty("--osio-cell-dy");
   element.style.removeProperty("--osio-cell-dw");
   element.style.removeProperty("--osio-cell-dh");
-}
-
-/** Auto-scroll while dragging near the vertical edges of `container` (the window by default). */
-export function createVerticalAutoScroller(
-  container: HTMLElement | null = null,
-): { update: (clientY: number) => void; stop: () => void } {
-  let pointerY = 0;
-  let frame = 0;
-  let active = true;
-
-  const speedAt = (pointer: number, end: number): number => {
-    if (pointer < AUTOSCROLL_ZONE_PX) {
-      return -Math.ceil(Math.min(1, (AUTOSCROLL_ZONE_PX - pointer) / AUTOSCROLL_ZONE_PX) * AUTOSCROLL_MAX_SPEED);
-    }
-    if (pointer > end - AUTOSCROLL_ZONE_PX) {
-      return Math.ceil(Math.min(1, (pointer - (end - AUTOSCROLL_ZONE_PX)) / AUTOSCROLL_ZONE_PX) * AUTOSCROLL_MAX_SPEED);
-    }
-    return 0;
-  };
-
-  const tick = () => {
-    frame = 0;
-    if (!active) return;
-    const top = container?.getBoundingClientRect().top ?? 0;
-    const height = container?.clientHeight ?? document.documentElement.clientHeight;
-    const speed = speedAt(pointerY - top, height);
-    if (!speed) return;
-    (container ?? globalThis).scrollBy(0, speed);
-    frame = requestAnimationFrame(tick);
-  };
-
-  return {
-    update(clientY: number) {
-      pointerY = clientY;
-      if (!frame) frame = requestAnimationFrame(tick);
-    },
-    stop() {
-      active = false;
-      if (frame) cancelAnimationFrame(frame);
-    },
-  };
 }
