@@ -2,6 +2,7 @@
 // Escape and Tab close and give the focus back; a click in another frame or app closes it too, and a
 // right-click outside it opens the menu of what is under the pointer instead. A line parts the groups,
 // as in VS Code (WB3). A disabled item stays in the list with its reason under it, so the person learns why (LF60).
+// It and its backdrop sit on the popover layer: the sidebar's (z 30) drew over a menu at z-raised.
 import { Menu, MenuItem } from "@osionos/ui/primitives/Menu";
 import React from "react";
 
@@ -58,8 +59,8 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
 
   return (
     <>
-      <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={() => onClose()} onContextMenu={onBackdropMenu} />
-      <Menu ref={menuRef} aria-label={label} className="fixed z-[var(--osio-z-raised)] w-56 overflow-y-auto" style={place} onKeyDown={onKeyDown}>
+      <button type="button" aria-label="Close menu" className="fixed inset-0 z-[var(--osio-z-popover)] cursor-default" onClick={() => onClose()} onContextMenu={onBackdropMenu} />
+      <Menu ref={menuRef} aria-label={label} className="fixed z-[var(--osio-z-popover)] w-56 overflow-y-auto" style={place} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
           <React.Fragment key={item.id}>
             {index > 0 && items[index - 1]?.group !== item.group && <div role="separator" className="my-1 h-px bg-[var(--osio-border-default)]" />}
