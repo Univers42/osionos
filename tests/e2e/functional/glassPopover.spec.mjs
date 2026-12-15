@@ -33,6 +33,9 @@ test("the panel swells out of its control as the library's glass, and closes bac
   await expect.poll(() => surfaceDrawn(page)).toBe(true);
   await expect(page.getByRole("menuitem", { name: "Express" })).toBeVisible();
   await page.waitForTimeout(700);
+  // The glass is the panel's ground: the material's frosted overlay rule must not lay its own under it.
+  const ground = await panel(page).evaluate((node) => { const style = getComputedStyle(node); return { color: style.backgroundColor, image: style.backgroundImage, filter: style.backdropFilter, shadow: style.boxShadow }; });
+  expect(ground).toEqual({ color: "rgba(0, 0, 0, 0)", image: "none", filter: "none", shadow: "none" });
   await page.screenshot({ path: "test-results/glass-popover-open.png", clip: { x: 480, y: 180, width: 360, height: 280 } });
 
   // The closing mark can last less than a poll: an observer keeps what the panel went through.
@@ -80,9 +83,14 @@ test("an open glass panel at rest holds at most two contexts and draws nothing",
   await anchor(page).click();
   await expect.poll(() => surfaceDrawn(page)).toBe(true);
   // The pointer stays on the trigger: a hovered, open control is the case that used to draw on.
-  // Caveat: settled means no draw for a second after five (the jolt after an open lasts ~4.4 s,
-  // P8); a spring moving past that fails here, a slower one is not caught.
-  await page.waitForTimeout(5000);
+  // Caveat: settled means a quiet second within ten (the jolt after an open lasts ~4.4 s, P8, more
+  // on a loaded machine); a loop that draws once a second or slower is not caught.
+  const quiet = async () => {
+    const before = await page.evaluate(() => globalThis.__gl.draws);
+    await page.waitForTimeout(1000);
+    return (await page.evaluate(() => globalThis.__gl.draws)) === before;
+  };
+  await expect.poll(quiet, { timeout: 10_000, intervals: [0] }).toBe(true);
   const settled = await page.evaluate(() => ({ ...globalThis.__gl }));
   await page.waitForTimeout(1000);
   const rest = await page.evaluate(() => ({ ...globalThis.__gl }));

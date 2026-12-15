@@ -21,6 +21,7 @@ import {
   slashMenu,
   toolbarButton,
 } from "../../browser/core/app.mjs";
+import { setAttrs } from "../support/surfaceProbes.mjs";
 
 const CHROME_PROPERTIES = ["borderTopLeftRadius", "boxShadow", "backgroundColor", "borderTopColor"];
 
@@ -246,7 +247,10 @@ test.describe("editor menu chrome", () => {
       expect(await input.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
     }
     const save = panel.getByRole("button", { name: /Save profile/ });
-    expect(await save.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(await resolveToken(page, "background-color", "--osio-accent"));
+    // Painted: under Refracting (the default) the glass, not the CSS, is the Button's fill (glassButton.spec.mjs).
+    await setAttrs(page, { glassControls: "plain" });
+    const accent = await resolveToken(page, "background-color", "--osio-accent");
+    await expect.poll(() => save.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(accent);
     expect(await save.evaluate((el) => getComputedStyle(el).height)).toBe(await resolveToken(page, "height", "--osio-control-h-sm"));
   });
 

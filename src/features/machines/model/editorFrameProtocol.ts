@@ -58,7 +58,7 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 };
 
 export type AppToEditor =
-  | { type: typeof EDITOR_OPEN; key: string }
+  | { type: typeof EDITOR_OPEN; key: string; why?: string }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
   | { type: typeof EDITOR_REVEAL_LINE; line: number; col: number }
@@ -66,7 +66,7 @@ export type AppToEditor =
   | { type: typeof EDITOR_REVEAL; key: string };
 
 export type EditorToApp =
-  | { type: typeof EDITOR_OPEN_TAB; key: string; title: string; side?: true }
+  | { type: typeof EDITOR_OPEN_TAB; key: string; title: string; side?: true; why?: string }
   | { type: typeof EDITOR_REVEAL_IN_EXPLORER; key: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
   | { type: typeof EDITOR_OPEN_PAGE; pageId: string }
@@ -84,6 +84,11 @@ const isHostItem = (value: unknown): value is FrameHostItem => (FRAME_HOST_ITEMS
 // A base name, nothing that could carry a path: the page may only ever name the file's own name.
 const isTitle = (value: unknown): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= MAX_TITLE && !value.includes("/") && !value.includes("\\");
+
+// Main's reason a file is not shown in a web tab (groot ADR 0113 BF44): a slug the page words itself.
+const isWhy = (value: unknown): value is string => typeof value === "string" && /^[a-z][a-z-]{0,31}$/.test(value);
+// Absent stays absent; present must be a reason slug, or the whole message is refused.
+const whyOf = (value: unknown): { why?: string } | null => (value === undefined ? {} : isWhy(value) ? { why: value } : null);
 
 const isLineOrColumn = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 1;
 
@@ -129,7 +134,10 @@ function readTheme(value: unknown): EditorTheme | null {
 export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
-  if (data.type === EDITOR_OPEN) return isKey(data.key) ? { type: EDITOR_OPEN, key: data.key } : null;
+  if (data.type === EDITOR_OPEN) {
+    const why = whyOf(data.why);
+    return isKey(data.key) && why ? { type: EDITOR_OPEN, key: data.key, ...why } : null;
+  }
   if (data.type === EDITOR_REVEAL_LINE) {
     return isLineOrColumn(data.line) && isLineOrColumn(data.col) ? { type: EDITOR_REVEAL_LINE, line: data.line, col: data.col } : null;
   }
@@ -148,8 +156,9 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   if (data.type === EDITOR_READY) return { type: EDITOR_READY };
   if (data.type === EDITOR_REVEAL_IN_EXPLORER) return isKey(data.key) ? { type: EDITOR_REVEAL_IN_EXPLORER, key: data.key } : null;
   if (data.type === EDITOR_OPEN_TAB) {
-    if (!isKey(data.key) || !isTitle(data.title)) return null;
-    return { type: EDITOR_OPEN_TAB, key: data.key, title: data.title, ...(data.side === true ? { side: true as const } : {}) };
+    const why = whyOf(data.why);
+    if (!isKey(data.key) || !isTitle(data.title) || !why) return null;
+    return { type: EDITOR_OPEN_TAB, key: data.key, title: data.title, ...(data.side === true ? { side: true as const } : {}), ...why };
   }
   if (data.type === EDITOR_OPEN_PREVIEW) {
     // `file` is the frame's opaque file key, so the page can tell two opens of one file apart from

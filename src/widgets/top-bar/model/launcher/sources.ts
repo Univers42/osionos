@@ -63,8 +63,13 @@ registerCommands({
   id: "web",
   lazy: true,
   load: () =>
-    Promise.all([import("./webTabCommands"), import("@/widgets/workspace-grid/model/webTabActions")]).then(([commands, actions]) =>
-      commands.webTabCommands({ open: () => actions.openWebTab(null), openBeside: actions.openWebTabBeside }),
+    Promise.all([import("./webTabCommands"), import("@/widgets/workspace-grid/model/webTabActions"), import("../useSiteVisits")]).then(
+      ([commands, actions, sites]) =>
+        commands.webTabCommands({
+          open: () => actions.openWebTab(null),
+          openBeside: actions.openWebTabBeside,
+          clearHistory: sites.hasBrowsingHistory() ? sites.clearBrowsingHistory : undefined,
+        }),
     ),
 });
 registerCommands({

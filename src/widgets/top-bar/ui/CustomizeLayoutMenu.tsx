@@ -27,7 +27,7 @@ const MENU_ID = "customize-layout";
 const IDS = [MENU_ID] as const;
 
 /** Every layout switch in one list: the Appearance rows, then the "Panel position" group. Built
- *  when the menu opens, so each checked row reads the store as it is then. */
+ *  at each render, so each checked row reads the store as it is then. */
 function layoutItems(): MenuItem[] {
   const appearance = appearanceSubmenu().children;
   const last = appearance.length - 1;
@@ -65,7 +65,7 @@ export const CustomizeLayoutMenu: React.FC = () => {
       >
         <LayoutTemplate size={16} aria-hidden />
       </button>
-      {open && <MenuDropdown items={layoutItems()} onSelect={handleSelect} align="right" subId={nav.subId} onSub={nav.setSub} />}
+      <MenuDropdown open={open} glass items={layoutItems()} onSelect={handleSelect} align="right" subId={nav.subId} onSub={nav.setSub} />
     </div>
   );
 };

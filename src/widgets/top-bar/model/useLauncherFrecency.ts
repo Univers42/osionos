@@ -22,7 +22,12 @@ import type { PaletteResult } from "./search";
 
 const EMPTY: ReadonlyMap<string, number> = new Map();
 
-export function useLauncherFrecency(open: boolean): { table: ReadonlyMap<string, number>; record: (row: PaletteResult) => void } {
+export interface LauncherFrecency {
+  table: ReadonlyMap<string, number>;
+  record: (row: PaletteResult) => void;
+}
+
+export function useLauncherFrecency(open: boolean): LauncherFrecency {
   const userId = useUserStore((state) => state.activeUserId);
   const workspaceId = useUserStore((state) => state.activeWorkspace()?._id);
   // The clock only drops far-future (corrupt) entries, so the mount time is close enough.

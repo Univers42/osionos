@@ -1,0 +1,140 @@
+// Glass kit 4, K4-1b, G4-18 as re-ruled (G4-18a-g, devil 2026-12-15): the header with the
+// launcher open in the glass. Thresholds, fixed before the run:
+//   open          glass p95 <= 100 ms on software GL, the cold first open included (G4-18b; the
+//                 css + 20 ms cap is measured on the owner's Mac, G4-29)
+//   layers        glass - css <= 6, page with the launcher open (G4-18a)
+//   contexts      <= 2 live WebGL2
+//   rest          0 GL draws over 1 s from 5 s and over 1 s from 10 s after the open; the jolt's
+//                 draws in 0-5 s logged and capped at JOLT_CAP (G4-18d)
+//   reduced       data-motion=reduce: 0 GL draws over 1 s from 2 s after the open (G4-18e)
+//   after close   0 GL draws over 1 s, 3 s after a pointer close
+//
+// Caveat: software GL is not a GPU; these open times are an upper bound on the owner's Mac.
+// Layers are counted from CDP LayerTree's last snapshot, sent on change, so a layer made and
+// dropped between two snapshots is not seen.
+
+import { expect, test } from "@playwright/test";
+
+import { PERF_USE, bootApp, measureToPaint, percentile, writeReport } from "./perfHarness.mjs";
+
+test.use(PERF_USE);
+
+const SPEC = "glassLauncher";
+const RUNS = 5;
+const OPENS = 8;
+const LOOKS = ["css", "glass"];
+const MAX_OPEN_MS = 100;
+const MAX_EXTRA_LAYERS = 6;
+// Measured 2026-12-15: worst 46 draws in the 0-5 s jolt over 10 runs; cap = that + 20 % (G4-18d).
+const JOLT_CAP = 55;
+const MAX_CONTEXTS = 2;
+
+const COUNT_WORK = () => {
+  const work = { draws: 0, contexts: [] };
+  globalThis.__work = work;
+  for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
+    const draw = WebGL2RenderingContext.prototype[name];
+    WebGL2RenderingContext.prototype[name] = function countedDraw(...args) {
+      work.draws += 1;
+      return draw.apply(this, args);
+    };
+  }
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function countedContext(kind, ...rest) {
+    const context = getContext.call(this, kind, ...rest);
+    if (kind === "webgl2" && context && !work.contexts.includes(context)) work.contexts.push(context);
+    return context;
+  };
+};
+const work = (page) => page.evaluate(() => ({ draws: globalThis.__work.draws, contexts: globalThis.__work.contexts.filter((context) => !context.isContextLost()).length }));
+const median = (values) => percentile(values, 50);
+const pill = (page) => page.getByTestId("launcher-trigger");
+const dialog = (page) => page.locator('.osio-launcher-panel[role="dialog"]');
+
+async function wear(page, look) {
+  await page.evaluate((glass) => {
+    document.documentElement.dataset.glassControls = glass ? "refracting" : "plain";
+  }, look === "glass");
+  await page.waitForTimeout(600);
+}
+
+async function closeByPointer(page) {
+  await page.mouse.click(700, 640);
+  await expect(dialog(page)).toHaveCount(0, { timeout: 2000 });
+}
+
+test("the header with the launcher open in the glass: open time, layers, contexts, rest", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.addInitScript(COUNT_WORK);
+  await bootApp(page);
+  await page.evaluate(() => { document.documentElement.dataset.material = "liquid-glass"; });
+  await expect(pill(page)).toBeVisible();
+  const cdp = await page.context().newCDPSession(page);
+  let layers = 0;
+  cdp.on("LayerTree.layerTreeDidChange", ({ layers: tree }) => { layers = tree?.length ?? layers; });
+  await cdp.send("LayerTree.enable");
+  const runs = { css: [], glass: [] };
+
+  for (let run = 0; run < RUNS; run += 1) {
+    for (const look of LOOKS) {
+      await wear(page, look);
+      const figures = {};
+      const opens = [];
+      for (let open = 0; open < OPENS; open += 1) {
+        opens.push((await measureToPaint(page, () => pill(page).click(), { runs: 1, warmups: 0, startEvent: "click", until: { selector: '.osio-launcher-panel[role="dialog"]' } })).median);
+        await closeByPointer(page);
+        await page.waitForTimeout(300);
+      }
+      figures.openP95 = percentile(opens, 95);
+
+      await pill(page).click();
+      await expect(dialog(page)).toBeVisible();
+      if (look === "glass") await expect(dialog(page)).toHaveAttribute("data-glass-popup", "");
+      await page.mouse.move(700, 640);
+      const opened = await work(page);
+      await page.waitForTimeout(5000);
+      let mark = await work(page);
+      figures.joltDraws = mark.draws - opened.draws;
+      await page.waitForTimeout(1000);
+      figures.openRestDraws = (await work(page)).draws - mark.draws;
+      await page.waitForTimeout(3000);
+      mark = await work(page);
+      await page.waitForTimeout(1000);
+      figures.openRest10Draws = (await work(page)).draws - mark.draws;
+      figures.layers = layers;
+      figures.contexts = (await work(page)).contexts;
+
+      await closeByPointer(page);
+      await page.waitForTimeout(3000);
+      mark = await work(page);
+      await page.waitForTimeout(1000);
+      figures.closedRestDraws = (await work(page)).draws - mark.draws;
+
+      await page.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
+      await pill(page).click();
+      await expect(dialog(page)).toBeVisible();
+      await page.mouse.move(700, 640);
+      await page.waitForTimeout(2000);
+      mark = await work(page);
+      await page.waitForTimeout(1000);
+      figures.reducedRestDraws = (await work(page)).draws - mark.draws;
+      await closeByPointer(page);
+      await page.evaluate(() => { delete document.documentElement.dataset.motion; });
+      runs[look].push(figures);
+    }
+  }
+
+  const medians = Object.fromEntries(LOOKS.map((look) => [look, Object.fromEntries(Object.keys(runs[look][0]).map((key) => [key, median(runs[look].map((figures) => figures[key]))]))]));
+  const worst = Object.fromEntries(LOOKS.map((look) => [look, Object.fromEntries(Object.keys(runs[look][0]).map((key) => [key, Math.max(...runs[look].map((figures) => figures[key]))]))]));
+  writeReport(SPEC, "headerOpen", { runs: RUNS, medians, worst, every: runs });
+  const { css, glass } = medians;
+  console.log(`\n=== ${SPEC} / headerOpen, medians of ${RUNS} runs (css | glass): open p95 ${css.openP95.toFixed(1)} | ${glass.openP95.toFixed(1)} ms (worst ${worst.glass.openP95.toFixed(1)}); layers ${css.layers} | ${glass.layers} (worst extra ${Math.max(...runs.glass.map((g, i) => g.layers - runs.css[i].layers))}); contexts ${glass.contexts}; jolt draws ${glass.joltDraws} (worst ${worst.glass.joltDraws}); rest draws at 5 s ${worst.glass.openRestDraws}, at 10 s ${worst.glass.openRest10Draws}; reduced ${worst.glass.reducedRestDraws}; closed ${worst.glass.closedRestDraws}`);
+  expect(worst.glass.openP95, `open p95 on software GL, cold open included`).toBeLessThanOrEqual(MAX_OPEN_MS);
+  for (const [index, figures] of runs.glass.entries()) expect(figures.layers - runs.css[index].layers, `run ${index}: layers the glass adds`).toBeLessThanOrEqual(MAX_EXTRA_LAYERS);
+  expect(worst.glass.contexts, "live WebGL2 contexts").toBeLessThanOrEqual(MAX_CONTEXTS);
+  expect(worst.glass.joltDraws, "GL draws in the jolt after an open").toBeLessThanOrEqual(JOLT_CAP);
+  expect(worst.glass.openRestDraws, "GL draws at rest, from 5 s").toBe(0);
+  expect(worst.glass.openRest10Draws, "GL draws at rest, from 10 s").toBe(0);
+  expect(worst.glass.reducedRestDraws, "GL draws with reduced motion, from 2 s").toBe(0);
+  expect(worst.glass.closedRestDraws, "GL draws 3 s after a close").toBe(0);
+});

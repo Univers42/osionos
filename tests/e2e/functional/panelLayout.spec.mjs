@@ -104,14 +104,15 @@ for (const viewport of DESKTOP) {
     test("launcher section headers and rows share one text column", async ({ page }) => {
       await openLauncher(page);
       const listbox = page.getByRole("listbox", { name: "Results" });
-      const columns = await listbox.evaluate((list) => {
+      // The glass brings the rows in on their own (K4-1b): read the column once they have landed.
+      const columns = () => listbox.evaluate((list) => {
         const left = list.getBoundingClientRect().left;
         const header = list.querySelector('li[role="presentation"]');
         const icon = list.querySelector('li[role="option"] > span');
         const inset = (el) => Math.round(el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - left);
         return [inset(header), Math.round(icon.getBoundingClientRect().left - left)];
       });
-      expect(columns[0]).toBe(columns[1]);
+      await expect.poll(async () => { const [head, row] = await columns(); return head - row; }).toBe(0);
     });
 
     // ADR 0012: the field grows in place, so the dropdown hangs from the field, not the screen centre.
