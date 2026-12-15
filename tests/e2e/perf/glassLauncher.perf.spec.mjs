@@ -32,8 +32,8 @@ const MAX_EXTRA_LAYERS = 6;
 // G4-18h (devil 2026-12-15): the launcher swells out like the library's Select ("stretch"); its jolt
 // cap is the worst of 5 runs + 20 %. Provisional 83 = 69 (3 runs) + 20 %, until the 5-run number.
 const JOLT_CAP = 83;
-// G4-18h-3: a 10-key burst replays the motion (keys: 'play'); measured then capped at + 20 %.
-const TYPE_CAP = Number.POSITIVE_INFINITY;
+// G4-18h-3: a 10-key burst replays the motion (keys: 'play'); worst of 3 calibration runs 14, + 20 %.
+const TYPE_CAP = 17;
 const TYPED = "projectroa";
 // G4-18h-1: a run that starts with the load above half the cores does not count; it waits for quiet.
 const QUIET_LOAD = cpus().length / 2;
