@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -15,7 +15,7 @@
 // URL and the file's base name, never a path. A reason travels to the file tab, which shows it as a notice (BF44).
 import { baseName } from "../features/ide/model/workspacePath";
 import { EDITOR_OPEN_PREVIEW, EDITOR_OPEN_TAB, type PreviewPlacement } from "../features/machines/model/editorFrameProtocol";
-import { isPreviewUrl } from "../shared/lib/webTab/previewUrl";
+import { isHtmlName, isPreviewUrl } from "../shared/lib/webTab/previewUrl";
 import { NO_ANSWER } from "./desktopHostActions";
 import { openLine, refusalLine } from "./diskRefusals";
 import { keyForFile } from "./fileKeys";
@@ -66,10 +66,14 @@ export function openerOf(session: PreviewSession, root: string, tell: (line: str
   };
 }
 
-/** The Explorer's click on a file: its web tab, or its file tab carrying main's reason (BF44). */
+/**
+ * The Explorer's click on a file: its web tab, or its file tab carrying main's reason (BF44). HTML is text the
+ * owner edits, so it opens as source without asking main; its page comes from the preview items (2026-12-15).
+ */
 export function clickOpenerOf(session: PreviewSession, root: string, tell: (line: string) => void) {
   const opens = openerOf(session, root, tell);
-  return (rel: string): Promise<void> => opens(rel, "here", (why) => {
+  const asFile = (rel: string) => (why?: string) => {
     session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root, rel }), title: baseName(rel), ...(why === undefined ? {} : { why }) });
-  });
+  };
+  return async (rel: string): Promise<void> => (isHtmlName(rel) ? asFile(rel)() : opens(rel, "here", asFile(rel)));
 }

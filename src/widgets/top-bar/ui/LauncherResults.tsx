@@ -221,7 +221,9 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   });
 
   return (
-    <>
+    // One list for the kit (data-glass-list): the rows and the footer stay where they end and the
+    // expanding glass uncovers them (data-glass-still, P12), so nothing slides over the input row.
+    <div data-glass-list="" data-glass-still="" className={cx("flex min-h-0 flex-col", touch && "flex-1")}>
       <ul
         id={LISTBOX_ID}
         role="listbox"
@@ -266,6 +268,6 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
           )}
         </div>
       )}
-    </>
+    </div>
   );
 };

@@ -23,8 +23,6 @@ import { prefersReducedMotion } from "@/entities/page/ui/coverMedia";
 import { anchorBox } from "../model/launcherAnchor";
 
 const SHELL = "osio-launcher-shell";
-// The library Select's gap between trigger and list (its sideOffset is 12 on a 48 px trigger).
-const GLASS_GAP = 10;
 const GLASS_MIN_WIDTH = 480;
 const EDGE = 8;
 const SHADOW_ROOM = 48;
@@ -72,11 +70,12 @@ function px(element: HTMLElement, name: string, value: number): void {
   element.style.setProperty(name, `${value}px`);
 }
 
-/** Glass: the input row lies on the pill and the list hangs under it, as wide as the pill or a readable minimum. */
-function placeUnder(panel: HTMLElement, rect: DOMRect): void {
+/** Glass: the pill itself expands into the panel. Its top is the pill's, the input row stays on the
+ *  pill, and the panel is as wide as the pill or a readable minimum. */
+function placeOver(panel: HTMLElement, rect: DOMRect): void {
   const width = Math.max(rect.width, Math.min(GLASS_MIN_WIDTH, window.innerWidth - 2 * EDGE));
   px(panel, "--launcher-x", Math.max(EDGE, Math.min(rect.left, window.innerWidth - EDGE - width)));
-  px(panel, "--launcher-y", rect.bottom + GLASS_GAP);
+  px(panel, "--launcher-y", rect.top);
   px(panel, "--launcher-w", width);
   px(panel, "--pill-x", rect.left);
   px(panel, "--pill-y", rect.top);
@@ -97,12 +96,12 @@ function markPillUntilGone(panel: HTMLElement, field: HTMLElement): void {
   gone.observe(document.body, { childList: true });
 }
 
-/** Pins the open panel over the field and grows it out of it (or hangs it under the field's glass, `glass`); false leaves the centred fallback. */
+/** Pins the open panel over the field and grows it out of it (or the field's glass expands into it, `glass`); false leaves the centred fallback. */
 export function openInPlace(panel: HTMLElement, field: HTMLElement, glass = false): boolean {
   const rect = field.getBoundingClientRect();
   if (rect.width === 0) return false;
   if (glass) {
-    placeUnder(panel, rect);
+    placeOver(panel, rect);
     markPillUntilGone(panel, field);
     panel.dataset.anchored = "";
     if (panel.parentElement) panel.parentElement.dataset.launcherAnchored = "";
