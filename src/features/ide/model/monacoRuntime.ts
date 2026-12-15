@@ -79,7 +79,19 @@ const WORKERS: Record<MonacoWorkerKind, new () => Worker> = {
   editor: EditorWorker, json: JsonWorker, typescript: TsWorker, css: CssWorker, html: HtmlWorker,
 };
 const runtime = globalThis as { MonacoEnvironment?: Environment };
-runtime.MonacoEnvironment ??= { getWorker: (_id, label) => new WORKERS[workerKindFor(label)]() };
+const workerWatchers: ((worker: Worker, label: string) => void)[] = [];
+runtime.MonacoEnvironment ??= {
+  getWorker: (_id, label) => {
+    const worker = new WORKERS[workerKindFor(label)]();
+    for (const watch of workerWatchers) watch(worker, label);
+    return worker;
+  },
+};
+
+/** Hears every worker this runtime starts, with its label, before Monaco first posts to it. */
+export function watchNewWorkers(watch: (worker: Worker, label: string) => void): void {
+  workerWatchers.push(watch);
+}
 
 // Re-exported as `export … from` (not a destructure) so the `editor` / `languages`
 // TypeScript namespaces travel with the values, and `Range` shadows the DOM one.
