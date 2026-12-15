@@ -12,8 +12,6 @@
 
 import React from "react";
 
-import { useDragEdgeScroll } from "@/shared/lib/dom/useDragEdgeScroll";
-
 import { useExplorerController, type ExplorerControllerProps } from "./useExplorerController";
 import { baseName } from "../model/workspacePath";
 import { ExplorerProvider, WORKSPACE_EXPLORER_COPY, type ExplorerCopy } from "./explorerContext";
@@ -36,7 +34,6 @@ export type WorkspaceExplorerProps = ExplorerControllerProps & { copy?: Explorer
 export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WORKSPACE_EXPLORER_COPY, handle, ...props }) => {
   const { tree, actions, value, rootRef, onKeyDown, onRootDragOver, onRootDrop, cancelEdit, newIn, openAreaMenu, reveal, rows, scrollRef, virtualizer } = useExplorerController(props);
   React.useImperativeHandle(handle, () => ({ openAreaMenu, reveal }));
-  const edgeScroll = useDragEdgeScroll();
   // A row's own menu stops here first; an input keeps the native menu for its text.
   const onAreaContextMenu = (event: React.MouseEvent): void => {
     if (event.target instanceof HTMLInputElement) return;
@@ -55,7 +52,6 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
         onKeyDown={onKeyDown}
         onDragOver={onRootDragOver}
         onDrop={onRootDrop}
-        {...edgeScroll}
         className="flex min-h-32 flex-1 flex-col"
       >
         <ExplorerToolbar
