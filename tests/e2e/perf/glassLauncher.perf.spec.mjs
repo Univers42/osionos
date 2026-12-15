@@ -11,7 +11,8 @@
 //   reduced       data-motion=reduce: 0 GL draws over 1 s from 2 s after the open (G4-18e)
 //   after close   0 GL draws over 1 s, 3 s after a pointer close
 //   typing        G4-18h-3: a 10-key burst's draws capped at measured + 20 %; 0 draws 5 s after the
-//                 last key; key-to-echo p95 <= css + 5 ms here (G4-18i-2), 50 ms on the owner's Mac
+//                 last key; key-to-echo p95, median of the runs <= css + 5 ms and every run <= 50 ms here
+//                 (G4-18i-2), 50 ms on the owner's Mac
 //
 // Caveat: software GL is not a GPU; these open times are an upper bound on the owner's Mac.
 // Layers are counted from CDP LayerTree's last snapshot, sent on change, so a layer made and
@@ -32,6 +33,7 @@ const LOOKS = ["css", "glass"];
 const MAX_OPEN_MEDIAN_MS = 126;
 const MAX_OPEN_RUN_MS = 180;
 const MAX_ECHO_EXTRA_MS = 5;
+const MAX_ECHO_RUN_MS = 50;
 const MAX_EXTRA_LAYERS = 6;
 // G4-18h (devil 2026-12-15): the launcher swells out like the library's Select ("stretch"); its jolt
 // cap is the worst of 5 runs + 20 %. Provisional 83 = 69 (3 runs) + 20 %, until the 5-run number.
@@ -181,7 +183,11 @@ test("the header with the launcher open in the glass: open time, layers, context
   console.log(`\n=== ${SPEC} / headerOpen, medians of ${RUNS} runs (css | glass): open p95 ${css.openP95.toFixed(1)} | ${glass.openP95.toFixed(1)} ms (worst ${worst.glass.openP95.toFixed(1)}); layers ${css.layers} | ${glass.layers} (worst extra ${Math.max(...runs.glass.map((g, i) => g.layers - runs.css[i].layers))}); contexts ${glass.contexts}; jolt draws ${glass.joltDraws} (worst ${worst.glass.joltDraws}); rest draws at 5 s ${worst.glass.openRestDraws}, at 10 s ${worst.glass.openRest10Draws}; reduced ${worst.glass.reducedRestDraws}; closed ${worst.glass.closedRestDraws}; ${TYPED.length}-key burst draws ${glass.typeDraws} (worst ${worst.glass.typeDraws}), rest after it ${worst.glass.typeRestDraws}, key echo p95 ${glass.echoP95.toFixed(1)} | css ${css.echoP95.toFixed(1)} ms`);
   expect(glass.openP95, "median of the runs' open p95 on software GL (tripwire)").toBeLessThanOrEqual(MAX_OPEN_MEDIAN_MS);
   expect(worst.glass.openP95, "every run's open p95 on software GL (tripwire)").toBeLessThanOrEqual(MAX_OPEN_RUN_MS);
-  for (const [index, figures] of runs.glass.entries()) expect(figures.echoP95 - runs.css[index].echoP95, `run ${index}: key echo the glass adds`).toBeLessThanOrEqual(MAX_ECHO_EXTRA_MS);
+  // G4-18i-2 compares the looks' medians: one run's p95 of 10 keys is its slowest key, and the CSS
+  // look alone ranged 9-15 ms run to run. A key stuck behind a glass frame (140 ms before P11) is
+  // caught per run by the Mac's own 50 ms gate (G4-29).
+  expect(glass.echoP95 - css.echoP95, "key echo the glass adds, median of the runs").toBeLessThanOrEqual(MAX_ECHO_EXTRA_MS);
+  expect(worst.glass.echoP95, "every run's key echo p95").toBeLessThanOrEqual(MAX_ECHO_RUN_MS);
   for (const [index, figures] of runs.glass.entries()) expect(figures.layers - runs.css[index].layers, `run ${index}: layers the glass adds`).toBeLessThanOrEqual(MAX_EXTRA_LAYERS);
   expect(worst.glass.contexts, "live WebGL2 contexts").toBeLessThanOrEqual(MAX_CONTEXTS);
   expect(worst.glass.joltDraws, "GL draws in the jolt after an open").toBeLessThanOrEqual(JOLT_CAP);
