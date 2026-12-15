@@ -65,14 +65,14 @@
    who picks Frosted or Glass on top of it, the material's wins whole. */
 @media (width > 767.98px) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    :root:is(*, [data-density]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
       background-color: color-mix(in srgb, var(--osio-overlay-bg) 80%, transparent);
       -webkit-backdrop-filter: blur(20px) saturate(1.6);
       backdrop-filter: blur(20px) saturate(1.6);
     }
 
     @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-      :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      :root:is(*, [data-density]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
         background-color: var(--osio-overlay-bg);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
