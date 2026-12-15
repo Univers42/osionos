@@ -2,20 +2,21 @@
 // machine section with `?view=explorer`, one editor with `?view=file`. Both link to the app the way
 // the terminal page does. Framed by anything but the app's top page, it draws nothing. In the desktop
 // files edition the same page is app://files/index.html with no query: a frame shows the folders
-// until the app names a file to it, or Source Control (EDITOR_SCM), so all three frame the same URL.
+// until the app names a file to it, Source Control (EDITOR_SCM) or Run (EDITOR_RUN), so all frame the same URL.
 import { FileWarning } from "lucide-react";
 import React from "react";
 import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_SCM, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { createEditorArm, EditorArmContext } from "./editorArm";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
+import { TasksView } from "./TasksView";
 import { requestReveal } from "./fileReveal";
 import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
@@ -46,6 +47,7 @@ const App: React.FC = () => {
   const [trees, setTrees] = React.useState<TreesRequest | null>(null);
   const [fileKey, setFileKey] = React.useState<string | null>(null);
   const [scm, setScm] = React.useState(false);
+  const [run, setRun] = React.useState(false);
   const [why, setWhy] = React.useState<string | null>(null);
   const [crowded, setCrowded] = React.useState(false);
   const [languagesReady, setLanguagesReady] = React.useState(!desktop);
@@ -67,6 +69,7 @@ const App: React.FC = () => {
         setWhy(message.why ?? null);
       }
       else if (message.type === EDITOR_SCM) setScm(true);
+      else if (message.type === EDITOR_RUN) setRun(true);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
       else if (message.type === EDITOR_TREES) setTrees((last) => ({ act: message.act, n: (last?.n ?? 0) + 1 }));
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
@@ -98,6 +101,7 @@ const App: React.FC = () => {
   }
   if (!session || !connected) return null;
   if (desktop && scm) return <ScmView session={session} epoch={epoch} />;
+  if (desktop && run) return <TasksView session={session} epoch={epoch} />;
   if (editorViewOf(desktop, queryView, fileKey) === "file") {
     return languagesReady ? <FileView session={session} fileKey={fileKey} why={why} epoch={epoch} notice={notice} onNotice={setNotice} /> : null;
   }

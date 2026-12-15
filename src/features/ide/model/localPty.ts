@@ -8,6 +8,9 @@
 /** Why main refused a shell: the window holds eight already, or its cwd ticket was not one it minted. */
 export type PtyRefusal = { why: string };
 
+/** What a person reads when main refused a shell because the window already holds eight. */
+export const TERMINAL_FULL_MESSAGE = "8 terminals are already open in this window. Close one to open another.";
+
 export interface LocalPtyApi {
   /** A pty id, or null / a refusal when main started none. A ticket (groot ADR 0109) starts the
    *  shell in the folder main resolved for it; the page never sees that folder. */

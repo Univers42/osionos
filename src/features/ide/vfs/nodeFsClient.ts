@@ -18,6 +18,8 @@ const WIRE_WHYS = new Set<unknown>([
   "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
+  // Run panel (groot ADR 0109 U4).
+  "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
 ]);
 
 export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server" | "special";

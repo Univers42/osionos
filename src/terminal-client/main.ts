@@ -21,7 +21,7 @@ import { Parts, attachPart, onPartVisibilityChange } from "@codingame/monaco-vsc
 import { Emitter } from "@codingame/monaco-vscode-api/vscode/vs/base/common/event";
 import { ProcessPropertyType } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
 import { createLocalPtyProcess } from "../features/ide/model/localPtyProcess";
-import { ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
+import { TERMINAL_FULL_MESSAGE, ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
 import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPortRouter";
 import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
 import { terminalModeServices, terminalWorkbenchOptions, type FromMain } from "./services";
@@ -80,7 +80,7 @@ class LocalShellProcess extends SimpleTerminalProcess {
 
   async start() {
     const started = await this.core.start(this.size.cols, this.size.rows);
-    if (started === "refused") return { message: "8 terminals are already open in this window. Close one to open another." };
+    if (started === "refused") return { message: TERMINAL_FULL_MESSAGE };
     if (started === "failed") return { message: "The shell on this computer could not start." };
     newestShell = this.typing;
     if (waitingLine) this.input(waitingLine);

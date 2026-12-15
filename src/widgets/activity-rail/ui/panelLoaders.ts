@@ -33,7 +33,10 @@ export const PANEL_LOADERS = {
   scm: () => hasDesktopLocalFolders()
     ? import("@/features/machines/ui/DesktopSourceControl").then((m) => ({ default: m.DesktopSourceControl }))
     : import("@/features/ide/ui/IdeSourceControl").then((m) => ({ default: m.IdeSourceControl })),
-  run: () => import("@/features/ide/ui/IdeRunPanel").then((m) => ({ default: m.IdeRunPanel })),
+  // The files edition runs a folder's own tasks in a terminal tab of this computer (groot ADR 0109 U4).
+  run: () => hasDesktopLocalFolders()
+    ? import("@/features/machines/ui/DesktopRunTasks").then((m) => ({ default: m.DesktopRunTasks }))
+    : import("@/features/ide/ui/IdeRunPanel").then((m) => ({ default: m.IdeRunPanel })),
   problems: () => import("@/features/ide/ui/IdeProblemsPanel").then((m) => ({ default: m.IdeProblemsPanel })),
   issues: () => import("@/features/issues/ui/IssuesPanel").then((m) => ({ default: m.IssuesPanel })),
 } satisfies Partial<Record<ActivePanel, () => Promise<{ default: React.ComponentType }>>>;
