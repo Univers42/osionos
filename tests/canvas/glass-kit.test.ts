@@ -27,7 +27,7 @@ test("every vendored file names its origin and licence, and the record lists the
   assert.match(readFileSync(new URL(`../../${GLASS}/vendor/LICENSE`, import.meta.url), "utf8"), /^MIT License/);
   const record = readAppFile(`${KIT}/VENDOR.md`);
   assert.match(record, /commit `4fe6b2c`/);
-  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
+  for (const patch of ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10"]) assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
 });
 
 test("P1: the layer marks the host while it reads its fill, and the gloss steps aside for that read", () => {

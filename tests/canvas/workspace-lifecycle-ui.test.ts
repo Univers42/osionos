@@ -167,7 +167,9 @@ test("a staged delete shows the owner a banner with its date; a click posts to /
 
 test("the sudo prompt stacks above the confirm dialogs: it mounts later, into the same portal root", () => {
   const modal = readFileSync(new URL("../../packages/osionos-ui/src/primitives/Modal.tsx", import.meta.url), "utf8");
-  assert.match(modal, /if \(!open \|\| typeof document === "undefined"\) return null/);
+  // `shown` is `open` for every Modal without glassAnchor (useGlassPresence), as both of these are.
+  assert.match(modal, /if \(!shown \|\| typeof document === "undefined"\) return null/);
+  assert.match(modal, /useGlassPresence\(open, Boolean\(glassAnchor\)/);
   assert.match(modal, /createPortal\([\s\S]*document\.body,\s*\)/);
   const confirms = read("ui/ConfirmModals.tsx");
   assert.doesNotMatch(confirms, /z-\[|zIndex|z-index/, "a confirm dialog must not claim a higher layer than the prompt");

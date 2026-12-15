@@ -1,7 +1,6 @@
 // Glass kit 4, K4-1b (devil 2026-12-14): the launcher is one glass body with the header pill:
 // the pill's glass grows into the dialog and goes back into it. G4-13: the dialog stops being
-// modal and gives focus back as the close starts, which a pointer plays and a key snaps (the
-// library's rule). G4-14: ⌘K while it closes keeps the same
+// modal and gives focus back as the close starts; a key moves it as a pointer does (P10). G4-14: ⌘K while it closes keeps the same
 // dialog (no remount) and the first key typed. G4-15: at the pill's centre, nothing of a backdrop.
 //
 // Caveat: headless Chromium draws WebGL2 in software; "drawn" is a surface canvas with a size.
@@ -17,6 +16,10 @@ test("the launcher grows out of the pill's glass, closes into it, and a chord wh
   await openLiquidGlass(page, baseURL);
   await expect(page.locator("html")).toHaveAttribute("data-glass-controls", "refracting");
   await launcherTrigger(page).click();
+  for (const at of [60, 140, 260]) {
+    await page.waitForTimeout(at === 60 ? 60 : at === 140 ? 80 : 120);
+    await page.screenshot({ path: `test-results/glass-launcher-${at}ms.png`, clip: { x: 300, y: 0, width: 840, height: 320 } });
+  }
   await expect(launcherInput(page)).toBeFocused();
   await expect(dialog(page)).toHaveAttribute("data-glass-popup", "");
   await expect(dialog(page)).toHaveAttribute("data-open", "");
@@ -43,7 +46,6 @@ test("the launcher grows out of the pill's glass, closes into it, and a chord wh
     });
     seen.observe(document.body, { subtree: true, childList: true, attributes: true });
   });
-  // A pointer closes it with the glass going back in; a key (Escape, ⌘K) snaps, as the library does.
   await page.mouse.click(700, 640);
   await expect.poll(() => page.evaluate(() => globalThis.__closing.hidden)).toBe(true);
   const closing = await page.evaluate(() => globalThis.__closing);
@@ -58,5 +60,6 @@ test("the launcher grows out of the pill's glass, closes into it, and a chord wh
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(dialog(page), "Escape plays the glass back into the pill (P10)").toHaveAttribute("data-ending-style", "");
   await expect(dialog(page)).toHaveCount(0, { timeout: 1000 });
 });

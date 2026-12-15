@@ -13,8 +13,8 @@ const record = readFileSync(`${kit}/VENDOR.md`, "utf8");
 const code = popup.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 const css = readFileSync("src/app/styles/liquid-glass-popup.css", "utf8");
 
-test("G4-4: P7, P8 and P9 are recorded and marked in the file", () => {
-  for (const patch of ["P7", "P8", "P9"]) {
+test("G4-4: P7 to P10 are recorded and marked in the file", () => {
+  for (const patch of ["P7", "P8", "P9", "P10"]) {
     assert.match(record, new RegExp(`\\*\\*${patch},`), `${patch} is recorded`);
     assert.ok(popup.includes(`osionos ${patch}`), `${patch} is marked`);
   }
@@ -32,6 +32,10 @@ test("P8: the jolt moves in tenth-of-a-pixel steps and rests below half a step",
 
 test("P9: the card under a menu is 82 % tint (78 % dark) over a 16 blur", () => {
   assert.match(popup, /const CARD = \{ tint: 0\.82, darkTint: 0\.78, dark: \[0, 0, 0\] as Rgb, blur: 16,/);
+});
+
+test("P10: only a growing popup keeps its motion on a key", () => {
+  assert.ok(popup.includes("const snap = still || (now !== wasOpen && byKey && !grows)"));
 });
 
 test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set", () => {

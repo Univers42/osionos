@@ -51,3 +51,12 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+
+/* osionos (K4-1b, G4-18a): a control that is a glass body of its own (the header pill) and a
+   popup's anchor at once keeps one glass while its popup is out: the popup's, appended last.
+   Hidden, the body's canvas leaves the compositor and its IntersectionObserver stops its draws.
+   Caveat: relies on the popup's canvas coming after the body's in the control; a body rendered
+   after its children would hide the popup's glass instead (glassLauncher.spec pins the pill). */
+[data-glass-anchor] > canvas:first-of-type:not(:last-of-type) {
+  display: none;
+}
