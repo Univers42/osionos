@@ -95,9 +95,12 @@ test("the contact dock, the code grounds and the reading ground stay opaque", ()
   assert.match(readAppFile("src/widgets/workspace-grid/ui/TabStrip.tsx"), /data-osio-tabstrip\s+className="flex items-stretch h-9 /, "the tab strip is 2.25rem tall");
 });
 
-test("glass chrome exists only where the frame gap does: not compact, not zen, not a phone, not the peek sidebar", () => {
+test("glass chrome exists only where the frame gap does: not compact (floating layers aside), not zen, not a phone, not the peek sidebar", () => {
   const chromeRules = declarations.filter((entry) => ["the sidebar card", "a pane", "a tab strip", "the bottom panel", "the bottom panel's header", "the search field", "a floating layer", "a pinned label in a floating layer"].includes(subjectOf(entry.selector)));
-  for (const { selector } of chromeRules) assert.ok(selector.includes(':root:not([data-density="compact"])'), selector);
+  const floating = ["a floating layer", "a pinned label in a floating layer"];
+  for (const { selector } of chromeRules.filter((entry) => !floating.includes(subjectOf(entry.selector)))) assert.ok(selector.includes(':root:not([data-density="compact"])'), selector);
+  // A floating layer has the page under it even in compact density, so it frosts there too.
+  for (const { selector } of chromeRules.filter((entry) => floating.includes(subjectOf(entry.selector)))) assert.ok(selector.includes(":root:is(*, [data-density])") && !selector.includes("compact"), selector);
   for (const { selector } of chromeRules.filter((entry) => ["a pane", "a tab strip", "the bottom panel", "the bottom panel's header"].includes(subjectOf(entry.selector)))) assert.ok(selector.includes('[data-osio-shell]:not([data-zen="1"])'), selector);
   for (const { selector } of chromeRules.filter((entry) => subjectOf(entry.selector) === "the sidebar card")) assert.ok(selector.includes('aside:not([data-sidebar-mode="peek"])'), selector);
   const blocks = surfaces.split(/\n(?=@)/).filter((block) => /data-osio-sidebar-card|bg-\[var\(--osio-overlay-bg\)\]/.test(block) && !block.startsWith("@media (prefers-reduced-transparency"));

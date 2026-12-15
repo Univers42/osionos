@@ -132,7 +132,7 @@ test("every consumer of --osio-overlay-bg is a spelling the frosted rule covers"
 
 test("the frosted rule names both covered spellings and ships translucency with its blur", () => {
   const css = readFileSync("src/app/styles/surface.css", "utf8");
-  const rule = /:root:not\(\[data-density="compact"\]\):is\(\[data-surface="frosted"\], \[data-surface="glass"\]\) :where\((.*)\)\s*\{([^}]*)\}/.exec(css);
+  const rule = /:root:is\(\*, \[data-density\]\):is\(\[data-surface="frosted"\], \[data-surface="glass"\]\) :where\((.*)\)\s*\{([^}]*)\}/.exec(css);
   assert.ok(rule, "frosted rule missing");
   assert.ok(rule[1].includes(".osio-surface-overlay") && rule[1].includes(`[class*="${COVERED[0]}"]`));
   assert.match(rule[2], /background-color:\s*color-mix/);
@@ -140,13 +140,14 @@ test("the frosted rule names both covered spellings and ships translucency with 
   assert.ok(!/--osio-overlay-bg\s*:\s*color-mix/.test(css), "the token itself must stay solid");
 });
 
-test("every frosted rule is desktop-only and outside compact density, fallback included", () => {
+test("every frosted rule is desktop-only and frosts in compact density too, fallback included", () => {
   const css = readFileSync("src/app/styles/surface.css", "utf8");
   const frosted = css.slice(css.indexOf("@media (width > 767.98px) {\n  @supports"));
   assert.ok(frosted.startsWith("@media (width > 767.98px)"), "frosted block must sit in the desktop media query");
   const selectors = frosted.match(/^\s*:root[^{]*:is\(\[data-surface="frosted"\][^{]*\{/gm) ?? [];
   assert.equal(selectors.length, 2);
-  for (const selector of selectors) assert.ok(selector.includes(':not([data-density="compact"])'), selector);
+  // A floating layer has the page under it at every density (2026-12-15).
+  for (const selector of selectors) assert.ok(selector.includes(":root:is(*, [data-density])") && !selector.includes("compact"), selector);
   assert.equal(css.match(/data-surface="frosted"/g)?.length, 2, "no frosted rule outside the guarded block");
 });
 

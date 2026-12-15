@@ -109,9 +109,13 @@
   pointer-events: none;
 }
 
-/* With the library's glass (ADR 0013) the launcher is its Select: the input row lies on the pill,
-   in the pill's own type, so typing happens in the pill; the panel below holds only the list.
-   The pill's label, icon and shortcut step aside while the panel is up, so no second text shows. */
+/* With the library's glass (ADR 0013) the pill itself expands into the launcher: the panel's top
+   is the pill's, the input row stays on the pill in the pill's own type, and the list sits under
+   it inside the same glass. The pill's label, icon and shortcut step aside while the panel is up. */
+.osio-launcher-panel[data-glass-popup][data-anchored] {
+  padding-top: var(--pill-h);
+}
+
 .osio-launcher-panel[data-glass-popup] [data-launcher-input] {
   position: fixed;
   top: var(--pill-y);
