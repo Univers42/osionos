@@ -95,8 +95,9 @@ export function createDiskProvider(client: NodeFsClient, rootId: string): DiskPr
     scheme: DISK_SCHEME,
     capabilities: () => CAPABILITIES,
     async stat(path) {
-      const info = await client.request("stat", { root: rootId, rel: relOf(path) }) as unknown as { kind: FsEntryKind; size: number; mtimeMs: number };
-      return { kind: info.kind, sizeBytes: info.size, mtimeMs: info.mtimeMs, readOnly: false } satisfies FsStat;
+      const info = await client.request("stat", { root: rootId, rel: relOf(path) }) as unknown as { kind: FsEntryKind; size: number; mtimeMs: number; readOnly?: boolean };
+      // FP15: the OS's answer passes through, so the editor shows read-only before a save is refused.
+      return { kind: info.kind, sizeBytes: info.size, mtimeMs: info.mtimeMs, readOnly: info.readOnly === true } satisfies FsStat;
     },
     async list(path) {
       const { entries } = await client.request("list", { root: rootId, rel: relOf(path) }) as unknown as { entries: ListedEntry[] };

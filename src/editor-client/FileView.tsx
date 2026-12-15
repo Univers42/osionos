@@ -21,6 +21,7 @@ import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { useArmGate } from "./armGate";
+import { editorLock, useOsReadOnly } from "./fileWritable";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { useFileEditorActions } from "./fileEditorActions";
@@ -42,8 +43,11 @@ const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio
   "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
-// What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
-const lockOf = (armed: boolean) => ({ readOnly: !armed, readOnlyMessage: { value: "Click in the file to edit it." } });
+// What the editor says when a key arrives before the gate is open, or when the OS refuses the file.
+const lockOf = (osReadOnly: boolean, armed: boolean) => {
+  const { readOnly, message } = editorLock({ osReadOnly, armed });
+  return { readOnly, readOnlyMessage: { value: message } };
+};
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
 
 // The notice line is the App's, so a tab menu's host item can answer in it as well as this editor can.
@@ -57,13 +61,16 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const gated = session.desktop === true;
   const armed = useArmGate(gated, rootRef);
   const armedRef = React.useRef(armed);
+  const { osReadOnly, refresh, refused } = useOsReadOnly(provider, file);
   // True once the buffer holds a change made while armed; text that never passed the gate is never saved.
   const personEdited = React.useRef(false);
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
   // The place a read or a save found missing; the tab says its file is gone while it still means it.
   const [missingAt, setMissingAt] = React.useState<string | null>(null);
-  const shown = shownSaveState({ gone, missingAt, rel: file.rel, saveState });
+  // The OS answer leads; a refusal's stale osReadOnly word lifts once the stat says writable again.
+  const saveShown: SaveState = osReadOnly ? "osReadOnly" : saveState === "osReadOnly" ? "saved" : saveState;
+  const shown = shownSaveState({ gone, missingAt, rel: file.rel, saveState: saveShown });
   const language = languageForFileName(baseOf(file.rel), /^.*/.exec(loaded.text)?.[0]);
   // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
   const [uri] = React.useState(() => pathOf(file).uri);
@@ -93,6 +100,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   const [lockedBy, setLockedBy] = React.useState<string | null>(null);
   const write = React.useCallback(async (text: string, expect: string) => {
     if (gated && !personEdited.current) return;
+    if (osReadOnly) return;
     const bytes = textToBytes(text);
     setSaveState("saving");
     try {
@@ -104,9 +112,10 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     } catch (error) {
       setLockedBy(lockedLine(error));
       setSaveState(saveStateOf(error));
+      refused(error);
       if (gated && isMissing(error)) setMissingAt(file.rel);
     }
-  }, [gated, provider, file.rel, announce]);
+  }, [gated, provider, file.rel, announce, osReadOnly, refused]);
 
   const editorRef = useMonacoEditor(hostRef, {
     pageId: fileKey,
@@ -131,8 +140,8 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   useFileEditorActions(editorRef, { session, file, fileKey, tell: onNotice });
   React.useEffect(() => {
     armedRef.current = armed;
-    editorRef.current?.updateOptions(lockOf(armed));
-  }, [armed, editorRef]);
+    editorRef.current?.updateOptions(lockOf(osReadOnly, armed));
+  }, [armed, osReadOnly, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
 
   const takeDisk = React.useCallback(async () => {
@@ -143,12 +152,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
     replaceEditorText(instance, fresh.text);
-    instance.updateOptions(lockOf(armedRef.current));
+    instance.updateOptions(lockOf(osReadOnly, armedRef.current));
     personEdited.current = false;
     savedVersion.current = instance.getModel()?.getAlternativeVersionId() ?? 0;
     setSaveState("saved");
     announce(false);
-  }, [provider, file, announce]);
+  }, [provider, file, announce, osReadOnly]);
 
   // A terminal beside this editor changes the file: follow it while nothing here is unsaved. A
   // delete the tree sent is said on the frames' channel, so the tab looks again then too.
@@ -156,6 +165,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     let stop: (() => void) | null = null;
     let gone = false;
     const onChange = () => {
+      refresh();
       void readFile(provider, file).then((fresh) => {
         setMissingAt((at) => (at === file.rel ? null : at));
         if ("bytes" in fresh || fresh.hash === hash.current) return;
@@ -169,7 +179,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     session.peers.addEventListener("message", onPeers);
     void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else stop = answer; }).catch(() => undefined);
     return () => { gone = true; stop?.(); session.peers.removeEventListener("message", onPeers); };
-  }, [gated, session.peers, provider, file, editorRef, takeDisk]);
+  }, [gated, session.peers, provider, file, editorRef, takeDisk, refresh]);
 
   // A rename keeps the tab and its text; its title follows the new name, as dirty as it was.
   const named = React.useRef(file.rel);
