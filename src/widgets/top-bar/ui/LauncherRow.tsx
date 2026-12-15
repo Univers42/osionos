@@ -79,6 +79,7 @@ export function primaryLabel(row: PaletteResult | undefined): string | null {
 export const SectionHeader: React.FC<{ label: string }> = ({ label }) => (
   <li
     role="presentation"
+    data-glass-item=""
     className="sticky top-0 z-[1] bg-[var(--osio-overlay-bg)] px-4 pb-1 pt-2 text-xs font-medium text-[var(--osio-fg-muted)]"
   >
     {label}
@@ -132,9 +133,12 @@ export const Kbd: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </kbd>
 );
 
+const FOOTER_QUEUE = { "--glass-i": 8 } as React.CSSProperties;
+
 /** The mode hint while a prefix has no term yet (PM11 amended: it lives here now), then Enter's action. */
 export const LauncherFooter: React.FC<{ hint: string | null; primary: string | null }> = ({ hint, primary }) => (
-  <div className="flex h-10 shrink-0 items-center gap-3 border-t border-[var(--osio-border-default)] px-3 text-xs text-[var(--osio-fg-muted)]">
+  // A glass item last in the queue: in the library's popup it fades in after the rows, never before the glass.
+  <div data-glass-item="" style={FOOTER_QUEUE} className="flex h-10 shrink-0 items-center gap-3 border-t border-[var(--osio-border-default)] px-3 text-xs text-[var(--osio-fg-muted)]">
     <span className="min-w-0 flex-1 truncate">{hint}</span>
     {primary && (
       <span className="flex shrink-0 items-center gap-1.5 text-[var(--osio-fg-default)]">

@@ -34,8 +34,9 @@ test("P9: the card under a menu is 82 % tint (78 % dark) over a 16 blur", () => 
   assert.match(popup, /const CARD = \{ tint: 0\.82, darkTint: 0\.78, dark: \[0, 0, 0\] as Rgb, blur: 16,/);
 });
 
-test("P10: only a growing popup keeps its motion on a key", () => {
-  assert.ok(popup.includes("const snap = still || (now !== wasOpen && byKey && !grows)"));
+test("P10: only a growing popup, or one asking keys: 'play', keeps its motion on a key", () => {
+  assert.ok(popup.includes("const snap = still || (now !== wasOpen && byKey && !grows && !keysPlay)"));
+  assert.ok(popup.includes("createMorph(matchWidth, opening, from, keys === 'play')"));
 });
 
 test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set", () => {

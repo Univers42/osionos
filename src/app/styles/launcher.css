@@ -108,3 +108,37 @@
   z-index: var(--osio-z-modal);
   pointer-events: none;
 }
+
+/* With the library's glass (ADR 0013) the launcher is its Select: the input row lies on the pill,
+   in the pill's own type, so typing happens in the pill; the panel below holds only the list.
+   The pill's label, icon and shortcut step aside while the panel is up, so no second text shows. */
+.osio-launcher-panel[data-glass-popup] [data-launcher-input] {
+  position: fixed;
+  top: var(--pill-y);
+  left: var(--pill-x);
+  width: var(--pill-w);
+  height: var(--pill-h);
+  border: 0;
+}
+
+.osio-launcher-panel[data-glass-popup] [data-launcher-input] > svg {
+  left: calc(var(--spacing) * 3.5);
+}
+
+.osio-launcher-panel[data-glass-popup] [data-launcher-input] :is(input, [data-completion-overlay]) {
+  height: 100%;
+  font-size: var(--osio-font-size-sm);
+  font-weight: 500;
+}
+
+/* The input already asks for no ring (focus-visible:outline-none): the caret and the open list
+   mark it. The app's grey focus wash (global.css) would draw a square box over the round pill
+   until a row is active, so it steps aside here too. */
+:root .osio-launcher-panel[data-glass-popup] [data-launcher-input] input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+html:has(.osio-launcher-panel[data-glass-popup]) [data-testid="launcher-trigger"] > :not(canvas) {
+  visibility: hidden;
+}

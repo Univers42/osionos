@@ -35,3 +35,21 @@ shell step aside.
   0 draws at rest from 5 s and 10 s, with reduced motion from 2 s, and 3 s after a close. The
   css + 20 ms open cap is measured on the owner's Mac (G4-29).
 - Does not: give the phone shell the glass, or make the menus and the Dropdown move on a key.
+
+## Amendment 2026-12-15: the Select's shape, not a grown dialog
+
+The owner saw the grown dialog (`opening: "grow"`) and rejected it: the dialog's own input
+appeared over the pill with a second placeholder, and the footer showed before the glass reached
+it. Recorded side by side with the library's Select (its docs page, same harness, CDP frames),
+the Select keeps its trigger and swells a separate list out of it on a neck, rows fading in after
+the body. The launcher now does the same:
+
+- `glassMotion={{ opening: "stretch", keys: "play" }}`: the list swells out under the pill; a key
+  plays the motion too (P10 widened to a `keys: 'play'` option).
+- In glass the input row is pinned on the pill (`[data-launcher-input]`, the pill's rect, its
+  type size), so typing happens in the pill; the pill's own label, icon and shortcut hide while
+  the panel is mounted. The panel hangs 10 px under the pill, as wide as the pill or 480 px.
+- The section headers and the footer are glass items: they fade in with the rows.
+- The input's grey focus wash steps aside in glass (the input already asked for no ring); the
+  caret and the open list mark focus, and the pill gets the app's ring back when focus returns.
+
