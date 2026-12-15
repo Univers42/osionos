@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_SCM, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_SCM, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { createEditorArm, EditorArmContext } from "./editorArm";
@@ -17,6 +17,7 @@ import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
 import { requestReveal } from "./fileReveal";
+import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
@@ -54,6 +55,7 @@ const App: React.FC = () => {
   const sessionRef = React.useRef<EditorSession | null>(null);
 
   React.useEffect(() => {
+    const showKey = (key: string) => setReveal((last) => ({ key, n: (last?.n ?? 0) + 1 }));
     const onAppMessage = (data: unknown): boolean => {
       const message = readAppToEditor(data);
       if (!message) return false;
@@ -68,8 +70,9 @@ const App: React.FC = () => {
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
       else if (message.type === EDITOR_TREES) setTrees((last) => ({ act: message.act, n: (last?.n ?? 0) + 1 }));
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
-      else if (message.type === EDITOR_REVEAL) setReveal((last) => ({ key: message.key, n: (last?.n ?? 0) + 1 }));
+      else if (message.type === EDITOR_REVEAL) showKey(message.key);
       else if (message.type === EDITOR_HOST && sessionRef.current) void runKeyedHostItem(sessionRef.current, message.key, message.item, setNotice);
+      else if (message.type === EDITOR_PREVIEW_ACT && sessionRef.current) void runPreviewAct(sessionRef.current, message, { reveal: showKey, tell: setNotice });
       return true;
     };
     const onState = (state: NodeFsState) => {

@@ -54,7 +54,7 @@ test("a close that would remove nothing is offered disabled, as VS Code does", (
   assert.deepEqual(ids(disabled), ["closeOthers", "closeRight", "closeSaved"]);
 });
 
-test("groups part the close set, the paths, the reveals and the splits", () => {
+test("groups part the close set, the previews, the paths, the reveals and the splits", () => {
   const groups = tabMenuItems({ tab: pane.tabs[3], pane, os: "windows" }).map((item) => item.group);
-  assert.deepEqual(groups, [0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual(groups, [0, 0, 0, 0, 0, 2, 2, 3, 3, 4, 4]);
 });

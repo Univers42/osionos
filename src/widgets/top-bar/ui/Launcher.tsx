@@ -13,6 +13,8 @@
 // The launcher: one input over a ranked list, on the kit Modal (portal,
 // aria-modal, Esc, outside-click close, focus trap). On desktop it opens in place:
 // the top-bar field grows and the list drops beneath it (launcherMotion, ADR 0012).
+// With the library's glass it is the library's Select: you type in the pill itself and the
+// list swells out under it, held by a neck (ADR 0013).
 // The shell is eager so the input exists in the frame ⌘K opens it.
 
 import React, { useContext, useEffect, useLayoutEffect, useRef } from "react";
@@ -26,14 +28,15 @@ import { LauncherBody } from "./LauncherBody";
 import { closeInPlace, openInPlace } from "./launcherMotion";
 
 const field = () => document.querySelector<HTMLElement>('[data-testid="launcher-trigger"]');
+const SELECT_MOTION = { opening: "stretch", keys: "play" } as const;
 
 export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: SettingsTable }> = ({ commands, settings }) => {
   const open = usePalette((state) => state.open);
   const close = usePalette((state) => state.close);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Glass kit 4, K4-1b: where the app gives the library's popup glass, the pill's glass grows
-  // into the launcher and goes back into it (ADR 0012's clip and closing shell step aside). A
-  // pill with no box (the phone shell, G4-16) keeps the clip.
+  // Glass kit 4, K4-1b: where the app gives the library's popup glass, the list swells out of
+  // the pill and goes back into it, on a key too (ADR 0012's clip and closing shell step aside).
+  // A pill with no box (the phone shell, G4-16) keeps the clip.
   const glassOffered = useContext(GlassPopupSlot) !== null;
   const pill = glassOffered ? field() : null;
   const glassAnchor = pill && pill.getBoundingClientRect().width > 0 ? pill : null;
@@ -60,6 +63,7 @@ export const Launcher: React.FC<{ commands: PaletteCommand[]; settings: Settings
       placement="top"
       panelClassName={`max-w-[680px] osio-launcher-panel${glassy ? "" : " osio-launcher-in"}`}
       glassAnchor={glassAnchor}
+      glassMotion={SELECT_MOTION}
       initialFocusRef={inputRef as React.RefObject<HTMLElement>}
     >
       <LauncherBody commands={commands} settings={settings} inputRef={inputRef} />

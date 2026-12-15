@@ -61,10 +61,10 @@ const Bar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void };
+type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void; onMakeWritable?: () => void };
 
 /** `refusal`: the locking line from `lockedLine`, shown while `state` is "locked". */
-export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits }) => {
+export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits, onMakeWritable }) => {
   if (state === "conflict") {
     return (
       <Bar>
@@ -86,6 +86,7 @@ export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, 
     return (
       <Bar>
         <span className="min-w-0 flex-1">Your system does not let you change this file. Your changes are not saved.</span>
+        {onMakeWritable && <Button size="sm" onClick={onMakeWritable}>Make writable…</Button>}
       </Bar>
     );
   }
