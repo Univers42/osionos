@@ -4,7 +4,7 @@
 import { FolderOpen, Plus, RefreshCw, Server } from "lucide-react";
 import React from "react";
 
-import type { ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
+import { FRAME_SECTION_MIN_PX, type ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 
 import type { LocalMachine } from "../model/localMachines";
@@ -44,6 +44,7 @@ export function localMachineSection(machine: LocalMachine, layout: Layout): Expl
     actions: <MachineActions machine={machine} sectionId={id} />,
     collapsed,
     weight: sectionWeight(layout.weight, id),
+    minHeight: FRAME_SECTION_MIN_PX,
     children: collapsed ? null : <DesktopFoldersSection machine={machine} />,
   };
 }

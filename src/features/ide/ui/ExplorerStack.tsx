@@ -4,6 +4,8 @@
 // store, because the same stack runs in the app and on the node's own page.
 import { ChevronDown, ChevronRight } from "lucide-react";
 import React from "react";
+import { EXPLORER_TOOLBAR_HEIGHT_PX } from "./ExplorerToolbar";
+import { EXPLORER_ROW_HEIGHT_PX } from "./WorkspaceExplorerRow";
 
 export type ExplorerStackSection = {
   id: string;
@@ -18,10 +20,35 @@ export type ExplorerStackSection = {
   collapsed: boolean;
   /** This section's share of the height it divides with the other open sections. */
   weight: number;
+  /** The open height it never shrinks below; a tree section's when unset. */
+  minHeight?: number;
   children: React.ReactNode;
   /** The header's right-click (and Shift+F10 on its toggle). `returnTo` gets focus back when the menu closes. */
   onMenu?(at: { x: number; y: number }, returnTo: HTMLElement): void;
 };
+
+export const SECTION_HEADER_PX = 28;
+const SECTION_BORDER_PX = 1;
+
+// An open section never shrinks below four rows of its tree: under two the tree was not usable
+// (the old 7rem left 54 px under the toolbar). Below the sum of the minimums the stack scrolls.
+export const TREE_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + 4 * EXPLORER_ROW_HEIGHT_PX;
+const FRAME_INSET_PX = 2;
+const ADD_FOLDER_ROW_PX = SECTION_BORDER_PX + SECTION_HEADER_PX;
+// A section that holds a files frame wraps the frame's own stack: its first folder section, at its
+// minimum, plus the frame's "Add a folder" row.
+// Caveat: a notice shown in the frame, or a second folder in it, does not fit; the frame's own
+// stack scrolls then rather than growing this section.
+export const FRAME_SECTION_MIN_PX = SECTION_BORDER_PX + SECTION_HEADER_PX + FRAME_INSET_PX + TREE_SECTION_MIN_PX + ADD_FOLDER_ROW_PX;
+
+export function sectionStyle(section: Pick<ExplorerStackSection, "collapsed" | "weight" | "minHeight">): React.CSSProperties {
+  if (section.collapsed) return { flex: "0 0 auto" };
+  return { flex: `${section.weight} 1 0`, minHeight: section.minHeight ?? TREE_SECTION_MIN_PX };
+}
+
+// overflow-y-auto: when the open sections' minimums exceed the stack, it scrolls as a whole
+// instead of spilling its sections over what follows it.
+export const STACK_CLASS = "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden";
 
 const MIN_WEIGHT = 0.1;
 const KEYBOARD_STEP = 0.05;
@@ -134,7 +161,7 @@ export const ExplorerStack: React.FC<{
   onToggle(id: string): void;
   onResize(upperId: string, upperWeight: number, lowerId: string, lowerWeight: number): void;
 }> = ({ sections, onToggle, onResize }) => (
-  <div className="flex min-h-0 flex-1 flex-col">
+  <div className={STACK_CLASS}>
     {sections.map((section, index) => {
       const bodyId = `explorer-section-${section.id}`;
       const previous = sections.slice(0, index).reverse().find((candidate) => !candidate.collapsed);
@@ -152,7 +179,7 @@ export const ExplorerStack: React.FC<{
             aria-label={section.title}
             data-explorer-section={section.id}
             className="flex min-h-0 flex-col border-t border-[var(--osio-border-default)] first:border-t-0"
-            style={section.collapsed ? { flex: "0 0 auto" } : { flex: `${section.weight} 1 0`, minHeight: "7rem" }}
+            style={sectionStyle(section)}
           >
             <StackHeader section={section} bodyId={bodyId} onToggle={() => onToggle(section.id)} />
             <div id={bodyId} hidden={section.collapsed} className="min-h-0 flex-1 overflow-hidden data-[open]:flex" data-open={section.collapsed ? undefined : ""}>

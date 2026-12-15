@@ -8,7 +8,7 @@
 import { Cloud, FolderOpen, Laptop } from "lucide-react";
 import React from "react";
 
-import { ExplorerStack, type ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
+import { ExplorerStack, FRAME_SECTION_MIN_PX, type ExplorerStackSection } from "@/features/ide/ui/ExplorerStack";
 import { hasLocalTerminal } from "@/features/ide/model/localPty";
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { CLOUD_SECTION, MACHINE_SECTION, sectionCollapsed, sectionWeight, useMachineExplorer } from "@/features/machines/model/machineExplorerStore";
@@ -59,6 +59,7 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
       ),
       collapsed: sectionCollapsed(collapsed, MACHINE_SECTION),
       weight: sectionWeight(weight, MACHINE_SECTION),
+      minHeight: FRAME_SECTION_MIN_PX,
       children: desktopFolders ? <DesktopFoldersSection /> : <MachineExplorerSection collapsed={sectionCollapsed(collapsed, MACHINE_SECTION)} />,
     },
   ];

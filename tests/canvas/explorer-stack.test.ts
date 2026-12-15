@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { SASH_CLASS, shareWeight } from "../../src/features/ide/ui/ExplorerStack";
+import { FRAME_SECTION_MIN_PX, SASH_CLASS, SECTION_HEADER_PX, STACK_CLASS, sectionStyle, shareWeight } from "../../src/features/ide/ui/ExplorerStack";
+import { EXPLORER_TOOLBAR_HEIGHT_PX } from "../../src/features/ide/ui/ExplorerToolbar";
+import { EXPLORER_ROW_HEIGHT_PX } from "../../src/features/ide/ui/WorkspaceExplorerRow";
 import { cdCommand } from "../../src/terminal-client/cdCommand";
 
 test("a sash conserves the shared weight and never closes a section", () => {
@@ -19,6 +21,32 @@ test("a sash reaches into the header below it and never over the section above",
   const classes = SASH_CLASS.split(" ");
   assert.ok(!classes.some((c) => /^-(my|mt|inset-y|top)-/.test(c)), SASH_CLASS);
   assert.ok(classes.includes("h-2") && classes.includes("-mb-2"), SASH_CLASS);
+});
+
+// Under two rows a tree cannot take a drag past its edge: the browser's 20 px autoscroll bands
+// cover it. A section at its minimum keeps its header, the tree's toolbar and four rows; one whose
+// body is a files frame also keeps that frame's own section header and its add-a-folder row.
+const FOUR_ROWS = 4 * EXPLORER_ROW_HEIGHT_PX;
+const BORDER = 1;
+const ADD_FOLDER_ROW = BORDER + SECTION_HEADER_PX;
+const FRAME_INSET = 2;
+
+test("an open section at its minimum shows four rows of its tree", () => {
+  const tree = sectionStyle({ collapsed: false, weight: 1 });
+  assert.ok(Number(tree.minHeight) >= BORDER + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + FOUR_ROWS, JSON.stringify(tree));
+  const frame = sectionStyle({ collapsed: false, weight: 1, minHeight: FRAME_SECTION_MIN_PX });
+  const inner = BORDER + SECTION_HEADER_PX + EXPLORER_TOOLBAR_HEIGHT_PX + FOUR_ROWS;
+  assert.ok(Number(frame.minHeight) >= BORDER + SECTION_HEADER_PX + FRAME_INSET + inner + ADD_FOLDER_ROW, JSON.stringify(frame));
+  assert.equal(sectionStyle({ collapsed: false, weight: 3 }).flex, "3 1 0");
+});
+
+test("a folded section takes its header only and claims no minimum", () => {
+  assert.deepEqual(sectionStyle({ collapsed: true, weight: 1 }), { flex: "0 0 auto" });
+});
+
+// Sections never shrink below their minimum; a window too short for all of them scrolls the stack.
+test("the stack scrolls as a whole when its sections' minimums exceed it", () => {
+  assert.ok(STACK_CLASS.split(" ").includes("overflow-y-auto"), STACK_CLASS);
 });
 
 test("a folder's name cannot escape the quoted cd", () => {

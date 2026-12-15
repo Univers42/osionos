@@ -53,7 +53,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
         onDragOver={onRootDragOver}
         onDrop={onRootDrop}
         // Only the page-flow tree (ownScroll false) claims 8rem: a tree with its own scroller fits the
-        // section it is given, or a stacked section at its 7rem minimum cuts the tree's bottom rows off.
+        // section it is given, or a stacked section at its minimum cuts the tree's bottom rows off.
         className={props.ownScroll === false ? "flex min-h-32 flex-1 flex-col" : "flex min-h-0 flex-1 flex-col"}
       >
         <ExplorerToolbar
