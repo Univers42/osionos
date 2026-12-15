@@ -1,10 +1,11 @@
 // A right-click menu at the pointer: kept inside the window, first item focused, arrows move,
-// Escape and Tab close and give the focus back. A line parts the groups, as in VS Code (WB3). A
-// disabled item stays in the list with its reason under it, so the person learns why (LF60).
+// Escape and Tab close and give the focus back; a click in another frame or app closes it too, and a
+// right-click outside it opens the menu of what is under the pointer instead. A line parts the groups,
+// as in VS Code (WB3). A disabled item stays in the list with its reason under it, so the person learns why (LF60).
 import { Menu, MenuItem } from "@osionos/ui/primitives/Menu";
 import React from "react";
 
-import { clampedMenuPlace, menuKeyStep } from "./contextMenuPlace";
+import { clampedMenuPlace, menuKeyStep, reopenUnder } from "./contextMenuPlace";
 
 export type ContextMenuItem<Id extends string> = { id: Id; label: string; group: number; disabled?: boolean; reason?: string; destructive?: boolean };
 
@@ -13,8 +14,9 @@ type Props<Id extends string> = {
   label: string;
   items: readonly ContextMenuItem<Id>[];
   onRun(id: Id): void;
-  /** Called on every close, chosen item or not; the caller puts the focus back. */
-  onClose(): void;
+  /** Called on every close, chosen item or not; the caller puts the focus back unless `refocus` is
+   *  false: the window lost focus to another frame or app, and taking it back would steal it. */
+  onClose(refocus?: boolean): void;
 };
 
 /** Keeps the menu inside the window: measured after layout, since its height depends on the items. */
@@ -33,6 +35,17 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
   const reason = items.find((item) => item.reason !== undefined)?.reason;
   const itemsOf = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
   React.useEffect(() => { itemsOf()[0]?.focus(); }, []);
+  const onBlur = React.useEffectEvent(() => onClose(false));
+  React.useEffect(() => {
+    const blurred = () => onBlur();
+    window.addEventListener("blur", blurred);
+    return () => window.removeEventListener("blur", blurred);
+  }, []);
+  const onBackdropMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
+    event.preventDefault();
+    onClose();
+    reopenUnder({ doc: document, backdrop: event.currentTarget, at: { x: event.clientX, y: event.clientY }, make: (type, init) => new MouseEvent(type, init) });
+  };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const all = itemsOf();
@@ -45,7 +58,7 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
 
   return (
     <>
-      <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={onClose} />
+      <button type="button" aria-label="Close menu" className="fixed inset-0 cursor-default" onClick={() => onClose()} onContextMenu={onBackdropMenu} />
       <Menu ref={menuRef} aria-label={label} className="fixed z-[var(--osio-z-raised)] w-56 overflow-y-auto" style={place} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
           <React.Fragment key={item.id}>

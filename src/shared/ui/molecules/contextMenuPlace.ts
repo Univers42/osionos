@@ -29,3 +29,21 @@ export function clampedMenuPlace(at: { x: number; y: number }, menu: { offsetWid
     maxHeight: view.innerHeight - 2 * MENU_EDGE,
   };
 }
+
+type Target<E> = { dispatchEvent(event: E): boolean };
+type Reopen<E> = {
+  doc: { elementFromPoint(x: number, y: number): Target<E> | null };
+  backdrop: { style: { pointerEvents: string } };
+  at: { x: number; y: number };
+  make(type: "contextmenu", init: { bubbles: true; cancelable: true; button: 2; clientX: number; clientY: number }): E;
+};
+
+/** A right-click on the open menu's backdrop: sends it to what the backdrop covers, so that row's menu
+ *  replaces this one (VS Code). False when nothing is there. */
+export function reopenUnder<E>({ doc, backdrop, at, make }: Reopen<E>): boolean {
+  backdrop.style.pointerEvents = "none";
+  const under = doc.elementFromPoint(at.x, at.y);
+  if (!under) return false;
+  under.dispatchEvent(make("contextmenu", { bubbles: true, cancelable: true, button: 2, clientX: at.x, clientY: at.y }));
+  return true;
+}

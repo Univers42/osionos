@@ -72,7 +72,7 @@ export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os
   const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os })
     .map((item) => (item.id === "delete" ? { ...item, destructive: true } : item));
   const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview });
-  const close = () => { onClose(); request.restoreFocus(); };
+  const close = (refocus = true) => { onClose(); if (refocus) request.restoreFocus(); };
   const drawn = useNativeMenu(request, host, () => menuWire(items, held), (id) => { close(); if (id) run[id](); });
   if (drawn) return null;
   return <ContextMenu at={request} label="Explorer actions" items={items} onRun={(id) => run[id]()} onClose={close} />;
