@@ -50,7 +50,7 @@ export const CustomizeLayoutMenu: React.FC = () => {
   }
 
   return (
-    <div ref={boxRef} className="relative" onKeyDown={nav.onKeyDown} aria-keyshortcuts={nav.keyshortcuts} {...focusReturn.captureProps}>
+    <div ref={boxRef} className="relative flex shrink-0" onKeyDown={nav.onKeyDown} aria-keyshortcuts={nav.keyshortcuts} {...focusReturn.captureProps}>
       <button
         ref={buttonRef}
         type="button"

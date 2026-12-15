@@ -86,6 +86,9 @@ async function typeInFreshEditor(page, text) {
 const MENUS = [
   {
     name: "explorer row menu",
+    // The compact desktop context menu (compact-menus unit): its rows wear the
+    // xs control height, a step under the other menus' sm.
+    rowHeightToken: "--osio-control-h-xs",
     open: async (page) => {
       await explorerRow(page, "Getting Started").click({ button: "right" });
       const panel = page.getByRole("menu");
