@@ -15,6 +15,8 @@
 
 export const EDITOR_OPEN = "osionos-editor/open";
 export const EDITOR_PICK = "osionos-editor/pick";
+/** A frame shows Source Control for this computer's folders instead of the folder tree (groot ADR 0109 U3). */
+export const EDITOR_SCM = "osionos-editor/scm";
 export const EDITOR_THEME = "osionos-editor/theme";
 export const EDITOR_OPEN_TAB = "osionos-editor/open-tab";
 export const EDITOR_TITLE = "osionos-editor/title";
@@ -62,6 +64,7 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string; why?: string }
   | { type: typeof EDITOR_PICK }
+  | { type: typeof EDITOR_SCM }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
   | { type: typeof EDITOR_REVEAL_LINE; line: number; col: number }
   | { type: typeof EDITOR_HOST; key: string; item: FrameHostItem }
@@ -136,6 +139,7 @@ function readTheme(value: unknown): EditorTheme | null {
 export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
+  if (data.type === EDITOR_SCM) return { type: EDITOR_SCM };
   if (data.type === EDITOR_OPEN) {
     const why = whyOf(data.why);
     return isKey(data.key) && why ? { type: EDITOR_OPEN, key: data.key, ...why } : null;
