@@ -7,11 +7,12 @@ import { Button } from "@osionos/ui/atoms/Button";
 import { isFsError } from "../features/ide/vfs/errors";
 import { DiskConflict } from "../features/ide/vfs/nodeFsClient";
 import { refusalLine } from "./diskRefusals";
+import { isOsRefusal } from "./fileWritable";
 
-export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "deleted" | "failed";
+export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "osReadOnly" | "locked" | "gone" | "deleted" | "failed";
 
 export const SAVE_WORDS: Record<SaveState, string> = {
-  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
+  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", osReadOnly: "Read-only file", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
 };
 
 // The reasons main gives that no "Allow edits…" can lift (writes contract): the folder is locked and
@@ -24,9 +25,10 @@ export function lockedLine(error: unknown): string | null {
   return refusalLine("save", error) ?? null;
 }
 
-/** What a refused save shows: the conflict choice, main's lock, the "Allow edits…" step, or a failure. */
+/** What a refused save shows: the conflict choice, the OS's own refusal, main's lock, the "Allow edits…" step, or a failure. */
 export function saveStateOf(error: unknown): SaveState {
   if (error instanceof DiskConflict) return "conflict";
+  if (isOsRefusal(error)) return "osReadOnly";
   if (lockedLine(error) !== null) return "locked";
   return isFsError(error) && error.code === "ReadOnly" ? "readOnly" : "failed";
 }
@@ -77,6 +79,13 @@ export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, 
       <Bar>
         <span className="min-w-0 flex-1">This folder is read-only, so your changes are not saved yet.</span>
         <Button size="sm" onClick={onAllowEdits}>Allow edits…</Button>
+      </Bar>
+    );
+  }
+  if (state === "osReadOnly") {
+    return (
+      <Bar>
+        <span className="min-w-0 flex-1">Your system does not let you change this file. Your changes are not saved.</span>
       </Bar>
     );
   }

@@ -15,7 +15,7 @@ const WIRE_ERRORS = new Set<FsErrorCode>([
 const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
   "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name",
-  "not-previewable", "machine-root", "no-web-tab", "busy", "private",
+  "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
 ]);
