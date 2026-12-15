@@ -9,7 +9,7 @@ import ts from "typescript";
 import { EDITOR_RUN, readAppToEditor } from "../../src/features/machines/model/editorFrameProtocol.ts";
 import { wireError } from "../../src/features/ide/vfs/nodeFsClient.ts";
 import { TERMINAL_FULL_MESSAGE } from "../../src/features/ide/model/localPty.ts";
-import { RUN_MACHINE_NOTE, readTaskList, runTaskRequest, taskRefusalCopy } from "../../src/editor-client/tasksModel.ts";
+import { RUN_MACHINE_NOTE, readTaskList, runTaskRequest, startedRunNotice, taskRefusalCopy } from "../../src/editor-client/tasksModel.ts";
 
 test("the app's run message reaches a frame and nothing rides along on it", () => {
   assert.deepEqual(readAppToEditor({ type: EDITOR_RUN }), { type: EDITOR_RUN });
@@ -51,4 +51,15 @@ test("the compiler refuses a run request with command text or a label for its in
   });
   const problems = ts.getPreEmitDiagnostics(program).map((d) => ts.flattenDiagnosticMessageText(d.messageText, "\n"));
   assert.deepEqual(problems, []);
+});
+
+// Seen in the packaged smoke (WB43): the run started, but the dock stayed on Problems, so the hidden
+// terminal view never sized its tab and npm never ran. A started run shows the dock; a cancel does not.
+test("a started task asks the page to show the terminal dock, a cancelled one stays quiet", () => {
+  const shown: string[] = [];
+  const show = (): void => { shown.push("terminal"); };
+  assert.equal(startedRunNotice({ ok: true, ran: false }, "build", show), null);
+  assert.deepEqual(shown, []);
+  assert.equal(startedRunNotice({ ok: true, ran: true }, "build", show), "“build” started in a new terminal tab.");
+  assert.deepEqual(shown, ["terminal"]);
 });

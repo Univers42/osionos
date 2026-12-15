@@ -7,11 +7,13 @@ import { RUN_MACHINE_NOTE } from "@/editor-client/tasksModel";
 import { desktopFilesPage } from "../model/desktopFilesFrame";
 import { EDITOR_RUN } from "../model/editorFrameProtocol";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
+import { onMessageFrom } from "./DesktopFoldersSection";
 
-const ignore = (): void => undefined;
+/** The frame tells the page to show the dock once main started a task, as the Explorer does for a terminal. */
+export const onRunFrameMessage = onMessageFrom(undefined);
 
 export const DesktopRunTasks: React.FC = () => {
-  const { frameRef, starts, post } = useDesktopFilesFrame(ignore);
+  const { frameRef, starts, post } = useDesktopFilesFrame(onRunFrameMessage);
   // A reload of the frame starts it on the folder tree again, so every start is told once more.
   React.useEffect(() => { if (starts > 0) post({ type: EDITOR_RUN }); }, [starts, post]);
 

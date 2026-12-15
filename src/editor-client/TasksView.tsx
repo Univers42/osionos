@@ -6,9 +6,10 @@ import { Play, RefreshCw } from "lucide-react";
 import React from "react";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
+import { EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import { useArmGate } from "./armGate";
 import type { EditorSession } from "./session";
-import { readTaskList, runTaskRequest, taskRefusalCopy, type TaskEntry, type TaskList } from "./tasksModel";
+import { readTaskList, runTaskRequest, startedRunNotice, taskRefusalCopy, type TaskEntry, type TaskList } from "./tasksModel";
 
 type Root = { id: string; label: string; missing?: boolean };
 type Props = { session: EditorSession; epoch: number };
@@ -59,13 +60,13 @@ export const TasksView: React.FC<Props> = ({ session, epoch }) => {
     if (!rootId || !list || !armed) return;
     setNotice(null);
     session.client.request("runTask", runTaskRequest(rootId, task.id, list.listHash)).then(
-      (answer) => setNotice(answer.ran === true ? `“${task.label}” started in a new terminal tab.` : null),
+      (answer) => setNotice(startedRunNotice(answer, task.label, () => session.link.tell({ type: EDITOR_SHOW_TERMINAL }))),
       (refused: unknown) => {
         setNotice(taskRefusalCopy(refused));
         refresh();
       },
     );
-  }, [session.client, rootId, list, armed, refresh]);
+  }, [session.client, session.link, rootId, list, armed, refresh]);
 
   // Drawn from the first render: the arm gate observes this div once, as in ScmView.
   return (

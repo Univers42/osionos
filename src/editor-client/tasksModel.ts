@@ -44,3 +44,10 @@ export function readTaskList(answer: Record<string, unknown>): TaskList | null {
   });
   return valid ? { tasks: tasks as TaskEntry[], listHash } : null;
 }
+
+/** A started run shows the terminal dock: hidden, the view never sizes the new tab, so its shell never starts (WB43). */
+export function startedRunNotice(answer: Record<string, unknown>, label: string, showTerminal: () => void): string | null {
+  if (answer.ran !== true) return null;
+  showTerminal();
+  return `“${label}” started in a new terminal tab.`;
+}
