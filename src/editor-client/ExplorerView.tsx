@@ -2,7 +2,7 @@
 // using the same tree as the cloud workspace. It runs on the node's own page, so the app sees a
 // frame and a file's base name when it opens a tab, never a listing or a path (F1).
 import { TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
-import { Folder, FolderPlus, NotebookText, SquareTerminal, X } from "lucide-react";
+import { Folder, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
 import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
@@ -29,6 +29,7 @@ import { clickOpenerOf, openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
+import { TreeActions } from "./TreeActions";
 import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
@@ -176,7 +177,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden px-2" onKeyDown={onClipKey}>
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
       {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
     </div>
@@ -192,7 +193,7 @@ export const ExplorerView: React.FC<ViewProps> = (props) => {
   const armed = useArmGate(props.session.desktop === true, viewRef);
   const [ledger] = React.useState(() => createDragLedger());
   React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
-  return <div ref={viewRef} className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
+  return <div ref={viewRef} data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
 };
 
 const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
@@ -274,13 +275,14 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
   const sections: ExplorerStackSection[] = roots.map((root) => ({
     id: root.id,
     title: nameOf(root.label),
-    detail: root.label,
+    detail: root.label === nameOf(root.label) ? undefined : root.label,
     icon: <Folder size={14} />,
     collapsed: layout[root.id]?.collapsed === true,
     onMenu: session.desktop && !root.missing ? (at, returnTo) => openHeaderMenu(root.id, at, returnTo) : undefined,
     weight: layout[root.id]?.weight ?? 1,
     actions: (
       <>
+        {!root.missing && <TreeActions act={(run) => withSection(root.id, run)} />}
         {root.path !== undefined && <IconButton size="xs" label="Open in terminal" onClick={() => { askTerminal(session, root.path as string); session.link.tell({ type: EDITOR_SHOW_TERMINAL }); }}><SquareTerminal size={14} /></IconButton>}
         {session.desktop && session.machine === undefined && !root.missing && <IconButton size="xs" label="Open in Integrated Terminal" onClick={() => void hostItemsOf(session, root.id, setNotice)("openTerminal", "")}><SquareTerminal size={14} /></IconButton>}
         {session.desktop && !root.missing && !root.workspace && <IconButton size="xs" label="Open as workspace" onClick={() => openAsWorkspace(root)}><NotebookText size={14} /></IconButton>}
@@ -303,9 +305,6 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
           <IconButton size="xs" label="Dismiss" onClick={() => setNotice(null)}><X size={12} /></IconButton>
         </div>
       )}
-      <div className="flex h-7 shrink-0 items-center justify-end border-t border-[var(--osio-border-default)] px-1">
-        <IconButton size="xs" label="Add a folder" onClick={() => setPicking(true)}><FolderPlus size={14} /></IconButton>
-      </div>
     </div>
   );
 };

@@ -39,3 +39,12 @@ body,
   background: transparent;
   overflow: hidden;
 }
+
+/* The tree sits on the sidebar card, whose glass lifts secondary text towards the primary
+   (liquid-glass-surfaces.css); this page has no card, so its tree takes the same lift.
+   Caveat: the app lifts only above 768 px of window, which this frame cannot see; under that the
+   frame's names read a step darker than the app's own tree. */
+:root:not([data-density="compact"])[data-material="liquid-glass"] [data-files-explorer] {
+  --osio-fg-muted: var(--lg-fg-muted);
+  --osio-fg-subtle: var(--lg-fg-subtle);
+}
