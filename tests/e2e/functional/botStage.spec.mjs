@@ -12,6 +12,9 @@ const fallbackTeam = (page) => page.getByTestId("empty-workspace").locator(".osi
 // Records every WebGL context the page obtains. The dev server runs under StrictMode, which
 // mounts the stage, unmounts it and mounts it again in one task: that first mount must not build
 // a context at all, since force-losing it blocked the renderer for up to 14 s on software GL.
+// The liquid-glass renderers keep a context of their own for the header's glass (one per page,
+// glass kit 2 and 4): those are left out by the module that asks for them.
+// Caveat: read from the call stack, so a glass context made from a file outside glass/ counts.
 function recordWebGLContexts() {
   const contexts = new Set();
   globalThis.__createdWebGLContexts = () => contexts.size;
@@ -19,7 +22,8 @@ function recordWebGLContexts() {
   const original = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function getContext(kind, ...rest) {
     const context = original.call(this, kind, ...rest);
-    if (context && /^(webgl|webgl2|experimental-webgl)$/.test(kind)) contexts.add(context);
+    const glass = /\/osionos-ui\/src\/glass\//.test(new Error().stack ?? "");
+    if (context && !glass && /^(webgl|webgl2|experimental-webgl)$/.test(kind)) contexts.add(context);
     return context;
   };
 }

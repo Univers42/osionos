@@ -1,6 +1,6 @@
 # 0012. The launcher grows out of the top-bar field instead of opening centred
 
-- Status: accepted. Amends 0010, but only its L1 placement and motion.
+- Status: accepted; superseded for Refracting glass controls by 0013. Amends 0010, but only its L1 placement and motion.
 - Date: 2026-12-06
 - Deciders: product direction from the user; the builder of feat/launcher-inplace
 

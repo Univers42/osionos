@@ -20,6 +20,7 @@ import { SEARCH_ENGINES } from "../../src/shared/lib/webTab/index.ts";
 import { CUSTOM_ENGINE, decideSearchEngine, engineChoiceOf } from "../../src/widgets/top-bar/model/launcher/searchEngineSetting.ts";
 import { viewTitle } from "../../src/widgets/top-bar/model/launcher/views.ts";
 import { webTabCommands } from "../../src/widgets/top-bar/model/launcher/webTabCommands.ts";
+import { createSiteHistory, type SiteVisit } from "../../src/widgets/top-bar/model/launcher/siteHistory.ts";
 
 const DUCK = SEARCH_ENGINES[0].template;
 const CUSTOM = "https://search.example.org/find?q={query}";
@@ -83,4 +84,18 @@ test("an unknown engine id is refused", () => {
 test("the form opens on the current engine", () => {
   assert.deepEqual(engineChoiceOf(SEARCH_ENGINES[1].template), { engineId: SEARCH_ENGINES[1].id, custom: "" });
   assert.deepEqual(engineChoiceOf(CUSTOM), { engineId: CUSTOM_ENGINE, custom: CUSTOM });
+});
+
+// ADR 0114 LS15: the command exists only where a history does, and the next open has none.
+test("Clear browsing history empties what the next launcher open reads", async () => {
+  let stored: SiteVisit[] = [{ url: "https://python.org/", title: "Python", frecency: 1 }];
+  const history = createSiteHistory({ snapshot: async () => stored, onVisit: () => () => undefined, clear: async () => { stored = []; } });
+  let cleared: Promise<void> | undefined;
+  const commands = webTabCommands({ open: () => undefined, openBeside: () => undefined, clearHistory: () => { cleared = history.clear(); } });
+  commands.find((command) => command.label === "Clear browsing history")?.run();
+  await cleared;
+  let seen: SiteVisit[] | undefined;
+  (await history.open((visits) => { seen = visits; }))();
+  assert.deepEqual(seen, []);
+  assert.equal(recorded().byLabel("Clear browsing history"), undefined, "no history, no command");
 });

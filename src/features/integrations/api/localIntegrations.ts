@@ -4,7 +4,7 @@
  * (main checks it with the provider, asks the owner in a native dialog and seals it) and runs
  * actions by connection id. No answer from these routes ever carries a key.
  */
-import { api, getActiveJwt } from "@/shared/api/client";
+import { api, getActivePageJwt } from "@/shared/api/client";
 
 export interface PieceProp {
   name: string;
@@ -66,7 +66,8 @@ export interface ComposioApp {
   connected: boolean;
 }
 
-const jwt = () => getActiveJwt() ?? undefined;
+// ASAP Local's own session holds the page token only; activeJwt() is null there (0.6.46, measured).
+const jwt = () => getActivePageJwt() ?? undefined;
 /** A saved connection's id, or the owner's Composio key (its tools are named by their slug). */
 export type Target = { connectionId: string } | { composio: true };
 

@@ -19,6 +19,7 @@ import { expect, test } from "@playwright/test";
 import { activateFirstEditor, clearAndTypePageTitle, editorText, openFreshPage } from "../../browser/core/app.mjs";
 import { launcherInput, launcherTrigger, openLauncher } from "../support/launcher.mjs";
 import { untilAnimationsSettle } from "../support/layoutProbe.mjs";
+import { setAttrs } from "../support/surfaceProbes.mjs";
 
 const dialog = (page) => page.getByRole("dialog", { name: "Search" });
 const options = (page) => page.getByRole("listbox", { name: "Results" }).getByRole("option");
@@ -126,6 +127,8 @@ test.describe("launcher overlay", () => {
       .flatMap((a) => a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))) ?? [], selector);
     const shell = page.locator(".osio-launcher-shell");
     await openFreshPage(page, baseURL);
+    // ADR 0012's clip and shell are Painted's; Refracting grows the launcher in the glass (glassLauncher.spec).
+    await setAttrs(page, { glassControls: "plain" });
     // Slowed 20x: the grow is still running when it is read (at full speed a slow CI
     // runner reached the read after it finished and saw no animation at all), and the
     // close is still running when the reopen interrupts it (CI is Chromium-only).

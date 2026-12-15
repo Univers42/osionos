@@ -15,6 +15,7 @@ import { lazy, Profiler, StrictMode, Suspense, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { MotionConfig } from "motion/react";
 import { GlassBodyProvider } from "@osionos/ui/glass/GlassBodyProvider";
+import { GlassPopupProvider } from "@osionos/ui/glass/GlassPopupProvider";
 import { useMotionConfigMode } from "@/shared/config/useAppearance";
 import App from "./App.tsx";
 import { installPreloadRecovery, readSessionStorage } from "./preloadRecovery.ts";
@@ -86,6 +87,7 @@ if (root) {
     <StrictMode>
       <AppearanceMotion>
         <GlassBodyProvider>
+        <GlassPopupProvider>
           {/* Profiler only in dev: it wraps the whole tree and fires onRender on
               every commit — pure overhead (TBT) in production builds. */}
           {isPublicRoute ? (
@@ -99,6 +101,7 @@ if (root) {
           ) : (
             <App />
           )}
+        </GlassPopupProvider>
         </GlassBodyProvider>
       </AppearanceMotion>
     </StrictMode>,
