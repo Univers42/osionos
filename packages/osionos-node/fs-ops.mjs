@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/11/01 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/11/01 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -14,8 +14,8 @@
 // F15; groot ADR 0044). Async fs only: a sync call would hold the node's one thread, shells included.
 // Every path is resolved under its root first (fs-confine.mjs). Saving lives in fs-save.mjs.
 import { constants } from 'node:fs';
-import { lstat, mkdir as makeDir, open, opendir, rename as move, rm, rmdir, stat as statPath, unlink } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, lstat, mkdir as makeDir, open, opendir, rename as move, rm, rmdir, stat as statPath, unlink } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 
 import { FS_LIMITS } from './fs-wire.mjs';
 import { fsFail } from './fs-errors.mjs';
@@ -67,10 +67,26 @@ export async function pick(home, rel, hidden) {
 	return { dirs: entries.map((entry) => entry.name), truncated };
 }
 
+// Caveat: access() uses the real uid and honours mode bits, ACLs, read-only mounts and the macOS
+// immutable flag. Windows checks only the read-only attribute. Root sees every file as writable
+// except on a read-only mount.
+async function isReadOnly(target, directory) {
+	try {
+		if (!directory) await access(target, constants.W_OK);
+		await access(directory ? target : dirname(target), constants.W_OK | constants.X_OK);
+		return false;
+	} catch (error) {
+		if (['EACCES', 'EPERM', 'EROFS'].includes(error.code)) return true;
+		throw error;
+	}
+}
+
 export async function stat(root, rel) {
 	try {
-		const info = await statPath(await resolveTarget(root, rel));
-		return { kind: kindOf(info), size: info.size, mtimeMs: Math.floor(info.mtimeMs) };
+		const target = await resolveTarget(root, rel);
+		const info = await statPath(target);
+		const readOnly = await isReadOnly(target, info.isDirectory());
+		return { kind: kindOf(info), size: info.size, mtimeMs: Math.floor(info.mtimeMs), readOnly };
 	} catch (error) {
 		throw fsFail(error);
 	}
