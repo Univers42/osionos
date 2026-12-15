@@ -78,6 +78,7 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
           {root?.status === "error" && <ExplorerError title={copy.errorTitle} message={root.message} onRetry={() => void tree.load("")} />}
           {isEmpty && <ExplorerEmpty title={copy.emptyTitle} onNewFile={newIn("file")} onNewFolder={newIn("dir")} />}
           {root?.status === "ready" && !isEmpty && <ExplorerVirtualList rows={rows} virtualizer={virtualizer} />}
+          {props.onAreaMenu && <div data-explorer-area-strip aria-hidden className="h-8 shrink-0" />}
         </div>
         {deleting !== null && (
           <ExplorerDeleteConfirm copy={copy} name={baseName(deleting)} onCancel={cancelEdit} onConfirm={() => actions.confirmDelete(deleting)} />
