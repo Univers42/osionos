@@ -57,3 +57,16 @@ test("a slow save that fails drops the save queued behind it; the failure asks t
   const asked = askSave(startSave(ledgerOf("h0", 1), "h1", 2));
   assert.equal(takeQueued(endSave(asked.ledger, false)).expect, null);
 });
+
+// The hash a save sends is awaited before the save is marked as writing; two saves asked in that
+// gap both wrote, the second expecting the hash the first was replacing.
+test("two saves asked in the same tick: one writes, the other waits for it", () => {
+  const first = askSave(ledgerOf("h0", 1));
+  const second = askSave(first.ledger);
+  assert.equal(first.expect, "h0");
+  assert.equal(second.expect, null, "the second waits, though the first has no hash yet");
+  const next = takeQueued(endSave(startSave(second.ledger, "h1", 2)));
+  assert.equal(next.expect, "h1");
+  assert.equal(askSave(next.ledger).expect, null, "the released save holds the disk in turn");
+  assert.equal(askSave(endSave(next.ledger, false)).expect, "h1", "a failed save frees the disk");
+});

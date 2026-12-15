@@ -45,12 +45,15 @@ export function useFileWrite(options: FileWriteOptions) {
   }, [gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt]);
   // The autosave and the save after "allow edits": one asked during a slow save waits for it, then
   // writes the text as it is by then over what that save put on the disk.
+  // The gate is read before asking: an ask holds the disk, and a write that turns back at the gate
+  // would never give it back.
   const save = React.useCallback(async () => {
+    if (gated && !personEdited.current) return;
     for (let ask = askSave(ledgerRef.current); ; ask = takeQueued(ledgerRef.current)) {
       ledgerRef.current = ask.ledger;
       if (ask.expect === null) return;
       await write(editorHandle.current?.current?.getValue() ?? "", ask.expect);
     }
-  }, [ledgerRef, editorHandle, write]);
+  }, [gated, personEdited, ledgerRef, editorHandle, write]);
   return { write, save, lockedBy, setLockedBy };
 }
