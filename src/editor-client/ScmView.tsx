@@ -84,28 +84,31 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
     );
   }, [session.client, rootId]);
 
-  if (roots === null) return null;
-  if (roots.length === 0) {
-    return (
-      <div className="flex h-full items-center justify-center">
-        <StateBlock icon={GitBranch} title="No folder to show">
-          <p>Add a folder of this computer in the Explorer to see its changes here.</p>
-        </StateBlock>
-      </div>
-    );
-  }
-  const root = roots.find((each) => each.id === rootId);
+  const root = roots?.find((each) => each.id === rootId);
   const writes = writeControls(status?.canWrite === true, root?.allowEdits);
   const stager = writes === "shown" ? { writer, armed } : null;
+  // The arm gate observes this div from the first render (its effect runs once), so the div is
+  // drawn while the roots load as well; an early return here left the gate watching nothing.
   return (
     <div ref={viewRef} data-scm-view="" className="flex h-full min-h-0 flex-col text-xs text-[var(--osio-fg-default)]">
-      <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); }} status={status} onRefresh={refresh} />
-      {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
-      {status && writes === "shown" ? <ScmCommitBox writer={writer} armed={armed} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
-      {status && writes === "ask" ? <p className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{WRITE_HELD_NOTE}</p> : null}
-      {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
-      {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} /> : null}
-      {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} />}
+      {roots?.length === 0 ? (
+        <div className="flex h-full items-center justify-center">
+          <StateBlock icon={GitBranch} title="No folder to show">
+            <p>Add a folder of this computer in the Explorer to see its changes here.</p>
+          </StateBlock>
+        </div>
+      ) : null}
+      {roots?.length ? (
+        <>
+          <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); }} status={status} onRefresh={refresh} />
+          {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
+          {status && writes === "shown" ? <ScmCommitBox writer={writer} armed={armed} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
+          {status && writes === "ask" ? <p className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{WRITE_HELD_NOTE}</p> : null}
+          {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
+          {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} /> : null}
+          {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} />}
+        </>
+      ) : null}
     </div>
   );
 };
