@@ -18,7 +18,7 @@ import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively } from "./desktopSession";
-import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
+import { clipKeyHandler, createClipActions } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
 import { wordingRefusals } from "./diskRefusals";
@@ -135,16 +135,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
   const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
-  const onClipKey = (event: React.KeyboardEvent) => {
-    const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
-    if (!action || event.target instanceof HTMLInputElement) return;
-    const row = event.target instanceof Element ? event.target.closest("[data-rel]") : null;
-    const rel = row?.getAttribute("data-rel") ?? "";
-    if (action !== "paste" && rel === "") return;
-    event.preventDefault();
-    const to = action === "paste" ? pasteDirOf(row?.hasAttribute("aria-expanded") ? "dir" : "page", rel) : rel;
-    clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
-  };
+  const onClipKey = session.desktop ? clipKeyHandler(clip, IS_MAC, setClipNotice) : undefined;
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
   const previews = React.useMemo(() => openerOf(session, root.id, setClipNotice), [session, root.id]);
   const clickOpens = React.useMemo(() => clickOpenerOf(session, root.id, setClipNotice), [session, root.id]);

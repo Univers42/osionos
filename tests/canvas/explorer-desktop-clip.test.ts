@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
 import { HELD, HOST_ITEMS, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
-import { clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
+import { clipKeyHandler, clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
 import { wireError, type NodeFsClient } from "@/features/ide/vfs/nodeFsClient";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 
@@ -120,4 +120,29 @@ test("the desktop menu names the clip items the way VS Code does", () => {
   const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, root: { kind: "local", readOnly: false }, os: "linux", clip: noClip, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
   assert.deepEqual(menuItems(render("a.md")), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make file read-only", "Make read-only"]);
   assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
+});
+
+// A row is a `[data-rel]` element; a folder row carries aria-expanded; the rename box is an INPUT.
+function keyOn(key: string, target: { tagName: string; rel?: string; dir?: boolean } | null) {
+  const row = target?.rel === undefined ? null : { getAttribute: () => target.rel ?? null, hasAttribute: () => target.dir === true };
+  const event = { key, ctrlKey: true, metaKey: false, shiftKey: false, altKey: false, prevented: false, preventDefault() { event.prevented = true; },
+    target: target && { tagName: target.tagName, closest: () => row } };
+  return event;
+}
+
+test("a clip key acts on its row, pastes at the top on the empty area, and leaves the rename box alone", async () => {
+  const calls: string[] = [];
+  const lines: (string | null)[] = [];
+  const clip: ClipActions = {
+    copy: async (rel) => { calls.push(`copy ${rel}`); }, cut: async (rel) => { calls.push(`cut ${rel}`); },
+    paste: async (to) => { calls.push(`paste ${to}`); }, duplicate: async () => { throw new Error("no room"); },
+  };
+  const onKey = clipKeyHandler(clip, false, (line) => lines.push(line));
+  const keys = [keyOn("c", { tagName: "DIV", rel: "a/b.md" }), keyOn("v", { tagName: "DIV", rel: "a/b.md" }), keyOn("v", { tagName: "DIV", rel: "a", dir: true }),
+    keyOn("v", { tagName: "DIV" }), keyOn("x", { tagName: "DIV" }), keyOn("c", { tagName: "INPUT", rel: "a/b.md" }), keyOn("q", { tagName: "DIV", rel: "a" }), keyOn("d", { tagName: "DIV", rel: "a" })];
+  for (const event of keys) onKey(event);
+  await new Promise((done) => setImmediate(done));
+  assert.deepEqual(calls, ["copy a/b.md", "paste a", "paste a", "paste "]);
+  assert.deepEqual(keys.map((event) => event.prevented), [true, true, true, true, false, false, false, true]);
+  assert.deepEqual(lines, [null, null, null, null, "no room"]);
 });
