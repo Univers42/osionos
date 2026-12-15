@@ -1,6 +1,7 @@
 // A refused save asks for edits unless main named a reason that no box can lift (writes contract,
 // machines-writes MW16): a machine's folder offers "Allow edits…" like this computer's, and only
-// shared-path, not-yours, unsafe-rename and server-read-only lock it, each saying its own line.
+// shared-path, not-yours, unsafe-rename and server-read-only lock it, each saying its own line. An
+// OS refusal (detail os) is its own read-only file state with no button (os-permissions FP5).
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
@@ -52,4 +53,21 @@ test("a read-only folder's notice offers Allow edits; a locked one says main's r
   assert.ok(html.includes(line), html);
   assert.match(html, /not saved/);
   assert.equal(SAVE_WORDS.locked, "Read-only folder");
+});
+
+test("an OS refusal (detail os) is the read-only file state; the folder cases keep their states", () => {
+  assert.equal(saveStateOf(refused("PermissionDenied", "os")), "osReadOnly");
+  assert.equal(saveStateOf(refused("ReadOnly", "os")), "osReadOnly");
+  assert.equal(saveStateOf(refused("ReadOnly", "not-yours")), "locked");
+  assert.equal(saveStateOf(refused("ReadOnly")), "readOnly");
+  assert.equal(SAVE_WORDS.osReadOnly, "Read-only file");
+});
+
+test("the read-only file notice says the system refuses and offers no button; the folder keeps Allow edits", () => {
+  const html = notice("osReadOnly");
+  assert.ok(html.includes("Your system does not let you change this file."), html);
+  assert.match(html, /not saved/);
+  assert.equal(html.includes("Allow edits"), false);
+  assert.equal(html.includes("This folder is read-only"), false);
+  assert.match(notice("readOnly"), /Allow edits/);
 });

@@ -31,6 +31,7 @@ import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
 import { TreeActions } from "./TreeActions";
 import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
+import { useRootModeActions } from "./useRootModeActions";
 
 // The files edition sends no `path` (LF25) and marks a folder gone from disk `missing` (LF18).
 /** `workspace`: the desktop serves this folder's .omd files as pages (groot ADR 0100). `allowEdits`:
@@ -115,11 +116,6 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     (answer) => { const yes = answer.allowEdits === true; if (yes) setHeard(true); return yes; },
     () => false,
   ), [session.client, root.id]);
-  const makeReadOnly = React.useCallback(() => void session.client.request("makeReadOnly", { root: root.id }).then(
-    (answer) => { if (answer.allowEdits === false) setHeard(false); },
-    // A refused switch leaves the folder editable and the menu still offering it: nothing to undo.
-    () => undefined,
-  ), [session.client, root.id]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
     // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
@@ -139,6 +135,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id, { edits: () => edits, told: setClipNotice }) }), [useIsActive, ledger, root.id, edits]);
+  const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
   const onClipKey = (event: React.KeyboardEvent) => {
     const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
     if (!action || event.target instanceof HTMLInputElement) return;
@@ -179,7 +176,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onMakeFileReadOnly={makeFileReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
     </div>
   );
 };

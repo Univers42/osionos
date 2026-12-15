@@ -73,8 +73,8 @@ export interface PageEntry {
   sortOrder?: number | null;
   databaseId?: string | null;
   archivedAt?: string | null;
-  /** Set by the desktop files edition on a page whose file it will not rewrite (groot ADR 0100, LF43). */
-  fileReadOnly?: "lossy_file" | null;
+  /** Set by the desktop files edition on a page whose file it will not rewrite (groot ADR 0100, LF43); "os_read_only" when the OS refuses the write (os-permissions FP13). */
+  fileReadOnly?: "lossy_file" | "os_read_only" | null;
   /** Block content (only populated in offline/seed mode) */
   content?: Block[];
   /**

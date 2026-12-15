@@ -4,7 +4,7 @@
 // (verdict F16); the files edition offers the section only when its main serves the folder frame
 // (ruling 2026-12-11 local folders, LF24), and its workspace needs no "Cloud" label. When that main
 // also serves machines (h6Machines), each computer added over SSH is one more section after this
-// computer's, with "Add a machine" below the stack; without it the stack is the two sections only.
+// computer's, with "Add a machine" below the stack; without it the stack is the two sections only, in the same wrapper.
 import { Cloud, FolderOpen, Laptop } from "lucide-react";
 import React from "react";
 
@@ -64,12 +64,20 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
     },
   ];
   if (machinesServed) sections.push(...machines.map((machine) => localMachineSection(machine, { collapsed, weight })));
-  const stack = <ExplorerStack sections={sections} onToggle={toggle} onResize={resize} />;
-  if (!machinesServed) return stack;
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {stack}
-      <AddLocalMachineRow />
-    </div>
+    <ExplorerColumn machinesServed={machinesServed}>
+      <ExplorerStack sections={sections} onToggle={toggle} onResize={resize} />
+    </ExplorerColumn>
   );
 };
+
+// One wrapper in both states: when the first machines poll flips `served`, a stack that moved into a
+// new parent would remount and abort this computer's files frame mid-load (release tour, run 49495341731).
+export function ExplorerColumn({ machinesServed, children }: { machinesServed: boolean; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {children}
+      {machinesServed ? <AddLocalMachineRow /> : null}
+    </div>
+  );
+}
