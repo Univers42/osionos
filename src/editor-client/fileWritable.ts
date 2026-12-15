@@ -22,17 +22,20 @@ import React from "react";
 import { isFsError } from "../features/ide/vfs/errors";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import { pathOf } from "./fileLoad";
+import type { EditorArm } from "./editorArm";
 import type { DiskFile } from "./fileKeys";
 
 export const OS_READ_ONLY_MESSAGE = "Your system does not let you change this file.";
 const ARM_MESSAGE = "Click in the file to edit it.";
+const COVER_MESSAGE = "Something is covering this file.";
 
 export type EditorLock = { readOnly: boolean; message: string };
 
 /** The editor's lock from the OS answer and the arm gate: the OS wins and keeps its own message. */
-export function editorLock({ osReadOnly, armed }: { osReadOnly: boolean; armed: boolean }): EditorLock {
+export function editorLock({ osReadOnly, phase }: { osReadOnly: boolean } & Pick<EditorArm, "phase">): EditorLock {
   if (osReadOnly) return { readOnly: true, message: OS_READ_ONLY_MESSAGE };
-  return { readOnly: !armed, message: ARM_MESSAGE };
+  if (phase === "cover") return { readOnly: true, message: COVER_MESSAGE };
+  return { readOnly: phase !== "ARMED", message: ARM_MESSAGE };
 }
 
 /** The read-only answer after a stat; a stat that failed (null) keeps the last answer. */

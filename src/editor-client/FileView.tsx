@@ -3,7 +3,7 @@
 // (F2); in the desktop edition only the in-frame services' problems leave it. A save carries
 // the hash of what was loaded, so a file changed by the terminal beside it is a choice for the
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
-// In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
+// In the desktop files edition the editor takes keys only once armed (editorArm.ts, ADR 0099 LF31),
 // and only text the person typed while armed is ever sent to the disk.
 import { FileWarning, NotebookText } from "lucide-react";
 import React from "react";
@@ -20,7 +20,7 @@ import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import { textToBytes } from "../features/ide/vfs/bytes";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { useArmGate } from "./armGate";
+import { useFileArm, type EditorArm } from "./editorArm";
 import { editorLock, useOsReadOnly } from "./fileWritable";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
@@ -43,9 +43,8 @@ const BAR_BTN = "inline-flex h-5 shrink-0 items-center gap-1 rounded-[var(--osio
   "hover:bg-[var(--osio-code-btn-hover)] hover:text-[var(--osio-code-fg)]";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
-// What the editor says when a key arrives before the gate is open, or when the OS refuses the file.
-const lockOf = (osReadOnly: boolean, armed: boolean) => {
-  const { readOnly, message } = editorLock({ osReadOnly, armed });
+const lockOf = (osReadOnly: boolean, phase: EditorArm["phase"]) => {
+  const { readOnly, message } = editorLock({ osReadOnly, phase });
   return { readOnly, readOnlyMessage: { value: message } };
 };
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
@@ -55,12 +54,11 @@ type Notice = { notice: string | null; onNotice(line: string | null): void };
 
 const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean; onHex: (bytes: Uint8Array) => void }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice, onHex }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
-  const rootRef = React.useRef<HTMLDivElement>(null);
   const hash = React.useRef(loaded.hash);
   const savedVersion = React.useRef(0);
   const gated = session.desktop === true;
-  const armed = useArmGate(gated, rootRef);
-  const armedRef = React.useRef(armed);
+  const { phase, getPhase, subscribe } = useFileArm(gated, fileKey);
+  const armedRef = React.useRef(phase === "ARMED");
   const { osReadOnly, refresh, refused } = useOsReadOnly(provider, file);
   // True once the buffer holds a change made while armed; text that never passed the gate is never saved.
   const personEdited = React.useRef(false);
@@ -139,11 +137,15 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   useFileReveal(editorRef);
   useFileEditorActions(editorRef, { session, file, fileKey, tell: onNotice });
   React.useEffect(() => {
-    armedRef.current = armed;
-    editorRef.current?.updateOptions(lockOf(osReadOnly, armed));
-  }, [armed, osReadOnly, editorRef]);
+    const sync = () => {
+      const current = getPhase();
+      armedRef.current = current === "ARMED";
+      editorRef.current?.updateOptions(lockOf(osReadOnly, current));
+    };
+    sync();
+    return subscribe(sync);
+  }, [getPhase, subscribe, osReadOnly, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
-
   const takeDisk = React.useCallback(async () => {
     const fresh = await readFile(provider, file).catch(() => null);
     const instance = editorHandle.current?.current;
@@ -152,12 +154,12 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
     replaceEditorText(instance, fresh.text);
-    instance.updateOptions(lockOf(osReadOnly, armedRef.current));
+    instance.updateOptions(lockOf(osReadOnly, getPhase()));
     personEdited.current = false;
     savedVersion.current = instance.getModel()?.getAlternativeVersionId() ?? 0;
     setSaveState("saved");
     announce(false);
-  }, [provider, file, announce, osReadOnly]);
+  }, [provider, file, announce, osReadOnly, getPhase]);
 
   // A terminal beside this editor changes the file: follow it while nothing here is unsaved. A
   // delete the tree sent is said on the frames' channel, so the tab looks again then too.
@@ -211,7 +213,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [session.client, file.root, write]);
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
       <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
       {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
