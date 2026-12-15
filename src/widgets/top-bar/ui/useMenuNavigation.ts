@@ -12,12 +12,28 @@
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { resolveMenuKey, type MenuKeyAction } from "../model/menuKeys";
-import { focusEdgeRow, panelAt, panelRows, readKeyState, ROW_SELECTOR, triggersOf } from "./menuDom";
+import { focusEdgeRow, panelAt, panelRows, readKeyState, ROW_SELECTOR, TRIGGER_SELECTOR, triggersOf } from "./menuDom";
 
 interface PendingFocus {
   level: 0 | 1;
   edge: "first" | "last";
 }
+
+/** A press held on a trigger. A plain click keeps the round-1 timing (the menu opens on the
+ *  click, so the editable focus is captured intact); a drag opens the menu on its first move and
+ *  a release on a row runs that row (macOS menu drag-select). */
+interface TriggerPress {
+  pointerId: number;
+  id: string;
+  trigger: HTMLElement;
+  dragOpened: boolean;
+  x: number;
+  y: number;
+}
+
+// Caveat: a press that moves less than this reads as a click, not a drag; a shaky hand on a
+// plain click could open the menu a frame early, which the click then keeps open anyway.
+const DRAG_THRESHOLD_PX = 3;
 
 export interface MenuNavigation {
   openId: string | null;
@@ -44,6 +60,14 @@ export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, i
   const [subId, setSub] = useState<string | null>(null);
   const [tick, bump] = useReducer((count: number) => count + 1, 0);
   const pending = useRef<PendingFocus | null>(null);
+  const press = useRef<TriggerPress | null>(null);
+  // A drag-release runs a row and closes the menu; the browser then fires that press's click on
+  // the common ancestor (often the trigger, the row being gone), which must not reopen it.
+  const swallowClick = useRef(false);
+  const idsRef = useRef(ids);
+  useEffect(() => {
+    idsRef.current = ids;
+  }, [ids]);
 
   const open = useCallback((id: string | null, focus: PendingFocus | null = null) => {
     pending.current = focus;
@@ -68,6 +92,67 @@ export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, i
     document.addEventListener("pointerdown", onPointerDown, true);
     return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [openId, open, containerRef]);
+
+  // Track a press held on a trigger; a drag (the pointer moves while held) opens the menu so the
+  // pointer can release on a row. A plain click is left to the trigger's own click handler, which
+  // keeps the editable-focus capture the Edit rows read intact.
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent): void => {
+      swallowClick.current = false;
+      // The glass popup's gate hands a synthetic press back on release; only a real one counts.
+      if (!event.isTrusted || event.button !== 0 || !(event.target instanceof Element)) return;
+      const box = containerRef.current;
+      if (!box) return;
+      const trigger = event.target.closest<HTMLElement>(TRIGGER_SELECTOR);
+      if (!trigger || !box.contains(trigger)) {
+        press.current = null;
+        return;
+      }
+      const id = idsRef.current[triggersOf(box).indexOf(trigger)];
+      if (id === undefined) return;
+      press.current = { pointerId: event.pointerId, id, trigger, dragOpened: false, x: event.clientX, y: event.clientY };
+    };
+    const onPointerMove = (event: PointerEvent): void => {
+      const held = press.current;
+      if (!held || held.dragOpened || event.pointerId !== held.pointerId) return;
+      if (Math.hypot(event.clientX - held.x, event.clientY - held.y) < DRAG_THRESHOLD_PX) return;
+      held.dragOpened = true;
+      open(held.id);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointermove", onPointerMove, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointermove", onPointerMove, true);
+    };
+  }, [open, containerRef]);
+
+  // The drag-select release: the browser fires its click on the common ancestor of press and
+  // release, so neither the trigger nor the row hears it — the release runs the row here.
+  useEffect(() => {
+    const onPointerUp = (event: PointerEvent): void => {
+      const held = press.current;
+      if (!held || event.pointerId !== held.pointerId || !(event.target instanceof Element)) return;
+      // Released on the trigger: the click that follows keeps or toggles the menu.
+      if (held.trigger.contains(event.target)) return;
+      press.current = null;
+      const box = containerRef.current;
+      const row = event.target.closest<HTMLElement>("[data-menu-id]");
+      if (!box || !row || !box.contains(row) || !row.closest('[role="menu"]')) return;
+      if (row.getAttribute("aria-disabled") === "true" || row.hasAttribute("aria-haspopup")) return;
+      swallowClick.current = true;
+      row.click();
+    };
+    const cancel = (): void => {
+      press.current = null;
+    };
+    document.addEventListener("pointerup", onPointerUp, true);
+    document.addEventListener("pointercancel", cancel, true);
+    return () => {
+      document.removeEventListener("pointerup", onPointerUp, true);
+      document.removeEventListener("pointercancel", cancel, true);
+    };
+  }, [containerRef]);
 
   const perform = useCallback((action: MenuKeyAction, event: KeyboardEvent<HTMLElement>): void => {
     const box = containerRef.current;
@@ -119,7 +204,18 @@ export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, i
   return {
     openId,
     subId,
-    toggle: (id) => open(openId === id ? null : id),
+    toggle: (id) => {
+      const held = press.current;
+      press.current = null;
+      // The drag-release already ran a row and closed the menu; this click is its retargeted tail.
+      if (swallowClick.current) {
+        swallowClick.current = false;
+        return;
+      }
+      // A drag opened this menu; the click on the title is its tail, not a second toggle.
+      if (held?.dragOpened && held.id === id) return;
+      open(openId === id ? null : id);
+    },
     hover: (id) => {
       if (!openId || openId === id) return;
       open(id);

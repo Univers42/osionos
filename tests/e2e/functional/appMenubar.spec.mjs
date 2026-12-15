@@ -46,6 +46,28 @@ const opened = (page) => page.evaluate(() => globalThis.__opened);
 // bar still PEEKS open under a pointer resting on the left edge (where a menu
 // row click leaves it), so the panel's visibility is not the state to assert.
 const sidebarToggle = (page) => bar(page).getByRole("button", { name: "Primary side bar" });
+// A row of the OPEN menu only: a panel leaving in the glass keeps its rows in the DOM (inert,
+// role removed), so a global data-menu-id query could match the one on its way out.
+const openItem = (page, id) => page.locator(`[role="menu"] [data-menu-id="${id}"]`);
+const bgOf = (locator) => locator.evaluate((el) => getComputedStyle(el).backgroundColor);
+const wearsFocusRing = (locator) => locator.evaluate((el) => el.matches(":focus-visible"));
+const TRANSPARENT = "rgba(0, 0, 0, 0)";
+
+// Press on a title, drag into the panel, release on a row: the macOS menu drag-select. The
+// release's click lands on the common ancestor, so the app runs the row from the pointerup.
+async function dragSelect(page, menu, id) {
+  const box = await trigger(page, menu).boundingBox();
+  const centreX = box.x + box.width / 2;
+  await page.mouse.move(centreX, box.y + box.height / 2);
+  await page.mouse.down();
+  // A drag opens the menu on its first move: nudge past the threshold, then aim at the row.
+  await page.mouse.move(centreX, box.y + box.height + 8, { steps: 2 });
+  const row = openItem(page, id);
+  await row.waitFor();
+  const target = await row.boundingBox();
+  await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
 
 async function openMenu(page, name) {
   // A resting pointer can hover a menu open, so the click may land on an
@@ -451,6 +473,72 @@ for (const look of LOOKS) {
       await page.keyboard.press("Alt+ArrowLeft");
       await expect(activeTabTitle(page)).not.toHaveAttribute("title", "Library");
       await expect(trigger(page, "File")).not.toBeFocused();
+    });
+
+    test("the open title's highlight is the glass, not a solid box; it clears on close and hover slide", async ({ page }) => {
+      await openMenu(page, "File");
+      const file = trigger(page, "File");
+      if (look.material) {
+        await expect(html(page)).toHaveAttribute("data-glass-controls", "refracting");
+        const panel = page.getByRole("menu");
+        await expect(panel).toHaveAttribute("data-glass-popup", "");
+        await expect(panel).toHaveAttribute("data-open", "");
+        await expect(file).toHaveAttribute("data-glass-anchor", "");
+        await expect.poll(() => panel.evaluate((node) => [...node.querySelectorAll(":scope > canvas")].some((canvas) => canvas.width > 0))).toBe(true);
+        await expect.poll(() => bgOf(panel)).toBe(TRANSPARENT);
+        await expect.poll(() => bgOf(file)).toBe(TRANSPARENT);
+      } else {
+        await expect.poll(() => bgOf(file)).not.toBe(TRANSPARENT);
+      }
+      await trigger(page, "Edit").hover();
+      await expect(trigger(page, "Edit")).toHaveAttribute("aria-expanded", "true");
+      await expect.poll(() => bgOf(file)).toBe(TRANSPARENT);
+      if (look.material) await expect.poll(() => bgOf(trigger(page, "Edit"))).toBe(TRANSPARENT);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await page.mouse.move(720, 450);
+      await expect.poll(() => bgOf(file)).toBe(TRANSPARENT);
+      await expect.poll(() => bgOf(trigger(page, "Edit"))).toBe(TRANSPARENT);
+    });
+
+    test("a pointer-opened title takes no focus ring; the keyboard's focus does", async ({ page }) => {
+      await openMenu(page, "File");
+      expect(await wearsFocusRing(trigger(page, "File"))).toBe(false);
+      await page.keyboard.press("Escape");
+      await page.locator("body").click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press("F10");
+      await expect(trigger(page, "File")).toBeFocused();
+      expect(await wearsFocusRing(trigger(page, "File"))).toBe(true);
+    });
+
+    test("a real mouse chooses a row: plain click, after a hover slide, and press-drag-release from the title", async ({ page }) => {
+      const before = await tabs(page).count();
+      // No settle wait: the row must take the click while the glass is still opening.
+      await openMenu(page, "File");
+      await openItem(page, "file.new-page").click();
+      await expect(tabs(page)).toHaveCount(before + 1);
+      await openMenu(page, "File");
+      await trigger(page, "Go").hover();
+      await expect(trigger(page, "Go")).toHaveAttribute("aria-expanded", "true");
+      await openItem(page, "go.library").click();
+      await expect(activeTabTitle(page)).toHaveAttribute("title", "Library");
+      // Press on a closed title, release on a row: the drag opens the menu and the row runs.
+      const beforeDrag = await tabs(page).count();
+      await dragSelect(page, "File", "file.new-page");
+      await expect(tabs(page)).toHaveCount(beforeDrag + 1);
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      // Press on an already-open title, release on another row.
+      await openMenu(page, "File");
+      await dragSelect(page, "File", "file.new-folder");
+      await expect(toast(page, "Folder created")).toBeVisible();
+    });
+
+    test("a row highlights under the pointer", async ({ page }) => {
+      await openMenu(page, "File");
+      const row = openItem(page, "file.new-page");
+      expect(await bgOf(row)).toBe(TRANSPARENT);
+      await row.hover();
+      await expect.poll(() => bgOf(row)).not.toBe(TRANSPARENT);
     });
   });
 }
