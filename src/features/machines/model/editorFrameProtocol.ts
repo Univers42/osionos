@@ -17,6 +17,8 @@ export const EDITOR_OPEN = "osionos-editor/open";
 export const EDITOR_PICK = "osionos-editor/pick";
 /** A frame shows Source Control for this computer's folders instead of the folder tree (groot ADR 0109 U3). */
 export const EDITOR_SCM = "osionos-editor/scm";
+/** A frame shows the Run panel's tasks for this computer's folders (groot ADR 0109 U4). */
+export const EDITOR_RUN = "osionos-editor/run";
 export const EDITOR_THEME = "osionos-editor/theme";
 export const EDITOR_OPEN_TAB = "osionos-editor/open-tab";
 export const EDITOR_TITLE = "osionos-editor/title";
@@ -65,6 +67,7 @@ export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string; why?: string }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_SCM }
+  | { type: typeof EDITOR_RUN }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
   | { type: typeof EDITOR_REVEAL_LINE; line: number; col: number }
   | { type: typeof EDITOR_HOST; key: string; item: FrameHostItem }
@@ -140,6 +143,7 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
   if (data.type === EDITOR_SCM) return { type: EDITOR_SCM };
+  if (data.type === EDITOR_RUN) return { type: EDITOR_RUN };
   if (data.type === EDITOR_OPEN) {
     const why = whyOf(data.why);
     return isKey(data.key) && why ? { type: EDITOR_OPEN, key: data.key, ...why } : null;
