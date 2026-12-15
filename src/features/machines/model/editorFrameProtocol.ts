@@ -38,11 +38,16 @@ export const EDITOR_HOST = "osionos-editor/host";
 export const EDITOR_REVEAL = "osionos-editor/reveal";
 /** A file frame asks the app to show its file in the Explorer view. */
 export const EDITOR_REVEAL_IN_EXPLORER = "osionos-editor/reveal-in-explorer";
+/** A preview's or a file tab's menu (HTML live preview HL11/HL12): a frame opens, shows or reveals the file a
+ *  key names, or the file `rel` names inside that file's folder. */
+export const EDITOR_PREVIEW_ACT = "osionos-editor/preview-act";
+export const PREVIEW_ACTS = ["preview", "livePreview", "source", "reveal"] as const;
+export type PreviewAct = (typeof PREVIEW_ACTS)[number];
 /** main's host items, run from root + rel (LF25): the only ones a message may name. */
 export const FRAME_HOST_ITEMS = ["copyPath", "copyRelPath", "reveal", "openTerminal"] as const;
 export type FrameHostItem = (typeof FRAME_HOST_ITEMS)[number];
 
-import { isPreviewUrl } from "../../../shared/lib/webTab/previewUrl";
+import { isPreviewRel, isPreviewUrl } from "../../../shared/lib/webTab/previewUrl";
 import { isDiskModelUri, readFrameDiagnostics, type FrameDiagnostic } from "./frameDiagnostics";
 
 const KEY = /^[a-z0-9]{16,32}$/;
@@ -68,7 +73,8 @@ export type AppToEditor =
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
   | { type: typeof EDITOR_REVEAL_LINE; line: number; col: number }
   | { type: typeof EDITOR_HOST; key: string; item: FrameHostItem }
-  | { type: typeof EDITOR_REVEAL; key: string };
+  | { type: typeof EDITOR_REVEAL; key: string }
+  | { type: typeof EDITOR_PREVIEW_ACT; key: string; action: PreviewAct; rel?: string };
 
 export type EditorToApp =
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string; side?: true; why?: string }
@@ -78,13 +84,14 @@ export type EditorToApp =
   | { type: typeof EDITOR_SHOW_TERMINAL }
   | { type: typeof EDITOR_READY }
   | { type: typeof EDITOR_DIAGNOSTICS; key: string; uri: string; items: FrameDiagnostic[] }
-  | { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file?: string };
+  | { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file?: string; live?: true };
 
 /** Beside the focused pane (the menu's Preview) or in it (Open Preview Full Size, a PDF opened). */
 export type PreviewPlacement = "beside" | "here";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 const isKey = (value: unknown): value is string => typeof value === "string" && KEY.test(value);
+const isPreviewAct = (value: unknown): value is PreviewAct => (PREVIEW_ACTS as readonly unknown[]).includes(value);
 const isHostItem = (value: unknown): value is FrameHostItem => (FRAME_HOST_ITEMS as readonly unknown[]).includes(value);
 // A base name, nothing that could carry a path: the page may only ever name the file's own name.
 const isTitle = (value: unknown): value is string =>
@@ -149,6 +156,10 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
   }
   if (data.type === EDITOR_REVEAL) return isKey(data.key) ? { type: EDITOR_REVEAL, key: data.key } : null;
   if (data.type === EDITOR_HOST) return isKey(data.key) && isHostItem(data.item) ? { type: EDITOR_HOST, key: data.key, item: data.item } : null;
+  if (data.type === EDITOR_PREVIEW_ACT) {
+    const rel = data.rel === undefined ? {} : isPreviewRel(data.rel) ? { rel: data.rel } : null;
+    return isKey(data.key) && isPreviewAct(data.action) && rel ? { type: EDITOR_PREVIEW_ACT, key: data.key, action: data.action, ...rel } : null;
+  }
   if (data.type === EDITOR_THEME) {
     const theme = readTheme(data.theme);
     return theme ? { type: EDITOR_THEME, theme } : null;
@@ -168,11 +179,12 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
   }
   if (data.type === EDITOR_OPEN_PREVIEW) {
     // `file` is the frame's opaque file key, so the page can tell two opens of one file apart from
-    // two files without ever learning a path (LP11); an older frame sends none.
+    // two files without ever learning a path (LP11); an older frame sends none. `live` asks main to
+    // reload the page on a save (HL4); anything but true is a plain preview.
     const placed = data.placement === "beside" || data.placement === "here";
     const filed = data.file === undefined || isKey(data.file);
     return placed && filed && isPreviewUrl(data.url) && isTitle(data.title)
-      ? { type: EDITOR_OPEN_PREVIEW, url: data.url, title: data.title, placement: data.placement as PreviewPlacement, ...(data.file === undefined ? {} : { file: data.file as string }) }
+      ? { type: EDITOR_OPEN_PREVIEW, url: data.url, title: data.title, placement: data.placement as PreviewPlacement, ...(data.file === undefined ? {} : { file: data.file as string }), ...(data.live === true ? { live: true as const } : {}) }
       : null;
   }
   if (data.type === EDITOR_OPEN_PAGE) {

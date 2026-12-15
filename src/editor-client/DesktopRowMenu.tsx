@@ -29,11 +29,11 @@ type Props = {
   onMakeReadOnly(): void;
   onOpenToSide(): void;
   /** Absent where nothing previews (a machine's frame): the items then do nothing. */
-  onPreview?(placement: PreviewPlacement): void;
+  onPreview?(placement: PreviewPlacement, live?: true): void;
   onClose(): void;
 };
 
-type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onOpenToSide(): void; onPreview?(placement: PreviewPlacement): void };
+type Handlers = { clip: ClipActions; onClipFailed(line: string): void; onHost(id: HostItemId): void; onAllowEdits(): void; onMakeReadOnly(): void; onOpenToSide(): void; onPreview?(placement: PreviewPlacement, live?: true): void };
 
 export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onOpenToSide, onPreview }: Handlers): Record<DesktopMenuItemId, () => void> {
   const told = (work: Promise<void>) => void work.catch((error: unknown) => onClipFailed(error instanceof Error ? error.message : String(error)));
@@ -41,6 +41,7 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
     open: request.open,
     openToSide: onOpenToSide,
     preview: () => onPreview?.("beside"),
+    livePreview: () => onPreview?.("beside", true),
     previewFull: () => onPreview?.("here"),
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
