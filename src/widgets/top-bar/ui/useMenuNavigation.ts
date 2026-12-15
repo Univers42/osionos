@@ -63,8 +63,10 @@ export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, i
     const onPointerDown = (event: PointerEvent): void => {
       if (!containerRef.current?.contains(event.target as Node)) open(null);
     };
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    // Capture: page content (blocks, the canvas) stops pointerdown propagation, so a bubble
+    // listener never hears a press on it and the menu would stay open (owner report 2026-12-15).
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, [openId, open, containerRef]);
 
   const perform = useCallback((action: MenuKeyAction, event: KeyboardEvent<HTMLElement>): void => {
