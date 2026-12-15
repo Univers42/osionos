@@ -5,10 +5,12 @@ import { GitBranch, RefreshCw } from "lucide-react";
 import React from "react";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { branchLabel, diffLines, refusalCopy, scmGroups, type DiffLine, type ScmCommit, type ScmFile, type ScmGroups, type ScmStatus } from "./scmModel";
+import { useArmGate } from "./armGate";
+import { branchLabel, diffLines, refusalCopy, scmGroups, type DiffLine, type ScmCommit, type ScmFile, type ScmGroups, type ScmStatus, WRITE_HELD_NOTE, writeControls } from "./scmModel";
+import { ScmCommitBox, ScmStageButton, useScmWriter, type ScmWriter } from "./ScmWrite";
 import type { EditorSession } from "./session";
 
-type Root = { id: string; label: string; missing?: boolean };
+type Root = { id: string; label: string; missing?: boolean; allowEdits?: boolean };
 type Shown = { rel: string; staged: boolean; lines: DiffLine[] | null; error: string | null };
 type Props = { session: EditorSession; epoch: number };
 
@@ -34,13 +36,21 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
   const [error, setError] = React.useState<string | null>(null);
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [reads, setReads] = React.useState(0);
+  const [notice, setNotice] = React.useState<string | null>(null);
+  const viewRef = React.useRef<HTMLDivElement>(null);
+  const armed = useArmGate(session.desktop === true, viewRef);
+  const refresh = React.useCallback(() => setReads((count) => count + 1), []);
+  const writer = useScmWriter(session, rootId, refresh, setNotice);
 
-  React.useEffect(() => {
+  // The owner's allow-edits yes arrives as a roots change, so the write controls follow it (LF34).
+  const loadRoots = React.useCallback(() => {
     session.client.request("roots", {}).then(
       (answer) => setRoots(((answer.roots as Root[] | undefined) ?? []).filter((root) => !root.missing)),
       () => setRoots([]),
     );
-  }, [session.client, epoch]);
+  }, [session.client]);
+  React.useEffect(loadRoots, [loadRoots, epoch]);
+  React.useEffect(() => session.client.onRootsChanged(loadRoots), [session.client, loadRoots]);
   React.useEffect(() => {
     if (roots && !roots.some((root) => root.id === rootId)) setRootId(roots[0]?.id ?? null);
   }, [roots, rootId]);
@@ -84,12 +94,17 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
       </div>
     );
   }
-  const refresh = () => setReads((count) => count + 1);
+  const root = roots.find((each) => each.id === rootId);
+  const writes = writeControls(status?.canWrite === true, root?.allowEdits);
+  const stager = writes === "shown" ? { writer, armed } : null;
   return (
-    <div data-scm-view="" className="flex h-full min-h-0 flex-col text-xs text-[var(--osio-fg-default)]">
-      <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); }} status={status} onRefresh={refresh} />
+    <div ref={viewRef} data-scm-view="" className="flex h-full min-h-0 flex-col text-xs text-[var(--osio-fg-default)]">
+      <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); }} status={status} onRefresh={refresh} />
       {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
-      {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} /> : null}
+      {status && writes === "shown" ? <ScmCommitBox writer={writer} armed={armed} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
+      {status && writes === "ask" ? <p className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{WRITE_HELD_NOTE}</p> : null}
+      {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
+      {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} /> : null}
       {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} />}
     </div>
   );
@@ -109,9 +124,9 @@ const ScmHeader: React.FC<HeaderProps> = ({ roots, rootId, onRoot, status, onRef
   </div>
 );
 
-type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void };
+type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void; stager: { writer: ScmWriter; armed: boolean } | null };
 
-const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen }) => {
+const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager }) => {
   const groups = scmGroups(status.files);
   if (status.files.length === 0) return <p className="px-2 py-2 text-[var(--osio-fg-muted)]">No changes.</p>;
   return (
@@ -123,11 +138,12 @@ const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen }) => {
             {groups[group.key].map((file) => {
               const current = shown?.rel === file.rel && shown.staged === group.staged;
               return (
-                <li key={file.rel}>
-                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex w-full items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)}>
+                <li key={file.rel} className="flex items-center">
+                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)}>
                     <span className="min-w-0 flex-1 truncate">{file.from ? `${file.from} → ${file.rel}` : file.rel}</span>
                     <span className="shrink-0 font-mono text-[var(--osio-fg-muted)]">{codeOf(file, group.staged)}</span>
                   </button>
+                  {stager ? <ScmStageButton writer={stager.writer} armed={stager.armed} rel={file.rel} staged={group.staged} /> : null}
                 </li>
               );
             })}

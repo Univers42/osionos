@@ -5,7 +5,7 @@ import test from "node:test";
 
 import { EDITOR_SCM, readAppToEditor } from "../../src/features/machines/model/editorFrameProtocol.ts";
 import { wireError } from "../../src/features/ide/vfs/nodeFsClient.ts";
-import { branchLabel, diffLines, MACHINE_NOTE, refusalCopy, scmGroups, type ScmFile } from "../../src/editor-client/scmModel.ts";
+import { branchLabel, commitMessageProblem, diffLines, MACHINE_NOTE, refusalCopy, scmGroups, writeControls, type ScmFile } from "../../src/editor-client/scmModel.ts";
 
 const file = (rel: string, x: string, y: string, extra: Partial<ScmFile> = {}): ScmFile => ({ rel, x, y, ...extra });
 
@@ -56,4 +56,23 @@ test("a huge diff is cut and says so", () => {
 test("the app may turn a files frame into the Source Control view, and the message carries nothing else", () => {
   assert.deepEqual(readAppToEditor({ type: EDITOR_SCM, root: "/etc" }), { type: EDITOR_SCM });
   assert.equal(readAppToEditor({ type: "osionos-editor/scm-x" }), null);
+});
+
+test("a commit message main would refuse is caught before it is sent (WB34)", () => {
+  assert.equal(commitMessageProblem("fix: a typo\n\nbody"), null);
+  assert.match(commitMessageProblem("  \n") ?? "", /message/);
+  assert.match(commitMessageProblem("a\0b") ?? "", /character/);
+  assert.equal(commitMessageProblem("é".repeat(4096)), null);
+  assert.match(commitMessageProblem("é".repeat(4097)) ?? "", /8 KiB/);
+});
+
+test("stage and commit show only when main writes and the folder's owner allowed edits (WB36, LF34)", () => {
+  assert.equal(writeControls(false, true), "none");
+  assert.equal(writeControls(true, false), "ask");
+  assert.equal(writeControls(true, true), "shown");
+  assert.equal(writeControls(true, undefined), "ask");
+});
+
+test("a write main held for want of the owner's yes reads as that, not as a read failure", () => {
+  assert.match(refusalCopy(wireError("ReadOnly")), /Allow edits/);
 });

@@ -43,9 +43,30 @@ const WHY_COPY: Record<string, string> = {
   machine: MACHINE_NOTE,
 };
 
+const HELD = "Allow edits for this folder in the Explorer to stage and commit here.";
+
 export function refusalCopy(error: unknown): string {
-  const why = isFsError(error) ? error.detail : undefined;
-  return (why && WHY_COPY[why]) || "Source control could not read this folder.";
+  if (!isFsError(error)) return "Source control could not read this folder.";
+  if (error.detail && WHY_COPY[error.detail]) return WHY_COPY[error.detail];
+  // A bare ReadOnly is main's editable() refusing a root whose owner has not said yes (LF34).
+  return error.code === "ReadOnly" ? HELD : "Source control could not read this folder.";
+}
+
+/** WB36 then LF34: none while main takes no git write; ask until the owner allowed edits here. */
+export function writeControls(mainWrites: boolean, allowEdits: boolean | undefined): "none" | "ask" | "shown" {
+  if (!mainWrites) return "none";
+  return allowEdits === true ? "shown" : "ask";
+}
+
+export const WRITE_HELD_NOTE = HELD;
+const MAX_COMMIT_BYTES = 8 * 1024;
+
+/** Main's own WB34 checks, run first so the person reads why instead of a refusal. */
+export function commitMessageProblem(message: string): string | null {
+  if (message.trim() === "") return "Write a commit message first.";
+  if (message.includes("\0")) return "The message holds a character git cannot take.";
+  if (new TextEncoder().encode(message).length > MAX_COMMIT_BYTES) return "The message is longer than 8 KiB.";
+  return null;
 }
 
 export type DiffLine = { text: string; kind: "add" | "del" | "hunk" | "meta" | "context" };
