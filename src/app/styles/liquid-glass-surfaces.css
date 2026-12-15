@@ -44,14 +44,20 @@
      ends of the tab strips), and no two overlap (the test checks their boxes): the strongest
      colour anywhere on the canvas is one light at its own strength, which is what the chrome
      tint is sized against. Static: no animation, no fixed attachment. The grain is 7% noise,
-     so gradients this wide do not band in 8 bits. */
+     so gradients this wide do not band in 8 bits.
+     The lights sit behind --osio-glass-lights: a theme's canvas-backdrop replaces them with its
+     own image (themeCompile.mjs writes the property inline on <html>, which beats this sheet),
+     so a backdrop wins in this material too instead of losing to hue-turned corner lights. The
+     fallback is exactly today's four lights, so a theme without a backdrop renders unchanged.
+     The grain and the window base stay either way. */
   :root[data-material="liquid-glass"] [data-osio-shell] {
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-      radial-gradient(48% 56% at 12% 8%, color-mix(in srgb, var(--lg-light) 64%, transparent), transparent 72%),
-      radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
-      radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
-      radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%),
+      var(--osio-glass-lights,
+        radial-gradient(48% 56% at 12% 8%, color-mix(in srgb, var(--lg-light) 64%, transparent), transparent 72%),
+        radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
+        radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
+        radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%)),
       var(--osio-window-base, var(--osio-bg-canvas));
   }
 }
