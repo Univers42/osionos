@@ -74,3 +74,27 @@ test("P11: typed text reaches the screen before the glass's frame, recorded in V
   assert.ok(engine.includes("if (typed && !yielded) {"));
   assert.match(record, /\*\*P11, typing comes first\*\*/);
 });
+
+// G4-7a-3: the files edition gets the popup glass with motion on; reduced motion keeps the CSS panel.
+test("G4-7a: popups glass in the files edition, never under reduced motion; a Button's lens stays small there", async () => {
+  const { glassMotionReduced, glassSmallLens } = await import("../../packages/osionos-ui/src/glass/glassMaterial.ts");
+  const provider = readFileSync("packages/osionos-ui/src/glass/GlassPopupProvider.tsx", "utf8");
+  assert.match(provider, /const still = useGlassMotionReduced\(\);/);
+  assert.doesNotMatch(provider, /useGlassSmallLens/);
+  const host = globalThis as unknown as { window?: unknown; document?: unknown };
+  const saved = { window: host.window, document: host.document };
+  const look = (dataset: Record<string, string>, osReduces: boolean) => {
+    host.window = { matchMedia: () => ({ matches: osReduces }) };
+    host.document = { documentElement: { dataset } };
+    return { reduced: glassMotionReduced(), small: glassSmallLens() };
+  };
+  try {
+    assert.deepEqual(look({ osioFilesFrames: "" }, false), { reduced: false, small: true }, "files edition: popups glass, Buttons small");
+    assert.deepEqual(look({ osioFilesFrames: "", motion: "reduce" }, false), { reduced: true, small: true });
+    assert.deepEqual(look({}, true), { reduced: true, small: true }, "the OS's reduced motion");
+    assert.deepEqual(look({ motion: "full" }, true), { reduced: false, small: false }, "the app's full motion wins");
+  } finally {
+    host.window = saved.window;
+    host.document = saved.document;
+  }
+});
