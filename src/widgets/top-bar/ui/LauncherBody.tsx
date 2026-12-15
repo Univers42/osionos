@@ -29,7 +29,7 @@ import { createKeyBuffer, type LauncherKeyHandler } from "../model/launcherKeyBu
 import { routeInputKey } from "../model/launcher/completionKeys";
 import { isModChord } from "../model/launcherNav";
 import { paletteModeLabel, parsePaletteQuery, type PaletteMode } from "../model/paletteModes";
-import { usePalette } from "../model/usePalette";
+import { launcherExpanded, usePalette } from "../model/usePalette";
 import { useLauncherFrecency } from "../model/useLauncherFrecency";
 import { useSiteVisits } from "../model/useSiteVisits";
 import { useInlineCompletion } from "../model/useInlineCompletion";
@@ -39,6 +39,7 @@ import { useAiGuess } from "../model/useAiGuess";
 import { firstGray } from "../model/launcher/completion";
 import { localCompletion } from "../model/launcher/completionIndex";
 import { CompletionOverlay } from "./CompletionOverlay";
+import { LAUNCHER_PLACEHOLDER, LauncherShortcut } from "./LauncherTrigger";
 import type { SettingsTable } from "../model/usePaletteResults";
 import type { ViewDone } from "./LauncherViews";
 
@@ -78,20 +79,22 @@ function usePrefetchResults(): void {
   }, []);
 }
 
-export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, inputRef: givenRef, touch = false }) => {
-  const { open, query, focusSeq, views, announcement, setQuery, setOpen, openCommand, close, popView } = usePalette();
-  const ownRef = useRef<HTMLInputElement>(null);
-  const inputRef = givenRef ?? ownRef;
-  const frecency = useLauncherFrecency(open);
-  const visits = useSiteVisits(open);
+type InputRef = React.RefObject<HTMLInputElement | null>;
+type Palette = ReturnType<typeof usePalette.getState>;
+
+function useLauncherKeys(inputRef: InputRef, focusSeq: number, showList: boolean) {
   const keyHandler = useRef<LauncherKeyHandler | null>(null);
   const earlyKeys = useRef(createKeyBuffer());
-  useEffect(() => { const keys = earlyKeys.current; return () => keys.clear(); }, []);
+  // An Enter waiting for the lazy chunk must not run against a new query after a clear.
+  useLayoutEffect(() => {
+    if (!showList) return undefined;
+    const keys = earlyKeys.current;
+    return () => keys.clear();
+  }, [showList]);
   const registerKeys = useCallback((handler: LauncherKeyHandler | null) => {
     keyHandler.current = handler;
     if (handler && earlyKeys.current.size() > 0) earlyKeys.current.drain(keyHandler, inputRef);
   }, [inputRef]);
-  usePrefetchResults();
 
   // Layout effect: the focus lands before the browser paints the open, and before
   // the next key event is dispatched. The caret goes to the end, never a selection:
@@ -111,17 +114,14 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
     const popsOnBackspace = event.key === "Backspace" && event.target === input && input !== null && shouldPopOnBackspace(input);
     if (event.key !== "Escape" && !popsOnBackspace) return;
     event.preventDefault();
-    popView();
+    usePalette.getState().popView();
   }
+  return { keyHandler, earlyKeys, registerKeys, onStackKeys };
+}
 
-  const closeLauncher: ViewDone = (moved) => {
-    if (moved) forgetFocus();
-    setQuery("");
-    if (touch) setOpen(false);
-    else close();
-  };
-
-  const showList = open || !touch;
+function useLauncherSuggestions(commands: PaletteCommand[], { open, query, views, setQuery }: Palette) {
+  const frecency = useLauncherFrecency(open);
+  const visits = useSiteVisits(open);
   const { mode } = parsePaletteQuery(query, { messages: isUnifiedSearchEnabled() });
   const top = views.at(-1)?.view;
   const form = top && isFormView(top) ? top : undefined;
@@ -135,7 +135,22 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const ai = useAiGuess({ open, query, mode, formOpen: form !== undefined, earlierGray });
   const later = useMemo(() => [...web.candidates, ...ai.candidates], [web.candidates, ai.candidates]);
   const completion = useInlineCompletion({ open, query, setQuery, mode, sources, later });
+  return { mode, top, form, frecency, visits, web, ai, completion };
+}
 
+interface LauncherFieldProps {
+  inputRef: InputRef;
+  touch: boolean;
+  showList: boolean;
+  palette: Palette;
+  suggestions: ReturnType<typeof useLauncherSuggestions>;
+  keys: ReturnType<typeof useLauncherKeys>;
+}
+
+function inputHandlers({ inputRef, touch, showList, palette, suggestions, keys }: LauncherFieldProps) {
+  const { views, openCommand, setOpen } = palette;
+  const { ai, completion, form } = suggestions;
+  const { keyHandler, earlyKeys } = keys;
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>): void {
     if (event.nativeEvent.isComposing) return;
     if (event.key === "Escape") ai.abort();
@@ -152,48 +167,72 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
       escape: touch && views.length === 0 ? () => { setOpen(false); inputRef.current?.blur(); } : undefined,
     });
   }
+  function onBlur(event: React.FocusEvent<HTMLInputElement>): void {
+    ai.abort();
+    const state = usePalette.getState();
+    // A form hides the input, and the action panel takes focus inside the same dialog.
+    if (!state.open || state.views.some((frame) => isFormView(frame.view))) return;
+    if (touch) setOpen(false);
+    else if (!event.currentTarget.closest('[role="dialog"]')?.contains(event.relatedTarget)) state.close();
+  }
+  return { onKeyDown, onBlur };
+}
+
+function LauncherInput(props: LauncherFieldProps) {
+  const { inputRef, touch, palette, suggestions } = props;
+  const { query, setQuery, setOpen } = palette;
+  const { mode, completion } = suggestions;
+  const named = mode !== "search";
+  const box = cx(touch ? "h-11 rounded-md border pl-10 text-base" : "h-8 pl-10 text-sm font-medium", named ? "pr-28" : "pr-4");
+  return (
+    <>
+      <input
+        name="search-pages-or-run"
+        ref={inputRef}
+        type="text"
+        role="combobox"
+        aria-expanded={false}
+        aria-autocomplete={completion.sourceOn ? "both" : "list"}
+        aria-label={touch ? LAUNCHER_PLACEHOLDER : "Search"}
+        aria-labelledby={touch ? undefined : "osio-launcher-label"}
+        aria-keyshortcuts={touch ? undefined : "Control+K Meta+K"}
+        aria-describedby={named ? "osio-topbar-mode" : undefined}
+        placeholder={touch ? "Search, or type ? for modes" : LAUNCHER_PLACEHOLDER}
+        autoComplete="off"
+        spellCheck={false}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onFocus={touch ? () => setOpen(true) : undefined}
+        {...inputHandlers(props)}
+        {...completion.inputProps}
+        className={cx(
+          box, "w-full text-[var(--osio-fg-default)] focus-visible:outline-none",
+          touch ? "border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] placeholder:text-[var(--osio-fg-subtle)]"
+            : "bg-transparent placeholder:text-[var(--osio-fg-muted)]",
+          touch && "focus-visible:ring-2 focus-visible:ring-[var(--osio-accent)]",
+        )}
+      />
+      <CompletionOverlay inputRef={inputRef} query={query} gray={completion.gray} boxClassName={box} />
+    </>
+  );
+}
+
+function LauncherField(props: LauncherFieldProps) {
+  const { touch, showList, palette: { open, announcement }, suggestions: { mode, completion, form } } = props;
   const Icon = MODE_ICONS[mode];
   const named = mode !== "search";
   const label = paletteModeLabel(mode);
-  const box = cx(touch ? "h-11 rounded-md border pl-10 text-base" : "h-10 pl-10 text-base", named ? "pr-28" : "pr-4");
+  const searchInk = touch ? "text-[var(--osio-fg-subtle)]" : "text-[var(--osio-fg-muted)] opacity-70";
   return (
-    <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
+    <>
       <div hidden={form !== undefined} data-launcher-input="" className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
         <Icon
-          size={16}
+          size={touch ? 16 : 15}
           aria-hidden
-          className={cx("pointer-events-none absolute left-4 shrink-0", named ? "text-[var(--osio-accent-text)]" : "text-[var(--osio-fg-subtle)]")}
+          className={cx("pointer-events-none absolute left-4 shrink-0", named ? "text-[var(--osio-accent-text)]" : searchInk)}
         />
-        <input
-          name="search-pages-or-run"
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-expanded={false}
-          aria-autocomplete={completion.sourceOn ? "both" : "list"}
-          aria-label="Search pages or run a command"
-          aria-describedby={named ? "osio-topbar-mode" : undefined}
-          placeholder="Search, or type ? for modes"
-          autoComplete="off"
-          spellCheck={false}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onFocus={touch ? () => setOpen(true) : undefined}
-          // A form view hides the input, which blurs it: that must not close the bar under the form.
-          onBlur={() => {
-            ai.abort();
-            if (touch && !usePalette.getState().views.some((frame) => isFormView(frame.view))) setOpen(false);
-          }}
-          onKeyDown={onKeyDown}
-          {...completion.inputProps}
-          className={cx(
-            box,
-            touch ? "border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)]" : "bg-transparent",
-            "w-full text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none",
-            touch && "focus-visible:ring-2 focus-visible:ring-[var(--osio-accent)]",
-          )}
-        />
-        <CompletionOverlay inputRef={inputRef} query={query} gray={completion.gray} boxClassName={box} />
+        <LauncherInput {...props} />
+        {!touch && !showList && <LauncherShortcut />}
         {named && (
           <span
             id="osio-topbar-mode"
@@ -209,6 +248,30 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
       <span className="sr-only" aria-live="polite">{open ? completion.live : ""}</span>
       {/* Speaks each push and pop of a view (LC18). */}
       <span className="sr-only" aria-live="polite">{open ? announcement : ""}</span>
+    </>
+  );
+}
+
+export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, inputRef: givenRef, touch = false }) => {
+  const palette = usePalette();
+  const { open, focusSeq, views, setQuery, setOpen, close, popView } = palette;
+  const ownRef = useRef<HTMLInputElement>(null);
+  const inputRef = givenRef ?? ownRef;
+  const showList = touch ? open : launcherExpanded(palette);
+  const keys = useLauncherKeys(inputRef, focusSeq, showList);
+  const suggestions = useLauncherSuggestions(commands, palette);
+  const { mode, top, form, frecency, visits, web } = suggestions;
+  usePrefetchResults();
+
+  const closeLauncher: ViewDone = (moved) => {
+    if (moved) forgetFocus();
+    setQuery("");
+    if (touch) setOpen(false);
+    else close();
+  };
+  return (
+    <div data-palette-mode={mode} onKeyDown={keys.onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
+      <LauncherField inputRef={inputRef} touch={touch} showList={showList} palette={palette} keys={keys} suggestions={suggestions} />
       {showList && (
         <div key={views.length} data-launcher-list className={cx("flex min-h-0 flex-col", top && "osio-launcher-view-in")}>
           {top && (
@@ -222,7 +285,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
           <Suspense fallback={null}>
             {form
               ? <LauncherViews view={form} commands={commands} onDone={closeLauncher} />
-              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={registerKeys} touch={touch} frecency={frecency} visits={visits} web={web} />}
+              : <LauncherResults commands={commands} settings={settings} inputRef={inputRef} registerKeys={keys.registerKeys} touch={touch} frecency={frecency} visits={visits} web={web} />}
           </Suspense>
         </div>
       )}
