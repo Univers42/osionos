@@ -47,7 +47,9 @@ const KEY = /^[a-z0-9]{16,32}$/;
 // A page id as the local page API serves it: a UUID, or one with the mark of a duplicated file.
 const PAGE_ID = /^[0-9a-f-]{36}(~copy-[0-9a-f]{8})?$/;
 const MAX_TITLE = 255;
-const THEME_ATTRIBUTES = ["theme", "palette", "accent", "density", "radius", "uiScale"] as const;
+// `material` and `motion` too: without them a files frame painted the plain material's text inks
+// beside the Liquid Glass explorer it sits in, and kept moving under "reduce motion".
+const THEME_ATTRIBUTES = ["theme", "palette", "accent", "density", "radius", "uiScale", "material", "motion"] as const;
 const THEME_VALUE = /^[a-z0-9-]{1,32}$/;
 const ACCENT_HUE = /^\d{1,3}(\.\d+)?$/;
 

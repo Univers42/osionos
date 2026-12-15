@@ -174,7 +174,7 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const pageIdOf = React.useCallback((rel: string, kind: string) => (kind === "dir" ? undefined : `${root.id}:${rel}`), [root.id]);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden" onKeyDown={onClipKey}>
+    <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden px-2" onKeyDown={onClipKey}>
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
       <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true, handle } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}

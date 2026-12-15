@@ -17,6 +17,10 @@ import { useExplorer } from "./explorerContext";
 import type { VisibleItem } from "../model/explorerRows";
 import { languageForFileName } from "../model/ideLanguages";
 
+// A language's brand colour pulled toward the theme's ink: the brand alone vanished on one theme or
+// the other (C's grey and Markdown's navy on dark, JavaScript's yellow on light).
+const glyphInk = (accent: string): string => `color-mix(in oklab, ${accent} 55%, var(--osio-fg-default))`;
+
 // Same icon box as SidebarNavItem so a file row and a page row line up.
 const GLYPH_BOX = "flex h-[22px] w-[22px] shrink-0 items-center justify-center opacity-70";
 // Tucks the chevron slot toward its icon: the row's gap-2 is wider than a tree wants.
@@ -40,7 +44,7 @@ export const ExplorerRowIcon: React.FC<{ item: VisibleItem; open: boolean; pageI
     <>
       <span className={CHEVRON_SLOT} aria-hidden="true" />
       <span className={GLYPH_BOX}>
-        {kind !== "page" && <FileCode2 size={14} style={{ color: languageForFileName(name).accent }} />}
+        {kind !== "page" && <FileCode2 size={14} style={{ color: glyphInk(languageForFileName(name).accent) }} />}
         {kind === "page" && (pageId && PageGlyph ? <PageGlyph pageId={pageId} /> : <FileText size={14} />)}
       </span>
     </>

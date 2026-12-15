@@ -62,7 +62,7 @@ export function isActivePanel(value: unknown): value is ActivePanel {
 
 export const PANEL_MIN_WIDTH = 160;
 export const PANEL_MAX_WIDTH = 480;
-const clampPanelWidth = (width: number) =>
+export const clampPanelWidth = (width: number) =>
   Math.min(PANEL_MAX_WIDTH, Math.max(PANEL_MIN_WIDTH, width));
 
 interface UIStore {

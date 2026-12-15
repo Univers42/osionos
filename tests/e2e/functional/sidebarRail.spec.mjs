@@ -91,6 +91,21 @@ test.describe("activity rail sidebar", () => {
     await expect(explorer(page)).toBeHidden();
   });
 
+  // Explorer fit (2026-12-15): the content kept its width through the drag and jumped on release.
+  test("the panel's content follows the edge during a drag, not only on release", async ({ page, baseURL }) => {
+    await gotoDocked(page, baseURL);
+    const content = page.locator("[data-osio-sidebar-card] > div").first();
+    const before = (await content.boundingBox()).width;
+    const handle = await page.getByRole("separator", { name: "Resize sidebar" }).boundingBox();
+    const y = handle.y + 80;
+    await page.mouse.move(handle.x + handle.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + 120, y, { steps: 8 });
+    await expect.poll(async () => (await content.boundingBox()).width, "wider while the button is still down").toBeGreaterThan(before + 60);
+    await page.mouse.up();
+    await expect.poll(async () => (await content.boundingBox()).width).toBeGreaterThan(before + 60);
+  });
+
   test("dragging the edge narrow folds to the rail; dragging the rail edge left hides it", async ({ page, baseURL }) => {
     await gotoDocked(page, baseURL);
     await dragHandleTo(page, 70);

@@ -143,7 +143,8 @@ const StackHeader: React.FC<{ section: ExplorerStackSection; bodyId: string; onT
       >
         <Chevron size={14} aria-hidden="true" className="shrink-0 opacity-70" />
         <span aria-hidden="true" className="flex shrink-0 items-center opacity-80">{section.icon}</span>
-        <span className="truncate">{section.title}</span>
+        {/* The name keeps its room and the path gives way first: both shrinking alike cut "disk-smoke" to "disk…". */}
+        <span className="max-w-full shrink-0 truncate">{section.title}</span>
         {section.detail && <span className="min-w-0 truncate text-[var(--osio-fg-subtle)]">{section.detail}</span>}
         {section.status}
       </button>
