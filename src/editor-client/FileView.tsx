@@ -36,6 +36,7 @@ import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { FileStatusBar } from "./FileStatusBar";
 import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
 import { useFileWrite } from "./useFileWrite";
+import { useMakeWritable } from "./useMakeWritable";
 import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, shownSaveState, type SaveState } from "./SaveNotice";
 import type { EditorSession } from "./session";
 
@@ -189,10 +190,15 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
       setSaveState("locked");
     }
   }, [session.client, file.root, save, setLockedBy]);
+  const checkDirty = React.useCallback(() => {
+    const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId();
+    return version !== undefined && isDirty(ledger.current, version);
+  }, []);
+  const onMakeWritable = useMakeWritable({ client: session.client, root: file.root, rel: file.rel, osReadOnly, refresh, allowEdits, save, isDirty: checkDirty, tell: onNotice });
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
+      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} onMakeWritable={onMakeWritable} />
       {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}

@@ -142,13 +142,13 @@ const clip: ClipActions = { copy: async () => undefined, cut: async () => undefi
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names each item, and a held item is aria-disabled and points at its reason", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onMakeFileReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
   assert.match(html, /role="menu"/);
   assert.match(html, /aria-label="Close menu"/);
-  assert.deepEqual(menuItems(html), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make read-only"]);
+  assert.deepEqual(menuItems(html), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make file read-only", "Make read-only"]);
   // Five lines part six groups: open/create, reveal/terminal, clip, paths, rename/delete, the edits switch.
   assert.equal(html.match(/role="separator"/g)?.length, 5);
-  assert.equal(html.match(/aria-disabled="true"/g)?.length, 6);
+  assert.equal(html.match(/aria-disabled="true"/g)?.length, 7);
   const described = html.match(/aria-describedby="([^"]+)"/);
   assert.ok(described);
   assert.match(html, new RegExp(`id="${described[1]}"[^>]*>${HELD.unarmed}`));
@@ -163,9 +163,9 @@ test("the desktop menu of an open, armed folder has nothing disabled", () => {
 test("each item reaches its runner: the host items go to main by id, Open and Collapse stay in the tree", () => {
   const calls: string[] = [];
   const at = { ...request("page"), open: () => calls.push("open"), collapseAll: () => calls.push("collapse"), create: (kind: string) => calls.push(`create:${kind}`) };
-  const run = menuRunners(at, { clip, onClipFailed: () => undefined, onHost: (id) => calls.push(`host:${id}`), onAllowEdits: () => calls.push("allow"), onMakeReadOnly: () => calls.push("readOnly"), onOpenToSide: () => calls.push("side") });
-  for (const id of ["open", "openToSide", "newFile", "reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "allowEdits", "makeReadOnly"] as const) run[id]();
-  assert.deepEqual(calls, ["open", "side", "create:file", "host:reveal", "host:openTerminal", "host:copyPath", "host:copyRelPath", "collapse", "allow", "readOnly"]);
+  const run = menuRunners(at, { clip, onClipFailed: () => undefined, onHost: (id) => calls.push(`host:${id}`), onAllowEdits: () => calls.push("allow"), onMakeReadOnly: () => calls.push("readOnly"), onMakeFileReadOnly: (rel) => calls.push(`fileReadOnly:${rel}`), onOpenToSide: () => calls.push("side") });
+  for (const id of ["open", "openToSide", "newFile", "reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "allowEdits", "makeFileReadOnly", "makeReadOnly"] as const) run[id]();
+  assert.deepEqual(calls, ["open", "side", "create:file", "host:reveal", "host:openTerminal", "host:copyPath", "host:copyRelPath", "collapse", "allow", "fileReadOnly:notes/a.md", "readOnly"]);
 });
 
 test("the web tree's menu is unchanged: Rename and Delete, plus Open in Terminal on a folder", () => {
