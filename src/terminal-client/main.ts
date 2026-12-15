@@ -24,8 +24,7 @@ import { createLocalPtyProcess } from "../features/ide/model/localPtyProcess";
 import { ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
 import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPortRouter";
 import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
-import { terminalModeServices, terminalWorkbenchOptions } from "./services";
-import type { ClipboardRead } from "./mainClipboard";
+import { terminalModeServices, terminalWorkbenchOptions, type FromMain } from "./services";
 import { offerCreateInPanelMenu } from "./panelMenu";
 import { themeHolder } from "./themeHolder";
 import { THEME_MESSAGE, startOnTheWeb } from "./web";
@@ -136,11 +135,11 @@ function terminalSettings(colors: TerminalColors) {
   };
 }
 
-async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, readClipboard?: ClipboardRead) {
+async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, fromMain: FromMain = {}) {
   if (colors.background && !theme.current()) document.body.style.background = colors.background;
   offerCreateInPanelMenu();
   if (location.protocol === "app:") await initUserKeybindings(DESKTOP_TERMINAL_KEYBINDINGS);
-  await initialize(terminalModeServices(new LocalShellBackend(api) as never, readClipboard), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
+  await initialize(terminalModeServices(new LocalShellBackend(api) as never, fromMain), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
   theme.started();
   const layout = await getService(IWorkbenchLayoutService);
   // VS Code's panel is the whole page: hiding it would leave the dock blank.
@@ -195,7 +194,7 @@ function startInView(api: LocalPtyApi) {
   const channel = new MessageChannel();
   const router = servePtyToFrame(channel.port1, view.api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
   window.addEventListener("message", (event) => router.offer(event));
-  void start(ptyApiOverPort(channel.port2), {}, false, api.readClipboard).then(() => { panelUp = true; }, showFailure);
+  void start(ptyApiOverPort(channel.port2), {}, false, { readClipboard: api.readClipboard, popMenu: api.popMenu }).then(() => { panelUp = true; }, showFailure);
 }
 async function openHeldTerminal() {
   const terminals = await getService(ITerminalService);

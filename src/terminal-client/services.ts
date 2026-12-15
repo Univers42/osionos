@@ -21,8 +21,12 @@ import getViewsServiceOverride from "@codingame/monaco-vscode-views-service-over
 import getWorkspaceTrustOverride from "@codingame/monaco-vscode-workspace-trust-service-override";
 import type { ITerminalBackend } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
 import { mainClipboardOverride, type ClipboardRead } from "./mainClipboard";
+import { nativeContextMenuOverride, type MenuPop } from "./nativeMenu";
 
-export function terminalModeServices(backend: ITerminalBackend, readClipboard?: ClipboardRead): IEditorOverrideServices {
+/** What the files edition's view takes from main: its clipboard read and its menu. */
+export type FromMain = { readClipboard?: ClipboardRead; popMenu?: MenuPop };
+
+export function terminalModeServices(backend: ITerminalBackend, { readClipboard, popMenu }: FromMain = {}): IEditorOverrideServices {
   return {
     ...getBaseServiceOverride(),
     // First: it spreads its own keybindings override, which the one below must replace.
@@ -44,6 +48,7 @@ export function terminalModeServices(backend: ITerminalBackend, readClipboard?: 
     ...getFilesServiceOverride(),
     ...getHostServiceOverride(),
     ...(readClipboard ? mainClipboardOverride(readClipboard) : {}),
+    ...(popMenu ? nativeContextMenuOverride(popMenu) : {}),
   };
 }
 

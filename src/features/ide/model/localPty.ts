@@ -18,6 +18,8 @@ export interface LocalPtyApi {
   onOpen?(cb: (ticket: string) => void): void;
   /** The files edition's view only: the clipboard as main read it, "" when main refused. */
   readClipboard?(): Promise<string>;
+  /** The files edition's view only: main draws the right-click menu; its answer is unread until checked. */
+  popMenu?(fields: unknown): Promise<unknown>;
   /** The files edition's view only: the app's code theme, as main relayed it; unread until checked. */
   onTheme?(cb: (theme: unknown) => void): void;
 }
