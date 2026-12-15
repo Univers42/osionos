@@ -87,6 +87,7 @@ export interface WebTabRef { tabId: string; url?: string }
 export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "openPreview">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
   if (isSearchIntent(intent)) return backend.search(tab.tabId, intent.template, intent.search);
   if (intent === "preview") return tab.url ? backend.openPreview(tab.tabId, tab.url) : null;
+  if (intent === "live-preview") return tab.url ? backend.openPreview(tab.tabId, tab.url, { live: true }) : null;
   return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
 }
 

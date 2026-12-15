@@ -39,13 +39,18 @@ export interface BrowserBackend {
   open(tabId: string, text: string): Promise<OpenResult>;
   /** Fills `template` (BD7) with `query` and opens the result; a template that fails BD7 is refused. */
   search(tabId: string, template: string, query: string): Promise<OpenResult>;
-  /** Shows main's preview URL (ADR 0112 LP13); `ended` once main no longer holds its token (LP10). */
-  openPreview(tabId: string, url: string): Promise<OpenResult>;
+  /** Shows main's preview URL (ADR 0112 LP13); `ended` once main no longer holds its token (LP10).
+   *  `live` asks main to reload it when the file is saved (HL4). */
+  openPreview(tabId: string, url: string, options?: PreviewOptions): Promise<OpenResult>;
   place(tabId: string, rect: ViewRect | null): void;
   act(tabId: string, action: BrowserAction): void;
   close(tabId: string): void;
   onState(listener: (state: BrowserState) => void): () => void;
 }
+
+export interface PreviewOptions { live?: boolean }
+/** Main's Show Source / Reveal on a preview page: the path is relative to the tab's token folder (HL11). */
+export interface PreviewFileEvent { tabId: string; rel: string; action: "source" | "reveal" }
 
 export type BrowserChord = "address" | "launcher" | "close-tab";
 export interface ChordEvent { tabId: string; chord: string }
@@ -57,6 +62,8 @@ export interface DesktopBrowserBridge extends Omit<BrowserBackend, "search" | "o
   search?: BrowserBackend["search"];
   openPreview?: BrowserBackend["openPreview"];
   onChord(listener: (event: ChordEvent) => void): () => void;
+  /** Absent in a desktop build from before HL11; the event is unchecked until readPreviewFileEvent. */
+  onPreviewFile?(listener: (event: unknown) => void): () => void;
 }
 
 type BridgeScope = { osionosDesktop?: { browser?: DesktopBrowserBridge } };
@@ -75,7 +82,10 @@ function desktopBackend(bridge: DesktopBrowserBridge): BrowserBackend {
   return {
     open,
     search: search ? (tabId, template, query) => search(tabId, template, query) : searchByOpen(open),
-    openPreview: (tabId, url) => (openPreview ? openPreview(tabId, url) : Promise.resolve({ ok: false, reason: "off" })),
+    openPreview: (tabId, url, options) => {
+      if (!openPreview) return Promise.resolve({ ok: false, reason: "off" });
+      return options ? openPreview(tabId, url, options) : openPreview(tabId, url);
+    },
     place: (tabId, rect) => bridge.place(tabId, rect),
     act: (tabId, action) => bridge.act(tabId, action),
     close: (tabId) => bridge.close(tabId),
@@ -104,4 +114,9 @@ export function browserBackend(): BrowserBackend {
 /** The desktop's chords while a web view has focus; a plain browser has none. */
 export function onBrowserChord(listener: (event: ChordEvent) => void): () => void {
   return desktopBrowserBridge()?.onChord(listener) ?? (() => undefined);
+}
+
+/** Main's file items on a preview page's menu; a plain browser or an older desktop sends none. */
+export function onPreviewFile(listener: (event: unknown) => void): () => void {
+  return desktopBrowserBridge()?.onPreviewFile?.(listener) ?? (() => undefined);
 }
