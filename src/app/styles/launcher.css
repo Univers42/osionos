@@ -139,6 +139,8 @@
   box-shadow: none;
 }
 
-html:has(.osio-launcher-panel[data-glass-popup]) [data-testid="launcher-trigger"] > :not(canvas) {
+/* An attribute, not html:has(): the :has() rule cost about 20 ms of the open on software GL
+   (glassLauncher.perf, p95 116 → 94 ms without it, 2026-12-15). */
+[data-testid="launcher-trigger"][data-launcher-open] > :not(canvas) {
   visibility: hidden;
 }

@@ -84,12 +84,26 @@ function placeUnder(panel: HTMLElement, rect: DOMRect): void {
   px(panel, "--pill-h", rect.height);
 }
 
+/** The pill's own label steps aside while the panel is in the page, its close included (launcher.css). */
+function markPillUntilGone(panel: HTMLElement, field: HTMLElement): void {
+  if (field.dataset.launcherOpen !== undefined) return;
+  field.dataset.launcherOpen = "";
+  // The Modal portals into <body>, so the panel leaves with one of body's children.
+  const gone = new MutationObserver(() => {
+    if (panel.isConnected) return;
+    delete field.dataset.launcherOpen;
+    gone.disconnect();
+  });
+  gone.observe(document.body, { childList: true });
+}
+
 /** Pins the open panel over the field and grows it out of it (or hangs it under the field's glass, `glass`); false leaves the centred fallback. */
 export function openInPlace(panel: HTMLElement, field: HTMLElement, glass = false): boolean {
   const rect = field.getBoundingClientRect();
   if (rect.width === 0) return false;
   if (glass) {
     placeUnder(panel, rect);
+    markPillUntilGone(panel, field);
     panel.dataset.anchored = "";
     if (panel.parentElement) panel.parentElement.dataset.launcherAnchored = "";
     return true;
