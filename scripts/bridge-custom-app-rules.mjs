@@ -10,6 +10,9 @@
  * addresses that can only ever mean "this machine" or nothing at all, link-local (169.254/16,
  * fe80::/10, which carries the cloud metadata endpoint 169.254.169.254, also reached through
  * IPv4-mapped, 6to4 and NAT64 forms; RL7 amendment 2026-12-08), and the names RL3 refuses before DNS.
+ * With `{ allowLocal: true }` (desktop userspace only, ruling AO15) loopback and local-only names are
+ * accepted and labelled with a `kind`, while link-local, multicast, 0.0.0.0 and port 0 stay refused in
+ * every mode; the bridge never passes the option, so its answers keep the original shape.
  *
  * Caveat: classification reads the literal host only. A public DNS name that resolves to a
  * private or loopback address passes as public (no DNS here, by design: Link never fetches).
@@ -25,7 +28,7 @@ const OPAQUE_SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d)/i;
 const UNSAFE_CHARACTER = /[\s\u0000-\u001f\u007f]/;
 const IPV4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 
-/** @typedef {{ ok: true, url: string, displayHost: string, isPrivate: boolean }} AddressAccepted */
+/** @typedef {{ ok: true, url: string, displayHost: string, isPrivate: boolean, kind?: 'loopback' | 'private' | 'public' | 'name' }} AddressAccepted */
 /** @typedef {{ ok: false, reason: string, message: string }} AddressRefused */
 
 /** @param {string} reason @param {string} message @returns {AddressRefused} */
@@ -33,9 +36,10 @@ function refuse(reason, message) {
 	return { ok: false, reason, message };
 }
 
-/** @param {number[]} octets @returns {'refused' | 'private' | 'public'} */
+/** @param {number[]} octets @returns {'refused' | 'loopback' | 'private' | 'public'} */
 function classifyIpv4([a, b]) {
-	if (a === 0 || a === 127 || a >= 224 || (a === 169 && b === 254)) return 'refused';
+	if (a === 0 || a >= 224 || (a === 169 && b === 254)) return 'refused';
+	if (a === 127) return 'loopback';
 	if (a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return 'private';
 	if (a === 100 && b >= 64 && b <= 127) return 'private';
 	return 'public';
@@ -55,22 +59,31 @@ function v4FromHextets(high, low) {
 	return [high >> 8, high & 255, low >> 8, low & 255];
 }
 
-/** @param {number[]} h @returns {'refused' | 'private' | 'public'} */
+// A 6to4/NAT64 prefix routes the embedded IPv4 through a relay, so a tunnelled 127/8 is a
+// routing trick, never this machine: it stays refused even where plain loopback is allowed.
+/** @param {number[]} octets @returns {'refused' | 'private' | 'public'} */
+function classifyTunnelledIpv4(octets) {
+	const kind = classifyIpv4(octets);
+	return kind === 'loopback' ? 'refused' : kind;
+}
+
+/** @param {number[]} h @returns {'refused' | 'loopback' | 'private' | 'public'} */
 function classifyIpv6(h) {
 	const zeroPrefix = h.slice(0, 5).every((x) => x === 0);
 	if (zeroPrefix && (h[5] === 0xffff || h[5] === 0)) {
-		if (h[5] === 0 && h[6] === 0 && h[7] <= 1) return 'refused';
+		if (h[5] === 0 && h[6] === 0 && h[7] === 0) return 'refused';
+		if (h[5] === 0 && h[6] === 0 && h[7] === 1) return 'loopback';
 		return classifyIpv4(v4FromHextets(h[6], h[7]));
 	}
-	if (h[0] === 0x2002) return classifyIpv4(v4FromHextets(h[1], h[2]));
-	if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) return classifyIpv4(v4FromHextets(h[6], h[7]));
+	if (h[0] === 0x2002) return classifyTunnelledIpv4(v4FromHextets(h[1], h[2]));
+	if (h[0] === 0x64 && h[1] === 0xff9b && h.slice(2, 6).every((x) => x === 0)) return classifyTunnelledIpv4(v4FromHextets(h[6], h[7]));
 	if ((h[0] & 0xff00) === 0xff00) return 'refused';
 	if ((h[0] & 0xffc0) === 0xfe80) return 'refused';
 	if ((h[0] & 0xfe00) === 0xfc00) return 'private';
 	return 'public';
 }
 
-/** @param {string} hostname as the URL parser normalised it @returns {'refused' | 'private' | 'public' | 'name'} */
+/** @param {string} hostname as the URL parser normalised it @returns {'refused' | 'loopback' | 'private' | 'public' | 'name'} */
 function classifyHost(hostname) {
 	const v4 = IPV4.exec(hostname);
 	if (v4) return classifyIpv4(v4.slice(1).map(Number));
@@ -92,11 +105,14 @@ function rawAuthority(withScheme) {
 
 /**
  * A user-typed Link address (URL, host:port or IP) to the URL the app stores and opens, or a
- * refusal with a reason a test can assert and a message a person can read.
+ * refusal with a reason a test can assert and a message a person can read. Passing an options
+ * object adds the network `kind` to an accepted answer; `{ allowLocal: true }` also accepts
+ * loopback and local-only names (desktop userspace only, AO15).
  * @param {unknown} input
+ * @param {{ allowLocal?: boolean }} [options]
  * @returns {AddressAccepted | AddressRefused}
  */
-export function normalizeAppAddress(input) {
+export function normalizeAppAddress(input, options) {
 	const text = typeof input === 'string' ? input.trim() : '';
 	if (!text) return refuse('empty', 'Enter an address.');
 	if (text.length > MAX_ADDRESS_LENGTH) return refuse('length', 'That address is too long.');
@@ -117,11 +133,15 @@ export function normalizeAppAddress(input) {
 	}
 	if (url.port === '0') return refuse('port', 'Port 0 cannot be opened.');
 	const kind = classifyHost(url.hostname);
-	if (kind === 'name' && isRefusedName(url.hostname)) {
+	const allowLocal = options?.allowLocal === true;
+	if (kind === 'name' && isRefusedName(url.hostname) && !allowLocal) {
 		return refuse('host', 'Use a full domain name; local-only names are not allowed.');
 	}
-	if (kind === 'refused') return refuse('address', 'That address points at this device or at no device.');
-	return { ok: true, url: url.href, displayHost: url.host, isPrivate: kind === 'private' };
+	if (kind === 'refused' || (kind === 'loopback' && !allowLocal)) {
+		return refuse('address', 'That address points at this device or at no device.');
+	}
+	const accepted = { ok: true, url: url.href, displayHost: url.host, isPrivate: kind === 'private' };
+	return options === undefined ? accepted : { ...accepted, kind };
 }
 
 /** @typedef {{ key?: unknown, value?: unknown }} AppProperty */

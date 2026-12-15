@@ -12,6 +12,8 @@
 
 import type { PageEntry } from "@/entities/page";
 
+import { healthPathOf, readEndpoints, type AppEndpoint } from "./appEndpoints";
+
 /** Fixed ids of the shared, system-owned global marketplace (must match the seed). */
 export const MARKETPLACE_WORKSPACE_ID = "5a4b1c2d-1111-4111-8111-000000000001";
 export const MARKETPLACE_DATABASE_ID = "5a4b1c2d-2222-4222-8222-000000000002";
@@ -36,6 +38,8 @@ export const APP_KEYS = {
   launchKind: "launchKind",
   launchUrl: "launchUrl",
   custom: "custom",
+  endpoints: "endpoints",
+  surfaces: "surfaces",
 } as const;
 
 export type AppLaunchKind = "embed" | "external" | "panel";
@@ -59,6 +63,26 @@ export interface AppMeta {
   launchUrl: string;
   /** A user-added Link app (groot ADR 0087 U1): private, never published. */
   custom: boolean;
+  /** Ordered addresses of the app (AO14): a v1 record reads as one primary endpoint. */
+  endpoints: AppEndpoint[];
+  surfaces: { window: boolean; widget: { path: string; w: number; h: number } | null };
+}
+
+function isTileSize(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 12;
+}
+
+function readWidget(raw: unknown): { path: string; w: number; h: number } | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const { path, w, h } = raw as { path?: unknown; w?: unknown; h?: unknown };
+  const widgetPath = healthPathOf(path);
+  if (widgetPath === null || !isTileSize(w) || !isTileSize(h)) return null;
+  return { path: widgetPath, w, h };
+}
+
+function readSurfaces(raw: unknown): AppMeta["surfaces"] {
+  const surfaces = typeof raw === "object" && raw !== null ? (raw as { window?: unknown; widget?: unknown }) : {};
+  return { window: surfaces.window !== false, widget: readWidget(surfaces.widget) };
 }
 
 /** Read the typed app manifest off a record's loose properties (the only place keys are read). */
@@ -84,5 +108,7 @@ export function readAppMeta(page: PageEntry): AppMeta {
     launchKind: s(p(APP_KEYS.launchKind), "embed") as AppLaunchKind,
     launchUrl: s(p(APP_KEYS.launchUrl)),
     custom: p(APP_KEYS.custom) === true,
+    endpoints: readEndpoints(p(APP_KEYS.endpoints), s(p(APP_KEYS.launchUrl))),
+    surfaces: readSurfaces(p(APP_KEYS.surfaces)),
   };
 }
