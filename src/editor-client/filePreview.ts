@@ -23,9 +23,9 @@ import { keyForFile } from "./fileKeys";
 export type { PreviewPlacement };
 
 type Client = { request(op: string, fields: Record<string, unknown>): Promise<unknown> };
-type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file: string };
+type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file: string; live?: true };
 type TabMessage = { type: typeof EDITOR_OPEN_TAB; key: string; title: string; why?: string };
-type Session = { client: Client; link: { tell(message: PreviewMessage | TabMessage): void } };
+export type PreviewSession = { client: Client; link: { tell(message: PreviewMessage | TabMessage): void } };
 type OpenAnswer = { url: string } | { line: string | null; why?: string };
 
 const fieldOf = (answer: unknown, name: string): unknown =>
@@ -50,13 +50,13 @@ export async function askOpen(client: Client, at: { root: string; rel: string })
 /**
  * One folder's opener. A browser answer goes to the page; otherwise `asFile` opens the file tab with main's
  * reason, which its notice words, and any other line is told. With no `asFile` (the menu's Preview) a file
- * answer is told why nothing previews.
+ * answer is told why nothing previews. `live` asks main to reload the page on each save (HL4).
  */
-export function openerOf(session: Session, root: string, tell: (line: string) => void) {
-  return async (rel: string, placement: PreviewPlacement, asFile?: (why?: string) => void): Promise<void> => {
+export function openerOf(session: PreviewSession, root: string, tell: (line: string) => void) {
+  return async (rel: string, placement: PreviewPlacement, asFile?: (why?: string) => void, live = false): Promise<void> => {
     const answer = await askOpen(session.client, { root, rel });
     if ("url" in answer) {
-      session.link.tell({ type: EDITOR_OPEN_PREVIEW, url: answer.url, title: baseName(rel), placement, file: keyForFile({ root, rel }) });
+      session.link.tell({ type: EDITOR_OPEN_PREVIEW, url: answer.url, title: baseName(rel), placement, file: keyForFile({ root, rel }), ...(live ? { live: true as const } : {}) });
       return;
     }
     const why = "why" in answer ? answer.why : undefined;
@@ -67,7 +67,7 @@ export function openerOf(session: Session, root: string, tell: (line: string) =>
 }
 
 /** The Explorer's click on a file: its web tab, or its file tab carrying main's reason (BF44). */
-export function clickOpenerOf(session: Session, root: string, tell: (line: string) => void) {
+export function clickOpenerOf(session: PreviewSession, root: string, tell: (line: string) => void) {
   const opens = openerOf(session, root, tell);
   return (rel: string): Promise<void> => opens(rel, "here", (why) => {
     session.link.tell({ type: EDITOR_OPEN_TAB, key: keyForFile({ root, rel }), title: baseName(rel), ...(why === undefined ? {} : { why }) });

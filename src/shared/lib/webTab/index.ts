@@ -12,10 +12,10 @@
 export { MAX_URL, isBrowsableUrl, normalizeBrowserUrl, readAddress } from "./browserUrl";
 export type { AddressReading, AddressRefusal } from "./browserUrl";
 export { isPrivateAddress } from "./privateAddress";
-export { isPreviewAddress, isPreviewUrl, previewName } from "./previewUrl";
+export { isHtmlName, isPreviewAddress, isPreviewRel, isPreviewUrl, previewName, previewRelOf } from "./previewUrl";
 export { DEFAULT_SEARCH_TEMPLATE, fillSearchTemplate, isSearchTemplate } from "./searchTemplate";
-export { browserBackend, chooseBrowserBackend, desktopBrowserBridge, onBrowserChord, webTabMode } from "./browserBackend";
-export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, ProblemKind } from "./browserBackend";
+export { browserBackend, chooseBrowserBackend, desktopBrowserBridge, onBrowserChord, onPreviewFile, webTabMode } from "./browserBackend";
+export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, PreviewFileEvent, PreviewOptions, ProblemKind } from "./browserBackend";
 export { createWebBackend } from "./webBackend";
 export { lastBrowserState } from "./lastBrowserState";
 export { SEARCH_ENGINES, isFixedSearchEngine, searchEngineHost } from "./searchEngines";

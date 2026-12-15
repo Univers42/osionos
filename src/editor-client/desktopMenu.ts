@@ -5,6 +5,7 @@
 // machine alike: main carries a paste across the two (MW21-MW32). Preview asks main for a token URL
 // (ADR 0112 LP11) and writes nothing, so neither gate holds it.
 import { agentOs, revealLabel, type HostOs } from "../shared/lib/hostOs";
+import { isHtmlName } from "../shared/lib/webTab/previewUrl";
 
 /** Why rename and delete are held. Fixed strings: never built from what main answered. */
 export const HELD = {
@@ -13,7 +14,7 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "openToSide" | "preview" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "open" | "openToSide" | "preview" | "livePreview" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
   | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
@@ -33,10 +34,13 @@ const writable = (at: Required<MenuAt>) => !at.root.readOnly;
 // stays hidden here until added; a type main drops still shows the row, and main's refusal then says why.
 const PREVIEW_HINT = /\.(pdf|html?|xhtml|svg|png|jpe?g|gif|webp)$/i;
 const previews = (at: Required<MenuAt>) => at.row && at.file && PREVIEW_HINT.test(at.name);
+// Only an HTML page has a save worth reloading on (HL4); a PDF or an image is opened again instead.
+const livePreviews = (at: Required<MenuAt>) => previews(at) && isHtmlName(at.name);
 
 const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
-  { id: "preview", group: 0, label: () => "Preview", shows: previews },
+  { id: "preview", group: 0, label: () => "Open Preview to the Side", shows: previews },
+  { id: "livePreview", group: 0, label: () => "Open Live Preview", shows: livePreviews },
   { id: "previewFull", group: 0, label: () => "Open Preview Full Size", shows: previews },
   { id: "openToSide", group: 0, label: () => "Open to the Side", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },

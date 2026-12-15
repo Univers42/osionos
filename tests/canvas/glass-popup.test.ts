@@ -1,7 +1,7 @@
 // Glass kit 4, K4-0 (devil 2026-12-14): the library's GlassPopup, vendored as P7/P8. G4-4: each
 // change is recorded and pinned. G4-8: the frosted panel it falls back to keeps text 4.5:1.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import { leastContrast } from "./glass-model.ts";
@@ -34,8 +34,9 @@ test("P9: the card under a menu is 82 % tint (78 % dark) over a 16 blur", () => 
   assert.match(popup, /const CARD = \{ tint: 0\.82, darkTint: 0\.78, dark: \[0, 0, 0\] as Rgb, blur: 16,/);
 });
 
-test("P10: only a growing popup keeps its motion on a key", () => {
-  assert.ok(popup.includes("const snap = still || (now !== wasOpen && byKey && !grows)"));
+test("P10: only a growing popup, or one asking keys: 'play', keeps its motion on a key", () => {
+  assert.ok(popup.includes("const snap = still || (now !== wasOpen && byKey && !grows && !keysPlay)"));
+  assert.ok(popup.includes("createMorph(matchWidth, opening, from, keys === 'play')"));
 });
 
 test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set", () => {
@@ -46,4 +47,30 @@ test("G4-8: text on the frosted fallback panel stands 4.5:1 on every token set",
     .filter((row) => row.ratio < 4.5));
   assert.equal(tokenSets.length >= 51, true, `${tokenSets.length} token sets`);
   assert.deepEqual(low.map((row) => `${row.where} ${row.ratio.toFixed(2)}`), []);
+});
+
+// G4-18h-4: menus, Select and Dropdown keep the upstream snap on a key; only the launcher plays.
+test("G4-18h-4: a popup snaps on a key unless it asks keys: 'play', and only the launcher asks", () => {
+  const pair = readFileSync("packages/osionos-ui/src/glass/GlassPopupPair.tsx", "utf8");
+  assert.match(pair, /keys = "snap"/);
+  assert.match(popup, /keys = 'snap'/);
+  const askers: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) { if (entry.name !== "node_modules" && entry.name !== "vendor") walk(path); }
+      else if (/\.tsx?$/.test(entry.name) && /keys:\s*["']play["']/.test(readFileSync(path, "utf8"))) askers.push(path);
+    }
+  };
+  walk("src");
+  walk("packages/osionos-ui/src");
+  assert.deepEqual(askers, ["src/widgets/top-bar/ui/Launcher.tsx"]);
+});
+
+// G4-18i-2: a frame that echoes typing draws no glass, and never two such frames in a row.
+test("P11: typed text reaches the screen before the glass's frame, recorded in VENDOR.md", () => {
+  const engine = readFileSync(`${kit}/engine.ts`, "utf8");
+  assert.ok(engine.includes("window.addEventListener('input', () => { typed = true }, { passive: true, capture: true })"));
+  assert.ok(engine.includes("if (typed && !yielded) {"));
+  assert.match(record, /\*\*P11, typing comes first\*\*/);
 });

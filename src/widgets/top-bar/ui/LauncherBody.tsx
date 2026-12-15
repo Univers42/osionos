@@ -158,7 +158,7 @@ export const LauncherBody: React.FC<LauncherBodyProps> = ({ commands, settings, 
   const box = cx(touch ? "h-11 rounded-md border pl-10 text-base" : "h-10 pl-10 text-base", named ? "pr-28" : "pr-4");
   return (
     <div data-palette-mode={mode} onKeyDown={onStackKeys} className={cx("flex min-h-0 flex-col", touch && "w-full")}>
-      <div hidden={form !== undefined} className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
+      <div hidden={form !== undefined} data-launcher-input="" className={cx("relative flex items-center", !touch && "border-b border-[var(--osio-border-default)]")}>
         <Icon
           size={16}
           aria-hidden

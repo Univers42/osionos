@@ -12,7 +12,7 @@ import type { ClipActions } from "@/editor-client/diskClip";
 import { clampedMenuPlace, menuKeyStep } from "@/shared/ui/molecules/contextMenuPlace";
 import { createDragLedger } from "@/editor-client/diskDrags";
 import { heldUnlessArmed } from "@/editor-client/diskOps";
-import { RowMenu } from "@/editor-client/ExplorerView";
+import { RowMenu } from "@/editor-client/RowMenu";
 import { explorerKeyAction, treeKeyOf } from "@/features/ide/model/explorerKeys";
 import type { VisibleItem } from "@/features/ide/model/explorerRows";
 import type { WorkspaceFileOps } from "@/features/ide/model/workspaceFileOps";

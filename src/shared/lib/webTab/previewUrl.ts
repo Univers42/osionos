@@ -39,7 +39,19 @@ export function isPreviewUrl(value: unknown): value is string {
   return path !== undefined && path.split("/").every(isSafeSegment);
 }
 
-/** Any address on the preview scheme, well-formed or not: a stored one is a token that ended (LP10). */
+/** The file a preview URL shows, relative to its token's folder: the decoded segments after the token. */
+export function previewRelOf(url: unknown): string | null {
+  if (!isPreviewUrl(url)) return null;
+  return url.slice(url.indexOf("/", "asap-preview://".length) + 1).split("/").map(decodeURIComponent).join("/");
+}
+
+const MAX_REL = 1024;
+const isPlainSegment = (segment: string) => segment !== "" && segment !== "." && segment !== ".." && ![...segment].some(isUnsafeChar);
+
+/** A rel a preview's menu may name back: decoded plain segments, so it cannot leave the token's folder. */
+export const isPreviewRel = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= MAX_REL && value.split("/").every(isPlainSegment);
+
 /** The file a preview URL shows, for the address field: its last segment, decoded. */
 export function previewName(url: string): string {
   const last = url.slice(url.lastIndexOf("/") + 1);
@@ -50,4 +62,8 @@ export function previewName(url: string): string {
   }
 }
 
+/** A page's name: the one file type a live preview reloads on a save (HL4). */
+export const isHtmlName = (name: string): boolean => /\.(html?|xhtml)$/i.test(name);
+
+/** Any address on the preview scheme, well-formed or not: a stored one is a token that ended (LP10). */
 export const isPreviewAddress = (url: string | undefined): boolean => url !== undefined && url.slice(0, PREVIEW_SCHEME.length).toLowerCase() === PREVIEW_SCHEME;
