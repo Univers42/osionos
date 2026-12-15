@@ -64,6 +64,7 @@ const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover,
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
       aria-checked={checked}
       aria-disabled={disabled || undefined}
+      title={disabled ? item.disabledReason : undefined}
       tabIndex={-1}
       data-menu-id={item.id}
       data-menu-label={item.label}

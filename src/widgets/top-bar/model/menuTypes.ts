@@ -28,6 +28,8 @@ export interface MenuAction {
   run: () => void;
   separatorAfter?: boolean;
   disabled?: () => boolean;
+  /** Why the row is disabled, shown as its tooltip while `disabled` holds. */
+  disabledReason?: string;
   checked?: () => boolean;
   /** The dropdown hands focus back to the editable it came from BEFORE `run` (native undo/redo act on the focused element). */
   refocusEditor?: boolean;

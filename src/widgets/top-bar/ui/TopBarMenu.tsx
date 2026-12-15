@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React, { useRef } from "react";
+import React, { useEffect, useRef, type RefObject } from "react";
 import { cx } from "@osionos/ui/shared/classNames";
 import type { MenuAction, MenuGroup } from "../model/menuTypes";
 import { MenuDropdown } from "./MenuDropdown";
@@ -19,6 +19,49 @@ import { useMenuNavigation } from "./useMenuNavigation";
 
 interface TopBarMenuProps {
   groups: MenuGroup[];
+}
+
+/**
+ * Alt or F10 focuses the bar, the way a desktop menu bar takes the keyboard.
+ * Alt alone is read on its RELEASE: any other key during the hold makes it a
+ * chord (Alt+Arrow is Go back), whose release must not steal focus back.
+ */
+function useMenuBarFocusKeys(barRef: RefObject<HTMLElement | null>): void {
+  useEffect(() => {
+    let altAlone = false;
+    const focusBar = (): void => {
+      barRef.current?.querySelector<HTMLElement>("[data-menu-trigger]")?.focus();
+    };
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "F10" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        event.preventDefault();
+        focusBar();
+        return;
+      }
+      altAlone = event.key === "Alt";
+    };
+    const onKeyUp = (event: KeyboardEvent): void => {
+      // Any non-Alt release ends a chord (Alt+Arrow is Go back): the dispatcher
+      // stopImmediatePropagation's the chord's keydown, so the release is the
+      // reliable signal that another key was involved.
+      if (event.key !== "Alt") {
+        altAlone = false;
+        return;
+      }
+      const alone = altAlone;
+      altAlone = false;
+      if (alone) {
+        event.preventDefault();
+        focusBar();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("keyup", onKeyUp);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("keyup", onKeyUp);
+    };
+  }, [barRef]);
 }
 
 /**
@@ -32,6 +75,7 @@ export const TopBarMenu: React.FC<TopBarMenuProps> = ({ groups }) => {
   const ids = groups.map((group) => group.id);
   const nav = useMenuNavigation(barRef, ids);
   const focusReturn = useFocusReturn(barRef);
+  useMenuBarFocusKeys(barRef);
   const rovingId = nav.openId ?? ids[0];
 
   function handleSelect(item: MenuAction): void {
