@@ -1,7 +1,9 @@
 // Glass kit 4, K4-1b, G4-18 as re-ruled (G4-18a-g, devil 2026-12-15): the header with the
 // launcher open in the glass. Thresholds, fixed before the run:
-//   open          glass p95 <= 100 ms on software GL, the cold first open included (G4-18b; the
-//                 css + 20 ms cap is measured on the owner's Mac, G4-29)
+//   open          G4-18i-1 (devil 2026-12-15): a tripwire on software GL, the cold first open
+//                 included: median of the runs' p95 <= 126 ms, every run's p95 <= 180 ms. The gate is
+//                 the owner's Mac, css + 20 ms (G4-29), in the same release pass. Each run logs how the
+//                 open's frames split between the pill, the panel and the page snapshot (G4-18i-4)
 //   layers        glass - css <= 6, page with the launcher open (G4-18a)
 //   contexts      <= 2 live WebGL2
 //   rest          0 GL draws over 1 s from 5 s and over 1 s from 10 s after the open; the jolt's
@@ -9,7 +11,7 @@
 //   reduced       data-motion=reduce: 0 GL draws over 1 s from 2 s after the open (G4-18e)
 //   after close   0 GL draws over 1 s, 3 s after a pointer close
 //   typing        G4-18h-3: a 10-key burst's draws capped at measured + 20 %; 0 draws 5 s after the
-//                 last key; key-to-echo p95 logged (gated at 50 ms on the owner's Mac, G4-29)
+//                 last key; key-to-echo p95 <= css + 5 ms here (G4-18i-2), 50 ms on the owner's Mac
 //
 // Caveat: software GL is not a GPU; these open times are an upper bound on the owner's Mac.
 // Layers are counted from CDP LayerTree's last snapshot, sent on change, so a layer made and
@@ -27,7 +29,9 @@ const SPEC = "glassLauncher";
 const RUNS = 5;
 const OPENS = 8;
 const LOOKS = ["css", "glass"];
-const MAX_OPEN_MS = 100;
+const MAX_OPEN_MEDIAN_MS = 126;
+const MAX_OPEN_RUN_MS = 180;
+const MAX_ECHO_EXTRA_MS = 5;
 const MAX_EXTRA_LAYERS = 6;
 // G4-18h (devil 2026-12-15): the launcher swells out like the library's Select ("stretch"); its jolt
 // cap is the worst of 5 runs + 20 %. Provisional 83 = 69 (3 runs) + 20 %, until the 5-run number.
@@ -37,11 +41,22 @@ const TYPE_CAP = 17;
 const TYPED = "projectroa";
 // G4-18h-1: a run that starts with the load above half the cores does not count; it waits for quiet.
 const QUIET_LOAD = cpus().length / 2;
-const MAX_CONTEXTS = 2;
+const MAX_CONTEXTS = 1;
 
 const COUNT_WORK = () => {
-  const work = { draws: 0, contexts: [] };
+  const work = { draws: 0, contexts: [], split: null };
   globalThis.__work = work;
+  // G4-18i-4: the GL canvas is never in the page; a copy from it bills the software GL pass that drew it.
+  const copy = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function timedCopy(source, ...args) {
+    if (!work.split || !(source instanceof HTMLCanvasElement) || source.isConnected) return copy.call(this, source, ...args);
+    const at = performance.now();
+    const result = copy.call(this, source, ...args);
+    const into = this.canvas;
+    const part = into.closest?.('[data-testid="launcher-trigger"]') ? "pill" : into.closest?.(".osio-launcher-panel") ? "panel" : into.isConnected ? "other" : "snapshot";
+    work.split[part] += performance.now() - at;
+    return result;
+  };
   for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
     const draw = WebGL2RenderingContext.prototype[name];
     WebGL2RenderingContext.prototype[name] = function countedDraw(...args) {
@@ -92,12 +107,17 @@ test("the header with the launcher open in the glass: open time, layers, context
       await wear(page, look);
       const figures = {};
       const opens = [];
+      const splits = [];
       for (let open = 0; open < OPENS; open += 1) {
+        await page.evaluate(() => { globalThis.__work.split = { pill: 0, panel: 0, snapshot: 0, other: 0 }; });
         opens.push((await measureToPaint(page, () => pill(page).click(), { runs: 1, warmups: 0, startEvent: "click", until: { selector: '.osio-launcher-panel[role="dialog"]' } })).median);
+        splits.push(await page.evaluate(() => { const split = globalThis.__work.split; globalThis.__work.split = null; return split; }));
         await closeByPointer(page);
         await page.waitForTimeout(300);
       }
       figures.openP95 = percentile(opens, 95);
+      for (const part of ["pill", "panel", "snapshot", "other"]) figures[`${part}Ms`] = median(splits.map((split) => split[part]));
+      if (look === "glass") console.log(`run ${run} open frames, median ms: pill ${figures.pillMs.toFixed(1)}, panel ${figures.panelMs.toFixed(1)}, snapshot ${figures.snapshotMs.toFixed(1)}, other ${figures.otherMs.toFixed(1)}; open p95 ${figures.openP95.toFixed(1)}`);
 
       await pill(page).click();
       await expect(dialog(page)).toBeVisible();
@@ -159,7 +179,9 @@ test("the header with the launcher open in the glass: open time, layers, context
   writeReport(SPEC, "headerOpen", { runs: RUNS, medians, worst, every: runs });
   const { css, glass } = medians;
   console.log(`\n=== ${SPEC} / headerOpen, medians of ${RUNS} runs (css | glass): open p95 ${css.openP95.toFixed(1)} | ${glass.openP95.toFixed(1)} ms (worst ${worst.glass.openP95.toFixed(1)}); layers ${css.layers} | ${glass.layers} (worst extra ${Math.max(...runs.glass.map((g, i) => g.layers - runs.css[i].layers))}); contexts ${glass.contexts}; jolt draws ${glass.joltDraws} (worst ${worst.glass.joltDraws}); rest draws at 5 s ${worst.glass.openRestDraws}, at 10 s ${worst.glass.openRest10Draws}; reduced ${worst.glass.reducedRestDraws}; closed ${worst.glass.closedRestDraws}; ${TYPED.length}-key burst draws ${glass.typeDraws} (worst ${worst.glass.typeDraws}), rest after it ${worst.glass.typeRestDraws}, key echo p95 ${glass.echoP95.toFixed(1)} | css ${css.echoP95.toFixed(1)} ms`);
-  expect(worst.glass.openP95, `open p95 on software GL, cold open included`).toBeLessThanOrEqual(MAX_OPEN_MS);
+  expect(glass.openP95, "median of the runs' open p95 on software GL (tripwire)").toBeLessThanOrEqual(MAX_OPEN_MEDIAN_MS);
+  expect(worst.glass.openP95, "every run's open p95 on software GL (tripwire)").toBeLessThanOrEqual(MAX_OPEN_RUN_MS);
+  for (const [index, figures] of runs.glass.entries()) expect(figures.echoP95 - runs.css[index].echoP95, `run ${index}: key echo the glass adds`).toBeLessThanOrEqual(MAX_ECHO_EXTRA_MS);
   for (const [index, figures] of runs.glass.entries()) expect(figures.layers - runs.css[index].layers, `run ${index}: layers the glass adds`).toBeLessThanOrEqual(MAX_EXTRA_LAYERS);
   expect(worst.glass.contexts, "live WebGL2 contexts").toBeLessThanOrEqual(MAX_CONTEXTS);
   expect(worst.glass.joltDraws, "GL draws in the jolt after an open").toBeLessThanOrEqual(JOLT_CAP);
