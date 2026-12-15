@@ -176,7 +176,7 @@ test('F13: a read-only file stays intact until write permission is restored', as
 	const options = { expect: sha(before), create: false, overwrite: true };
 	chmodSync(file, 0o444);
 	assert.equal((await stat(root, 'a.txt')).readOnly, true);
-	await assert.rejects(save(root, 'a.txt', Buffer.from('mine'), options), code('PermissionDenied'));
+	await assert.rejects(save(root, 'a.txt', Buffer.from('mine'), options), (error) => error?.wireCode === 'PermissionDenied' && error.why === 'os');
 	assert.deepEqual(readFileSync(file), before);
 	assert.equal(statSync(file).mode & 0o7777, 0o444);
 	assert.deepEqual(readdirSync(root).sort(), entries);
