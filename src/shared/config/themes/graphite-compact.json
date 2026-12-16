@@ -155,7 +155,7 @@
     "focus-ring-width": "2px",
     "focus-ring-offset": "1px",
     "focus-ring-style": "solid",
-    "canvas-backdrop": "radial-gradient(120% 85% at 50% -10%, #d8a94224, transparent 60%), radial-gradient(90% 70% at 88% 112%, #d8a94214, transparent 66%)",
+    "canvas-backdrop": "radial-gradient(120% 85% at 50% 0%, #d8a94238, transparent 62%), radial-gradient(90% 70% at 88% 108%, #d8a94224, transparent 66%)",
     "shadow-sm": "0 1px 2px #000000cc",
     "shadow": "0 2px 8px #000000cc",
     "shadow-menu": "0 8px 24px #000000e6",
