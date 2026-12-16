@@ -18,7 +18,7 @@ import {
   browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onPreviewFile, webTabMode,
   type BrowserBackend, type WebTabIntent,
 } from "@/shared/lib/webTab";
-import { collectPanes, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
+import { collectPanes, findOpenTab, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
 import { forgetPreviewFile, previewFileOf, rememberPreviewFile, routePreviewFile } from "./previewSource";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
@@ -44,6 +44,19 @@ const addressTab = (input: string | null): WorkspaceTab => {
 export function openWebTab(input: string | null): void {
   const layout = useWorkspaceLayout.getState();
   layout.openTab(addressTab(input), layout.activePaneId);
+}
+
+// One tab per app: the id is the app's, so opening an app that is already open focuses its tab.
+export const appTabId = (appId: string) => `app-${appId}`;
+
+/** Opens one of the owner's apps in its own view (ruling apps-os AO35), or focuses its open tab.
+ *  `url` is what the tab names while nothing is loaded; the desktop opens by `appId` alone. */
+export function openAppTab(app: { appId: string; title: string; url: string }): void {
+  ensureClosedWebTabWatch();
+  const tabId = appTabId(app.appId);
+  const layout = useWorkspaceLayout.getState();
+  if (!findOpenTab(layout.root, webTabPageId(tabId))) markWebTabIntent(tabId, "load");
+  layout.openTab({ tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId }, layout.activePaneId);
 }
 
 /** An empty web tab in a new pane beside the focused one. */

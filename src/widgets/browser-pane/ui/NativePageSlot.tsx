@@ -21,10 +21,12 @@ export interface NativePageSlotProps {
   tabId: string;
   title: string;
   backend: Pick<BrowserBackend, "place" | "act">;
+  /** An app's last picture: what the box shows while its view is taken away (an overlay over it). */
+  picture?: string | null;
 }
 
 /** Focusable so Tab reaches the page after the toolbar: focusing the box hands focus to the view. */
-export const NativePageSlot: React.FC<NativePageSlotProps> = ({ tabId, title, backend }) => {
+export const NativePageSlot: React.FC<NativePageSlotProps> = ({ tabId, title, backend, picture = null }) => {
   const slotRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const slot = slotRef.current;
@@ -33,6 +35,7 @@ export const NativePageSlot: React.FC<NativePageSlotProps> = ({ tabId, title, ba
   }, [backend, tabId]);
   return (
     <div ref={slotRef} tabIndex={0} role="region" aria-label={title ? `Page: ${title}` : "Page"} data-native-view-slot
-      onFocus={() => backend.act(tabId, "focus")} className="h-full w-full bg-[var(--osio-bg-page)] focus-visible:outline-none" />
+      onFocus={() => backend.act(tabId, "focus")} className="h-full w-full bg-[var(--osio-bg-page)] bg-cover bg-left-top bg-no-repeat focus-visible:outline-none"
+      style={picture ? { backgroundImage: `url("${picture}")` } : undefined} />
   );
 };

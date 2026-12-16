@@ -22,6 +22,7 @@ import { MarketplaceAppRow } from "@/features/marketplace/ui/MarketplaceAppRow";
 import { DROP_TARGET, useAppDrop } from "@/features/marketplace/ui/useAppDrop";
 import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
 import { customAppLink } from "@/features/marketplace/model/customApp";
+import { openPrivateApp } from "@/widgets/apps-desktop/model/openPrivateApp";
 import { connectAppHealth, hasAppHealth } from "@/features/marketplace/model/appHealth";
 import { PanelSectionLabel } from "@/shared/ui";
 
@@ -45,6 +46,7 @@ export const MarketplacePanel: React.FC = () => {
         {list.map((app) => {
           const meta = readAppMeta(app);
           const isBuiltIn = BUILT_IN_APP_IDENTIFIERS.has(meta.identifier);
+          const link = meta.custom ? customAppLink(app) : undefined;
           return (
             <MarketplaceAppRow
               key={app._id}
@@ -54,7 +56,8 @@ export const MarketplacePanel: React.FC = () => {
               isBuiltIn={isBuiltIn}
               isCustom={meta.custom}
               canCheck={canCheck}
-              link={meta.custom ? customAppLink(app) : undefined}
+              link={link}
+              onLaunch={link ? (event) => openPrivateApp(app, link.href, event) : undefined}
               onOpen={() => open(app)}
               onInstall={meta.published ? () => install.install(app) : undefined}
               onConfig={() => open(app)}

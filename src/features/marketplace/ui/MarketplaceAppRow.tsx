@@ -32,6 +32,8 @@ interface Props {
   onConfig?: () => void;
   /** A custom Link app: the row opens this address in a new tab instead of calling onOpen. */
   link?: { href: string; displayHost: string } | null;
+  /** The click on that link: where the app has a view of its own, the caller opens it there. */
+  onLaunch?: (event: React.MouseEvent) => void;
   /** A custom app (private by default, RL22): labelled Private. */
   isCustom?: boolean;
   /** This desktop checks app addresses: the row offers a check and shows what it saw. */
@@ -39,7 +41,7 @@ interface Props {
 }
 
 /** One marketplace list row: icon · title (+ Draft / Built in pill) · description · company✓ + install count / Install. */
-export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig, link, isCustom, canCheck }) => {
+export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig, link, onLaunch, isCustom, canCheck }) => {
   const meta = readAppMeta(app);
   const health = useAppHealth(app._id);
   const description = isCustom ? (link?.displayHost ?? "This address can no longer be opened.") : meta.description;
@@ -72,7 +74,7 @@ export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, is
   return (
     <div className="group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-[var(--osio-bg-hover)]">
       {link ? (
-        <a href={link.href} target="_blank" rel="noopener noreferrer" className={main} onClick={() => checkAppHealth(app._id)}>{body}</a>
+        <a href={link.href} target="_blank" rel="noopener noreferrer" className={main} onClick={onLaunch ?? (() => checkAppHealth(app._id))}>{body}</a>
       ) : (
         <button type="button" onClick={onOpen} className={main}>{body}</button>
       )}

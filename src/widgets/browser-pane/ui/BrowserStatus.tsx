@@ -10,8 +10,9 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
+import { useHasBeenNearViewport } from "@/shared/lib/dom/useHasBeenNearViewport";
 import { isPreviewAddress, previewName, type BrowserProblem } from "@/shared/lib/webTab";
 
 import { PREVIEW_ENDED, problemMessage } from "../model/browserPaneView";
@@ -31,6 +32,22 @@ export const LoadPrompt: React.FC<{ host: string; onLoad: () => void }> = ({ hos
     <button type="button" onClick={onLoad} className={ACTION}>{host ? `Load ${host}` : "Load the page"}</button>
   </StatusBox>
 );
+
+/** An app the desktop discarded while it was hidden (ruling apps-os AO28, AO30): it loads again the
+ *  moment its tab is looked at, never while the tab is in the background, under its last picture
+ *  when the desktop sent one. */
+export const DiscardedApp: React.FC<{ title: string; picture: string | null; onSeen: () => void }> = ({ title, picture, onSeen }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useHasBeenNearViewport(ref);
+  useEffect(() => { if (seen) onSeen(); }, [seen, onSeen]);
+  return (
+    <div ref={ref} role="status" aria-label={`Opening ${title}`} className="relative h-full w-full overflow-hidden bg-[var(--osio-bg-page)]">
+      {picture
+        ? <img src={picture} alt="" draggable={false} className="h-full w-full object-cover object-left-top" />
+        : <p className="flex h-full items-center justify-center p-6 text-sm text-[var(--osio-fg-muted)]">Opening {title}…</p>}
+    </div>
+  );
+};
 
 /** A preview restored from storage or whose token main dropped (ADR 0112 LP10): no Load, since the
  *  app never mints a token; only the Explorer asks main for a new one. */

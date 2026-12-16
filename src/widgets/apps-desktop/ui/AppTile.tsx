@@ -16,12 +16,12 @@ import { Ellipsis } from "lucide-react";
 import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import type { PageEntry } from "@/entities/page";
 import { appMonogram } from "@/features/marketplace/model/appClusters";
-import { APP_HEALTH_LABEL, checkAppHealth, useAppHealth } from "@/features/marketplace/model/appHealth";
+import { APP_HEALTH_LABEL, useAppHealth } from "@/features/marketplace/model/appHealth";
 import { customAppLink } from "@/features/marketplace/model/customApp";
 import { launchApp } from "@/features/marketplace/model/marketplaceActions";
 import { AppHealthDot } from "@/features/marketplace/ui/AppHealthDot";
-import { webTabMode } from "@/shared/lib/webTab";
-import { openWebTab } from "@/widgets/workspace-grid/model/webTabActions";
+
+import { openPrivateApp } from "../model/openPrivateApp";
 
 export type AppShelf = "private" | "installed" | "public";
 
@@ -69,14 +69,7 @@ export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
       {note ? <span className={shelf === "public" ? "text-3xs font-semibold uppercase text-[var(--osio-accent-text)]" : "sr-only"}>{note}</span> : null}
     </>
   );
-  // The owner's own act: the desktop may now check this app's addresses (AO19).
-  const openPrivate = (event: React.MouseEvent) => {
-    if (!link) return;
-    checkAppHealth(app._id);
-    if (webTabMode() !== "desktop") return;
-    event.preventDefault();
-    openWebTab(link.href);
-  };
+  const openPrivate = (event: React.MouseEvent) => { if (link) openPrivateApp(app, link.href, event); };
   return (
     <div className="group relative w-24" title={note && shelf !== "public" ? `${app.title}: ${note}` : app.title}>
       {link ? (
