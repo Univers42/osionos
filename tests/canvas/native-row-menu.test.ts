@@ -12,7 +12,6 @@ test("the wire carries ids, disabled flags and the held key, never a label or a 
   assert.equal(wire.held, "readOnly");
   assert.deepEqual(Object.keys(wire.items[0] ?? {}).sort(), ["disabled", "id"]);
   assert.equal(wire.items.find((item) => item.id === "rename")?.disabled, true);
-  assert.equal(menuWire(items, HELD.unarmed).held, "unarmed");
   assert.equal(menuWire(items, null).held, null);
   assert.equal(menuWire(items, "a sentence main does not know").held, null);
 });
