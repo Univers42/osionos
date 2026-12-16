@@ -21,6 +21,7 @@ export const EDITOR_FOCUS = "osionos-editor/focus";
 export const EDITOR_SCM = "osionos-editor/scm";
 /** A frame shows the Run panel's tasks for this computer's folders (groot ADR 0109 U4). */
 export const EDITOR_RUN = "osionos-editor/run";
+export const EDITOR_ICONS = "osionos-editor/icons";
 export const EDITOR_THEME = "osionos-editor/theme";
 export const EDITOR_OPEN_TAB = "osionos-editor/open-tab";
 export const EDITOR_TITLE = "osionos-editor/title";
@@ -71,6 +72,7 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
 };
 
 export type AppToEditor =
+  | { type: typeof EDITOR_ICONS; icons: unknown }
   | { type: typeof EDITOR_OPEN; key: string; why?: string }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_FOCUS }
@@ -151,6 +153,7 @@ function readTheme(value: unknown): EditorTheme | null {
 
 export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
+  if (data.type === EDITOR_ICONS) return { type: EDITOR_ICONS, icons: data.icons };
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
   if (data.type === EDITOR_FOCUS) return { type: EDITOR_FOCUS };
   if (data.type === EDITOR_SCM) return { type: EDITOR_SCM };

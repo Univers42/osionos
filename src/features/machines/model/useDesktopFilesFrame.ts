@@ -4,6 +4,7 @@
 // listening, because a post on the frame's `load` can land before the page's listener exists.
 import React from "react";
 
+import { useIconTransport } from "@/shared/file-kinds/userPacks/transport";
 import { watchAppearance } from "@/features/ide/ui/watchAppearance";
 import { FOCUS_RETURNED } from "@/shared/lib/dom/returnFocus";
 import { DESKTOP_FILES_ORIGIN, isFromFilesFrame } from "./desktopFilesFrame";
@@ -66,5 +67,6 @@ export function useDesktopFilesFrame(onMessage: (message: EditorToApp) => void):
     return watchAppearance(document.documentElement, () => post({ type: EDITOR_THEME, theme: appTheme() }));
   }, [starts, post]);
 
+  useIconTransport(starts, post);
   return { frameRef, starts, post };
 }

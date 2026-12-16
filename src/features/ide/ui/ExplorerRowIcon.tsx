@@ -43,7 +43,7 @@ const maskStyle = (url: string): React.CSSProperties => ({
 });
 
 // Caveat: masks follow the platform emoji font at first use. A font change
-// needs a reload. Only the finite built-in emoji table populates this map.
+// needs a reload. Older custom emoji are redrawn after eviction.
 const emojiMasks = new Map<string, string>();
 
 function emojiMask(char: string): string | undefined {
@@ -58,6 +58,7 @@ function emojiMask(char: string): string | undefined {
   context.textBaseline = "middle";
   context.fillText(char, 32, 32);
   const url = canvas.toDataURL();
+  if (emojiMasks.size >= 256) emojiMasks.delete(emojiMasks.keys().next().value ?? "");
   emojiMasks.set(char, url);
   return url;
 }

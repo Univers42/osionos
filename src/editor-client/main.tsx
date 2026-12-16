@@ -9,7 +9,7 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_FOCUS, EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_FOCUS, EDITOR_HOST, EDITOR_ICONS, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { ExplorerView } from "./ExplorerView";
@@ -24,6 +24,9 @@ import { startEditorSession, type EditorSession } from "./session";
 import { applyTheme } from "./theme";
 import type { RevealRequest } from "./useRevealRequest";
 
+import { receiveLibrary, markFilesFrame } from "../shared/file-kinds/userPacks/library";
+
+markFilesFrame();
 const queryView = new URLSearchParams(location.search).get("view");
 const desktop = isDesktopFilesPage(location);
 // Monaco asks for a language's services once, when a model first takes that language: they must be
@@ -54,7 +57,8 @@ const App: React.FC = () => {
     const onAppMessage = (data: unknown): boolean => {
       const message = readAppToEditor(data);
       if (!message) return false;
-      if (message.type === EDITOR_THEME) applyTheme(message.theme);
+      if (message.type === EDITOR_ICONS) receiveLibrary(message.icons);
+      else if (message.type === EDITOR_THEME) applyTheme(message.theme);
       else if (message.type === EDITOR_OPEN) {
         setFileKey(message.key);
         setWhy(message.why ?? null);
