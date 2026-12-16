@@ -52,6 +52,17 @@ export function classOfAddress(kind: AddressKind, hostname: string): EndpointCla
   return isTailnetHost(hostname) ? "tailnet" : "lan";
 }
 
+/**
+ * The class of one address a name resolved to, by the same rules a stored address is read with,
+ * or null when no app may be reached there (link-local, multicast, unspecified) or the text is
+ * not an IP address. The device's health probe compares it with the endpoint's recorded class.
+ */
+export function classOfResolvedAddress(address: string): EndpointClass | null {
+  const checked = normalizeAppAddress(`http://${address.includes(":") ? `[${address}]` : address}/`, { allowLocal: true });
+  if (!checked.ok || checked.kind === undefined || checked.kind === "name") return null;
+  return classOfAddress(checked.kind, new URL(checked.url).hostname);
+}
+
 function isSingleSlashPath(path: string): boolean {
   return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\");
 }
