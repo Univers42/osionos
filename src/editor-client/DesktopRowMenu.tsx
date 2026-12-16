@@ -11,7 +11,7 @@ import type { PreviewPlacement } from "./filePreview";
 import { baseName } from "../features/ide/model/workspacePath";
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
-export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath" | "openInBrowser";
+export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath" | "openInBrowser" | "serveStart";
 
 type Props = {
   request: ExplorerMenuRequest;
@@ -47,6 +47,7 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
     previewFull: () => onPreview?.("here"),
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
+    serveStart: () => onHost("serveStart"),
     copyPath: () => onHost("copyPath"),
     copyRelPath: () => onHost("copyRelPath"),
     collapse: request.collapseAll,

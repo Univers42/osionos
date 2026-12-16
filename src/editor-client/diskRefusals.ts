@@ -6,7 +6,7 @@ import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
-export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open" | "downloadCopy" | "openInBrowser";
+export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open" | "downloadCopy" | "openInBrowser" | "serveStart";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",

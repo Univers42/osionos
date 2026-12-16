@@ -26,6 +26,8 @@ const WIRE_WHYS = new Set<unknown>([
   "not-html", "declined",
   // Source Control's Discard (groot ruling scm-row-menus SR3 SR5).
   "git-filter", "restore-failed",
+  // Live Server (groot ADR 0122 HL28 HL30).
+  "broad", "limit",
 ]);
 
 // groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".
@@ -71,6 +73,8 @@ export interface NodeFsClient {
   request(op: string, fields: Record<string, unknown>): Promise<Record<string, unknown>>;
   onWatch(id: number, listener: (message: WatchMessage) => void): () => void;
   onRootsChanged(listener: () => void): () => void;
+  /** Main's live servers changed (groot ADR 0122); absent where no server can run. */
+  onServesChanged?(listener: () => void): () => void;
   close(): void;
 }
 

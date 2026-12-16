@@ -26,7 +26,7 @@ test("a folder on this computer has no Open: a click already expands it", () => 
 
 test("the empty area and a folder header add Collapse Folders, and no Rename or Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "paste", "copyPath", "copyRelPath", "collapse", "makeReadOnly"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "serveStart", "paste", "copyPath", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
 test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
@@ -54,7 +54,9 @@ test("held writes stay greyed with the reason; the host items are never held, th
   const items = desktopMenuItems({ row: true, file: true, name: "index.html", held: heldReason({ edits: false }), edits: false, root: LOCAL });
   const disabled = items.filter((item) => item.disabled).map((item) => item.id);
   assert.deepEqual(disabled, ["cut", "paste", "duplicate", "rename", "delete"]);
-  for (const id of HOST_ITEMS) assert.equal(items.find((item) => item.id === id)?.disabled, false, id);
+  // Start Live Server is on the folder's own menu, Open in Browser on a page's row: each is never held.
+  const header = desktopMenuItems({ row: false, file: false, held: heldReason({ edits: false }), edits: false, root: LOCAL });
+  for (const id of HOST_ITEMS) assert.equal((items.find((item) => item.id === id) ?? header.find((item) => item.id === id))?.disabled, false, id);
 });
 
 test("groups follow VS Code: open/create, reveal/terminal, clip, paths, edits, view", () => {
@@ -70,8 +72,8 @@ test("Reveal is named as the OS names it", () => {
   assert.equal(label("Mozilla/5.0 (X11; Linux x86_64) Electron/33"), "Open Containing Folder");
 });
 
-test("the host items are exactly the ones main runs: reveal, terminal, both copies and Open in Browser", () => {
-  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "copyPath", "copyRelPath", "openInBrowser"]);
+test("the host items are exactly the ones main runs: reveal, terminal, Live Server, both copies and Open in Browser", () => {
+  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "serveStart", "copyPath", "copyRelPath", "openInBrowser"]);
 });
 
 test("Make file read-only shows only on a local file row with edits on, enabled with no click gate", () => {

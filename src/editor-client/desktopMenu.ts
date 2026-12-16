@@ -13,7 +13,7 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "openToSide" | "preview" | "livePreview" | "openInBrowser" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "open" | "openToSide" | "preview" | "livePreview" | "openInBrowser" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "serveStart" | "cut" | "copy" | "paste" | "duplicate"
   | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
@@ -22,7 +22,7 @@ export type MenuOs = HostOs;
 type MenuAt = { row: boolean; file?: boolean; name?: string; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
 
 /** The items main runs from root + rel; they write nothing on disk, so the edits gate does not hold them. */
-export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath", "openInBrowser"];
+export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "serveStart", "copyPath", "copyRelPath", "openInBrowser"];
 
 /** `held`: the item writes, so it waits while the folder's edits are off. */
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true };
@@ -48,6 +48,9 @@ const ROWS: Row[] = [
   { id: "newFolder", group: 0, label: () => "New folder", shows: writable },
   { id: "reveal", group: 1, label: (at) => revealLabel(at.os), shows: local },
   { id: "openTerminal", group: 1, label: () => "Open in Integrated Terminal", shows: local },
+  // groot ADR 0122: the whole folder is served, so only where the menu is about the folder; not on a
+  // Windows folder (LF49's read-only root), where no browser was measured (HL20).
+  { id: "serveStart", group: 1, label: () => "Start Live Server", shows: (at) => !at.row && local(at) && writable(at) },
   { id: "cut", group: 2, label: () => "Cut", shows: (at) => at.row && writable(at), held: true },
   { id: "copy", group: 2, label: () => "Copy", shows: (at) => at.row },
   { id: "paste", group: 2, label: () => "Paste", shows: writable, held: true },

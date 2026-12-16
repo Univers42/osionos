@@ -7,6 +7,7 @@ import React from "react";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
+import { LiveServersView } from "./LiveServersView";
 import type { EditorSession } from "./session";
 import { readTaskList, runTaskRequest, startedRunNotice, taskRefusalCopy, type TaskEntry, type TaskList } from "./tasksModel";
 
@@ -87,6 +88,7 @@ export const TasksView: React.FC<Props> = ({ session, epoch }) => {
           {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
           {notice ? <p role="status" data-run-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
           {list ? <TaskRows tasks={list.tasks} onRun={run} /> : null}
+          {rootId ? <LiveServersView session={session} rootId={rootId} /> : null}
         </>
       ) : null}
     </div>

@@ -26,6 +26,7 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
   const later = deps.later ?? ((run) => { setTimeout(run, 2000); });
   const watchers = new Map<number, (message: WatchMessage) => void>();
   const rootListeners = new Set<() => void>();
+  const serveListeners = new Set<() => void>();
   let closed = false;
   let after = 0;
   let session: Promise<string>;
@@ -59,11 +60,14 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
   }
 
   const notifyRoots = () => { for (const listener of rootListeners) listener(); };
+  const notifyServes = () => { for (const listener of serveListeners) listener(); };
 
   function dispatch(event: FsEvent): void {
     if (event.op === "roots") return notifyRoots();
+    if (event.op === "serves") return notifyServes();
     if (event.op === "overflow") {
       for (const listener of watchers.values()) listener({ op: "rescan" });
+      notifyServes();
       return notifyRoots();
     }
     const listener = watchers.get(event.watch as number);
@@ -103,6 +107,10 @@ export function createDesktopFsClient(deps: DesktopFsDeps): NodeFsClient {
     onRootsChanged(listener) {
       rootListeners.add(listener);
       return () => { rootListeners.delete(listener); };
+    },
+    onServesChanged(listener) {
+      serveListeners.add(listener);
+      return () => { serveListeners.delete(listener); };
     },
     onWatch(id, listener) {
       watchers.set(id, listener);
