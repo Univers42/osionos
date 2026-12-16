@@ -32,6 +32,17 @@ export function openPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: stri
   checkAppHealth(app._id);
   if (webTabMode() !== "desktop") return;
   event.preventDefault();
-  if (appTabsAvailable()) openAppTab({ appId: app._id, title: app.title, url: href }, { background: wantsBackground(event) });
+  openOnDesktop(app, href, wantsBackground(event));
+}
+
+function openOnDesktop(app: Pick<PageEntry, "_id" | "title">, href: string, background: boolean): void {
+  if (appTabsAvailable()) openAppTab({ appId: app._id, title: app.title, url: href }, { background });
   else openWebTab(href);
+}
+
+/** The same open with no link under the pointer (the launcher): a plain browser gets a new tab. */
+export function launchPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: string): void {
+  checkAppHealth(app._id);
+  if (webTabMode() === "desktop") openOnDesktop(app, href, false);
+  else globalThis.open?.(href, "_blank", "noopener,noreferrer");
 }

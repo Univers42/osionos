@@ -12,15 +12,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { api, getActivePageJwt } from "@/shared/api/client";
+import { api, getActivePageJwt, getActivePageUserId } from "@/shared/api/client";
 import { warningFrom, type ModerationWarning } from "@/shared/moderation/moderationWarning";
 import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 
+import { createOwnedApps } from "./ownedApps";
 import { registerMarketplaceTemplates } from "./registerMarketplace";
 import type { CustomAppBody } from "./customApp";
 
 // Register the marketplace templates the moment the feature is loaded (idempotent).
 registerMarketplaceTemplates();
+
+const listApps = () => api.get<PageEntry[]>("/api/marketplace/apps", getActivePageJwt() ?? undefined).then((rows) => (Array.isArray(rows) ? rows : []));
+
+/** The owner's own apps for the launcher: read without a wait once they were listed. */
+export const ownedApps = createOwnedApps({ list: listApps, owner: getActivePageUserId });
 
 interface AppDetail {
   app: PageEntry | null;
@@ -37,11 +43,11 @@ export function useMarketplaceApps(): { apps: PageEntry[]; loading: boolean; err
     let alive = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: reset loading before (re)fetching the catalogue on reload (tick change) (osionos#341)
     setLoading(true);
-    api
-      .get<PageEntry[]>("/api/marketplace/apps", getActivePageJwt() ?? undefined)
+    listApps()
       .then((rows) => {
+        ownedApps.remember(rows);
         if (!alive) return;
-        setApps(Array.isArray(rows) ? rows : []);
+        setApps(rows);
         setError(null);
       })
       .catch((e: unknown) => {

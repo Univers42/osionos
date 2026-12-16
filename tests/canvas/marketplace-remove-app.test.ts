@@ -13,6 +13,7 @@ const CLIENT_STUB = `
 export const API_BASE = "http://bridge.test";
 export const IS_LOCAL_FILES_EDITION = false;
 export function getActivePageJwt() { return "jwt"; }
+export function getActivePageUserId() { return "user-1"; }
 async function send(method, path) {
   const res = await globalThis.__removeFetch(path, { method });
   if (!res.ok) throw new Error(method + " " + path + " failed");
