@@ -57,6 +57,10 @@ export const LazyEmbedAppView = lazy(() =>
   import("@/widgets/embed-app/ui/EmbedAppView").then((m) => ({ default: m.EmbedAppView })),
 );
 
+export const LazyWhiteboardPane = lazy(() =>
+  import("@/features/whiteboard/ui/WhiteboardPane").then((m) => ({ default: m.WhiteboardPane })),
+);
+
 export const LazyTrashView = lazy(() =>
   import("@/pages/trash-view/ui/TrashView").then((m) => ({ default: m.TrashView })),
 );

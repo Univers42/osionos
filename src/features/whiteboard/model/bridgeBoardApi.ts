@@ -14,6 +14,9 @@ export interface BridgeBoardApiDeps {
   fetchImpl?: typeof fetch;
   /** The library's `BoardStoreError`: the board tells a 404 and a 409 apart by its status. */
   refusal: (status: number, code: string, message: string) => Error;
+  /** The workspace that keeps the board, where each workspace keeps its own (ASAP Local, whose
+   *  boards are files in the workspace folder). Sent with every call; the bridge ignores it. */
+  workspaceId?: string;
 }
 
 const BOARDS = "/api/whiteboard/v1/boards";
@@ -26,14 +29,15 @@ async function refusalOf(response: Response, refusal: BridgeBoardApiDeps["refusa
 }
 
 /** One request to the board routes under the whiteboard bearer; a refusal is thrown. */
-function boardCaller({ baseUrl, token, fetchImpl = fetch, refusal }: BridgeBoardApiDeps) {
+export function boardCaller({ baseUrl, token, fetchImpl = fetch, refusal, workspaceId }: BridgeBoardApiDeps) {
   const base = baseUrl.replace(/\/+$/, "");
+  const scoped = (path: string): string => (workspaceId ? `${path}${path.includes("?") ? "&" : "?"}workspaceId=${encodeURIComponent(workspaceId)}` : path);
   return async (path: string, init: RequestInit = {}): Promise<Response> => {
     const bearer = await token();
     if (!bearer) throw refusal(401, "unauthorized", "Sign in to open this whiteboard.");
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${bearer}`);
-    const response = await fetchImpl(`${base}${BOARDS}${path}`, { ...init, headers });
+    const response = await fetchImpl(`${base}${BOARDS}${scoped(path)}`, { ...init, headers });
     if (!response.ok) throw await refusalOf(response, refusal);
     return response;
   };

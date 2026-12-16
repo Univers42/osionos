@@ -95,6 +95,8 @@ const MEDIA_CENSUS: Row[] = [
       "src/features/block-editor/ui/MediaEmbedDialog.tsx", "src/widgets/channel-messages/ui/composer/GifPicker.tsx",
       "src/shared/lib/embed/embedUrlGuard.ts", "src/shared/ui/embed/EmbedView.tsx", "src/shared/ui/embed/Favicon.tsx",
       "src/shared/ui/embed/LinkCard.tsx", "src/shared/ui/embed/PlayerFacade.tsx", "src/shared/ui/embed/model/chooseEmbedView.ts"] },
+  { site: "Whiteboard gallery picture", status: "not-upload", why: "/api/whiteboard thumbnails through a token fetch to an object URL, a different route",
+    files: ["src/features/whiteboard/ui/BoardGallery.tsx"] },
   { site: "App tab picture", status: "not-upload", why: "a JPEG the desktop captured of the app's own view, held as an object URL in this window; never a bridge upload",
     files: ["src/shared/lib/webTab/appSnapshots.ts", "src/widgets/browser-pane/ui/BrowserStatus.tsx", "src/widgets/browser-pane/ui/NativePageSlot.tsx"] },
   { site: "Local bytes", status: "not-upload", why: "a data URL, an object URL before upload, or a MediaStream",

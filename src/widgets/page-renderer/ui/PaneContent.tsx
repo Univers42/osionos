@@ -30,6 +30,7 @@ import {
   LazyCommunityList,
   LazyDatabaseBlock,
   LazyEmbedAppView,
+  LazyWhiteboardPane,
   LazyMessagesView,
   LazyAdminSpaceView,
   LazyChatShell,
@@ -162,6 +163,8 @@ const PaneContentImpl: React.FC<PaneContentProps> = ({ tab, paneId, chrome }) =>
   if (tab.kind === "embed") return <LazyFrame><LazyEmbedAppView url={tab.url ?? ""} title={tab.title ?? ""} /></LazyFrame>;
 
   if (tab.kind === "browser") return <LazyFrame><LazyBrowserPane tab={tab} /></LazyFrame>;
+
+  if (tab.kind === "whiteboard") return <LazyFrame><LazyWhiteboardPane tab={tab} /></LazyFrame>;
 
   // A kind this build no longer renders (a tab persisted by a newer or older build).
   if (tab.kind !== "page") {
