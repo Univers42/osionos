@@ -2,6 +2,8 @@
 // own page, and the tab holds only what the app may know, the base name.
 import { create } from "zustand";
 
+import { returnFocus } from "@/shared/lib/dom/returnFocus";
+
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { genId, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
@@ -53,6 +55,17 @@ export function takeOpenFocus(ask: OpenFocusAsk, now: Element | null = focusedNo
   if (useOpenFocusAsk.getState().ask !== ask) return false;
   useOpenFocusAsk.setState({ ask: null });
   return now === ask.from;
+}
+
+/**
+ * Moves the page's focus into a file pane. A press in a cross-origin frame does not move the page's
+ * activeElement (measured 2026-12-16: after presses and keys in the tree the page still named the
+ * pane), so focus() on a pane the page already names would do nothing while the keys stay in the
+ * tree: the page lets go of it first.
+ */
+export function handFocusTo(frame: HTMLIFrameElement, active: Element | null = focusedNow()): void {
+  if (active === frame) frame.blur();
+  returnFocus(frame);
 }
 
 export function openMachineFile(key: string, title: string, machine?: string, why?: string): void {
