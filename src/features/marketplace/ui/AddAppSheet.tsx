@@ -22,13 +22,15 @@ interface Props {
   onAdded: (app: PageEntry) => void;
   /** The pre-U1 flow: an empty draft opened in the editor. */
   onBuildDraft: () => void;
+  /** What a dropped link or shortcut named: the fields start filled and already checked. */
+  initial?: { name: string; address: string };
 }
 
 /** "Add app": name + address, Link mode only (groot ADR 0087 U1). Private to its creator (RL22). */
-export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft }) => {
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [touched, setTouched] = useState(false);
+export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft, initial }) => {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [address, setAddress] = useState(initial?.address ?? "");
+  const [touched, setTouched] = useState(Boolean(initial));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const ids = { address: useId(), hint: useId() };

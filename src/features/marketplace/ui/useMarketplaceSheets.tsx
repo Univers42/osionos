@@ -27,6 +27,8 @@ export interface MarketplaceSheets {
   /** A published app shows its detail; the owner's own unpublished one opens in the editor. */
   open: (app: PageEntry) => void;
   add: () => void;
+  /** "Add app" already filled with what a drop named; the owner still confirms it. */
+  addNamed: (app: { name: string; address: string }) => void;
   sheets: React.ReactNode;
 }
 
@@ -34,10 +36,10 @@ export interface MarketplaceSheets {
 export function useMarketplaceSheets(reload: () => void): MarketplaceSheets {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<PageEntry | null>(null);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<{ name: string; address: string } | "empty" | null>(null);
 
   const buildDraft = async () => {
-    setAdding(false);
+    setAdding(null);
     const created = await createApp("New app");
     if (created) {
       reload();
@@ -47,15 +49,19 @@ export function useMarketplaceSheets(reload: () => void): MarketplaceSheets {
 
   return {
     open: (app) => (readAppMeta(app).published ? setSelected(app._id) : setEditing(app)),
-    add: () => setAdding(true),
+    add: () => setAdding("empty"),
+    addNamed: (app) => setAdding(app),
     sheets: (
       <>
         <MarketplaceDetailModal appId={selected} onClose={() => setSelected(null)} />
         {adding ? (
           <AddAppSheet
-            onClose={() => setAdding(false)}
+            // A second drop while the sheet is open starts it again with the new address.
+            key={adding === "empty" ? "empty" : adding.address}
+            initial={adding === "empty" ? undefined : adding}
+            onClose={() => setAdding(null)}
             onAdded={() => {
-              setAdding(false);
+              setAdding(null);
               reload();
             }}
             onBuildDraft={() => void buildDraft()}

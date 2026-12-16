@@ -19,6 +19,7 @@ import { readAppMeta } from "@/features/marketplace/model/appMeta";
 import { clusterApps } from "@/features/marketplace/model/appClusters";
 import { BUILT_IN_APP_IDENTIFIERS } from "@/features/marketplace/model/installedAppLauncher";
 import { MarketplaceAppRow } from "@/features/marketplace/ui/MarketplaceAppRow";
+import { DROP_TARGET, useAppDrop } from "@/features/marketplace/ui/useAppDrop";
 import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
 import { customAppLink } from "@/features/marketplace/model/customApp";
 import { connectAppHealth, hasAppHealth } from "@/features/marketplace/model/appHealth";
@@ -29,7 +30,8 @@ export const MarketplacePanel: React.FC = () => {
   const { apps, loading, error, reload } = useMarketplaceApps();
   const install = useInstalledApps();
   const [query, setQuery] = useState("");
-  const { open, add, sheets } = useMarketplaceSheets(reload);
+  const { open, add, addNamed, sheets } = useMarketplaceSheets(reload);
+  const { dropProps, refusal } = useAppDrop(addNamed);
   useEffect(() => useInstalledApps.getState().load(), []);
   useEffect(() => void connectAppHealth(), []);
   const canCheck = hasAppHealth();
@@ -63,7 +65,7 @@ export const MarketplacePanel: React.FC = () => {
     ) : null;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className={`flex h-full flex-col ${DROP_TARGET}`} {...dropProps}>
       <div className="flex items-center gap-1.5 px-2 pt-2">
         <input name="search-apps-in-marketplace"
           value={query}
@@ -76,6 +78,7 @@ export const MarketplacePanel: React.FC = () => {
           <Plus size={16} />
         </button>
       </div>
+      {refusal ? <p role="status" className="px-3 pt-1 text-xs text-[var(--osio-danger)]">{refusal}</p> : null}
       <nav aria-label="Marketplace" className="flex-1 overflow-y-auto px-2 pb-5">
         {!loading && (error || apps.length === 0) ? (
           <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">

@@ -18,6 +18,7 @@ import { clusterApps, desktopRows, tileColumns } from "@/features/marketplace/mo
 import { connectAppHealth } from "@/features/marketplace/model/appHealth";
 import { useInstalledApps } from "@/features/marketplace/model/useInstalledApps";
 import { useMarketplaceApps } from "@/features/marketplace/model/useMarketplaceApps";
+import { DROP_TARGET, useAppDrop } from "@/features/marketplace/ui/useAppDrop";
 import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
 import { PanelSectionLabel } from "@/shared/ui";
 import { VirtualWindow } from "@/shared/ui/virtual-window/VirtualWindow";
@@ -55,7 +56,8 @@ export const AppsDesktop: React.FC = () => {
   const { apps, loading, error, reload } = useMarketplaceApps();
   const install = useInstalledApps();
   const [query, setQuery] = useState("");
-  const { open, add, sheets } = useMarketplaceSheets(reload);
+  const { open, add, addNamed, sheets } = useMarketplaceSheets(reload);
+  const { dropProps, refusal } = useAppDrop(addNamed);
   const grid = useRef<HTMLDivElement | null>(null);
   const columns = useColumns(grid);
   useEffect(() => useInstalledApps.getState().load(), []);
@@ -69,7 +71,7 @@ export const AppsDesktop: React.FC = () => {
   const empty = !loading && rows.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <section aria-label="Apps desktop" className={`flex h-full min-h-0 flex-col ${DROP_TARGET}`} {...dropProps}>
       <header className="flex items-center gap-2 px-6 pb-2 pt-5">
         <h1 className="mr-auto text-lg font-semibold text-[var(--osio-fg-default)]">Apps</h1>
         <input
@@ -86,12 +88,13 @@ export const AppsDesktop: React.FC = () => {
           Add app
         </button>
       </header>
+      {refusal ? <p role="status" className="px-6 pb-1 text-xs text-[var(--osio-danger)]">{refusal}</p> : null}
       <div ref={grid} className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
         <VirtualWindow count={rows.length} getScrollElement={() => grid.current} estimateSize={(index) => ROW_HEIGHT[rows[index]?.kind ?? "tiles"]} overscan={4}>
           {({ items, totalSize }) => empty ? (
             <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
               <LayoutGrid size={28} strokeWidth={1.5} className="text-[var(--osio-fg-subtle)]" aria-hidden="true" />
-              <p className="text-sm text-[var(--osio-fg-subtle)]">{error ? "Apps are unavailable right now." : query ? "No app matches that search." : "No apps yet. Add one by its address."}</p>
+              <p className="text-sm text-[var(--osio-fg-subtle)]">{error ? "Apps are unavailable right now." : query ? "No app matches that search." : "No apps yet. Add one by its address, or drop a link or a shortcut here."}</p>
             </div>
           ) : (
             <div style={{ height: totalSize, position: "relative" }}>
@@ -118,6 +121,6 @@ export const AppsDesktop: React.FC = () => {
         </VirtualWindow>
       </div>
       {sheets}
-    </div>
+    </section>
   );
 };
