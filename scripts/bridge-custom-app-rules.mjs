@@ -6,7 +6,8 @@
  *
  * A Link app is only ever opened by the user's own browser in a new tab; the server never
  * fetches it. That is why a private (RFC1918, CGNAT 100.64/10, ULA fc00::/7) address is accepted
- * and only flagged (RL7), and why http and any port are accepted: the refusals below are the
+ * and only flagged (RL7), and why http and any port are accepted (an address typed without a
+ * scheme gets http on the owner's own network and https elsewhere, ruling SC1): the refusals below are the
  * addresses that can only ever mean "this machine" or nothing at all, link-local (169.254/16,
  * fe80::/10, which carries the cloud metadata endpoint 169.254.169.254, also reached through
  * IPv4-mapped, 6to4 and NAT64 forms; RL7 amendment 2026-12-08), and the names RL3 refuses before DNS.
@@ -104,6 +105,27 @@ function rawAuthority(withScheme) {
 }
 
 /**
+ * The scheme of an address typed without one. A device on the owner's own network or on this
+ * computer (a private or loopback address, a local-only name) rarely holds a certificate a browser
+ * trusts, so "192.168.1.20:8123" opens over http; a typed port 443 keeps https, and so does every
+ * other host. A typed scheme is never changed, and no stored address is rewritten.
+ *
+ * Caveat: the host is read as typed, with no DNS. A device that serves https on another port than
+ * 443 (5001, 8006, 8443) gets http here and does not answer, and a name this file does not know
+ * as local-only ("nas.lan", "router.home", "x.corp") keeps https and fails on its certificate.
+ * In both cases the owner types the scheme.
+ * @param {URL} secure the address read as https
+ * @param {string} kind
+ * @param {string} text the address as typed, without a scheme
+ */
+function withOwnNetworkScheme(secure, kind, text) {
+	const onOwnNetwork = kind === 'private' || kind === 'loopback' || (kind === 'name' && isRefusedName(secure.hostname));
+	if (!onOwnNetwork) return secure;
+	const plain = new URL(`http://${text}`);
+	return plain.port === '443' ? secure : plain;
+}
+
+/**
  * A user-typed Link address (URL, host:port or IP) to the URL the app stores and opens, or a
  * refusal with a reason a test can assert and a message a person can read. Passing an options
  * object adds the network `kind` to an accepted answer; `{ allowLocal: true }` also accepts
@@ -140,6 +162,7 @@ export function normalizeAppAddress(input, options) {
 	if (kind === 'refused' || (kind === 'loopback' && !allowLocal)) {
 		return refuse('address', 'That address points at this device or at no device.');
 	}
+	if (!scheme) url = withOwnNetworkScheme(url, kind, text);
 	const accepted = { ok: true, url: url.href, displayHost: url.host, isPrivate: kind === 'private' };
 	return options === undefined ? accepted : { ...accepted, kind };
 }

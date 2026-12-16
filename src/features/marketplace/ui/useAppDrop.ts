@@ -12,7 +12,7 @@
 
 import { useRef, useState, type DragEvent } from "react";
 
-import { appDropPayload, carriesAppDrop, readAppDrop } from "../model/appDrop";
+import { appDropPayload, carriesAppDrop, dropEffectFor, readAppDrop } from "../model/appDrop";
 import { DROP_REFUSAL_MESSAGE } from "../model/droppedApp";
 
 interface AppDrop {
@@ -48,7 +48,7 @@ export function useAppDrop(onApp: (app: { name: string; address: string }) => vo
       onDragOver: (event) => {
         if (!carriesAppDrop(event.dataTransfer.types)) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = "link";
+        event.dataTransfer.dropEffect = dropEffectFor(event.dataTransfer.effectAllowed);
       },
       onDragLeave: (event) => {
         if (!carriesAppDrop(event.dataTransfer.types)) return;

@@ -34,6 +34,13 @@ export interface AppDropPayload {
 /** Whether a drag is a file or a link, the only things a list of apps takes. */
 export const carriesAppDrop = (types: readonly string[]): boolean => types.includes("Files") || types.includes("text/uri-list");
 
+/** The effect the drop asks for. The browser fires no drop when the source does not offer the
+ *  effect asked for, so a source that offers copy only (measured: no drop event with "link") is
+ *  asked for a copy; every source that can link is asked for a link. */
+export function dropEffectFor(effectAllowed: string): "link" | "copy" {
+  return /^(copy|copyMove)$/.test(effectAllowed) ? "copy" : "link";
+}
+
 export function appDropPayload(transfer: DropTransfer): AppDropPayload {
   return { file: transfer.files[0] ?? null, text: transfer.getData("text/uri-list") || transfer.getData("text/plain") };
 }

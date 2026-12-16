@@ -4,7 +4,7 @@ import { Modal } from "@osionos/ui/primitives/Modal";
 import { Button } from "@osionos/ui/atoms/Button";
 import type { PageEntry } from "@/entities/page";
 
-import { customAppDraft } from "../model/customApp";
+import { customAppDraft, customAppOpensNote } from "../model/customApp";
 import { createCustomApp } from "../model/useMarketplaceApps";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)] aria-[invalid=true]:border-[var(--osio-danger)]";
@@ -73,7 +73,7 @@ export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft, i
           spellCheck={false}
         />
         <p id={ids.hint} aria-live="polite" className={`-mt-2 text-xs ${addressError ? "text-[var(--osio-danger)]" : "text-[var(--osio-fg-subtle)]"}`}>
-          {addressError ?? (draft.ok ? `Opens ${draft.displayHost}${draft.isPrivate ? " — a private address, reachable only from your own network" : ""}` : "A URL, host:port or IP address.")}
+          {addressError ?? (draft.ok ? customAppOpensNote(draft) : "A URL, host:port or IP address.")}
         </p>
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-xs font-medium text-[var(--osio-fg-subtle)]">Mode</legend>

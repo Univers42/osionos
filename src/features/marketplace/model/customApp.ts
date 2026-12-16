@@ -26,6 +26,15 @@ export function customAppDraft(name: string, address: string): CustomAppDraft {
   return { ok: true, body: { title, custom: true, launchUrl: checked.url }, displayHost: checked.displayHost, isPrivate: checked.isPrivate };
 }
 
+/** What the Add app sheet says about an accepted address before it is saved. An address that
+ *  opens over http says so, and how to change it: the scheme may be one the owner never typed. */
+export function customAppOpensNote(draft: Extract<CustomAppDraft, { ok: true }>): string {
+  const plain = draft.body.launchUrl.startsWith("http://");
+  const where = `Opens ${plain ? "http://" : ""}${draft.displayHost}`;
+  const reach = draft.isPrivate ? " — a private address, reachable only from your own network" : "";
+  return plain ? `${where}${reach}. Not encrypted: type https:// in front to use https.` : `${where}${reach}`;
+}
+
 /** Where a custom app's row links to, or null when it is not custom or its address no longer passes. */
 export function customAppLink(app: PageEntry): { href: string; displayHost: string; isPrivate: boolean } | null {
   const meta = readAppMeta(app);

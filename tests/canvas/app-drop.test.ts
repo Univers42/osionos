@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { appDropPayload, carriesAppDrop, readAppDrop, type AppDropBridge } from "../../src/features/marketplace/model/appDrop.ts";
+import { appDropPayload, carriesAppDrop, dropEffectFor, readAppDrop, type AppDropBridge } from "../../src/features/marketplace/model/appDrop.ts";
 
 const file = (name: string, text: string) => new File([text], name);
 const SHORTCUT = "[InternetShortcut]\nURL=https://nas.example:5001/\n";
@@ -49,4 +49,9 @@ test("on the desktop main reads it, and its answer is checked again before it is
   assert.deepEqual(await readAppDrop(dropped, scope(null)), { ok: false, reason: "unsupported" });
   assert.deepEqual(await readAppDrop(dropped, scope(new Error("ipc closed"))), { ok: false, reason: "unsupported" });
   assert.equal(asked.length, 7);
+});
+
+test("the drop asks for an effect its source offers, so a copy-only source still drops", () => {
+  assert.deepEqual(["copy", "copyMove"].map(dropEffectFor), ["copy", "copy"]);
+  assert.deepEqual(["link", "copyLink", "linkMove", "all", "uninitialized"].map(dropEffectFor), ["link", "link", "link", "link", "link"]);
 });
