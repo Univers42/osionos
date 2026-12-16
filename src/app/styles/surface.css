@@ -68,8 +68,9 @@
   }
 }
 
-/* Frosted (and glass, which includes it): menus, popovers, dropdown lists and dialogs only, on desktop outside compact density
-   like the panes. The consumer sits in :where() so it adds no specificity of its own; this sheet is
+/* Frosted (and glass, which includes it): menus, popovers, dropdown lists and dialogs only, on desktop,
+   at every density (a floating layer always has the page under it; only the panes above keep the
+   compact gate). The consumer sits in :where() so it adds no specificity of its own; this sheet is
    unlayered, so it beats Tailwind's layered utilities whatever their specificity (no consumer pairs
    the overlay background with a hover:/aria-selected: background on one element today). A browser without backdrop-filter
    drops the whole block (opaque); reduced transparency and forced colours put both halves back.

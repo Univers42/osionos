@@ -200,17 +200,17 @@ test.describe("surface styles", () => {
     expect(forced.alpha).toBe(1);
   });
 
-  test("frosted is off in compact density", async ({ page, baseURL }) => {
+  // A floating layer always has the page under it, so it frosts at every density (ae297abae: the
+  // owner's compact desktop had opaque menus). Only the chrome keeps a compact gate.
+  test("a frosted menu stays frosted in compact density", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
     const { slash } = await openSurfaces(page);
     await setAttrs(page, { surface: "frosted" });
-    expect((await probe(slash)).blur).toContain("blur");
+    const comfortable = await probe(slash);
+    expect(comfortable.blur).toContain("blur");
+    expect(comfortable.alpha).toBeLessThan(1);
     await setAttrs(page, { density: "compact" });
-    const compact = await probe(slash);
-    expect(compact.blur).toBe("none");
-    expect(compact.alpha).toBe(1);
-    await page.evaluate(() => delete document.documentElement.dataset.density);
-    expect((await probe(slash)).blur).toContain("blur");
+    expect(await probe(slash)).toEqual(comfortable);
   });
 
   test.describe("phone viewport", () => {
