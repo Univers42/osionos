@@ -16,6 +16,13 @@ export function menuKeyStep(key: string, index: number, count: number): number |
 
 export const MENU_EDGE = 8;
 
+/** A right-click's point, or the element's own lower-left corner when the menu key opened it with no pointer. */
+export function menuPointOf(event: { clientX: number; clientY: number; currentTarget: Element }): { x: number; y: number } {
+  if (event.clientX !== 0 || event.clientY !== 0) return { x: event.clientX, y: event.clientY };
+  const box = event.currentTarget.getBoundingClientRect();
+  return { x: box.left + 8, y: box.bottom };
+}
+
 /**
  * Where the menu sits for a press at `at`: at the pointer, kept MENU_EDGE inside the window, and no
  * taller than the window so a long menu in a short frame scrolls instead of being cut off. Sized by

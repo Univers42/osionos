@@ -3,6 +3,7 @@
 import React from "react";
 
 import { ContextMenu } from "../shared/ui/molecules/ContextMenu";
+import { menuPointOf } from "../shared/ui/molecules/contextMenuPlace";
 import { runHostItem } from "./desktopHostActions";
 import { clickOpenerOf } from "./filePreview";
 import type { ScmCommit, ScmFile } from "./scmModel";
@@ -29,10 +30,7 @@ export const COPY_FAILED = "The commit id could not be copied. Try again.";
 
 /** A right-click's position, or the row's own corner when the menu key opened it with no pointer. */
 export function menuAt(event: React.MouseEvent<HTMLElement>): At {
-  const back = event.currentTarget;
-  if (event.clientX !== 0 || event.clientY !== 0) return { at: { x: event.clientX, y: event.clientY }, back };
-  const box = back.getBoundingClientRect();
-  return { at: { x: box.left + 8, y: box.bottom }, back };
+  return { at: menuPointOf(event), back: event.currentTarget };
 }
 
 type Runs = Omit<Props, "request" | "onClose">;
