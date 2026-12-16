@@ -45,9 +45,15 @@ const PROBLEM_MESSAGE: Readonly<Record<ProblemKind, string>> = {
   crashed: "The page stopped working.",
 };
 
+// What main says of a page it blocked, where the plain line would mislead.
+const BLOCKED_MESSAGE: Readonly<Record<string, string>> = {
+  "mixed-content": "An http page cannot show inside this https app.",
+  "address-changed": "This app no longer answers from where it was added, so its page was not shown. If you moved it, remove the app and add it again.",
+};
+
 export function problemMessage(problem: BrowserProblem): string {
-  if (problem.kind === "blocked" && problem.detail === "mixed-content") return "An http page cannot show inside this https app.";
-  return PROBLEM_MESSAGE[problem.kind];
+  const said = problem.kind === "blocked" && Object.hasOwn(BLOCKED_MESSAGE, problem.detail) ? BLOCKED_MESSAGE[problem.detail] : undefined;
+  return said ?? PROBLEM_MESSAGE[problem.kind];
 }
 
 export const PREVIEW_ENDED = "This preview ended. Open the file again from the Explorer.";

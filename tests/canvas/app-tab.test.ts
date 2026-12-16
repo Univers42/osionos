@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PAUSED_LABEL, appTabsAvailable, chooseBrowserBackend, createSnapshotStore, createWebBackend, isBrowserPaused, watchBrowserState, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type SnapshotDeps } from "@/shared/lib/webTab";
 import type { PageEntry } from "@/entities/page";
 import { AppTile } from "@/widgets/apps-desktop/ui/AppTile";
-import { openRefusalMessage, paneView, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
+import { openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
 import { DiscardedApp } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { NativePageSlot } from "@/widgets/browser-pane/ui/NativePageSlot";
@@ -179,4 +179,12 @@ test("AO37: a frozen app's tab says Paused, no updates, and only that tab's read
   const tile = renderToStaticMarkup(React.createElement(AppTile, { app, shelf: "private", onDetails: () => undefined }));
   assert.ok(tile.includes(`title="CRM: ${PAUSED_LABEL}"`), "the tile says so too");
   backend.close(tabId);
+});
+
+test("an app whose address moved says so, in words of its own", () => {
+  const plain = problemMessage({ kind: "blocked", detail: "" });
+  assert.match(problemMessage({ kind: "blocked", detail: "address-changed" }), /no longer answers from where it was added/);
+  assert.equal(problemMessage({ kind: "blocked", detail: "private-address" }), plain);
+  assert.equal(problemMessage({ kind: "blocked", detail: "toString" }), plain, "a detail is never read as a property of the table itself");
+  assert.equal(problemMessage({ kind: "failed", detail: "address-changed" }), problemMessage({ kind: "failed", detail: "" }));
 });
