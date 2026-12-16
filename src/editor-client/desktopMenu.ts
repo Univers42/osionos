@@ -13,7 +13,7 @@ export const HELD = {
 } as const;
 
 export type DesktopMenuItemId =
-  | "open" | "openToSide" | "preview" | "livePreview" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
+  | "open" | "openToSide" | "preview" | "livePreview" | "openInBrowser" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "cut" | "copy" | "paste" | "duplicate"
   | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
@@ -22,7 +22,7 @@ export type MenuOs = HostOs;
 type MenuAt = { row: boolean; file?: boolean; name?: string; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
 
 /** The items main runs from root + rel; they write nothing on disk, so the edits gate does not hold them. */
-export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath"];
+export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "copyPath", "copyRelPath", "openInBrowser"];
 
 /** `held`: the item writes, so it waits while the folder's edits are off. */
 type Row = { id: DesktopMenuItemId; group: number; label: (at: Required<MenuAt>) => string; shows: (at: Required<MenuAt>) => boolean; held?: true };
@@ -40,6 +40,8 @@ const ROWS: Row[] = [
   { id: "open", group: 0, label: () => "Open", shows: (at) => at.row && at.file },
   { id: "preview", group: 0, label: () => "Open Preview to the Side", shows: previews },
   { id: "livePreview", group: 0, label: () => "Open Live Preview", shows: livePreviews },
+  // groot ADR 0117 HL14: a page of this computer only; main checks it and asks the owner every time.
+  { id: "openInBrowser", group: 0, label: () => "Open in Browser", shows: (at) => livePreviews(at) && local(at) },
   { id: "previewFull", group: 0, label: () => "Open Preview Full Size", shows: previews },
   { id: "openToSide", group: 0, label: () => "Open to the Side", shows: (at) => at.row && at.file },
   { id: "newFile", group: 0, label: () => "New file", shows: writable },

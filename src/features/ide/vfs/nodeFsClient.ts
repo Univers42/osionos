@@ -22,6 +22,8 @@ const WIRE_WHYS = new Set<unknown>([
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
   // Run panel (groot ADR 0109 U4).
   "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
+  // Open in Browser (groot ADR 0117 HL14 HL15).
+  "not-html", "declined",
 ]);
 
 // groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".

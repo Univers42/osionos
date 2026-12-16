@@ -2,6 +2,7 @@
 // folder id and a rel, main resolves and runs them, and nothing but `{}` or a refusal comes back.
 import { EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
 import type { HostItemId } from "./DesktopRowMenu";
+import { isFsError } from "../features/ide/vfs/errors";
 import { refusalLine, type HostOp } from "./diskRefusals";
 import { fileForKey } from "./fileKeys";
 
@@ -16,13 +17,14 @@ export function hostRequest(id: HostItemId, at: At): { op: HostOp; fields: Recor
   return { op: id, fields };
 }
 
-/** null when main did it; else the sentence to show. */
+/** null when main did it or the owner said no in main's box; else the sentence to show. */
 export async function runHostItem(client: Client, id: HostItemId, at: At): Promise<string | null> {
   const { op, fields } = hostRequest(id, at);
   try {
     await client.request(op, fields);
     return null;
   } catch (error) {
+    if (isFsError(error) && error.detail === "declined") return null;
     return refusalLine(op, error) ?? NO_ANSWER;
   }
 }

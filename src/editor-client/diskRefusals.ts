@@ -6,7 +6,7 @@ import type { WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 
 export type DiskWrite = "create" | "rename" | "move" | "delete" | "save" | "clip" | "paste" | "duplicate";
 /** The ops main runs from root + rel for the Explorer's host items (WB5 WB6 WB10). */
-export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open" | "downloadCopy";
+export type HostOp = "reveal" | "copyPath" | "openTerminal" | "open" | "downloadCopy" | "openInBrowser";
 
 const REFUSALS: Readonly<Record<string, string>> = {
   "Io:no-trash": "This could not be moved to the Trash, so it was not deleted.",
@@ -63,6 +63,11 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "open:Interrupted": "The other machine stopped answering, so this file opens as a file.",
   "open:PermissionDenied": "This is ASAP's own data, so it is not shown in a web tab.",
   "openTerminal:PermissionDenied": "The terminal could not open here. Open the panel and try again.",
+  // groot ADR 0117 HL14. The owner's own Cancel ("declined") says nothing: desktopHostActions drops it.
+  "Unsupported:not-html": "Only an HTML page (.html, .htm or .xhtml) opens in the browser. This is not one, or it links to something that is not.",
+  "openInBrowser:private": "This page is hidden or is ASAP's own data, so it does not open in the browser.",
+  "openInBrowser:Conflict": "This page changed while ASAP was asking, so it was not opened. Try again.",
+  "openInBrowser:Io": "The browser did not start. Check that this computer has a default browser, then try again.",
 
   AlreadyExists: "Something with this name is already there.",
   ReadOnly: "This folder is read-only.",

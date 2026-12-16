@@ -51,7 +51,7 @@ test("a Windows folder is read-only: no create, cut, paste, rename, delete or ed
 });
 
 test("held writes stay greyed with the reason; the host items are never held, they write nothing on disk", () => {
-  const items = desktopMenuItems({ row: true, file: true, held: heldReason({ edits: false }), edits: false, root: LOCAL });
+  const items = desktopMenuItems({ row: true, file: true, name: "index.html", held: heldReason({ edits: false }), edits: false, root: LOCAL });
   const disabled = items.filter((item) => item.disabled).map((item) => item.id);
   assert.deepEqual(disabled, ["cut", "paste", "duplicate", "rename", "delete"]);
   for (const id of HOST_ITEMS) assert.equal(items.find((item) => item.id === id)?.disabled, false, id);
@@ -70,8 +70,8 @@ test("Reveal is named as the OS names it", () => {
   assert.equal(label("Mozilla/5.0 (X11; Linux x86_64) Electron/33"), "Open Containing Folder");
 });
 
-test("the host items are exactly the ones main runs: reveal, terminal and both copies", () => {
-  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "copyPath", "copyRelPath"]);
+test("the host items are exactly the ones main runs: reveal, terminal, both copies and Open in Browser", () => {
+  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "copyPath", "copyRelPath", "openInBrowser"]);
 });
 
 test("Make file read-only shows only on a local file row with edits on, enabled with no click gate", () => {
