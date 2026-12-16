@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { focusShownView } from "../../src/editor-client/frameFocus.ts";
+import { focusOnArrival, focusShownView } from "../../src/editor-client/frameFocus.ts";
 import { onReveal } from "../../src/editor-client/fileReveal.ts";
 
 type Row = { focused: FocusOptions[]; focus(options: FocusOptions): void };
@@ -50,4 +50,40 @@ test("a frame showing neither an editor nor a tree does nothing", () => {
   const asked: string[] = [];
   focusShownView(scope(null, {}, null, asked));
   assert.equal(asked.length, 1);
+});
+
+function frameWindow() {
+  const listeners = new Map<string, () => void>();
+  return {
+    listeners,
+    addEventListener: (type: string, listener: () => void) => { listeners.set(type, listener); },
+    removeEventListener: (type: string, listener: () => void) => { if (listeners.get(type) === listener) listeners.delete(type); },
+  } as unknown as Pick<Window, "addEventListener" | "removeEventListener"> & { listeners: Map<string, () => void> };
+}
+
+// 0.6.86 T8: the app's EDITOR_FOCUS comes a frame after focus arrives, and a key typed before it was lost.
+test("focus arriving with nothing focused inside goes to the shown view in the same task", () => {
+  const body = {};
+  const treeRow = row();
+  const win = frameWindow();
+  const stop = focusOnArrival(win, scope(body, body, treeRow, []));
+  win.listeners.get("focus")?.();
+  assert.deepEqual(treeRow.focused, [{ preventScroll: true }]);
+  stop();
+  assert.equal(win.listeners.size, 0);
+});
+
+test("focus arriving while something inside holds it moves nothing", () => {
+  const treeRow = row();
+  const asked: string[] = [];
+  let woke = 0;
+  const win = frameWindow();
+  const stopReveal = onReveal(() => { woke += 1; });
+  const stop = focusOnArrival(win, scope({}, {}, treeRow, asked));
+  win.listeners.get("focus")?.();
+  stop();
+  stopReveal();
+  assert.equal(woke, 0);
+  assert.deepEqual(asked, []);
+  assert.deepEqual(treeRow.focused, []);
 });

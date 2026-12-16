@@ -13,3 +13,19 @@ export function focusShownView(scope: FocusScope = document): void {
   if (active && active !== scope.body) return;
   scope.querySelector<HTMLElement>(TREE_ROW)?.focus({ preventScroll: true });
 }
+
+// Caveat: covers focus arriving with nothing focused inside. A frame refocused while one of its own
+// buttons holds focus keeps it there until the app's EDITOR_FOCUS, one animation frame later.
+/**
+ * The frame was given focus from outside (Escape in the menubar, a dialog closing, the window coming
+ * back) and nothing inside holds it: the shown view takes it in the same task. The app's EDITOR_FOCUS
+ * arrives a frame later, and a key typed before then was lost (0.6.86 T8: Escape, then a key 7 ms
+ * later, on Linux and the Mac).
+ */
+export function focusOnArrival(target: Pick<Window, "addEventListener" | "removeEventListener"> = window, scope: FocusScope = document): () => void {
+  const onFocus = () => {
+    if (!scope.activeElement || scope.activeElement === scope.body) focusShownView(scope);
+  };
+  target.addEventListener("focus", onFocus);
+  return () => target.removeEventListener("focus", onFocus);
+}

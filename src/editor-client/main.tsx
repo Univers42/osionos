@@ -17,7 +17,7 @@ import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
 import { TasksView } from "./TasksView";
 import { requestReveal } from "./fileReveal";
-import { focusShownView } from "./frameFocus";
+import { focusOnArrival, focusShownView } from "./frameFocus";
 import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
@@ -81,6 +81,7 @@ const App: React.FC = () => {
     if (desktop) keep(startDesktopSession(onAppMessage, onState, setCrowded));
     else void startEditorSession(onAppMessage, onState).then(keep);
     void languagesLoaded.then(() => setLanguagesReady(true));
+    return focusOnArrival();
   }, []);
 
   if (session && !connected && crowded) {
