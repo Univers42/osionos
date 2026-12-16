@@ -11,6 +11,10 @@
 /* ************************************************************************** */
 
 import React from "react";
+import { DESKTOP_FILES_ORIGIN } from "@/features/machines/model/desktopFilesFrame";
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { treeDropEnabled } from "@/features/machines/model/treeDrop";
+import { useTreeOverlay } from "@/features/machines/model/useDesktopFilesFrame";
 import { isPaneZoomEnabled } from "@/shared/config/featureFlags";
 import { PaneContent } from "@/widgets/page-renderer/ui/PaneContent";
 import { useWorkspaceLayout } from "../model/workspaceLayout";
@@ -102,6 +106,20 @@ function useKeptTabs(activeId: string | null, openIds: readonly string[]): reado
 const PANE_CLASS_FRAMED = "relative flex flex-col min-w-0 min-h-0 flex-1 overflow-hidden rounded-[var(--osio-radius-pane)] border border-[var(--osio-pane-border)] bg-[var(--osio-bg-surface)] shadow-[var(--osio-pane-shadow)]";
 const PANE_CLASS_WELCOME = "relative flex flex-col min-w-0 min-h-0 flex-1 overflow-hidden rounded-[var(--osio-radius-pane)]";
 
+// colorScheme: the overlay page declares none, so it is light. An iframe whose colour scheme differs
+// from its document's gets an opaque canvas, which would paint a white sheet over a dark theme's page.
+// Popover layer: a block's resize strips (raised + 1) lie on the line between two blocks, where a
+// file is aimed. Under them the release reached the strip and the file was lost (real pointer,
+// 5 of 5 on a code block's edge). Transparent and click-through when no drag runs, so it hides nothing.
+function TreeOverlay({ pageId, zoom }: { pageId: string; zoom: number }) {
+  const ref = useTreeOverlay(pageId);
+  return (
+    <iframe ref={ref} title="Place a file in this page" aria-hidden="true" tabIndex={-1}
+      src={DESKTOP_FILES_ORIGIN + "/drop.html"} className="absolute inset-0 z-[var(--osio-z-popover)] h-full w-full border-0 bg-transparent"
+      style={{ pointerEvents: "none", zoom: 1 / zoom, colorScheme: "light" }} />
+  );
+}
+
 /** A single tab-group leaf: tab bar + the active tab's content + drop zones. */
 const PaneViewImpl: React.FC<{ pane: PaneNode }> = ({ pane }) => {
   const isActive = useWorkspaceLayout((s) => s.activePaneId === pane.id);
@@ -172,6 +190,8 @@ const PaneViewImpl: React.FC<{ pane: PaneNode }> = ({ pane }) => {
             editor's own block drag-drop can't steal it. Absent when not dragging. */}
         {dragActive ? <div className="absolute inset-0 z-10" {...dropHandlers} /> : null}
         <PaneDropOverlay zone={dropZone} />
+        {activeTab?.kind === "page" && IS_LOCAL_FILES_EDITION && treeDropEnabled(navigator.userAgent)
+          ? <TreeOverlay key={activeTab.tabId} pageId={activeTab.pageId} zoom={zoom} /> : null}
       </div>
     </div>
   );

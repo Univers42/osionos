@@ -23,6 +23,8 @@ export type ExplorerHost = {
   PageGlyph?: ComponentType<{ pageId: string }>;
   /** How a dragged row is named to a drop. Absent: by its path, as the app's own tree does. */
   drags?: ExplorerDrags;
+  /** A person began dragging this file's row: the host may follow the drag to its end on `row`. */
+  fileDrag?: (rel: string, row: EventTarget) => void;
 };
 
 /** What a row's drag carries and which drops this tree takes. The app's tree names a row by its

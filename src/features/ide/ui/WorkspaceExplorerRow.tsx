@@ -99,6 +99,7 @@ function useRowDnd(rel: string, dropDir: string, renaming: boolean, pageId: stri
   const props = {
     draggable: !renaming,
     onDragStart: (event: React.DragEvent) => {
+      if (event.nativeEvent.isTrusted && rel !== dropDir) host.fileDrag?.(rel, event.currentTarget);
       for (const [flavour, value] of rowDragData(drags, rel, pageId, event.nativeEvent.isTrusted)) event.dataTransfer.setData(flavour, value);
       event.dataTransfer.effectAllowed = effectsOf(drags);
       if (pageId && drags.namesPage) host.beginDrag(pageId);

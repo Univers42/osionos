@@ -18,6 +18,7 @@
 import { createElement, useState } from "react";
 import { createRoot } from "react-dom/client";
 
+import type { Block } from "@/entities/block";
 import type { PageEntry } from "@/entities/page";
 import { codeBlockOf, createCodeFileBlock } from "@/features/ide/model/codeFile";
 import { usePageStore } from "@/store/usePageStore";
@@ -45,7 +46,7 @@ declare global {
   var __perfSeedFolder: ((childCount: number) => PerfFixtureFolder) | undefined;
   var __perfOpenCodePage: ((fileName?: string, text?: string) => string) | undefined;
   var __perfCodeText: ((pageId: string) => string | undefined) | undefined;
-  var __perfOpenBlockPage: ((blockCount: number, text?: string) => string) | undefined;
+  var __perfOpenBlockPage: ((blockCount: number, text?: string, extra?: Block[]) => string) | undefined;
   var __perfBlockCount: ((pageId: string) => number) | undefined;
   var __perfDurations: ((name: string) => number[]) | undefined;
   var __perfReset: (() => void) | undefined;
@@ -96,11 +97,13 @@ export function perfOpenCodePage(fileName = "perf.ts", text = "const a = 1;\n"):
   return id;
 }
 
-export function perfOpenBlockPage(blockCount: number, text = "with some text"): string {
+/** `extra` blocks follow the paragraphs as given (a large dropped file, treeDropLargeBlock.perf.spec.mjs). */
+export function perfOpenBlockPage(blockCount: number, text = "with some text", extra: Block[] = []): string {
   const id = `${FIXTURE_PREFIX}blocks-${Date.now()}`;
-  const content = Array.from({ length: blockCount }, (_, index) => ({
+  const content: Block[] = Array.from({ length: blockCount }, (_, index) => ({
     id: `${id}-b${index}`, type: "paragraph" as const, content: `Block ${index} ${text}`,
   }));
+  content.push(...extra);
   const page = makeFixturePage(id, { title: `Blocks ${blockCount}`, content });
   addPages([page]);
   usePageStore.getState().openPage({ id, workspaceId: page.workspaceId, kind: "page", title: page.title });

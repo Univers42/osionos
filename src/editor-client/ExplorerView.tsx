@@ -4,13 +4,14 @@
 import { Folder, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
-import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_DRAG_END, EDITOR_DRAG_START, EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, FRAME_TREE_SECTION_MIN_PX, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
 import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
 import { PLAIN_EXPLORER_HOST, type ExplorerCopy, type ExplorerHost } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
+import { agentOs } from "../shared/lib/hostOs";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { heldReason } from "./desktopMenu";
@@ -122,7 +123,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
   const clip = React.useMemo(() => createClipActions(session.client, root.id, { edits: () => edits }, onMoved), [session.client, root.id, edits, onMoved]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
-  const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id, { edits: () => edits, told: setClipNotice }) }), [useIsActive, ledger, root.id, edits]);
+  const host = React.useMemo<ExplorerHost>(() => ({
+    ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id, { edits: () => edits, told: setClipNotice }),
+    fileDrag: session.desktop && agentOs() !== "windows" ? (rel, row) => {
+      session.link.tell({ type: EDITOR_DRAG_START, key: keyForFile({ root: root.id, rel }), title: baseOf(rel) });
+      row.addEventListener("dragend", () => session.link.tell({ type: EDITOR_DRAG_END }), { once: true });
+    } : undefined,
+  }), [useIsActive, ledger, root.id, edits, session]);
   const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
   const onClipKey = session.desktop ? clipKeyHandler(clip, IS_MAC, setClipNotice) : undefined;
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);

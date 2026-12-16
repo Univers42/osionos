@@ -33,7 +33,7 @@ export const onMessageFrom = (machineId: string | undefined) => (message: Editor
 
 const FilesFrame: React.FC<{ machine?: LocalMachine }> = ({ machine }) => {
   const onMessage = React.useMemo(() => onMessageFrom(machine?.id), [machine?.id]);
-  const { frameRef, starts, post } = useDesktopFilesFrame(onMessage);
+  const { frameRef, starts, post } = useDesktopFilesFrame(onMessage, true);
   const sectionId = machine ? machineSectionId(machine.id) : MACHINE_SECTION;
   const openFolderRequests = useMachineExplorer((state) => state.openFolderRequests[sectionId] ?? 0);
   const handled = React.useRef(openFolderRequests);
