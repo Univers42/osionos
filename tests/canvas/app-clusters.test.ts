@@ -13,7 +13,45 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { appMonogram, desktopRows, tileColumns } from "../../src/features/marketplace/model/appClusters.ts";
+import type { PageEntry } from "../../src/entities/page/index.ts";
+import { appMonogram, clusterApps, desktopRows, tileColumns } from "../../src/features/marketplace/model/appClusters.ts";
+
+const prop = (key: string, value: unknown) => ({ key, label: key, type: "text", value });
+const app = (id: string, title: string, fields: Record<string, unknown>) =>
+  ({ _id: id, title, properties: Object.entries(fields).map(([key, value]) => prop(key, value)) }) as unknown as PageEntry;
+const ids = (list: PageEntry[]) => list.map((entry) => entry._id);
+const CATALOGUE = [
+  app("own", "Home Router", { custom: true, launchUrl: "http://192.168.1.1/", launchKind: "external" }),
+  app("draft", "Sketch", { identifier: "acme.sketch", company: "Acme", published: false }),
+  app("kept", "Ledger", { identifier: "acme.ledger", company: "Acme", shortDescription: "Books and INVOICES", published: true, launchKind: "external", launchUrl: "https://ledger.example/" }),
+  app("new", "Atlas", { identifier: "globe.atlas", company: "Globe", shortDescription: "Maps", published: true, launchKind: "external", launchUrl: "https://atlas.example/" }),
+  app("nowhere", "Ghost", { identifier: "acme.ghost", company: "Acme", published: true, launchKind: "embed", launchUrl: "ftp://ghost.example/" }),
+];
+const HAS_LEDGER = (identifier: string) => identifier === "acme.ledger";
+
+test("every app lands on one shelf, in the catalogue's order, and a public app with nowhere to open is left out", () => {
+  const shelves = clusterApps(CATALOGUE, "", HAS_LEDGER);
+  assert.deepEqual([ids(shelves.mine), ids(shelves.drafts), ids(shelves.installed), ids(shelves.recommended)], [["own"], ["draft"], ["kept"], ["new"]]);
+});
+
+test("a search reads the title, the company and the description, whatever the case", () => {
+  const found = (query: string) => { const shelves = clusterApps(CATALOGUE, query, HAS_LEDGER); return [...ids(shelves.mine), ...ids(shelves.drafts), ...ids(shelves.installed), ...ids(shelves.recommended)]; };
+  assert.deepEqual(found("  ROUTER "), ["own"]);
+  assert.deepEqual(found("acme"), ["draft", "kept"]);
+  assert.deepEqual(found("invoices"), ["kept"]);
+  assert.deepEqual(found("zqxj"), []);
+  // Each field is searched on its own: an end of the title never joins the start of the company.
+  assert.deepEqual(found("ledgeracme"), []);
+  assert.deepEqual(found("ledger\nacme"), []);
+});
+
+test("an install made after the first search moves the app, and a replaced row is read again", () => {
+  assert.deepEqual(ids(clusterApps(CATALOGUE, "", () => false).recommended), ["kept", "new"]);
+  assert.deepEqual(ids(clusterApps(CATALOGUE, "", HAS_LEDGER).installed), ["kept"]);
+  const renamed = CATALOGUE.map((entry) => (entry._id === "new" ? app("new", "Compass", { identifier: "globe.atlas", company: "Globe", published: true, launchKind: "external", launchUrl: "https://atlas.example/" }) : entry));
+  assert.deepEqual(ids(clusterApps(renamed, "compass", HAS_LEDGER).recommended), ["new"]);
+  assert.deepEqual(ids(clusterApps(renamed, "atlas", HAS_LEDGER).recommended), []);
+});
 
 test("tiles fit by width, and a narrow pane still shows one column", () => {
   assert.deepEqual([tileColumns(1040, 104), tileColumns(519, 104), tileColumns(60, 104), tileColumns(0, 104)], [10, 4, 1, 1]);

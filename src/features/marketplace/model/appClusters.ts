@@ -29,16 +29,43 @@ export interface AppClusters {
   recommended: PageEntry[];
 }
 
+/** What the shelves and a search need of one app. `shelf` is null for a public app this page
+ *  cannot open; "public" still has to be split by what the account installed, which changes. */
+interface ShelfCard {
+  shelf: "mine" | "drafts" | "public" | null;
+  identifier: string;
+  /** Title, company and description in lower case; a search is looked for in each on its own. */
+  texts: readonly string[];
+}
+
+// One reading per row object: a keystroke in a search then costs three substring tests per app
+// instead of a full read of its record (10 000 apps: 113 ms before, tests/bench/apps-desktop.bench.ts).
+// Caveat: keyed on the row object, so a row changed in place keeps its old shelf and text. The
+// catalogue is only ever replaced by a reload (useMarketplaceApps), which hands over new objects.
+const cards = new WeakMap<PageEntry, ShelfCard>();
+
+function shelfCard(app: PageEntry): ShelfCard {
+  const known = cards.get(app);
+  if (known) return known;
+  const meta = readAppMeta(app);
+  const listed = !meta.published || isListableApp(meta.identifier, meta.launchUrl);
+  const card: ShelfCard = {
+    shelf: !listed ? null : meta.custom ? "mine" : meta.published ? "public" : "drafts",
+    identifier: meta.identifier,
+    texts: [app.title, meta.company, meta.description].map((text) => text.toLowerCase()),
+  };
+  cards.set(app, card);
+  return card;
+}
+
 export function clusterApps(apps: readonly PageEntry[], query: string, isInstalled: (identifier: string) => boolean): AppClusters {
   const wanted = query.trim().toLowerCase();
   const clusters: AppClusters = { mine: [], drafts: [], installed: [], recommended: [] };
   for (const app of apps) {
-    const meta = readAppMeta(app);
-    if (meta.published && !isListableApp(meta.identifier, meta.launchUrl)) continue;
-    if (wanted && ![app.title, meta.company, meta.description].some((text) => text.toLowerCase().includes(wanted))) continue;
-    if (meta.custom) clusters.mine.push(app);
-    else if (!meta.published) clusters.drafts.push(app);
-    else if (BUILT_IN_APP_IDENTIFIERS.has(meta.identifier) || isInstalled(meta.identifier)) clusters.installed.push(app);
+    const { shelf, identifier, texts } = shelfCard(app);
+    if (shelf === null || (wanted && !texts.some((text) => text.includes(wanted)))) continue;
+    if (shelf !== "public") clusters[shelf].push(app);
+    else if (BUILT_IN_APP_IDENTIFIERS.has(identifier) || isInstalled(identifier)) clusters.installed.push(app);
     else clusters.recommended.push(app);
   }
   return clusters;
