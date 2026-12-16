@@ -22,6 +22,8 @@ import { appTabsAvailable } from "@/shared/lib/webTab";
 import { APP_KEYS, readAppMeta } from "../model/appMeta";
 import { updateApp, publishApp, removeApp } from "../model/useMarketplaceApps";
 import { normalizeAppAddress } from "../model/customApp";
+import { hasAppHealth } from "../model/appHealth";
+import { AppAddressInfo } from "./AppAddressInfo";
 import { RemoveAppButton } from "./RemoveAppButton";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]";
@@ -128,6 +130,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
         <label className="flex items-center gap-2 text-sm text-[var(--osio-fg-default)]">
           <input name="verified" type="checkbox" checked={f.verified} onChange={(e) => set("verified", e.target.checked)} /> Verified publisher
         </label>
+        {meta.custom && hasAppHealth() ? <AppAddressInfo appId={app._id} /> : null}
         <div className="mt-1 flex items-center justify-between gap-3">
           <span className="text-xs text-[var(--osio-fg-subtle)]">{meta.custom ? "Private — only you see it. Custom apps cannot be published." : meta.published ? "Published — visible to everyone." : "Draft — only you see it until you publish."}</span>
           <div className="flex gap-2">
