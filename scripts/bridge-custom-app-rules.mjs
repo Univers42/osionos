@@ -1,8 +1,9 @@
 /**
  * Custom marketplace apps, Link mode (groot ADR 0087 U1; ruling RL3, RL7, RL22, RL23): the one
  * address rule the Add app sheet and the bridge both apply, and the write policy the bridge
- * applies to a stored `custom:true` row. Browser-safe: no imports, no Node API, so the app
- * imports this file by relative path (src/features/marketplace/model/customAppAddress.ts).
+ * applies to a stored `custom:true` row. Browser-safe: no Node API, and its one import is as
+ * browser-safe as it is, so the app imports this file by relative path
+ * (src/features/marketplace/model/customApp.ts, appEndpoints.ts).
  *
  * A Link app is only ever opened by the user's own browser in a new tab; the server never
  * fetches it. That is why a private (RFC1918, CGNAT 100.64/10, ULA fc00::/7) address is accepted
@@ -20,6 +21,8 @@
  * Any server-side fetch of these URLs must go through the egress guard (bridge-url-guard.mjs),
  * never through this file. IPv6 ranges outside the ones named below are treated as public.
  */
+
+import { cleanSurfaces, widgetSiteRefusal } from './bridge-app-widget-rules.mjs';
 
 const MAX_ADDRESS_LENGTH = 2048;
 const REFUSED_SUFFIXES = ['.localhost', '.internal', '.local', '.home.arpa'];
@@ -182,7 +185,7 @@ export function isCustomAppProperties(properties) {
 /** @param {AppProperty[]} properties @param {Record<string, unknown>} values */
 function withValues(properties, values) {
 	const rest = properties.filter((p) => !(p && Object.hasOwn(values, String(p.key))));
-	const labels = { custom: 'Custom', launchKind: 'Launch kind', launchUrl: 'Launch URL', endpoints: 'Addresses', localOnly: 'Local only' };
+	const labels = { custom: 'Custom', launchKind: 'Launch kind', launchUrl: 'Launch URL', endpoints: 'Addresses', localOnly: 'Local only', surfaces: 'Surfaces' };
 	const added = Object.entries(values).map(([key, value]) => ({ key, label: labels[key] ?? key, type: key === 'launchUrl' ? 'url' : 'text', value }));
 	return [...rest, ...added];
 }
@@ -269,6 +272,13 @@ function resolveAddresses(stored, incoming, opts) {
 	return { ok: true, launchUrl, endpoints };
 }
 
+/** The surfaces a custom write stores: the incoming value cleaned, else the stored one as it is. */
+function resolveSurfaces(stored, incoming) {
+	if (!incoming.some((p) => p && p.key === 'surfaces')) return { ok: true, value: propertyValue(stored.properties, 'surfaces') };
+	const cleaned = cleanSurfaces(propertyValue(incoming, 'surfaces'));
+	return cleaned.ok ? { ok: true, value: cleaned.surfaces } : cleaned;
+}
+
 /** The effective address list as ordered [url, healthPath] pairs: the stored list, else the launchUrl. */
 function addressPairs(properties) {
 	const raw = propertyValue(properties, 'endpoints');
@@ -300,9 +310,13 @@ export function appAddressChanged(storedProperties, nextProperties) {
  *    with no list at all none is written (AO14 derives it from launchUrl at read time).
  *  - Any change to the effective address list, healthPath included (AO16), resets a shared row
  *    to private with no collaborators (RL23).
+ *  - `surfaces` is stored cleaned; a write that leaves the key out keeps the stored value, so an
+ *    editor that predates widgets cannot erase one. With `ownHosts` (the hosts this deployment
+ *    is served from), a row that would hold both a widget and an address on our own site is
+ *    refused (AO58, RL10), whichever of the two the write brings.
  * @param {{ properties?: unknown, visibility?: unknown }} stored
  * @param {Record<string, unknown>} patch
- * @param {{ allowLocal?: boolean }} [options]
+ * @param {{ allowLocal?: boolean, ownHosts?: readonly string[] }} [options]
  * @returns {{ ok: true, patch: Record<string, unknown> } | { ok: false, status: number, message: string }}
  */
 export function customAppWrite(stored, patch, options) {
@@ -322,7 +336,12 @@ export function customAppWrite(stored, patch, options) {
 	const values = { custom: true, launchKind: 'external', launchUrl: resolved.launchUrl };
 	if (resolved.endpoints !== undefined) values.endpoints = resolved.endpoints;
 	if (opts) values.localOnly = true;
+	const surfaces = resolveSurfaces(stored, incoming);
+	if (!surfaces.ok) return { ok: false, status: 400, message: surfaces.message };
+	if (surfaces.value !== undefined) values.surfaces = surfaces.value;
 	const next = { ...patch, properties: withValues(stripPolicyKeys(incoming), values) };
+	const refusal = widgetSiteRefusal(surfaces.value, addressPairs(next.properties).map(([url]) => url), options?.ownHosts ?? []);
+	if (refusal) return { ok: false, status: 400, message: refusal };
 	if (stored.visibility !== 'private' && appAddressChanged(stored.properties, next.properties)) {
 		next.visibility = 'private';
 		next.collaborators = [];

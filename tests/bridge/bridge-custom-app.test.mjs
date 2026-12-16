@@ -151,6 +151,31 @@ describe('custom app publishing is disabled (RL22)', () => {
 	});
 });
 
+describe('custom app widget (apps-os AO58)', () => {
+	const WIDGET = { window: true, widget: { path: '/tile', w: 2, h: 2 } };
+	// Our own hosts come from the deployment's configuration, never from the code.
+	const ours = harnessConfig({ env: { OSIONOS_OWN_SITES: 'osionos.example, https://api.other-own.example:4000' } });
+	const asOwner = sessionHeaders(ours, IDS.userA, IDS.homeA);
+
+	it('stores a widget, and refuses one framed from our own site on both write paths', async () => {
+		const mock = createPostgrestMock(world());
+		await withBridge(ours, mock.fetchImpl, async (base) => {
+			const kept = await send(base, `/api/marketplace/apps/${CUSTOM}`, asOwner, patch({ properties: [...customProps('https://a.example/'), prop('surfaces', WIDGET)] }));
+			assert.equal(kept.status, 200, kept.text);
+			assert.deepEqual(valueOf(mock.page(CUSTOM), 'surfaces'), WIDGET);
+			for (const [path, address] of [[`/api/marketplace/apps/${CUSTOM}`, 'https://evil.osionos.example/'], [`/api/pages/${CUSTOM}`, 'https://x.other-own.example/']]) {
+				const moved = await send(base, path, asOwner, patch({ properties: customProps(address) }));
+				assert.equal(moved.status, 400, moved.text);
+				assert.match(moved.text, /widget/i);
+				assert.equal(valueOf(mock.page(CUSTOM), 'launchUrl'), 'https://a.example/');
+			}
+			const malformed = await send(base, `/api/marketplace/apps/${CUSTOM}`, asOwner, patch({ properties: [...customProps('https://a.example/'), prop('surfaces', { widget: { path: '/tile', w: 0, h: 2 } })] }));
+			assert.equal(malformed.status, 400, malformed.text);
+			assert.deepEqual(valueOf(mock.page(CUSTOM), 'surfaces'), WIDGET);
+		});
+	});
+});
+
 describe('custom app delete', () => {
 	const SIBLING = 'a8a8a8a8-1111-4111-8111-a8a8a8a8a8a8';
 	const SEEDED = 'a9a9a9a9-1111-4111-8111-a9a9a9a9a9a9';
