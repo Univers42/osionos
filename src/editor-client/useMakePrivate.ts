@@ -30,6 +30,10 @@ export const MAKE_PRIVATE_REPAIR_LINES: Readonly<Record<MakePrivateRepair, strin
 };
 
 const STILL_SHARED_LINE = "Some folders could not be made private, so ASAP still will not write here.";
+
+/** The sentences one side says them in: a machine refuses the write, this computer only warns (R265). */
+export type MakePrivateWords = { repairs: Readonly<Record<MakePrivateRepair, string>>; stillShared: string };
+const MACHINE_WORDS: MakePrivateWords = { repairs: MAKE_PRIVATE_REPAIR_LINES, stillShared: STILL_SHARED_LINE };
 const INTERRUPTED_LINE = "Another question is still open. Answer it, then try again.";
 const READ_ONLY_LINE = "This folder is read-only.";
 const CANNOT_REPAIR_FALLBACK = "This folder could not be made private.";
@@ -62,7 +66,7 @@ function wireFields(answer: unknown): { code: unknown; why: unknown; repair: unk
 }
 
 /** Maps main's `makePrivate` answer (or rejected `FsError`) to retry, keep, or a fixed sentence. */
-export function makePrivateOutcome(answer: unknown): MakePrivateOutcome {
+export function makePrivateOutcome(answer: unknown, words: MakePrivateWords = MACHINE_WORDS): MakePrivateOutcome {
   if (typeof answer === "object" && answer !== null) {
     const record = answer as { ok?: unknown; private?: unknown };
     if (record.ok === true && record.private === true) return "retry";
@@ -72,10 +76,10 @@ export function makePrivateOutcome(answer: unknown): MakePrivateOutcome {
   if (!fields) return { line: CANNOT_REPAIR_FALLBACK };
   if (fields.code === "Interrupted") return { line: INTERRUPTED_LINE };
   if (fields.code === "ReadOnly") return { line: READ_ONLY_LINE };
-  if (fields.code === "PermissionDenied" && fields.why === "shared-path") return { line: STILL_SHARED_LINE };
+  if (fields.code === "PermissionDenied" && fields.why === "shared-path") return { line: words.stillShared };
   if (fields.code === "PermissionDenied" && fields.why === "cannot-repair") {
-    const line = typeof fields.repair === "string" && Object.hasOwn(MAKE_PRIVATE_REPAIR_LINES, fields.repair)
-      ? MAKE_PRIVATE_REPAIR_LINES[fields.repair as MakePrivateRepair]
+    const line = typeof fields.repair === "string" && Object.hasOwn(words.repairs, fields.repair)
+      ? words.repairs[fields.repair as MakePrivateRepair]
       : CANNOT_REPAIR_FALLBACK;
     return { line };
   }
@@ -88,9 +92,9 @@ export function isInterruptedOutcome(outcome: MakePrivateOutcome): boolean {
 }
 
 /** Sends `makePrivate` for `{ root, rel }` and maps the answer to an outcome. */
-export async function requestMakePrivate(client: MakePrivateClient, root: string, rel: string): Promise<MakePrivateOutcome> {
+export async function requestMakePrivate(client: MakePrivateClient, root: string, rel: string, words?: MakePrivateWords): Promise<MakePrivateOutcome> {
   const answer: unknown = await client.request("makePrivate", { root, rel }).catch((error: unknown) => error);
-  return makePrivateOutcome(answer);
+  return makePrivateOutcome(answer, words);
 }
 
 export type FileMakePrivateOptions = {

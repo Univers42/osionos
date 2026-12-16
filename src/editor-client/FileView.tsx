@@ -38,6 +38,7 @@ import { isEditorDirty, useFileWrite } from "./useFileWrite";
 import { useMakePrivate } from "./useMakePrivate";
 import { useMakeWritable } from "./useMakeWritable";
 import { SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
+import { SharedChainNotice } from "./SharedChainNotice";
 import type { EditorSession } from "./session";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
@@ -193,6 +194,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
       <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} onMakeWritable={onMakeWritable} onMakePrivate={onMakePrivate} />
+      <SharedChainNotice client={session.client} local={gated && session.machine === undefined} root={file.root} rel={file.rel} />
       {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}
