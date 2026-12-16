@@ -276,9 +276,14 @@ function addressPairs(properties) {
 	return list.map((e) => [e?.url, e?.healthPath ?? null]);
 }
 
+/** The effective ordered address list as one string: equal strings mean "the same addresses". */
+export function appAddressKey(properties) {
+	return JSON.stringify(addressPairs(properties));
+}
+
 /** True when the effective ordered address list differs, healthPath included (AO16 widens RL23). */
 export function appAddressChanged(storedProperties, nextProperties) {
-	return JSON.stringify(addressPairs(storedProperties)) !== JSON.stringify(addressPairs(nextProperties));
+	return appAddressKey(storedProperties) !== appAddressKey(nextProperties);
 }
 
 /**
