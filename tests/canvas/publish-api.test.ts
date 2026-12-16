@@ -32,6 +32,7 @@ import test from "node:test";
 
 const CLIENT_STUB = `
 export const API_BASE = "http://bridge.test";
+export const IS_LOCAL_FILES_EDITION = false;
 export class ApiError extends Error {
   constructor(message, status, code = "API_ERROR", details) {
     super(message);

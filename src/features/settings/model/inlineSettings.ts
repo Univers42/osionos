@@ -81,6 +81,7 @@ export function inlineSettings(): InlineSetting[] {
       apply: choosePalette,
       blocked: setByTheme(isThemePalettePinned),
     },
+    axisSetting("codeColours", ["syntax", "code", "editor", "highlight"]),
     {
       id: "style", label: "Style", keywords: ["look", "preset"],
       options: STYLE_PRESETS.map((preset) => ({ value: preset.id, label: preset.label })),

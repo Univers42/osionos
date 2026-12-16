@@ -6,6 +6,22 @@
 
 :root {
   --osio-menu-shadow: var(--osio-shadow-menu);
+  --osio-canvas-backdrop: none;
+}
+
+/* The canvas backdrop: a theme may paint a static image on the ground the cards float on. It rides
+   over the canvas colour as background-image, so the colour stays underneath. The material and the
+   Frosted/Glass surfaces paint their own canvas after this sheet with a higher specificity and win
+   whole. Reduced transparency, more contrast and forced colours put the plain canvas back.
+   The default is none, so a theme that sets no backdrop costs nothing (background-image stays none). */
+[data-osio-shell] {
+  background-image: var(--osio-canvas-backdrop);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+  [data-osio-shell] {
+    background-image: none;
+  }
 }
 
 /* Presets beat a theme: a theme writes its tokens inline on <html> (themeApply.ts, index.html), which

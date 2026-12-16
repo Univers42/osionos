@@ -51,5 +51,12 @@
   "DELETE /api/integrations/composio",
   "POST /api/integrations/composio/search",
   "POST /api/integrations/composio/connect-app",
-  "POST /api/integrations/composio/run"
+  "POST /api/integrations/composio/run",
+  "GET /api/marketplace/apps",
+  "POST /api/marketplace/apps",
+  "GET /api/marketplace/apps/:id",
+  "PATCH /api/marketplace/apps/:id",
+  "DELETE /api/marketplace/apps/:id",
+  "GET /api/marketplace/installed",
+  "POST /api/marketplace/installed"
 ]

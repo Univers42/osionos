@@ -22,6 +22,12 @@
 /* The anchor's canvas is placed against the anchor: a control with no position of its own is made
    relative (zero specificity, so a class or an inline position still wins). */
 :where([data-glass-anchor]){position:relative}
+/* A menu title's highlight is the popup's glass itself, never a solid box behind the word (owner
+   report 2026-12-15): the anchor's canvas sits at z-index:-1, so the trigger's open/hover ground
+   paints over it and reads as a permanent selection box. Isolation lifts the canvas above the
+   trigger's own ground and below its label, as the kit's GlassLayer host does; the ground goes
+   while the glass is bound and returns when it leaves (close, or a hover slide to another title). */
+[data-menu-trigger][data-glass-anchor]{isolation:isolate;background:transparent}
 [data-glass-anchor]>:not(canvas){translate:0 var(--glass-sway-y,0px);scale:var(--glass-sway-sx,1) var(--glass-sway-sy,1);filter:var(--glass-lit,none)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){translate:var(--glass-ride-x,0px) var(--glass-ride-y,0px);scale:var(--glass-zoom,1);clip-path:var(--glass-clip,none);filter:var(--glass-list-lit,) var(--glass-soft,)}
 [data-glass-anchor][data-glass-morphing]>:not(canvas){filter:var(--glass-lit,) blur(var(--glass-label-blur,0px)) opacity(var(--glass-label,1))}

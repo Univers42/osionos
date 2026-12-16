@@ -68,6 +68,7 @@ export function cycleTabAction(row: Pick<MenuAction, "id" | "label" | "separator
   return {
     ...row,
     disabled: () => cycleTarget(step) === null,
+    disabledReason: "This pane holds only one tab",
     run: () => {
       const target = cycleTarget(step);
       if (target) layout().setActiveTab(target.paneId, target.tabId);

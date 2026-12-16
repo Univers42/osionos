@@ -108,7 +108,8 @@ async function readClipboardBlocks(): Promise<Block[]> {
   return text.trim() ? parseMarkdownClipboard(text) : [];
 }
 
-async function readClipboardText(): Promise<string> {
+/** The clipboard's plain text, the in-memory copy's text when the read is denied. */
+export async function readClipboardText(): Promise<string> {
   try {
     if (navigator.clipboard?.readText) return await navigator.clipboard.readText();
   } catch {

@@ -13,9 +13,10 @@
 // blocks' (0,1,0): they win by specificity, not by order, and a pinned public
 // name beats the alias that normally defines it.
 
-import { ALIASES, aliasPinsOf } from "./aliases.mjs";
+import { ALIASES, aliasPinsOf, allCodeGrounds, resolvedTokens } from "./aliases.mjs";
 import { MODES, PALETTES } from "./palettes.mjs";
 import { modeTokens } from "./ramps.mjs";
+import { monochromeSyntax, syntaxTokens, vividSyntax } from "./syntax.mjs";
 
 export const GENERATED_STYLESHEET = "src/app/styles/tokens.generated.css";
 
@@ -33,6 +34,25 @@ const paletteBlock = (palette, mode) =>
     ...Object.entries(aliasPinsOf(palette, mode)),
   ]);
 
+const codeGroundsOf = (palette, mode) => {
+  const tokens = resolvedTokens(palette, mode);
+  return [tokens["--osio-bg-surface"], tokens["--osio-bg-subtle"]];
+};
+
+// The "Code colours" axis (data-code-colours on <html>). These blocks come after
+// the palette blocks so their (0,2,0) selectors win the tie against a palette's
+// own syntax literals; the per-palette Monochrome blocks are (0,3,0) and win
+// over the generic one, which paints the default palette (it has no
+// [data-palette] block). The descendant selectors give a subtree that sets its
+// own data-theme the same set, as the [data-theme] blocks do for the palette.
+const choiceBlock = (choice, mode, set, paletteId = null) => {
+  const scope = paletteId ? `[data-palette="${paletteId}"]` : "";
+  return block(
+    `[data-code-colours="${choice}"]${scope}[data-theme="${mode}"],\n[data-code-colours="${choice}"]${scope} [data-theme="${mode}"]`,
+    Object.entries(syntaxTokens(set)),
+  );
+};
+
 /** The whole generated stylesheet, ending in a newline. */
 export function renderStylesheet() {
   const [defaultPalette, ...others] = PALETTES;
@@ -42,5 +62,10 @@ export function renderStylesheet() {
     Object.entries(ALIASES).map(([name, target]) => [name, `var(${target})`]),
   );
   const palettes = others.flatMap((palette) => MODES.map((mode) => paletteBlock(palette, mode)));
-  return `${[HEADER, ...modes, aliases, ...palettes].join("\n\n")}\n`;
+  const colourful = MODES.map((mode) => choiceBlock("colourful", mode, vividSyntax(mode, allCodeGrounds(mode))));
+  const monochrome = [
+    ...MODES.map((mode) => choiceBlock("monochrome", mode, monochromeSyntax(defaultPalette, mode, codeGroundsOf(defaultPalette, mode)))),
+    ...others.flatMap((palette) => MODES.map((mode) => choiceBlock("monochrome", mode, monochromeSyntax(palette, mode, codeGroundsOf(palette, mode)), palette.id))),
+  ];
+  return `${[HEADER, ...modes, aliases, ...palettes, ...colourful, ...monochrome].join("\n\n")}\n`;
 }

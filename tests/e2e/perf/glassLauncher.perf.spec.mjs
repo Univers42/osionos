@@ -111,8 +111,9 @@ test("the header with the launcher open in the glass: open time, layers, context
       const opens = [];
       const splits = [];
       for (let open = 0; open < OPENS; open += 1) {
+        await pill(page).click();
         await page.evaluate(() => { globalThis.__work.split = { pill: 0, panel: 0, snapshot: 0, other: 0 }; });
-        opens.push((await measureToPaint(page, () => pill(page).click(), { runs: 1, warmups: 0, startEvent: "click", until: { selector: '.osio-launcher-panel[role="dialog"]' } })).median);
+        opens.push((await measureToPaint(page, () => page.keyboard.type("p"), { runs: 1, warmups: 0, startEvent: "keydown", until: { selector: '.osio-launcher-panel[role="dialog"]:not([data-collapsed])' } })).median);
         splits.push(await page.evaluate(() => { const split = globalThis.__work.split; globalThis.__work.split = null; return split; }));
         await closeByPointer(page);
         await page.waitForTimeout(300);
@@ -122,6 +123,7 @@ test("the header with the launcher open in the glass: open time, layers, context
       if (look === "glass") console.log(`run ${run} open frames, median ms: pill ${figures.pillMs.toFixed(1)}, panel ${figures.panelMs.toFixed(1)}, snapshot ${figures.snapshotMs.toFixed(1)}, other ${figures.otherMs.toFixed(1)}; open p95 ${figures.openP95.toFixed(1)}`);
 
       await pill(page).click();
+      await page.keyboard.type("p");
       await expect(dialog(page)).toBeVisible();
       if (look === "glass") await expect(dialog(page)).toHaveAttribute("data-glass-popup", "");
       await page.mouse.move(700, 640);
@@ -164,6 +166,7 @@ test("the header with the launcher open in the glass: open time, layers, context
 
       await page.evaluate(() => { document.documentElement.dataset.motion = "reduce"; });
       await pill(page).click();
+      await page.keyboard.type("p");
       await expect(dialog(page)).toBeVisible();
       await page.mouse.move(700, 640);
       await page.waitForTimeout(2000);

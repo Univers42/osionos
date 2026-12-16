@@ -16,6 +16,10 @@ test("the launcher swells out of the pill's glass, closes into it, and a chord w
   await openLiquidGlass(page, baseURL);
   await expect(page.locator("html")).toHaveAttribute("data-glass-controls", "refracting");
   await launcherTrigger(page).click();
+  await expect(launcherInput(page)).toBeFocused();
+  await expect(launcherTrigger(page)).not.toHaveAttribute("data-glass-anchor", "");
+  await expect(dialog(page)).not.toHaveAttribute("data-glass-popup", "");
+  await page.keyboard.type("p");
   for (const at of [60, 140, 260]) {
     await page.waitForTimeout(at === 60 ? 60 : at === 140 ? 80 : 120);
     await page.screenshot({ path: `test-results/glass-launcher-${at}ms.png`, clip: { x: 300, y: 0, width: 840, height: 320 } });
@@ -23,6 +27,7 @@ test("the launcher swells out of the pill's glass, closes into it, and a chord w
   await expect(launcherInput(page)).toBeFocused();
   await expect(dialog(page)).toHaveAttribute("data-glass-popup", "");
   await expect(dialog(page)).toHaveAttribute("data-open", "");
+  await expect(dialog(page).locator("[data-glass-list]")).toHaveAttribute("data-glass-still", "");
   await expect(launcherTrigger(page)).toHaveAttribute("data-glass-anchor", "");
   await expect.poll(() => dialog(page).evaluate((node) => [...node.querySelectorAll(":scope > canvas")].some((canvas) => canvas.width > 0))).toBe(true);
   const pill = await launcherTrigger(page).boundingBox();

@@ -27,7 +27,7 @@ export type ChoiceAxis =
   | "surface" | "elevation" | "borders" | "glassControls"
   | "caretColor" | "caretShape" | "caretBlink"
   | "linkUnderline" | "scrollbars" | "motion" | "pageTransition" | "overlayTransition" | "motionSpeed" | "easing" | "pressFeedback"
-  | "dragMotion"
+  | "dragMotion" | "codeColours"
   | "animatedImages" | "hovercards" | "urlPaste";
 
 export interface AxisChoices<K extends ChoiceAxis> {
@@ -77,6 +77,10 @@ export const APPEARANCE_CHOICES: { readonly [K in ChoiceAxis]: AxisChoices<K> } 
   easing: { label: "Easing style", options: [{ value: "standard", label: "Standard" }, { value: "snappy", label: "Snappy" }, { value: "smooth", label: "Smooth" }, { value: "bouncy", label: "Bouncy" }] },
   pressFeedback: { label: "Button press", options: [{ value: "default", label: "Default" }, { value: "none", label: "None" }, { value: "squish", label: "Squish" }] },
   dragMotion: { label: "Tab dragging", options: [{ value: "slide", label: "Slide" }, { value: "line", label: "Line" }] },
+  codeColours: {
+    label: "Code colours",
+    options: [{ value: "theme", label: "Theme" }, { value: "colourful", label: "Colourful" }, { value: "monochrome", label: "Monochrome" }],
+  },
   animatedImages: { label: "Animated images", options: [{ value: "play", label: "Play" }, { value: "system", label: "System" }, { value: "still", label: "Still" }] },
   hovercards: { label: "Hovercards", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
   urlPaste: { label: "Paste a link", options: [{ value: "link", label: "Link" }, { value: "plain", label: "Plain" }] },

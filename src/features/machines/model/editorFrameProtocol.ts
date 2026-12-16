@@ -7,7 +7,7 @@
 // (groot ADR 0100, LF45): an id is not a path, and the app opens it only if its own store knows it.
 // A file frame also reports its open file's problems under the file's disk: model uri, a root id and
 // a path inside it (ruling 2026-12-14 workbench, WB23), and the app may ask it to show a line
-// (EDITOR_REVEAL_LINE; EDITOR_REVEAL is the folders frame's reveal of a key).
+// (EDITOR_REVEAL_LINE) or take focus (EDITOR_FOCUS). EDITOR_REVEAL is the folders frame's reveal of a key.
 // This computer's frame may hand over a preview URL main minted (groot ADR 0112 LP12): a token, not a
 // path, admitted only in main's exact shape.
 // Each reader takes unknown input and answers null for anything else, so a new message
@@ -18,6 +18,8 @@ export const EDITOR_PICK = "osionos-editor/pick";
 /** A folders frame refreshes or collapses every tree it shows: the "This computer" header's menu. */
 export const EDITOR_TREES = "osionos-editor/trees";
 export type TreesAct = "refresh" | "collapse";
+/** The app handed focus back to this frame. Its editor takes focus with the caret where it was. */
+export const EDITOR_FOCUS = "osionos-editor/focus";
 /** A frame shows Source Control for this computer's folders instead of the folder tree (groot ADR 0109 U3). */
 export const EDITOR_SCM = "osionos-editor/scm";
 /** A frame shows the Run panel's tasks for this computer's folders (groot ADR 0109 U4). */
@@ -75,6 +77,7 @@ export type AppToEditor =
   | { type: typeof EDITOR_OPEN; key: string; why?: string }
   | { type: typeof EDITOR_PICK }
   | { type: typeof EDITOR_TREES; act: TreesAct }
+  | { type: typeof EDITOR_FOCUS }
   | { type: typeof EDITOR_SCM }
   | { type: typeof EDITOR_RUN }
   | { type: typeof EDITOR_THEME; theme: EditorTheme }
@@ -153,6 +156,7 @@ function readTheme(value: unknown): EditorTheme | null {
 export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
+  if (data.type === EDITOR_FOCUS) return { type: EDITOR_FOCUS };
   if (data.type === EDITOR_SCM) return { type: EDITOR_SCM };
   if (data.type === EDITOR_TREES) return data.act === "refresh" || data.act === "collapse" ? { type: EDITOR_TREES, act: data.act } : null;
   if (data.type === EDITOR_RUN) return { type: EDITOR_RUN };

@@ -12,6 +12,7 @@ import { openSettings } from '../model/settingsNav';
 import { findAnchorTarget } from '../model/settingsRedirects';
 import { AboutCredits } from './AboutCredits';
 import { AppearanceBackup } from './AppearanceBackup';
+import { FileIconSettings } from './FileIconSettings';
 
 /** A "Your changes" chip whose row lives in Motion or Editing opens that section at the row. */
 function openRowElsewhere(anchors: readonly string[]): void {
@@ -20,8 +21,8 @@ function openRowElsewhere(anchors: readonly string[]): void {
 }
 
 /**
- * Settings > Appearance, top to bottom: Theme, Style, Color, Layout and text, Background,
- * Theme tokens, Your appearance (export, import, reset), then About (third-party credits).
+ * Settings > Appearance, top to bottom: Theme, Style, Color, Layout and text, File icons,
+ * Background, Theme tokens, Your appearance (export, import, reset), then About (third-party credits).
  * One theme selection is shared so the reset sees what the theme rows show.
  */
 export const AppearancePanel: React.FC = () => {
@@ -42,6 +43,7 @@ export const AppearancePanel: React.FC = () => {
       <Section title="Layout and text" anchor="layout" description="Spacing, corner shape and text size.">
         <LayoutSettings appearance={appearance} onChange={change} />
       </Section>
+      <FileIconSettings appearance={appearance} onChange={change} />
       <BackgroundSettings />
       <Section title="Theme tokens" anchor="theme-tokens" description="Every key a theme JSON accepts, with the value it has right now.">
         <ThemeTokenReference />

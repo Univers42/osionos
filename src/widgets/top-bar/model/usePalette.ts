@@ -43,6 +43,11 @@ interface PaletteState {
 
 const NO_VIEWS = { views: [] as ViewFrame[], announcement: "" };
 
+// A pushed view still owns the panel when its own input is empty (Backspace pops it).
+export function launcherExpanded({ open, query, views }: PaletteState): boolean {
+  return open && (query !== "" || views.length > 0);
+}
+
 export const usePalette = create<PaletteState>((set, get) => {
   /** Opens with `query`, recording where focus was when the bar was closed (LC5). */
   const openAt = (query: string) => {
@@ -58,7 +63,7 @@ export const usePalette = create<PaletteState>((set, get) => {
     openSearch: (text = "") => openAt(literalQuery(text)),
     openWith: (prefix) => openAt(prefix),
     openCommand: () => openAt(">"),
-    close: () => set({ ...NO_VIEWS, open: false }),
+    close: () => set({ ...NO_VIEWS, open: false, query: "" }),
     ...NO_VIEWS,
     pushView: (view, query = "") => set((state) => {
       const pushed = pushFrame(state.views, view, state.query);

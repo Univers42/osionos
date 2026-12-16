@@ -1,3 +1,4 @@
+import { DEFAULT_FILE_ICONS, parseFileIcons, type FileIconsSetting } from "@/shared/file-kinds/settings";
 import { FIXED_ACCENT_PALETTES, GENERATED_ACCENTS } from "./accents.generated";
 
 /* ── Appearance — accent, density, corners, text size, accessibility, caret, surface ──
@@ -84,6 +85,10 @@ export type PressFeedback = (typeof PRESS_FEEDBACKS)[number];
 /** How a dragged tab moves through a tab strip: the tabs part to open a gap, or a thin line marks the spot. */
 export const DRAG_MOTIONS = ["slide", "line"] as const;
 export type DragMotion = (typeof DRAG_MOTIONS)[number];
+/** Which syntax set editors and code blocks paint: the palette's own (coloured for a grey
+ *  palette), one shared vivid set, or greys. Selects the set in tokens.generated.css. */
+export const CODE_COLOURS = ["theme", "colourful", "monochrome"] as const;
+export type CodeColours = (typeof CODE_COLOURS)[number];
 
 export interface Appearance {
   /** a preset id, or "custom" to use `hue`. */
@@ -112,6 +117,10 @@ export interface Appearance {
   easing: Easing;
   pressFeedback: PressFeedback;
   dragMotion: DragMotion;
+  codeColours: CodeColours;
+  /** Which file-icon pack and variant the explorer draws (file-icons ruling FI-17/FI-21).
+   *  Not a DOM attribute: the rows read it from the live appearance, not from <html>. */
+  fileIcons: FileIconsSetting;
 }
 
 export const DEFAULT_APPEARANCE: Appearance = {
@@ -141,6 +150,8 @@ export const DEFAULT_APPEARANCE: Appearance = {
   easing: "standard",
   pressFeedback: "default",
   dragMotion: "slide",
+  codeColours: "theme",
+  fileIcons: DEFAULT_FILE_ICONS,
 };
 
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -187,5 +198,7 @@ export function parseAppearance(raw: string | null): Appearance {
     easing: oneOf(stored.easing, EASINGS, DEFAULT_APPEARANCE.easing),
     pressFeedback: oneOf(stored.pressFeedback, PRESS_FEEDBACKS, DEFAULT_APPEARANCE.pressFeedback),
     dragMotion: oneOf(stored.dragMotion, DRAG_MOTIONS, DEFAULT_APPEARANCE.dragMotion),
+    codeColours: oneOf(stored.codeColours, CODE_COLOURS, DEFAULT_APPEARANCE.codeColours),
+    fileIcons: parseFileIcons(stored.fileIcons),
   };
 }

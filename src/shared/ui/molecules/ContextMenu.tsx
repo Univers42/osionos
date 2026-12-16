@@ -6,36 +6,56 @@
 import { Menu, MenuItem } from "@osionos/ui/primitives/Menu";
 import React from "react";
 
+import { returnFocus } from "@/shared/lib/dom/returnFocus";
+
 import { clampedMenuPlace, menuKeyStep, reopenUnder } from "./contextMenuPlace";
 
 export type ContextMenuItem<Id extends string> = { id: Id; label: string; group: number; disabled?: boolean; reason?: string; destructive?: boolean };
 
 type Props<Id extends string> = {
-  at: { x: number; y: number };
+  at: { x: number; y: number; returnTo?: HTMLElement };
   label: string;
   items: readonly ContextMenuItem<Id>[];
   onRun(id: Id): void;
-  /** Called on every close, chosen item or not; the caller puts the focus back unless `refocus` is
-   *  false: the window lost focus to another frame or app, and taking it back would steal it. */
+  /** Skip caller restoration when the menu owns the target or the window lost focus. */
   onClose(refocus?: boolean): void;
 };
 
-/** Keeps the menu inside the window: measured after layout, since its height depends on the items. */
-function useClamped(ref: React.RefObject<HTMLDivElement | null>, at: { x: number; y: number }) {
-  const [place, setPlace] = React.useState<{ left: number; top: number; maxHeight?: number }>({ left: at.x, top: at.y });
+export const POINTER_MENU = "w-max min-w-0! max-w-[min(260px,calc(100vw-16px))] overflow-y-auto overscroll-contain";
+export const POINTER_ROW = "h-[var(--osio-control-h-xs)]! px-1.5! py-0! text-[length:calc(var(--osio-font-size-ui)-1px)]!";
+
+export function usePointerMenu(ref: React.RefObject<HTMLDivElement | null>, { x, y }: { x: number; y: number }) {
   React.useLayoutEffect(() => {
-    if (ref.current) setPlace(clampedMenuPlace({ x: at.x, y: at.y }, ref.current, window));
-  }, [ref, at.x, at.y]);
-  return place;
+    const menu = ref.current;
+    if (!menu) return;
+    const position = () => {
+      const { left, top, maxHeight } = clampedMenuPlace({ x, y }, menu, window);
+      Object.assign(menu.style, { left: `${left}px`, top: `${top}px`, maxHeight: `${maxHeight}px` });
+    };
+    position();
+    // Expanding a group can change both dimensions at the bottom-right corner.
+    const observer = new ResizeObserver(position);
+    observer.observe(menu);
+    window.addEventListener("resize", position);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", position);
+    };
+  }, [ref, x, y]);
 }
 
 export function ContextMenu<Id extends string>({ at, label, items, onRun, onClose }: Props<Id>): React.ReactElement {
   const menuRef = React.useRef<HTMLDivElement>(null);
   const reasonId = React.useId();
-  const place = useClamped(menuRef, at);
+  usePointerMenu(menuRef, at);
   const reason = items.find((item) => item.reason !== undefined)?.reason;
   const itemsOf = () => [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])];
   React.useEffect(() => { itemsOf()[0]?.focus(); }, []);
+  const close = () => {
+    if (!at.returnTo) return onClose();
+    onClose(false);
+    returnFocus(at.returnTo);
+  };
   const onBlur = React.useEffectEvent(() => onClose(false));
   React.useEffect(() => {
     const blurred = () => onBlur();
@@ -44,7 +64,7 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
   }, []);
   const onBackdropMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.preventDefault();
-    onClose();
+    close();
     reopenUnder({ doc: document, backdrop: event.currentTarget, at: { x: event.clientX, y: event.clientY }, make: (type, init) => new MouseEvent(type, init) });
   };
 
@@ -53,14 +73,14 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
     const step = menuKeyStep(event.key, all.indexOf(document.activeElement as HTMLButtonElement), all.length);
     if (step === null) return;
     event.preventDefault();
-    if (step === "close") onClose();
+    if (step === "close") close();
     else all[step]?.focus();
   };
 
   return (
     <>
-      <button type="button" aria-label="Close menu" className="fixed inset-0 z-[var(--osio-z-popover)] cursor-default" onClick={() => onClose()} onContextMenu={onBackdropMenu} />
-      <Menu ref={menuRef} aria-label={label} className="fixed z-[var(--osio-z-popover)] w-56 overflow-y-auto" style={place} onKeyDown={onKeyDown}>
+      <button type="button" aria-label="Close menu" className="fixed inset-0 z-[var(--osio-z-popover)] cursor-default" onClick={close} onContextMenu={onBackdropMenu} />
+      <Menu ref={menuRef} aria-label={label} className={`fixed z-[var(--osio-z-popover)] ${POINTER_MENU}`} onKeyDown={onKeyDown}>
         {items.map((item, index) => (
           <React.Fragment key={item.id}>
             {index > 0 && items[index - 1]?.group !== item.group && <div role="separator" className="my-1 h-px bg-[var(--osio-border-default)]" />}
@@ -68,8 +88,8 @@ export function ContextMenu<Id extends string>({ at, label, items, onRun, onClos
               destructive={item.destructive}
               aria-disabled={item.disabled ? true : undefined}
               aria-describedby={item.disabled ? reasonId : undefined}
-              className={item.disabled ? "cursor-not-allowed opacity-60" : undefined}
-              onClick={() => { if (item.disabled) return; onClose(); onRun(item.id); }}
+              className={item.disabled ? `${POINTER_ROW} cursor-not-allowed opacity-60` : POINTER_ROW}
+              onClick={() => { if (item.disabled) return; close(); onRun(item.id); }}
             >
               {item.label}
             </MenuItem>

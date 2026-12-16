@@ -117,10 +117,12 @@ export const SharePopover: React.FC<SharePopoverProps> = ({ resource, onClose, c
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !event.defaultPrevented) onClose();
     }
-    document.addEventListener('pointerdown', onPointerDown);
+    // Capture: page content (blocks, the canvas) stops pointerdown propagation, so a bubble
+    // listener never hears a press on it and the dialog would stay open (owner report 2026-12-15).
+    document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [onClose]);

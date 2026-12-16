@@ -1,6 +1,6 @@
 // Copy, cut, paste and duplicate in the desktop tree (machines-writes MW21-MW32): the menu offers
-// them where VS Code does, copy waits only for the arm gate, a write waits for edits too, and
-// every action reaches main in the wire's exact shape with each refusal worded here.
+// them where VS Code does, copy is never held, a write waits for edits, and every action reaches
+// main in the wire's exact shape with each refusal worded here.
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
@@ -19,7 +19,7 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id).filter((id
 const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 test("a row offers Cut, Copy, Paste and Duplicate between create and rename", () => {
-  const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
+  const items = desktopMenuItems({ row: true, held: heldReason({ edits: true }), edits: true });
   assert.deepEqual(ids(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
@@ -29,14 +29,9 @@ test("the empty area and a folder header offer Paste after create", () => {
 });
 
 test("edits off: Copy still works, Cut, Paste and Duplicate say why they wait", () => {
-  const items = byId(desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: false }), edits: false }));
+  const items = byId(desktopMenuItems({ row: true, held: heldReason({ edits: false }), edits: false }));
   assert.equal(items.copy?.disabled, false);
   for (const id of ["cut", "paste", "duplicate"]) assert.deepEqual([items[id]?.disabled, items[id]?.reason], [true, HELD.readOnly]);
-});
-
-test("unarmed: Copy waits for a click like every other item that reaches main", () => {
-  const items = byId(desktopMenuItems({ row: true, held: heldReason({ armed: false, edits: true }), edits: true }));
-  for (const id of ["cut", "copy", "paste", "duplicate"]) assert.deepEqual([items[id]?.disabled, items[id]?.reason], [true, HELD.unarmed]);
 });
 
 test("a paste on a folder goes into it, on a file beside it, on the empty area at the top", () => {
@@ -67,7 +62,7 @@ function recordingClient(answer: (op: string) => Record<string, unknown> | Error
   return { sent, client };
 }
 
-const open = { isArmed: () => true, edits: () => true };
+const open = { edits: () => true };
 
 test("each action reaches main in the wire's exact shape", async () => {
   const { sent, client } = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/a copy.md", kept: [] }));
@@ -96,11 +91,9 @@ test("a paste with nothing held says so in a sentence, and a changed source asks
   await assert.rejects(createClipActions(changed.client, "r1", open).paste(""), { message: /changed since it was copied/ });
 });
 
-test("a held action sends nothing: copy needs the click, a write needs edits too", async () => {
+test("a held action sends nothing: a write needs edits, copy needs nothing", async () => {
   const { sent, client } = recordingClient(() => ({ ok: true }));
-  const unarmed = createClipActions(client, "r1", { isArmed: () => false, edits: () => true });
-  await assert.rejects(unarmed.copy("a.md"), { message: HELD.unarmed });
-  const readOnly = createClipActions(client, "r1", { isArmed: () => true, edits: () => false });
+  const readOnly = createClipActions(client, "r1", { edits: () => false });
   await assert.rejects(readOnly.paste(""), { message: HELD.readOnly });
   await assert.rejects(readOnly.cut("a.md"), { message: HELD.readOnly });
   await assert.rejects(readOnly.duplicate("a.md"), { message: HELD.readOnly });

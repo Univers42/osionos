@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 const CLIENT_STUB = `
 export const API_BASE = "http://bridge.test";
+export const IS_LOCAL_FILES_EDITION = false;
 export function getActivePageJwt() { return "jwt"; }
 async function send(method, path) {
   const res = await globalThis.__removeFetch(path, { method });

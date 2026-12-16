@@ -11,23 +11,20 @@
 /* ************************************************************************** */
 
 // The editor shows what the OS allows before a save is refused (os-permissions P2, FP11/FP12/FP13):
-// the OS lock wins over the arm gate with its own message, a stat that failed keeps the last answer,
-// and a refusal the OS gave (detail os) asks the stat again.
+// the OS answer is the editor's only lock, a stat that failed keeps the last answer, and a refusal
+// the OS gave (detail os) asks the stat again.
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import { OS_READ_ONLY_MESSAGE, editorLock, isOsRefusal, osReadOnlyAfter, watchOsReadOnly } from "@/editor-client/fileWritable";
 import { fsError } from "@/features/ide/vfs/errors";
 
-const ARM_MESSAGE = "Click in the file to edit it.";
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-test("editorLock: the OS wins with its own message; otherwise the arm gate decides", () => {
+test("editorLock: read-only only when the OS says so, with the OS's own message", () => {
   assert.equal(OS_READ_ONLY_MESSAGE, "Your system does not let you change this file.");
-  assert.deepEqual(editorLock({ osReadOnly: true, phase: "ARMED" }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: true, phase: "UNARMED" }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: false, phase: "ARMED" }), { readOnly: false, message: ARM_MESSAGE });
-  assert.deepEqual(editorLock({ osReadOnly: false, phase: "UNARMED" }), { readOnly: true, message: ARM_MESSAGE });
+  assert.deepEqual(editorLock({ osReadOnly: true }), { readOnly: true, message: OS_READ_ONLY_MESSAGE });
+  assert.equal(editorLock({ osReadOnly: false }).readOnly, false);
 });
 
 test("the stat reducer takes a good answer and keeps the last one when the stat failed", () => {

@@ -12,7 +12,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Ellipsis } from "lucide-react";
+import { POINTER_MENU, POINTER_ROW, usePointerMenu } from "@/shared/ui/molecules/ContextMenu";
+import { menuKeyStep } from "@/shared/ui/molecules/contextMenuPlace";
 import { useClickOutside } from "@/shared/ui";
 import type { MenuActionCtx, PageMenuAction } from "./types";
 import { actionsForTarget } from "./registry";
@@ -25,31 +27,19 @@ interface Props {
   onClose: () => void;
 }
 
-const MENU_MARGIN = 8;
-const MENU_WIDTH = 240;
+type MenuRow = Omit<PageMenuAction, "id"> & { id: PageMenuAction["id"] | "more" };
 
-/** Group consecutive actions by `section` so dividers land between groups. */
-function groupBySection(actions: PageMenuAction[]): PageMenuAction[][] {
-  const groups: PageMenuAction[][] = [];
-  let current: { key: string | undefined; items: PageMenuAction[] } | null = null;
-  for (const action of actions) {
-    if (!current || current.key !== action.section) {
-      current = { key: action.section, items: [action] };
-      groups.push(current.items);
-    } else {
-      current.items.push(action);
-    }
-  }
-  return groups;
-}
+const SHORTCUTS: Partial<Record<MenuRow["id"], string>> = { rename: "F2", delete: "Delete" };
 
-/** Clamp a cursor point so the menu stays inside the viewport. */
-function clampPoint(x: number, y: number, height: number): { top: number; left: number } {
-  const vw = globalThis.innerWidth ?? 0;
-  const vh = globalThis.innerHeight ?? 0;
-  const left = Math.min(x, Math.max(MENU_MARGIN, vw - MENU_WIDTH - MENU_MARGIN));
-  const top = Math.min(y, Math.max(MENU_MARGIN, vh - height - MENU_MARGIN));
-  return { top, left };
+function compactActions(actions: PageMenuAction[]): MenuRow[] {
+  if (actions.length <= 12) return actions;
+  const secondary = new Set(["copy-relative-path", "copy-remote-url", "export-diagram", "images-preview", "folder-history"]);
+  const isSecondary = (action: PageMenuAction) => action.section === "vcs" || secondary.has(action.id);
+  const submenu = actions.filter(isSecondary);
+  if (!submenu.length) return actions;
+  return [...actions.filter((item) => !isSecondary(item)), {
+    id: "more", label: "More actions", section: "more", scope: "both", icon: Ellipsis, submenu, run: () => {},
+  }];
 }
 
 /**
@@ -59,37 +49,15 @@ function clampPoint(x: number, y: number, height: number): { top: number; left: 
  */
 export const PageContextMenu: React.FC<Props> = ({ x, y, ctx, onClose }) => {
   const menuRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [openSubmenu, setOpenSubmenu] = useState<string | null>(null);
   const portalTarget = globalThis.document?.body ?? null;
-
-  const actions = actionsForTarget(ctx);
-  const groups = groupBySection(actions);
+  const roots = compactActions(actionsForTarget(ctx));
+  const actions = roots.flatMap((item) => item.id === openSubmenu ? [item, ...(item.submenu ?? [])] : [item]);
 
   useClickOutside(menuRef, onClose, true);
-
-  // Position after mount so we know the real height for bottom-edge clamping.
-  // Defer the measure+setState out of the effect body (avoids cascading renders).
-  // offsetHeight, not getBoundingClientRect: the pop-in animation scales the box
-  // and would under-measure by ~2%, leaving the clamped menu off the margin.
-  useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      const h = menuRef.current?.offsetHeight ?? 0;
-      setPos(clampPoint(x, y, h));
-    });
-    return () => cancelAnimationFrame(raf);
-  }, [x, y]);
-
-  // Focus the menu once it's positioned so the first item is active and the
-  // Arrow keys work immediately (no extra click needed).
-  const focusedRef = useRef(false);
-  useEffect(() => {
-    if (pos && !focusedRef.current) {
-      focusedRef.current = true;
-      menuRef.current?.focus({ preventScroll: true });
-    }
-  }, [pos]);
+  usePointerMenu(menuRef, { x, y });
+  useEffect(() => { menuRef.current?.focus({ preventScroll: true }); }, []);
 
   // Keep the highlighted item in view when arrowing through an overflowing menu.
   useEffect(() => {
@@ -98,7 +66,7 @@ export const PageContextMenu: React.FC<Props> = ({ x, y, ctx, onClose }) => {
       ?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
 
-  function runAction(action: PageMenuAction) {
+  function runAction(action: MenuRow) {
     if (action.enabled && !action.enabled(ctx)) return;
     if (action.submenu?.length) {
       setOpenSubmenu((id) => (id === action.id ? null : action.id));
@@ -109,20 +77,28 @@ export const PageContextMenu: React.FC<Props> = ({ x, y, ctx, onClose }) => {
   }
 
   function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); setActiveIndex((i) => (i + 1) % actions.length); return; }
-    if (e.key === "ArrowUp") { e.preventDefault(); setActiveIndex((i) => (i - 1 + actions.length) % actions.length); return; }
-    if (e.key === "Enter") { e.preventDefault(); const a = actions[activeIndex]; if (a) runAction(a); }
+    const step = menuKeyStep(e.key, activeIndex, actions.length);
+    const action = actions[activeIndex];
+    if (step !== null) {
+      e.preventDefault();
+      if (step === "close") onClose();
+      else setActiveIndex(step);
+    } else if (action && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      runAction(action);
+    }
   }
 
-  function renderItem(action: PageMenuAction) {
-    const flatIndex = actions.indexOf(action);
+  function renderItem(action: MenuRow, flatIndex: number) {
+    const nested = !roots.includes(action);
+    const separator = !nested && flatIndex > 0 && actions[flatIndex - 1]?.section !== action.section;
     const disabled = action.enabled ? !action.enabled(ctx) : false;
     const Icon = action.icon;
     const hasSubmenu = !!action.submenu?.length;
     const isSubOpen = openSubmenu === action.id;
     return (
-      <React.Fragment key={action.id}>
+      <React.Fragment key={nested ? `child-${action.id}` : action.id}>
+        {separator && <div role="separator" className="my-1 h-px bg-[var(--osio-border-default)]" />}
         <button
           type="button"
           role="menuitem"
@@ -131,33 +107,21 @@ export const PageContextMenu: React.FC<Props> = ({ x, y, ctx, onClose }) => {
           data-tone={action.danger ? "danger" : undefined}
           aria-haspopup={hasSubmenu || undefined}
           aria-expanded={hasSubmenu ? isSubOpen : undefined}
-          className={MENU_ROW_CLASS}
+          tabIndex={-1}
+          className={`${MENU_ROW_CLASS} ${POINTER_ROW}`}
           style={{
             opacity: disabled ? 0.45 : undefined,
             background: flatIndex === activeIndex ? "var(--osio-bg-hover)" : undefined,
           }}
-          onMouseEnter={() => setActiveIndex(flatIndex)}
+          onPointerMove={() => setActiveIndex(flatIndex)}
           onClick={(e) => { e.stopPropagation(); runAction(action); }}
         >
+          {nested && <span className="w-3" />}
           {Icon ? <Icon size={14} className="shrink-0" /> : <span className="w-[14px] shrink-0" />}
-          <span className="flex-1 text-left">{action.label}</span>
+          <span className="flex-1 truncate text-left">{action.label}</span>
+          {SHORTCUTS[action.id] && <span aria-hidden className="ml-auto text-xs text-[var(--osio-fg-muted)]">{SHORTCUTS[action.id]}</span>}
           {hasSubmenu ? <ChevronRight size={12} className="shrink-0 opacity-60" /> : null}
         </button>
-        {hasSubmenu && isSubOpen
-          ? action.submenu!.map((sub) => (
-              <button
-                key={sub.id}
-                type="button"
-                role="menuitem"
-                className={MENU_ROW_CLASS}
-                style={{ paddingLeft: 28 }}
-                onClick={(e) => { e.stopPropagation(); onClose(); void sub.run(ctx); }}
-              >
-                {sub.icon ? <sub.icon size={14} className="shrink-0" /> : <span className="w-[14px] shrink-0" />}
-                <span className="flex-1 text-left">{sub.label}</span>
-              </button>
-            ))
-          : null}
       </React.Fragment>
     );
   }
@@ -171,27 +135,9 @@ export const PageContextMenu: React.FC<Props> = ({ x, y, ctx, onClose }) => {
       tabIndex={-1}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
-      className={MENU_PANEL_CLASS}
-      style={{
-        position: "fixed",
-        top: pos?.top ?? y,
-        left: pos?.left ?? x,
-        right: "auto",
-        width: MENU_WIDTH,
-        // Cap to the viewport and scroll when the menu is taller than it fits
-        // (e.g. heavy browser zoom) so every action stays reachable.
-        maxHeight: `calc(100vh - ${MENU_MARGIN * 2}px)`,
-        overflowY: "auto",
-        overscrollBehavior: "contain",
-        visibility: pos ? "visible" : "hidden",
-      }}
+      className={`fixed ${MENU_PANEL_CLASS} ${POINTER_MENU}`}
     >
-      {groups.map((group, gi) => (
-        <div key={group[0]?.id ?? gi}>
-          {gi > 0 ? <div className="my-1 h-px bg-[var(--osio-border-default)]" /> : null}
-          {group.map(renderItem)}
-        </div>
-      ))}
+      {actions.map(renderItem)}
     </div>,
     portalTarget,
   );

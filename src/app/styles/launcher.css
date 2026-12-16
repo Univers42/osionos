@@ -1,6 +1,6 @@
 /* The launcher overlay (widgets/top-bar Launcher). On desktop it is anchored over
-   the top-bar field ([data-anchored], ADR 0012) and launcherMotion.ts grows it with a
-   clip-path; the keyframes below are the fallback when the field is not measurable
+   the top-bar field ([data-anchored], ADR 0012). The keyframes below are the
+   fallback when the field is not measurable
    (snappy spring, scale 0.98 → 1 plus a fade). Under reduced motion the fallback fades
    only: the global reset in global.css would cut the entrance to 0.01 ms, so these
    selectors out-rank it (one class more) and keep a short opacity fade. */
@@ -21,10 +21,12 @@
   to { opacity: 1; }
 }
 
-/* The kit Modal lifts its panel with e4; the launcher is shell overlay chrome, so it follows the
-   overlay shadow that the surface styles (flat, deep, glass) retune. */
-.osio-launcher-panel {
-  box-shadow: var(--osio-overlay-shadow);
+/* The glass popup clears its host's chrome. The boxless surface supplies the same
+   theme colours and shadow as other overlays without drawing a second panel. */
+:root .osio-surface-overlay > .osio-launcher-panel[data-anchored]:not([data-collapsed], [data-ending-style]) {
+  background-color: inherit;
+  border-color: inherit;
+  box-shadow: inherit;
 }
 
 .osio-launcher-in {
@@ -68,7 +70,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="full"]) .osio-launcher-in,
+  :root:not([data-motion="full"]) .osio-launcher-panel[data-anchored] {
+    animation: none !important;
+  }
+
+  :root:not([data-motion="full"]) .osio-launcher-in:not([data-anchored]),
   :root:not([data-motion="full"]) .osio-launcher-actions-in,
   :root:not([data-motion="full"]) .osio-launcher-view-in {
     animation-name: osio-launcher-fade !important;
@@ -76,16 +82,20 @@
   }
 }
 
-:root[data-motion="reduce"] .osio-launcher-in,
+:root[data-motion="reduce"] .osio-launcher-in:not([data-anchored]),
 :root[data-motion="reduce"] .osio-launcher-actions-in,
 :root[data-motion="reduce"] .osio-launcher-view-in {
   animation-name: osio-launcher-fade !important;
   animation-duration: 120ms !important;
 }
 
-/* In place (ADR 0012): the panel is pinned over the top-bar field and grown out of it by
-   launcherMotion's clip-path, so there is no scrim, no centring padding and no scale-in. The
-   overlay stays as the transparent outside-click target. */
+/* Focus moves to the portal, so :focus-within alone would slide the anchor off screen. */
+[data-topbar-autohide="1"] [data-testid="app-topbar"]:has([data-testid="launcher-trigger"][inert]) {
+  transform: none;
+  transition: none;
+}
+
+/* Keep the outside-click target, including while only the caret is showing. */
 [data-modal-overlay][data-launcher-anchored] {
   padding: 0;
   background: transparent;
@@ -93,12 +103,75 @@
 }
 
 .osio-launcher-panel[data-anchored] {
+  --pill-left: calc(var(--pill-x) - var(--launcher-x));
+  --pill-right: calc(100% - var(--pill-left) - var(--pill-w));
+  --launcher-field: inset(0 var(--pill-right) calc(100% - var(--pill-h)) var(--pill-left) round calc(var(--pill-h) / 2));
+  /* Caveat: a custom shadow wider than 48px is clipped during the reveal. */
+  --launcher-bleed: 48px;
+  --launcher-full: inset(calc(-1 * var(--launcher-bleed)) round calc(var(--osio-overlay-radius) + var(--launcher-bleed)));
   position: fixed;
   top: var(--launcher-y);
   left: var(--launcher-x);
   width: var(--launcher-w);
   max-width: none;
+  padding-top: calc(var(--pill-h) - 1px);
   animation: none;
+}
+
+/* Reveal the overlay with the kit's own progress. A separate CSS clock would
+   expose the full rectangle before the glass has left the pill on slow frames. */
+.osio-launcher-panel[data-anchored][data-open]:not([data-glass-off]) {
+  --remaining: calc(1 - var(--glass-out, 0));
+  --edge: calc(-1 * var(--launcher-bleed) * var(--glass-out, 0));
+  clip-path: inset(
+    var(--edge)
+    calc(var(--edge) + var(--pill-right) * var(--remaining))
+    calc(var(--edge) + (100% - var(--pill-h)) * var(--remaining))
+    calc(var(--edge) + var(--pill-left) * var(--remaining))
+    round calc(var(--pill-h) / 2 - var(--edge))
+  );
+}
+
+.osio-launcher-panel[data-open] > [data-glass-card-shadow] {
+  box-shadow: none;
+}
+
+/* The glass needs the old bounds until it finishes returning to the field. */
+.osio-launcher-panel[data-ending-style]:not([data-glass-off]) {
+  height: var(--launcher-exit-height);
+}
+
+.osio-launcher-panel[aria-hidden] [data-launcher-input],
+[data-testid="launcher-trigger"][inert] > :not(canvas) {
+  visibility: hidden;
+}
+
+/* The field already has its own surface. Even a frosted dialog must let it show through. */
+:root .osio-launcher-panel[data-anchored][data-collapsed]:is(:not([data-ending-style]), [data-glass-off]) {
+  --pill-left: 0px;
+  left: var(--pill-x);
+  width: var(--pill-w);
+  height: var(--pill-h);
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 9999px;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  outline: 2px solid var(--osio-accent);
+  outline-offset: 1px;
+}
+
+/* The list can arrive after the first frame. Measure the reveal from the top so a late
+   list still grows from the field. A failed glass context uses the same clip as Painted. */
+@keyframes osio-launcher-unfold {
+  from { clip-path: var(--launcher-from, var(--launcher-field)); }
+  to { clip-path: var(--launcher-full); }
+}
+
+:root:not([data-motion="reduce"]) .osio-launcher-panel[data-anchored]:not([data-collapsed], [data-ending-style]):is(:not([data-glass-popup]), [data-glass-off]) {
+  animation: osio-launcher-unfold var(--osio-dur-base) var(--osio-spring-smooth);
 }
 
 /* The closing motion's stand-in: no content, never hit or read. Its chrome is copied
@@ -109,42 +182,38 @@
   pointer-events: none;
 }
 
-/* With the library's glass (ADR 0013) the pill itself expands into the launcher: the panel's top
-   is the pill's, the input row stays on the pill in the pill's own type, and the list sits under
-   it inside the same glass. The pill's label, icon and shortcut step aside while the panel is up. */
-.osio-launcher-panel[data-glass-popup][data-anchored] {
-  padding-top: var(--pill-h);
-}
-
-.osio-launcher-panel[data-glass-popup] [data-launcher-input] {
-  position: fixed;
-  top: var(--pill-y);
-  left: var(--pill-x);
+/* The panel's 1px border surrounds the row. A backdrop filter can make the panel the
+   containing block even for a fixed child, so position relative to it in both materials. */
+.osio-launcher-panel[data-anchored] [data-launcher-input] {
+  position: absolute;
+  top: -1px;
+  left: calc(var(--pill-left) - 1px);
   width: var(--pill-w);
   height: var(--pill-h);
   border: 0;
 }
 
-.osio-launcher-panel[data-glass-popup] [data-launcher-input] > svg {
-  left: calc(var(--spacing) * 3.5);
+.osio-launcher-panel[data-anchored] [data-launcher-input] > svg {
+  left: calc(var(--spacing) * 3.5 + 1px);
 }
 
-.osio-launcher-panel[data-glass-popup] [data-launcher-input] :is(input, [data-completion-overlay]) {
-  height: 100%;
-  font-size: var(--osio-font-size-sm);
-  font-weight: 500;
+.osio-launcher-panel [data-launcher-input] {
+  letter-spacing: var(--osio-letter-spacing-button);
 }
 
-/* The input already asks for no ring (focus-visible:outline-none): the caret and the open list
-   mark it. The app's grey focus wash (global.css) would draw a square box over the round pill
-   until a row is active, so it steps aside here too. */
-:root .osio-launcher-panel[data-glass-popup] [data-launcher-input] input:focus-visible {
+.osio-launcher-panel[data-anchored][data-collapsed] input:placeholder-shown {
+  padding-right: calc(100% - var(--pill-label-w) - var(--spacing) * 10);
+  text-overflow: ellipsis;
+}
+
+.osio-launcher-panel [data-launcher-input] > kbd {
+  position: absolute;
+  right: calc(var(--spacing) * 1.5 + 1px);
+  pointer-events: none;
+}
+
+/* The round field owns the focus ring. A second, square wash would cover the glass. */
+:root .osio-launcher-panel [data-launcher-input] input:focus-visible {
   outline: none;
   box-shadow: none;
-}
-
-/* An attribute, not html:has(): the :has() rule cost about 20 ms of the open on software GL
-   (glassLauncher.perf, p95 116 → 94 ms without it, 2026-12-15). */
-[data-testid="launcher-trigger"][data-launcher-open] > :not(canvas) {
-  visibility: hidden;
 }

@@ -5,7 +5,6 @@ import { GitBranch, RefreshCw } from "lucide-react";
 import React from "react";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { useArmGate } from "./armGate";
 import { branchLabel, diffLines, refusalCopy, scmGroups, type DiffLine, type ScmCommit, type ScmFile, type ScmGroups, type ScmStatus, WRITE_HELD_NOTE, writeControls } from "./scmModel";
 import { ScmCommitBox, ScmStageButton, useScmWriter, type ScmWriter } from "./ScmWrite";
 import type { EditorSession } from "./session";
@@ -37,8 +36,6 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [reads, setReads] = React.useState(0);
   const [notice, setNotice] = React.useState<string | null>(null);
-  const viewRef = React.useRef<HTMLDivElement>(null);
-  const armed = useArmGate(session.desktop === true, viewRef);
   const refresh = React.useCallback(() => setReads((count) => count + 1), []);
   const writer = useScmWriter(session, rootId, refresh, setNotice);
 
@@ -86,11 +83,9 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
 
   const root = roots?.find((each) => each.id === rootId);
   const writes = writeControls(status?.canWrite === true, root?.allowEdits);
-  const stager = writes === "shown" ? { writer, armed } : null;
-  // The arm gate observes this div from the first render (its effect runs once), so the div is
-  // drawn while the roots load as well; an early return here left the gate watching nothing.
+  const stager = writes === "shown" ? writer : null;
   return (
-    <div ref={viewRef} data-scm-view="" className="flex h-full min-h-0 flex-col text-xs text-[var(--osio-fg-default)]">
+    <div data-scm-view="" className="flex h-full min-h-0 flex-col text-xs text-[var(--osio-fg-default)]">
       {roots?.length === 0 ? (
         <div className="flex h-full items-center justify-center">
           <StateBlock icon={GitBranch} title="No folder to show">
@@ -102,7 +97,7 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
         <>
           <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); }} status={status} onRefresh={refresh} />
           {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
-          {status && writes === "shown" ? <ScmCommitBox writer={writer} armed={armed} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
+          {status && writes === "shown" ? <ScmCommitBox writer={writer} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
           {status && writes === "ask" ? <p className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{WRITE_HELD_NOTE}</p> : null}
           {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
           {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} /> : null}
@@ -127,7 +122,7 @@ const ScmHeader: React.FC<HeaderProps> = ({ roots, rootId, onRoot, status, onRef
   </div>
 );
 
-type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void; stager: { writer: ScmWriter; armed: boolean } | null };
+type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void; stager: ScmWriter | null };
 
 const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager }) => {
   const groups = scmGroups(status.files);
@@ -146,7 +141,7 @@ const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager }) => {
                     <span className="min-w-0 flex-1 truncate">{file.from ? `${file.from} → ${file.rel}` : file.rel}</span>
                     <span className="shrink-0 font-mono text-[var(--osio-fg-muted)]">{codeOf(file, group.staged)}</span>
                   </button>
-                  {stager ? <ScmStageButton writer={stager.writer} armed={stager.armed} rel={file.rel} staged={group.staged} /> : null}
+                  {stager ? <ScmStageButton writer={stager} rel={file.rel} staged={group.staged} /> : null}
                 </li>
               );
             })}

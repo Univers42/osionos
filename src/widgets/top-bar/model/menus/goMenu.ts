@@ -24,6 +24,7 @@ function groupAction(position: number): MenuAction {
   return {
     id: `go.group-${position}`, label: `Group ${position}`, accelerator: `Ctrl+${position}`,
     disabled: () => paneId() === undefined,
+    disabledReason: `Editor group ${position} is not open — split the editor first`,
     run: () => {
       const id = paneId();
       if (id) layout().setActivePane(id);
@@ -40,8 +41,8 @@ function groupAction(position: number): MenuAction {
 export function goMenu(ctx: MenuContext): MenuGroup {
   return {
     id: "go", label: "Go", items: [
-      { id: "go.back", label: "Back", accelerator: "Alt+←", disabled: () => !canGoInHistory(-1), run: () => useNavHistory.getState().go(-1) },
-      { id: "go.forward", label: "Forward", accelerator: "Alt+→", disabled: () => !canGoInHistory(1), run: () => useNavHistory.getState().go(1), separatorAfter: true },
+      { id: "go.back", label: "Back", accelerator: "Alt+←", disabled: () => !canGoInHistory(-1), disabledReason: "No earlier page in this window's history", run: () => useNavHistory.getState().go(-1) },
+      { id: "go.forward", label: "Forward", accelerator: "Alt+→", disabled: () => !canGoInHistory(1), disabledReason: "No later page in this window's history", run: () => useNavHistory.getState().go(1), separatorAfter: true },
       { id: "go.page", label: "Go to page…", accelerator: "Ctrl+P", run: () => palette().openSearch() },
       { id: "go.groups", label: "Switch group", separatorAfter: true, children: [groupAction(1), groupAction(2), groupAction(3)] },
       cycleTabAction({ id: "go.next-tab", label: "Next tab" }, 1),

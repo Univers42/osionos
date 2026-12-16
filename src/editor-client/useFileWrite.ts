@@ -36,7 +36,7 @@ export function useFileWrite(options: FileWriteOptions) {
     setSharedPath(isSharedPathRefusal(error));
   }, []);
   const write = React.useCallback(async (text: string, expect: string) => {
-    if (gated && !personEdited.current) return;
+    if (!personEdited.current) return;
     const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? 0;
     const bytes = textToBytes(text);
     setSaveState("saving");
@@ -56,16 +56,16 @@ export function useFileWrite(options: FileWriteOptions) {
   }, [gated, refused, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt, lockWith]);
   // The autosave and the save after "allow edits": one asked during a slow save waits for it, then
   // writes the text as it is by then over what that save put on the disk.
-  // The gate is read before asking: an ask holds the disk, and a write that turns back at the gate
-  // would never give it back.
+  // personEdited is read before asking: an ask holds the disk, and a write that turns back for lack
+  // of a person's change would never give it back.
   const save = React.useCallback(async () => {
-    if ((gated && !personEdited.current) || osReadOnly) return;
+    if (!personEdited.current || osReadOnly) return;
     for (let ask = askSave(ledgerRef.current); ; ask = takeQueued(ledgerRef.current)) {
       ledgerRef.current = ask.ledger;
       if (ask.expect === null) return;
       await write(editorHandle.current?.current?.getValue() ?? "", ask.expect);
     }
-  }, [gated, osReadOnly, personEdited, ledgerRef, editorHandle, write]);
+  }, [osReadOnly, personEdited, ledgerRef, editorHandle, write]);
   return { write, save, lockedBy, setLockedBy, lockWith, sharedPath, setSharedPath };
 }
 

@@ -17,6 +17,7 @@ const AAA_TEXT = 7;
 const SURFACES = ["canvas", "surface", "page", "subtle", "muted", "hover", "elevated"].map((name) => `--osio-bg-${name}`);
 const TEXT = ["fg-default", "fg-strong", "fg-muted", "fg-subtle", "accent-text", "link-hover", "danger", "success", "warning"];
 const TINTS = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+const SYNTAX = ["keyword", "string", "number", "comment", "function", "type", "property", "tag", "attr", "literal"];
 
 const pair = (text, background, strict = false) => ({
   text: `--osio-${text}`,
@@ -47,6 +48,10 @@ export const CONTRAST_PAIRS = [
     pair(`block-tint-${tint}-fg`, "bg-surface"),
     pair(`block-tint-${tint}-fg`, "bg-page"),
   ]),
+  // Syntax on the editor's code ground (--osio-code-bg resolves to the surface).
+  // The page code block's subtle fill is not gated here: several shipped sets
+  // sit under 4.5 there today, and moving them is a palette-by-palette change.
+  ...SYNTAX.map((role) => pair(`syntax-${role}`, "bg-surface")),
 ];
 
 /**

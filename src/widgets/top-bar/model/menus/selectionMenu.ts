@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 import type { MenuGroup } from "../menuTypes";
-import { blockAction, moveAction } from "./editorActions";
+import { moveAction, selectAllAction } from "./editorActions";
 import { layout } from "./menuActions";
 
 /**
@@ -22,7 +22,7 @@ import { layout } from "./menuActions";
 export function selectionMenu(): MenuGroup {
   return {
     id: "selection", label: "Selection", items: [
-      blockAction({ id: "sel.select-all", label: "Select all", accelerator: "Ctrl+A", separatorAfter: true }, false, (handle) => handle.selectAll()),
+      selectAllAction({ id: "sel.select-all", label: "Select all", accelerator: "Ctrl+A", separatorAfter: true }),
       moveAction({ id: "sel.move-up", label: "Move block up", accelerator: "Ctrl+Shift+↑" }, "up"),
       moveAction({ id: "sel.move-down", label: "Move block down", accelerator: "Ctrl+Shift+↓", separatorAfter: true }, "down"),
       { id: "sel.split-right", label: "Split editor right", accelerator: "⌘\\", run: () => layout().splitActivePane(layout().activePaneId, "row") },

@@ -60,7 +60,7 @@ export function editorLayoutSubmenu(): MenuSubmenu {
       splitRow("layout.split-down", "Split down", "column", "after"),
       splitRow("layout.split-left", "Split left", "row", "before"),
       { ...splitRow("layout.split-right", "Split right", "row", "after", "Ctrl+\\"), separatorAfter: true },
-      { id: "layout.single", label: "Single", run: collapseToSinglePane, disabled: () => !hasSeveralPanes() },
+      { id: "layout.single", label: "Single", run: collapseToSinglePane, disabled: () => !hasSeveralPanes(), disabledReason: "Only one pane is open" },
     ],
   };
 }

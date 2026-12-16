@@ -6,7 +6,6 @@ import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { parseVPath } from "../features/ide/vfs/vpath";
 import { createWorkspaceFileOpsWith, type WorkspaceFileOps } from "../features/ide/model/workspaceFileOps";
 import { joinRel, parentOf } from "../features/ide/model/workspacePath";
-import { HELD } from "./desktopMenu";
 
 const uriOf = (rootId: string, rel: string): string =>
   `${DISK_SCHEME}://${rootId}/${rel.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
@@ -40,17 +39,6 @@ export function askingToEdit(ops: WorkspaceFileOps, allow: () => Promise<boolean
     rename: asking(ops.rename),
     remove: asking(ops.remove),
   };
-}
-
-/** The same ops, where rename and delete are sent only while the arm gate holds (LF31, LF60): a
- *  frame steered without a click inside it cannot make main open its box. Create and move are not
- *  held here: create is not gated (LF60), and a move is gated by the drag ledger (LF63). */
-export function heldUnlessArmed(ops: WorkspaceFileOps, isArmed: () => boolean): WorkspaceFileOps {
-  const held = <Args extends unknown[]>(make: (...args: Args) => Promise<void>) => async (...args: Args): Promise<void> => {
-    if (!isArmed()) throw new Error(HELD.unarmed);
-    await make(...args);
-  };
-  return { ...ops, rename: held(ops.rename), remove: held(ops.remove) };
 }
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
