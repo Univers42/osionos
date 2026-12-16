@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
 import { HELD, HOST_ITEMS, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
-import { clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
+import { clipKeyOf, createClipActions, movedByPaste, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
 import { wireError, type NodeFsClient } from "@/features/ide/vfs/nodeFsClient";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 
@@ -113,4 +113,23 @@ test("the desktop menu names the clip items the way VS Code does", () => {
   const render = (rel: string) => renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request(rel), held: null, edits: true, root: { kind: "local", readOnly: false }, os: "linux", clip: noClip, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onClose: () => undefined, onClipFailed: () => undefined }));
   assert.deepEqual(menuItems(render("a.md")), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make file read-only", "Make read-only"]);
   assert.deepEqual(menuItems(render("")), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
+});
+
+test("a cut pasted inside its own root moves the entry's open tabs; a copy or a Cancel moves nothing (asap #239)", async () => {
+  const moves: Array<[string, string]> = [];
+  const onMoved = (from: string, to: string) => { moves.push([from, to]); };
+  const cut = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/b.md", from: "b.md", kept: [] }));
+  await createClipActions(cut.client, "r1", open, onMoved).paste("notes");
+  const copied = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/b copy.md", kept: [] }));
+  await createClipActions(copied.client, "r1", open, onMoved).paste("notes");
+  const cancelled = recordingClient(() => ({ ok: true, pasted: false }));
+  await createClipActions(cancelled.client, "r1", open, onMoved).paste("notes");
+  assert.deepEqual(moves, [["b.md", "notes/b.md"]]);
+});
+
+test("only a pasted answer that names both places is a move", () => {
+  assert.deepEqual(movedByPaste({ ok: true, pasted: true, rel: "d/x.txt", from: "x.txt" }), { from: "x.txt", to: "d/x.txt" });
+  assert.equal(movedByPaste({ ok: true, pasted: false, rel: "d/x.txt", from: "x.txt" }), null);
+  assert.equal(movedByPaste({ ok: true, pasted: true, rel: "d/x.txt", from: "" }), null);
+  assert.equal(movedByPaste({ ok: true, pasted: true, rel: 3, from: "x.txt" }), null);
 });

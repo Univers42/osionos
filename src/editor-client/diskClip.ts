@@ -1,5 +1,6 @@
 // The desktop tree's Cut, Copy, Paste and Duplicate (machines-writes MW21-MW32). Main holds the clip,
-// one per window, so a paste names only where to: the frame never learns what it pastes (MW21).
+// one per window, so a paste names only where to: the frame never names what it pastes (MW21). Main
+// answers a cut moved inside one root with the entry it moved, so the entry's open tabs follow it.
 // Main's own box words and confirms each paste; the frame only words a refusal.
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
 import { parentOf } from "../features/ide/model/workspacePath";
@@ -31,22 +32,34 @@ export function clipKeyOf(event: { key: string; ctrlKey: boolean; metaKey: boole
   return mod ? CLIP_KEYS[event.key.toLowerCase()] ?? null : null;
 }
 
+type Moved = (from: string, to: string) => void;
+
+/** The entry a paste moved inside this root: main names it only for a cut pasted in the root it
+ *  came from (a move, MW33), so its open tabs follow it as they follow a drag (asap #239). */
+export function movedByPaste(answer: Record<string, unknown>): { from: string; to: string } | null {
+  const { pasted, from, rel } = answer;
+  return pasted === true && typeof from === "string" && from !== "" && typeof rel === "string" && rel !== "" ? { from, to: rel } : null;
+}
+
 /** The four actions for one root. A write is held while the folder's edits are off, read at send
  *  time; a refusal is thrown as its sentence. A Cancel in main's box answers ok and is not one. */
-export function createClipActions(client: NodeFsClient, rootId: string, gate: Gate): ClipActions {
-  const send = async (op: DiskWrite, fields: Record<string, unknown>, writes: boolean): Promise<void> => {
+export function createClipActions(client: NodeFsClient, rootId: string, gate: Gate, onMoved?: Moved): ClipActions {
+  const send = async (op: DiskWrite, fields: Record<string, unknown>, writes: boolean): Promise<Record<string, unknown>> => {
     if (writes && !gate.edits()) throw new Error(HELD.readOnly);
     try {
-      await client.request(op, { root: rootId, ...fields });
+      return await client.request(op, { root: rootId, ...fields });
     } catch (error) {
       const said = refusalLine(op, error);
       throw said === undefined ? error : new Error(said, { cause: error });
     }
   };
   return {
-    copy: (rel) => send("clip", { rel, mode: "copy" }, false),
-    cut: (rel) => send("clip", { rel, mode: "cut" }, true),
-    paste: (toDir) => send("paste", { toDir }, true),
-    duplicate: (rel) => send("duplicate", { rel }, true),
+    copy: async (rel) => { await send("clip", { rel, mode: "copy" }, false); },
+    cut: async (rel) => { await send("clip", { rel, mode: "cut" }, true); },
+    paste: async (toDir) => {
+      const moved = movedByPaste(await send("paste", { toDir }, true));
+      if (moved) onMoved?.(moved.from, moved.to);
+    },
+    duplicate: async (rel) => { await send("duplicate", { rel }, true); },
   };
 }

@@ -103,10 +103,13 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     (answer) => { const yes = answer.allowEdits === true; if (yes) setHeard(true); return yes; },
     () => false,
   ), [session.client, root.id]);
+  // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
+  const onMoved = React.useCallback((from: string, to: string) => {
+    moveFiles(root.id, from, to);
+    session.peers.postMessage({ type: FILES_MOVED });
+  }, [root.id, session.peers]);
   const ops = React.useMemo(() => {
     const { ops: plain } = createDiskOps(session.client, root.id);
-    // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
-    const onMoved = (from: string, to: string) => { moveFiles(root.id, from, to); session.peers.postMessage({ type: FILES_MOVED }); };
     if (!session.desktop) return tellingMoves(plain, onMoved);
     const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
@@ -114,11 +117,11 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
     // A folder its owner made read-only asks main's own box before a write leaves (MW39).
     return wordingRefusals(askingToEdit(told, askEdits));
-  }, [session.client, session.desktop, session.peers, root.id, askEdits]);
+  }, [session.client, session.desktop, session.peers, root.id, askEdits, onMoved]);
   const edits = heard ?? root.allowEdits === true;
   const held = session.desktop ? heldReason({ edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
-  const clip = React.useMemo(() => createClipActions(session.client, root.id, { edits: () => edits }), [session.client, root.id, edits]);
+  const clip = React.useMemo(() => createClipActions(session.client, root.id, { edits: () => edits }, onMoved), [session.client, root.id, edits, onMoved]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
   const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
   const onClipKey = (event: React.KeyboardEvent) => {
