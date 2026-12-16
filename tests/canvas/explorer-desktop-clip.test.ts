@@ -14,7 +14,7 @@ import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerControlle
 
 // The host items and Collapse around them are explorer-desktop-menu-kinds.test.ts; the edits switch
 // that ends the menu is explorer-desktop-menu.test.ts.
-const AROUND = new Set<string>([...HOST_ITEMS, "collapse", "dotFiles", "makeReadOnly", "allowEdits"]);
+const AROUND = new Set<string>([...HOST_ITEMS, "collapse", "hideDotFiles", "showDotFiles", "makeReadOnly", "allowEdits"]);
 const ids = (items: { id: string }[]) => items.map((item) => item.id).filter((id) => !AROUND.has(id));
 const byId = (items: { id: string; disabled: boolean; reason?: string }[]) => Object.fromEntries(items.map((item) => [item.id, item]));
 

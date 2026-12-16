@@ -26,13 +26,13 @@ test("a folder on this computer has no Open: a click already expands it", () => 
 
 test("the empty area and a folder header add Collapse Folders, and no Rename or Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "serveStart", "paste", "copyPath", "copyRelPath", "collapse", "dotFiles", "makeReadOnly"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "serveStart", "paste", "copyPath", "copyRelPath", "collapse", "hideDotFiles", "makeReadOnly"]);
 });
 
 test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
   assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "dotFiles", "makeReadOnly"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "hideDotFiles", "makeReadOnly"]);
 });
 
 test("a machine's folder with edits off holds Cut, Paste and Duplicate, and still allows Copy (MW21)", () => {
@@ -46,7 +46,7 @@ test("a Windows folder is read-only: no create, cut, paste, rename, delete or ed
     assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, held: null, edits, root: WINDOWS })),
       ["open", "openToSide", "reveal", "openTerminal", "copy", "copyPath", "copyRelPath"]);
     assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, held: null, edits, root: WINDOWS })),
-      ["reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "dotFiles"]);
+      ["reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "hideDotFiles"]);
   }
 });
 

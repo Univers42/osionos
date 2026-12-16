@@ -82,10 +82,10 @@ test("a flip in this frame or another frame of the origin reaches the listener",
 
 test("the folder's own menu names the switch's next state; a row's menu has none", () => {
   const LOCAL = { kind: "local", readOnly: false } as const;
-  const label = (dotHidden: boolean) => desktopMenuItems({ row: false, held: null, edits: true, root: LOCAL, dotHidden }).find((item) => item.id === "dotFiles")?.label;
-  assert.equal(label(false), "Hide Dot Files");
-  assert.equal(label(true), "Show Dot Files");
-  assert.equal(desktopMenuItems({ row: true, file: true, held: null, edits: true, root: LOCAL }).some((item) => item.id === "dotFiles"), false);
-  const machine = desktopMenuItems({ row: false, held: null, edits: true, root: { kind: "machine", readOnly: false } });
-  assert.equal(machine.some((item) => item.id === "dotFiles"), true, "a machine's tree has it too");
+  const DOTS = new Set(["hideDotFiles", "showDotFiles"]);
+  const dots = (at: Parameters<typeof desktopMenuItems>[0]) => desktopMenuItems(at).filter((item) => DOTS.has(item.id)).map(({ id, label }) => [id, label]);
+  assert.deepEqual(dots({ row: false, held: null, edits: true, root: LOCAL, dotHidden: false }), [["hideDotFiles", "Hide Dot Files"]]);
+  assert.deepEqual(dots({ row: false, held: null, edits: true, root: LOCAL, dotHidden: true }), [["showDotFiles", "Show Dot Files"]]);
+  assert.deepEqual(dots({ row: true, file: true, held: null, edits: true, root: LOCAL }), []);
+  assert.deepEqual(dots({ row: false, held: null, edits: true, root: { kind: "machine", readOnly: false } }), [["hideDotFiles", "Hide Dot Files"]], "a machine's tree has it too");
 });

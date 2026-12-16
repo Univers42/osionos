@@ -14,7 +14,7 @@ export const HELD = {
 
 export type DesktopMenuItemId =
   | "open" | "openToSide" | "preview" | "livePreview" | "openInBrowser" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "serveStart" | "cut" | "copy" | "paste" | "duplicate"
-  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "dotFiles" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
+  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "hideDotFiles" | "showDotFiles" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
@@ -61,8 +61,10 @@ const ROWS: Row[] = [
   { id: "rename", group: 4, label: () => "Rename", shows: (at) => at.row && writable(at), held: true },
   { id: "delete", group: 4, label: () => "Delete", shows: (at) => at.row && writable(at), held: true },
   { id: "collapse", group: 5, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
-  // asap #247: one switch for every tree; it changes what is listed, never what is on disk.
-  { id: "dotFiles", group: 5, label: (at) => (at.dotHidden ? "Show Dot Files" : "Hide Dot Files"), shows: (at) => !at.row },
+  // asap #247: one switch for every tree; it changes what is listed, never what is on disk. Two ids, not
+  // one computed label, because main labels its native menu from ids alone (asap #235).
+  { id: "hideDotFiles", group: 5, label: () => "Hide Dot Files", shows: (at) => !at.row && !at.dotHidden },
+  { id: "showDotFiles", group: 5, label: () => "Show Dot Files", shows: (at) => !at.row && at.dotHidden },
   { id: "allowEdits", group: 5, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
   { id: "makeFileReadOnly", group: 5, label: () => "Make file read-only", shows: (at) => at.row && at.file && at.edits && local(at) && writable(at), held: true },
   // The whole folder's switch, so only where the menu is about the folder: never on a row (asap #238).
