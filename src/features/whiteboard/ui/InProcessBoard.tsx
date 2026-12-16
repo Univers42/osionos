@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from "react";
 
 import type { BoardHandle, BoardTheme } from "@hydrawn/board";
 
+import { watchAppearance } from "@/features/ide/ui/watchAppearance";
+
+import { paintBoardHost } from "../lib/paintBoardHost";
+
 const themeOf = (): BoardTheme => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 
 interface Props {
@@ -13,7 +17,9 @@ interface Props {
 
 /** The board drawn in this page (`osio.whiteboard.inprocess`), in place of the frame: an open
  *  shadow root keeps hydrawn's stylesheet and osionos' apart, and the library loads on first
- *  mount, so a page with no whiteboard never fetches it. It follows `<html data-theme>`. */
+ *  mount, so a page with no whiteboard never fetches it. It wears the app's theme: the palette
+ *  is put on the host as `--hydrawn-*` properties before the board mounts and again whenever
+ *  the app's appearance changes (the chrome follows by CSS, the canvas when told). */
 export const InProcessBoard: React.FC<Props> = ({ slug, title, workspaceId }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   // Read at the first save, which creates the board: a rename while it is open does not remount.
@@ -28,7 +34,8 @@ export const InProcessBoard: React.FC<Props> = ({ slug, title, workspaceId }) =>
     const shadow = host.shadowRoot ?? host.attachShadow({ mode: "open" });
     let board: BoardHandle | null = null;
     let gone = false;
-    const observer = new MutationObserver(() => board?.setTheme(themeOf()));
+    let unwatch = (): void => undefined;
+    paintBoardHost(host);
     void import("../model/inProcessBoard")
       .then(async ({ mountInProcessBoard }) => {
         if (gone) return;
@@ -38,14 +45,18 @@ export const InProcessBoard: React.FC<Props> = ({ slug, title, workspaceId }) =>
           return;
         }
         board = mounted;
-        observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+        unwatch = watchAppearance(host, () => {
+          paintBoardHost(host);
+          mounted.setTheme(themeOf());
+          mounted.refreshTheme();
+        });
       })
       .catch(() => {
         if (!gone) setFailed(true);
       });
     return () => {
       gone = true;
-      observer.disconnect();
+      unwatch();
       void board?.destroy();
     };
   }, [slug, workspaceId]);
@@ -57,6 +68,5 @@ export const InProcessBoard: React.FC<Props> = ({ slug, title, workspaceId }) =>
       </div>
     );
   }
-  // The board's chrome takes the app's typeface: the library ships no font of its own.
-  return <div ref={hostRef} data-testid="whiteboard-inprocess" className="relative min-h-0 flex-1" style={{ fontFamily: "var(--font-sans)" }} />;
+  return <div ref={hostRef} data-testid="whiteboard-inprocess" className="relative min-h-0 flex-1" />;
 };

@@ -26,7 +26,7 @@ class p {
    */
   get coords() {
     const e = s.__wbg_get_tracerings_coords(this.__wbg_ptr);
-    var n = z(e[0], e[1]).slice();
+    var n = D(e[0], e[1]).slice();
     return s.__wbindgen_free(e[0], e[1] * 8, 8), n;
   }
   /**
@@ -51,7 +51,7 @@ class p {
    * @param {Float64Array} arg0
    */
   set coords(e) {
-    const n = C(e, s.__wbindgen_malloc), r = _;
+    const n = B(e, s.__wbindgen_malloc), r = _;
     s.__wbg_set_tracerings_coords(this.__wbg_ptr, n, r);
   }
   /**
@@ -97,7 +97,7 @@ class v {
   render(e, n) {
     let r, i;
     try {
-      const a = k(e, s.__wbindgen_malloc, s.__wbindgen_realloc), f = _, h = s.tracesession_render(this.__wbg_ptr, a, f, n);
+      const a = C(e, s.__wbindgen_malloc, s.__wbindgen_realloc), f = _, h = s.tracesession_render(this.__wbg_ptr, a, f, n);
       var c = h[0], o = h[1];
       if (h[3])
         throw c = 0, o = 0, S(h[2]);
@@ -126,7 +126,7 @@ class v {
   }
 }
 Symbol.dispose && (v.prototype[Symbol.dispose] = v.prototype.free);
-function D() {
+function L() {
   return {
     __proto__: null,
     "./draw_trace_bg.js": {
@@ -160,11 +160,11 @@ const T = typeof FinalizationRegistry > "u" ? { register: () => {
 } } : new FinalizationRegistry((t) => s.__wbg_tracerings_free(t, 1)), F = typeof FinalizationRegistry > "u" ? { register: () => {
 }, unregister: () => {
 } } : new FinalizationRegistry((t) => s.__wbg_tracesession_free(t, 1));
-function L(t) {
+function z(t) {
   const e = s.__externref_table_alloc();
   return s.__wbindgen_externrefs.set(e, t), e;
 }
-function z(t, e) {
+function D(t, e) {
   return t = t >>> 0, O().subarray(t / 8, t / 8 + e);
 }
 function R(t, e) {
@@ -189,7 +189,7 @@ function I(t, e) {
   try {
     return t.apply(this, e);
   } catch (n) {
-    const r = L(n);
+    const r = z(n);
     s.__wbindgen_exn_store(r);
   }
 }
@@ -201,11 +201,11 @@ function j(t, e) {
   const n = e(t.length * 1, 1) >>> 0;
   return d().set(t, n / 1), _ = t.length, n;
 }
-function C(t, e) {
+function B(t, e) {
   const n = e(t.length * 8, 8) >>> 0;
   return O().set(t, n / 8), _ = t.length, n;
 }
-function k(t, e, n) {
+function C(t, e, n) {
   if (n === void 0) {
     const a = y.encode(t), f = e(a.length, 1) >>> 0;
     return d().subarray(f, f + a.length).set(a), _ = a.length, f;
@@ -231,10 +231,10 @@ function S(t) {
 }
 let m = new TextDecoder("utf-8", { ignoreBOM: !0, fatal: !0 });
 m.decode();
-const B = 2146435072;
+const k = 2146435072;
 let x = 0;
 function N(t, e) {
-  return x += e, x >= B && (m = new TextDecoder("utf-8", { ignoreBOM: !0, fatal: !0 }), m.decode(), x = e), m.decode(d().subarray(t, t + e));
+  return x += e, x >= k && (m = new TextDecoder("utf-8", { ignoreBOM: !0, fatal: !0 }), m.decode(), x = e), m.decode(d().subarray(t, t + e));
 }
 const y = new TextEncoder();
 "encodeInto" in y || (y.encodeInto = function(t, e) {
@@ -279,46 +279,46 @@ async function J(t, e) {
 }
 async function P(t) {
   if (s !== void 0) return s;
-  t !== void 0 && (Object.getPrototypeOf(t) === Object.prototype ? { module_or_path: t } = t : console.warn("using deprecated parameters for the initialization function; pass a single object instead")), t === void 0 && (t = new URL("" + new URL("draw_trace_bg-Dj51gomY.wasm", import.meta.url).href, import.meta.url));
-  const e = D();
+  t !== void 0 && (Object.getPrototypeOf(t) === Object.prototype ? { module_or_path: t } = t : console.warn("using deprecated parameters for the initialization function; pass a single object instead")), t === void 0 && (t = new URL("" + new URL("draw_trace_bg-BHwAixXn.wasm", import.meta.url).href, import.meta.url));
+  const e = L();
   (typeof t == "string" || typeof Request == "function" && t instanceof Request || typeof URL == "function" && t instanceof URL) && (t = fetch(t));
   const { instance: n, module: r } = await J(await t, e);
   return $(n);
 }
 const A = self;
 let W = null, g = null, M = Promise.resolve();
-function Y(t) {
+function X(t) {
   const e = new OffscreenCanvas(t.width, t.height), n = e.getContext("2d", { willReadFrequently: !0 });
   if (!n) throw new Error("no 2D context in this worker");
   n.drawImage(t, 0, 0), t.close();
   const r = n.getImageData(0, 0, e.width, e.height).data;
   return new Uint8Array(r.buffer, r.byteOffset, r.byteLength);
 }
-function V(t) {
+function H(t) {
   let e = null;
   return (n, r) => {
     e && e.phase === n && r - e.fraction < 0.02 && r < 1 || (e = { phase: n, fraction: r }, A.postMessage({ id: t, type: "progress", progress: { phase: n, fraction: r } }));
   };
 }
-function X(t) {
+function V(t) {
   if (t.type === "open") {
-    const { width: r, height: i } = t.bitmap, c = Y(t.bitmap);
+    const { width: r, height: i } = t.bitmap, c = X(t.bitmap);
     return g?.free(), g = new v(c, r, i), [{ width: r, height: i }, []];
   }
   if (!g) throw new Error("no picture to trace");
   if (t.type === "render") {
     const r = JSON.stringify(t.config);
-    return [{ stats: JSON.parse(g.render(r, V(t.id))), svg: g.svg() }, []];
+    return [{ stats: JSON.parse(g.render(r, H(t.id))), svg: g.svg() }, []];
   }
   const e = g.rings();
   if (!e) return [null, []];
   const n = { colours: e.colours, lengths: e.lengths, coords: e.coords };
   return e.free(), [n, [n.colours.buffer, n.lengths.buffer, n.coords.buffer]];
 }
-async function G(t) {
+async function Y(t) {
   try {
     W ??= P(), await W;
-    const [e, n] = X(t);
+    const [e, n] = V(t);
     A.postMessage({ id: t.id, type: "done", value: e }, n);
   } catch (e) {
     A.postMessage({
@@ -329,5 +329,5 @@ async function G(t) {
   }
 }
 A.onmessage = (t) => {
-  M = M.then(() => G(t.data));
+  M = M.then(() => Y(t.data));
 };
