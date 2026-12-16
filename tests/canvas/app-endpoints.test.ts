@@ -11,6 +11,7 @@ import type { PageEntry } from "../../src/entities/page/index.ts";
 const { readAppMeta } = await import("../../src/features/marketplace/model/appMeta.ts");
 const { readEndpoints, classOfAddress, healthPathOf, healthUrl } = await import("../../src/features/marketplace/model/appEndpoints.ts");
 const { normalizeAppAddress } = await import("../../scripts/bridge-custom-app-rules.mjs");
+const { customAppDraft, customAppLink } = await import("../../src/features/marketplace/model/customApp.ts");
 
 const prop = (key: string, value: unknown) => ({ key, label: key, type: "text", value });
 const app = (properties: ReturnType<typeof prop>[]) => ({ _id: "a", title: "Router", properties }) as unknown as PageEntry;
@@ -156,4 +157,13 @@ test("a widget with an unsafe path or an out-of-range size is dropped", () => {
   assert.equal(widget(2, 0), null);
   assert.equal(widget(2.5, 2), null);
   assert.equal(widget(2, 2, "//evil.example/x"), null);
+});
+
+test("the web edition never honours localOnly: a loopback record reads as no endpoints and no link (AO15)", () => {
+  const record = app([prop("custom", true), prop("launchUrl", "http://localhost:3000"), prop("localOnly", true)]);
+  const meta = readAppMeta(record);
+  assert.equal(meta.localOnly, false);
+  assert.deepEqual(meta.endpoints, []);
+  assert.equal(customAppLink(record), null);
+  assert.equal(customAppDraft("x", "http://127.0.0.1:8080").ok, false);
 });

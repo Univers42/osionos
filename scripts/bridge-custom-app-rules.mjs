@@ -12,7 +12,7 @@
  * IPv4-mapped, 6to4 and NAT64 forms; RL7 amendment 2026-12-08), and the names RL3 refuses before DNS.
  * With `{ allowLocal: true }` (desktop userspace only, ruling AO15) loopback and local-only names are
  * accepted and labelled with a `kind`, while link-local, multicast, 0.0.0.0 and port 0 stay refused in
- * every mode; the bridge never passes the option, so its answers keep the original shape.
+ * every mode; the hosted bridge never passes the option, so its answers keep the original shape.
  *
  * Caveat: classification reads the literal host only. A public DNS name that resolves to a
  * private or loopback address passes as public (no DNS here, by design: Link never fetches).
@@ -159,7 +159,7 @@ export function isCustomAppProperties(properties) {
 /** @param {AppProperty[]} properties @param {Record<string, unknown>} values */
 function withValues(properties, values) {
 	const rest = properties.filter((p) => !(p && Object.hasOwn(values, String(p.key))));
-	const labels = { custom: 'Custom', launchKind: 'Launch kind', launchUrl: 'Launch URL' };
+	const labels = { custom: 'Custom', launchKind: 'Launch kind', launchUrl: 'Launch URL', endpoints: 'Addresses', localOnly: 'Local only' };
 	const added = Object.entries(values).map(([key, value]) => ({ key, label: labels[key] ?? key, type: key === 'launchUrl' ? 'url' : 'text', value }));
 	return [...rest, ...added];
 }
@@ -175,38 +175,123 @@ export function customAppProperties(launchUrl) {
 	return { ok: true, displayHost: address.displayHost, properties: withValues([], { custom: true, launchKind: 'external', launchUrl: address.url }) };
 }
 
+const MAX_ENDPOINTS = 8;
+const MAX_LABEL_LENGTH = 200;
+const MAX_HEALTH_PATH_LENGTH = 256;
+const ENDPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** scope has no meaning before S4 (AO13); localOnly is only ever written by the device's own main (AO15). */
+function stripPolicyKeys(properties, extra = []) {
+	const stripped = ['scope', 'localOnly', ...extra];
+	return properties.filter((p) => !(p && stripped.includes(p.key)));
+}
+
+/** One incoming endpoint entry, kept as exactly url/id/label/healthPath; any other key is dropped. */
+function cleanEndpointEntry(raw, opts) {
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { ok: false, message: 'Each address is an object with a url.' };
+	const address = normalizeAppAddress(raw.url, opts);
+	if (!address.ok) return { ok: false, message: address.message };
+	const entry = { url: address.url };
+	if (raw.id !== undefined) {
+		if (typeof raw.id !== 'string' || !ENDPOINT_ID.test(raw.id)) return { ok: false, message: 'An address id is 1-64 letters, digits, - or _.' };
+		entry.id = raw.id;
+	}
+	if (raw.label !== undefined) {
+		if (typeof raw.label !== 'string') return { ok: false, message: 'An address label is text.' };
+		const label = raw.label.trim();
+		if (label.length > MAX_LABEL_LENGTH) return { ok: false, message: 'An address label is at most 200 characters.' };
+		if (label) entry.label = label;
+	}
+	// Stored as given: the app applies AO18's path rules at read time, not the write policy.
+	if (raw.healthPath !== undefined) {
+		if (typeof raw.healthPath !== 'string' || raw.healthPath.length > MAX_HEALTH_PATH_LENGTH) return { ok: false, message: 'A health path is text of at most 256 characters.' };
+		entry.healthPath = raw.healthPath;
+	}
+	return { ok: true, entry };
+}
+
+function cleanEndpointList(raw, opts) {
+	if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ENDPOINTS) return { ok: false, message: 'An app has between 1 and 8 addresses.' };
+	const entries = [];
+	for (const item of raw) {
+		const cleaned = cleanEndpointEntry(item, opts);
+		if (!cleaned.ok) return cleaned;
+		entries.push(cleaned.entry);
+	}
+	return { ok: true, entries };
+}
+
+/** The launchUrl and endpoints a custom write stores, keeping launchUrl === endpoints[0].url. */
+function resolveAddresses(stored, incoming, opts) {
+	const storedUrl = propertyValue(stored.properties, 'launchUrl');
+	const rawStored = propertyValue(stored.properties, 'endpoints');
+	const storedList = Array.isArray(rawStored) && rawStored.length > 0 ? rawStored : undefined;
+	if (incoming.some((p) => p && p.key === 'endpoints')) {
+		const cleaned = cleanEndpointList(propertyValue(incoming, 'endpoints'), opts);
+		if (!cleaned.ok) return cleaned;
+		return { ok: true, launchUrl: cleaned.entries[0].url, endpoints: cleaned.entries };
+	}
+	const requestedUrl = propertyValue(incoming, 'launchUrl') ?? storedUrl;
+	let launchUrl = storedUrl;
+	if (requestedUrl !== storedUrl) {
+		const address = normalizeAppAddress(requestedUrl, opts);
+		if (!address.ok) return { ok: false, message: address.message };
+		launchUrl = address.url;
+	}
+	if (storedList === undefined) return { ok: true, launchUrl };
+	const endpoints = launchUrl === storedUrl ? storedList : [{ ...storedList[0], url: launchUrl }, ...storedList.slice(1)];
+	return { ok: true, launchUrl, endpoints };
+}
+
+/** The effective address list as ordered [url, healthPath] pairs: the stored list, else the launchUrl. */
+function addressPairs(properties) {
+	const raw = propertyValue(properties, 'endpoints');
+	const list = Array.isArray(raw) && raw.length > 0 ? raw : [{ url: propertyValue(properties, 'launchUrl') }];
+	return list.map((e) => [e?.url, e?.healthPath ?? null]);
+}
+
+/** True when the effective ordered address list differs, healthPath included (AO16 widens RL23). */
+export function appAddressChanged(storedProperties, nextProperties) {
+	return JSON.stringify(addressPairs(storedProperties)) !== JSON.stringify(addressPairs(nextProperties));
+}
+
 /**
  * The write policy for one marketplace row. `stored` is the row as read; `patch` is the
- * request's page fields (title, visibility, properties, collaborators, …).
- *  - A non-custom row cannot be turned custom by a request: the flag is stripped.
- *  - A custom row is never public or published (RL22: publishing is disabled for custom apps).
- *  - custom:true and launchKind 'external' are re-imposed; a changed launchUrl is validated
- *    and stored normalised (P3), and a shared row whose launchUrl changed goes back to private
- *    with no collaborators (RL23).
+ * request's page fields (title, visibility, properties, collaborators, …). `options` is
+ * `{ allowLocal: true }` on ASAP Local's main only (AO15): loopback addresses are accepted
+ * and `localOnly: true` is re-imposed whatever the body said; the hosted bridge passes nothing.
+ *  - A non-custom row cannot be turned custom by a request: the flag is stripped. `scope` is
+ *    always stripped (AO13); `localOnly` is stripped unless allowLocal (AO15).
+ *  - A custom row is never public or published (RL22). custom:true and launchKind 'external'
+ *    are re-imposed; a changed launchUrl is validated and stored normalised (P3).
+ *  - Invariant: when an `endpoints` list is stored, launchUrl === list[0].url. An incoming list
+ *    sets launchUrl to its first url; a launchUrl-only change replaces the first stored url;
+ *    with no list at all none is written (AO14 derives it from launchUrl at read time).
+ *  - Any change to the effective address list, healthPath included (AO16), resets a shared row
+ *    to private with no collaborators (RL23).
  * @param {{ properties?: unknown, visibility?: unknown }} stored
  * @param {Record<string, unknown>} patch
+ * @param {{ allowLocal?: boolean }} [options]
  * @returns {{ ok: true, patch: Record<string, unknown> } | { ok: false, status: number, message: string }}
  */
-export function customAppWrite(stored, patch) {
+export function customAppWrite(stored, patch, options) {
+	const opts = options?.allowLocal === true ? { allowLocal: true } : undefined;
 	const incoming = Array.isArray(patch.properties) ? patch.properties : null;
 	if (!isCustomAppProperties(stored.properties)) {
 		if (!incoming) return { ok: true, patch };
-		return { ok: true, patch: { ...patch, properties: incoming.filter((p) => !(p && p.key === 'custom')) } };
+		const kept = stripPolicyKeys(incoming, ['custom']);
+		return { ok: true, patch: { ...patch, properties: opts ? withValues(kept, { localOnly: true }) : kept } };
 	}
 	if (patch.visibility === 'public' || (incoming && propertyValue(incoming, 'published') === true)) {
 		return { ok: false, status: 403, message: 'Custom apps cannot be published.' };
 	}
 	if (!incoming) return { ok: true, patch };
-	const storedUrl = propertyValue(stored.properties, 'launchUrl');
-	const requestedUrl = propertyValue(incoming, 'launchUrl') ?? storedUrl;
-	let launchUrl = storedUrl;
-	if (requestedUrl !== storedUrl) {
-		const address = normalizeAppAddress(requestedUrl);
-		if (!address.ok) return { ok: false, status: 400, message: address.message };
-		launchUrl = address.url;
-	}
-	const next = { ...patch, properties: withValues(incoming, { custom: true, launchKind: 'external', launchUrl }) };
-	if (launchUrl !== storedUrl && stored.visibility !== 'private') {
+	const resolved = resolveAddresses(stored, incoming, opts);
+	if (!resolved.ok) return { ok: false, status: 400, message: resolved.message };
+	const values = { custom: true, launchKind: 'external', launchUrl: resolved.launchUrl };
+	if (resolved.endpoints !== undefined) values.endpoints = resolved.endpoints;
+	if (opts) values.localOnly = true;
+	const next = { ...patch, properties: withValues(stripPolicyKeys(incoming), values) };
+	if (stored.visibility !== 'private' && appAddressChanged(stored.properties, next.properties)) {
 		next.visibility = 'private';
 		next.collaborators = [];
 	}

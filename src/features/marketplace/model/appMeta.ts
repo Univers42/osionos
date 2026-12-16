@@ -12,6 +12,7 @@
 
 import type { PageEntry } from "@/entities/page";
 
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { healthPathOf, readEndpoints, type AppEndpoint } from "./appEndpoints";
 
 /** Fixed ids of the shared, system-owned global marketplace (must match the seed). */
@@ -38,6 +39,7 @@ export const APP_KEYS = {
   launchKind: "launchKind",
   launchUrl: "launchUrl",
   custom: "custom",
+  localOnly: "localOnly",
   endpoints: "endpoints",
   surfaces: "surfaces",
 } as const;
@@ -63,6 +65,8 @@ export interface AppMeta {
   launchUrl: string;
   /** A user-added Link app (groot ADR 0087 U1): private, never published. */
   custom: boolean;
+  // Only this device's own main writes the key; the bridge strips it, and a web build never honours it (AO15).
+  localOnly: boolean;
   /** Ordered addresses of the app (AO14): a v1 record reads as one primary endpoint. */
   endpoints: AppEndpoint[];
   surfaces: { window: boolean; widget: { path: string; w: number; h: number } | null };
@@ -90,6 +94,7 @@ export function readAppMeta(page: PageEntry): AppMeta {
   const p = (k: string) => page.properties?.find((x) => x.key === k)?.value;
   const s = (v: unknown, fb = "") => (typeof v === "string" ? v : v == null ? fb : String(v));
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" && v ? [v] : []);
+  const localOnly = IS_LOCAL_FILES_EDITION && p(APP_KEYS.localOnly) === true;
   return {
     identifier: s(p(APP_KEYS.identifier)),
     company: s(p(APP_KEYS.company)),
@@ -108,7 +113,8 @@ export function readAppMeta(page: PageEntry): AppMeta {
     launchKind: s(p(APP_KEYS.launchKind), "embed") as AppLaunchKind,
     launchUrl: s(p(APP_KEYS.launchUrl)),
     custom: p(APP_KEYS.custom) === true,
-    endpoints: readEndpoints(p(APP_KEYS.endpoints), s(p(APP_KEYS.launchUrl))),
+    localOnly,
+    endpoints: readEndpoints(p(APP_KEYS.endpoints), s(p(APP_KEYS.launchUrl)), localOnly ? { allowLocal: true } : undefined),
     surfaces: readSurfaces(p(APP_KEYS.surfaces)),
   };
 }

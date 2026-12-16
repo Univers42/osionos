@@ -1,5 +1,6 @@
 import type { PageEntry } from "@/entities/page";
 
+import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
 import { normalizeAppAddress } from "../../../../scripts/bridge-custom-app-rules.mjs";
 import { readAppMeta } from "./appMeta";
 
@@ -20,7 +21,7 @@ export type CustomAppDraft =
 export function customAppDraft(name: string, address: string): CustomAppDraft {
   const title = name.trim();
   if (!title) return { ok: false, field: "name", message: "Give the app a name." };
-  const checked = normalizeAppAddress(address);
+  const checked = normalizeAppAddress(address, IS_LOCAL_FILES_EDITION ? { allowLocal: true } : undefined);
   if (!checked.ok) return { ok: false, field: "address", message: checked.message };
   return { ok: true, body: { title, custom: true, launchUrl: checked.url }, displayHost: checked.displayHost, isPrivate: checked.isPrivate };
 }
@@ -29,6 +30,6 @@ export function customAppDraft(name: string, address: string): CustomAppDraft {
 export function customAppLink(app: PageEntry): { href: string; displayHost: string; isPrivate: boolean } | null {
   const meta = readAppMeta(app);
   if (!meta.custom) return null;
-  const checked = normalizeAppAddress(meta.launchUrl);
+  const checked = normalizeAppAddress(meta.launchUrl, meta.localOnly ? { allowLocal: true } : undefined);
   return checked.ok ? { href: checked.url, displayHost: checked.displayHost, isPrivate: checked.isPrivate } : null;
 }
