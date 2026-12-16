@@ -27,7 +27,6 @@ export const MAKE_PRIVATE_REPAIR_LINES: Readonly<Record<MakePrivateRepair, strin
   other: "A folder on the way belongs to another account on that machine, so only it can make it private.",
   "still-shared": "Even made private, a folder on the way would still let another account replace it.",
   server: "That machine does not let ASAP change a folder's permissions.",
-  special: "A folder on the way is set up for sharing on that machine (setuid, setgid or sticky), so ASAP leaves it as it is.",
 };
 
 const STILL_SHARED_LINE = "Some folders could not be made private, so ASAP still will not write here.";

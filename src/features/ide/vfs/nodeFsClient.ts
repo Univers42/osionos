@@ -24,8 +24,9 @@ const WIRE_WHYS = new Set<unknown>([
   "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
 ]);
 
-export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server" | "special";
-const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server", "special"]);
+// groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".
+export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server";
+const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server"]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person.
  *  A delete main's box was asking about answers it too, when the item changed meanwhile. */

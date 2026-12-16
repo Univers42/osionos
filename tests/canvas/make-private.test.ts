@@ -38,7 +38,7 @@ const saveNotice = (state: SaveState, refusal?: string, onMakePrivate?: () => vo
   state, refusal, onKeepMine: () => undefined, onTakeDisk: () => undefined, onAllowEdits: () => undefined, onMakePrivate,
 }));
 
-test("makePrivateOutcome maps every row of the op table and all six repair sentences", () => {
+test("makePrivateOutcome maps every row of the op table and all five repair sentences", () => {
   assert.equal(makePrivateOutcome({ ok: true, private: true, changed: 2 }), "retry");
   assert.equal(makePrivateOutcome({ ok: true, private: false }), "keep");
 
@@ -48,7 +48,6 @@ test("makePrivateOutcome maps every row of the op table and all six repair sente
     other: "A folder on the way belongs to another account on that machine, so only it can make it private.",
     "still-shared": "Even made private, a folder on the way would still let another account replace it.",
     server: "That machine does not let ASAP change a folder's permissions.",
-    special: "A folder on the way is set up for sharing on that machine (setuid, setgid or sticky), so ASAP leaves it as it is.",
   };
   for (const [repair, expected] of Object.entries(repairs) as Array<[MakePrivateRepair, string]>) {
     assert.equal(MAKE_PRIVATE_REPAIR_LINES[repair], expected);
