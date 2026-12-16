@@ -18,6 +18,7 @@ import { ScmView } from "./ScmView";
 import { TasksView } from "./TasksView";
 import { requestReveal } from "./fileReveal";
 import { focusOnArrival, focusShownView } from "./frameFocus";
+import { contextMenuAt, replayLoneRightRelease } from "./nativeRowMenu";
 import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
@@ -30,6 +31,7 @@ import { receiveLibrary, markFilesFrame } from "../shared/file-kinds/userPacks/l
 markFilesFrame();
 const queryView = new URLSearchParams(location.search).get("view");
 const desktop = isDesktopFilesPage(location);
+if (desktop) replayLoneRightRelease(window, (at) => contextMenuAt(document, at));
 // Monaco asks for a language's services once, when a model first takes that language: they must be
 // registered before a file's model does, or that frame never checks it. A frame whose services fail
 // to load still shows its file, with no problems.

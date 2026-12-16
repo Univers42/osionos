@@ -33,7 +33,44 @@ export function watchPointerMenus(target: PointerTarget, now: () => number = Dat
     openedByPointer(at: { x: number; y: number }): boolean {
       return last !== null && now() - last.at <= RECENT_MS && Math.abs(at.x - last.x) <= NEAR_PX && Math.abs(at.y - last.y) <= NEAR_PX;
     },
+    /** A press the frame learned of another way: a lone release replayed as a menu (asap #241). */
+    pressedAt(point: { clientX: number; clientY: number }) {
+      last = { x: point.clientX, y: point.clientY, at: now() };
+    },
   };
+}
+
+// Listening from load: the press that opens the first menu comes before any menu mounts.
+export const framePointer = typeof window === "undefined" ? null : watchPointerMenus(window);
+
+type MouseButton = { isTrusted: boolean; button: number; clientX: number; clientY: number };
+type MouseTarget = { addEventListener(type: "mousedown" | "mouseup", listener: (event: MouseButton) => void, options?: { capture: boolean }): void };
+
+/** asap #241 in a files frame: on X11 a right press that closes main's menu is not handed on, and the
+ *  frame under it gets the right release alone, 1 ms after the close (Electron 44.8, Xvfb, 2026-12-16:
+ *  `mouseup b2` with no mousedown). Main replays such a press on its own page, but its input-event
+ *  never reports a cross-site frame's input, so the frame replays it: `open` gets the release's point.
+ *  Caveat: a lone right release is taken as a closed menu's press. A right button pressed outside the
+ *  window and released over this frame would open a menu too; a platform that hands the press on
+ *  (macOS) sends no lone release and replays nothing. */
+export function replayLoneRightRelease(target: MouseTarget, open: (at: MouseButton) => void) {
+  let down = false;
+  target.addEventListener("mousedown", (event) => {
+    if (event.button === 2) down = true;
+  }, { capture: true });
+  target.addEventListener("mouseup", (event) => {
+    if (event.button !== 2) return;
+    const lone = event.isTrusted && !down;
+    down = false;
+    if (lone) open(event);
+  }, { capture: true });
+}
+
+/** The frame's own right-click at a point: a contextmenu event on what is drawn there, which a menu
+ *  the pointer just noted (framePointer) answers with main's menu. */
+export function contextMenuAt(doc: Document, at: { clientX: number; clientY: number }) {
+  framePointer?.pressedAt(at);
+  doc.elementFromPoint(at.clientX, at.clientY)?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, composed: true, clientX: at.clientX, clientY: at.clientY, button: 2 }));
 }
 
 export type NativeMenu<Id extends string = DesktopMenuItemId> = (wire: MenuWire<Id>) => Promise<unknown>;

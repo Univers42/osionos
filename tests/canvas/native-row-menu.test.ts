@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { HELD, desktopMenuItems } from "@/editor-client/desktopMenu";
-import { menuWire, popNative, watchPointerMenus } from "@/editor-client/nativeRowMenu";
+import { menuWire, popNative, replayLoneRightRelease, watchPointerMenus } from "@/editor-client/nativeRowMenu";
 
 test("the wire carries ids, disabled flags and the held key, never a label or a reason", () => {
   const items = desktopMenuItems({ row: true, file: true, held: HELD.readOnly, edits: false, root: { kind: "local", readOnly: false }, os: "linux" });
@@ -38,6 +38,37 @@ test("a menu at the last trusted right press goes native; a keyboard one, an old
   assert.equal(pointer.openedByPointer({ x: 60, y: 60 }), false);
   target.down({ isTrusted: true, button: 0, ctrlKey: true, clientX: 70, clientY: 70 });
   assert.equal(pointer.openedByPointer({ x: 70, y: 70 }), true);
+});
+
+test("a press noted another way (a replayed release) counts as the pointer's", () => {
+  const pointer = watchPointerMenus(fakeTarget(), () => 1000);
+  pointer.pressedAt({ clientX: 30, clientY: 40 });
+  assert.equal(pointer.openedByPointer({ x: 30, y: 40 }), true);
+});
+
+type Button = { isTrusted: boolean; button: number; clientX: number; clientY: number };
+const mouseTarget = () => {
+  const listeners = new Map<string, (event: Button) => void>();
+  const fire = (type: string, button: number, x = 5, y = 6, isTrusted = true) => listeners.get(type)?.({ isTrusted, button, clientX: x, clientY: y });
+  return { addEventListener: (type: string, fn: (event: Button) => void) => { listeners.set(type, fn); }, fire };
+};
+
+test("asap #241: a right release with no right press opens a menu there; a whole click, a left one or an untrusted one does not", () => {
+  const opened: [number, number][] = [];
+  const target = mouseTarget();
+  replayLoneRightRelease(target, (at) => opened.push([at.clientX, at.clientY]));
+  target.fire("mousedown", 2);
+  target.fire("mouseup", 2);
+  target.fire("mouseup", 0);
+  target.fire("mouseup", 2, 7, 8, false);
+  assert.deepEqual(opened, []);
+  target.fire("mouseup", 2, 200, 272);
+  assert.deepEqual(opened, [[200, 272]]);
+  target.fire("mouseup", 2, 9, 9);
+  assert.deepEqual(opened, [[200, 272], [9, 9]], "each lone release, as GTK sends one per closing press");
+  target.fire("mousedown", 0);
+  target.fire("mouseup", 2, 1, 1);
+  assert.equal(opened.length, 3, "a left press says nothing about the right button");
 });
 
 const WIRE = { items: [{ id: "rename" as const, disabled: false }, { id: "delete" as const, disabled: true }], held: null };

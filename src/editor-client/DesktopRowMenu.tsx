@@ -10,12 +10,9 @@ import { pasteDirOf, type ClipActions } from "./diskClip";
 import { hidesDotFiles, setHidesDotFiles } from "./dotFiles";
 import type { PreviewPlacement } from "./filePreview";
 import { baseName } from "../features/ide/model/workspacePath";
-import { menuWire, popNative, watchPointerMenus, type MenuWire } from "./nativeRowMenu";
+import { framePointer, menuWire, popNative, type MenuWire } from "./nativeRowMenu";
 
 type MenuHost = { request(op: "menu", fields: MenuWire): Promise<unknown> };
-
-// Listening from load: the press that opens the first menu comes before any menu mounts.
-const pointer = typeof window === "undefined" ? null : watchPointerMenus(window);
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
 export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath" | "openInBrowser" | "serveStart";
@@ -89,7 +86,7 @@ export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os
 /** True while main draws this request's menu; false once the frame must draw it. A newer request drops
  *  the older answer, so a closed menu cannot close the one that replaced it. */
 function useNativeMenu(request: ExplorerMenuRequest, host: MenuHost | undefined, wire: () => MenuWire, done: (id: DesktopMenuItemId | null) => void): boolean {
-  const asked = React.useMemo(() => Boolean(host && pointer?.openedByPointer(request)), [host, request]);
+  const asked = React.useMemo(() => Boolean(host && framePointer?.openedByPointer(request)), [host, request]);
   const [refused, setRefused] = React.useState<ExplorerMenuRequest | null>(null);
   const wireNow = React.useEffectEvent(wire);
   const doneNow = React.useEffectEvent(done);
