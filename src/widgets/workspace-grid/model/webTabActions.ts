@@ -13,6 +13,7 @@
 // Opening a web tab, and closing its view when the tab leaves the layout. The watch hangs on
 // the layout store rather than on each close button, so the strip, the desktop's close chord,
 // a pane closed whole or an identity switch all release the view the same way (ADR 0111 WM4).
+import { onAppRemoved } from "@/features/marketplace/model/appRemoved";
 import { displayHost } from "@/shared/lib/embed";
 import {
   browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onPreviewFile, webTabMode,
@@ -148,5 +149,7 @@ export function ensureClosedWebTabWatch(): void {
   if (closedWebTabWatch) return;
   const stopClosed = watchClosedWebTabs(browserBackend());
   const stopPreviewFile = onPreviewFile(routePreviewFile);
-  closedWebTabWatch = () => { stopClosed(); stopPreviewFile(); };
+  // A removed app has no address to load and nothing stored to show: its tab goes with it.
+  const stopRemoved = onAppRemoved((appId) => useWorkspaceLayout.getState().closeTabsForPages(new Set([webTabPageId(appTabId(appId))])));
+  closedWebTabWatch = () => { stopClosed(); stopPreviewFile(); stopRemoved(); };
 }

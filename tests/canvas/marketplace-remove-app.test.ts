@@ -59,6 +59,21 @@ test("removeApp answers false when the bridge refuses, without throwing", async 
   assert.equal(await removeApp(APP), false);
 });
 
+test("a removal is told to whoever listens, once it is done and not when it was refused", async () => {
+  const { onAppRemoved } = await import("@/features/marketplace/model/appRemoved");
+  const told: string[] = [];
+  const stop = onAppRemoved((appId) => told.push(appId));
+  status = 404;
+  await removeApp(APP);
+  assert.deepEqual(told, []);
+  status = 200;
+  await removeApp(APP);
+  assert.deepEqual(told, [APP]);
+  stop();
+  await removeApp(APP);
+  assert.deepEqual(told, [APP], "a listener that left hears nothing more");
+});
+
 test("the button only offers removal until it is clicked: nothing is confirmed up front", () => {
   const html = renderToStaticMarkup(React.createElement(RemoveAppButton, { onRemove: () => assert.fail("must not run on render") }));
   assert.match(html, />Remove app</);

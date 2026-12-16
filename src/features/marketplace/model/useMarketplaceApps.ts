@@ -16,6 +16,7 @@ import { api, getActivePageJwt, getActivePageUserId } from "@/shared/api/client"
 import { warningFrom, type ModerationWarning } from "@/shared/moderation/moderationWarning";
 import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 
+import { tellAppRemoved } from "./appRemoved";
 import { createOwnedApps } from "./ownedApps";
 import { registerMarketplaceTemplates } from "./registerMarketplace";
 import type { CustomAppBody } from "./customApp";
@@ -126,10 +127,11 @@ export async function publishApp(
 export async function removeApp(id: string): Promise<boolean> {
   try {
     await api.delete(`/api/marketplace/apps/${encodeURIComponent(id)}`, getActivePageJwt() ?? undefined);
-    return true;
   } catch {
     return false;
   }
+  tellAppRemoved(id);
+  return true;
 }
 
 /** Fetch one app record + its child sub-pages (Details/Features/Changelog/…). */

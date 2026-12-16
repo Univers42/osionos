@@ -18,6 +18,7 @@ import { NativePageSlot } from "@/widgets/browser-pane/ui/NativePageSlot";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid";
 import { collectPanes } from "@/widgets/workspace-grid/model/layoutTree";
 import { TabButton } from "@/widgets/workspace-grid/ui/TabButton";
+import { tellAppRemoved } from "@/features/marketplace/model/appRemoved";
 import { appTabId, openAppTab } from "@/widgets/workspace-grid/model/webTabActions";
 
 const APP = "00000000-0000-4000-8000-000000000001";
@@ -208,6 +209,19 @@ test("an app opened in the background joins the strip, starts loading, and takes
   openAppTab(app, { backend });
   assert.equal(pane()?.activeTabId, appTabId(other), "a plain click brings it forward");
   assert.equal(opened.length, 1);
+});
+
+test("a removed app's tab goes with it, and only its own", () => {
+  const tabs = () => collectPanes(useWorkspaceLayout.getState().root).flatMap((pane) => pane.tabs).map((tab) => tab.appId).filter(Boolean);
+  const [gone, kept] = ["00000000-0000-4000-8000-0000000000c3", "00000000-0000-4000-8000-0000000000c4"];
+  const backend = { openApp: async () => ({ ok: true as const, url: "http://192.168.1.5:3000/" }) };
+  for (const appId of [gone, kept]) openAppTab({ appId, title: appId, url: "http://192.168.1.5:3000/" }, { background: true, backend });
+  const before = tabs();
+  assert.ok(before.includes(gone) && before.includes(kept));
+  tellAppRemoved("00000000-0000-4000-8000-0000000000ff");
+  assert.deepEqual(tabs(), before, "an app with no tab closes nothing");
+  tellAppRemoved(gone);
+  assert.deepEqual(tabs(), before.filter((appId) => appId !== gone));
 });
 
 test("a middle click or a click with Ctrl or Cmd asks for the background; a plain click does not", () => {
