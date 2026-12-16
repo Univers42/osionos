@@ -86,7 +86,7 @@ const TabSlot: React.FC<{ tab: WorkspaceTab; hidden: boolean; children: React.Re
   useReplayPageTransition(ref, tab.pageId);
   return (
     <div ref={ref} className="absolute inset-0" inert={hidden} data-tab-visible={hidden ? undefined : ""} style={hidden ? HIDDEN_TAB_STYLE : undefined}>
-      <TabShownContext.Provider value={!hidden}>{children}</TabShownContext.Provider>
+      <TabShownContext value={!hidden}>{children}</TabShownContext>
     </div>
   );
 };

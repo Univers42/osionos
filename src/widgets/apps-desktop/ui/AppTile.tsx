@@ -25,7 +25,8 @@ import { appTabId } from "@/widgets/workspace-grid/model/webTabActions";
 
 import { openPrivateApp } from "../model/openPrivateApp";
 
-export type AppShelf = "private" | "installed" | "public";
+/** `workspace`: an app the active workspace approved; it opens like a private one and is edited by its owner only. */
+export type AppShelf = "private" | "workspace" | "installed" | "public";
 
 interface Props {
   app: PageEntry;
@@ -59,9 +60,10 @@ const FACE = "flex w-full flex-col items-center gap-1.5 rounded-lg px-1 py-2 tex
  *  new browser tab on the web); an installed one opens its tab; a public one shows its page. */
 export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
   const health = useAppHealth(app._id);
-  const link = shelf === "private" ? customAppLink(app) : null;
+  const byAddress = shelf === "private" || shelf === "workspace";
+  const link = byAddress ? customAppLink(app) : null;
   const paused = useBrowserPaused(appTabId(app._id));
-  const word = shelf === "public" ? "Get" : shelf === "private" && !link ? "Address no longer opens" : health ? APP_HEALTH_LABEL[health] : null;
+  const word = shelf === "public" ? "Get" : byAddress && !link ? "Address no longer opens" : health ? APP_HEALTH_LABEL[health] : null;
   const note = paused ? [word, PAUSED_LABEL].filter(Boolean).join(". ") : word;
   const face = (
     <>
@@ -82,7 +84,7 @@ export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
       ) : (
         <button type="button" onClick={shelf === "installed" ? () => launchApp(app) : onDetails} className={FACE}>{face}</button>
       )}
-      {shelf === "public" ? null : (
+      {shelf === "public" || shelf === "workspace" ? null : (
         <button type="button" onClick={onDetails} aria-label={`${app.title}: details`} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
           <Ellipsis size={14} />
         </button>

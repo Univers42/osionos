@@ -21,7 +21,7 @@ test("WB47: a hidden tab's content reads hidden", () => {
 
 test("WB47: a pane's tab slot provides whether it is the shown tab, and a file tab posts it to its page", () => {
   const pane = readFileSync(new URL("../../src/widgets/workspace-grid/ui/PaneView.tsx", import.meta.url), "utf8");
-  assert.match(pane, /<TabShownContext\.Provider value=\{!hidden\}>/);
+  assert.match(pane, /<TabShownContext value=\{!hidden\}>/);
   const fileTab = readFileSync(new URL("../../src/features/machines/ui/DesktopFileTab.tsx", import.meta.url), "utf8");
   assert.match(fileTab, /post\(\{ type: EDITOR_SHOWN, shown \}\)/);
 });

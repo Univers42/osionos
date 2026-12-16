@@ -17,7 +17,7 @@ export { DEFAULT_SEARCH_TEMPLATE, fillSearchTemplate, isSearchTemplate } from ".
 export { appTabsAvailable, browserBackend, chooseBrowserBackend, desktopBrowserBridge, onBrowserChord, onPreviewFile, webTabMode } from "./browserBackend";
 export { SNAPSHOT_LIMIT, appSnapshots, createSnapshotStore, useAppSnapshot } from "./appSnapshots";
 export type { SnapshotDeps, SnapshotStore } from "./appSnapshots";
-export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, PreviewFileEvent, PreviewOptions, ProblemKind } from "./browserBackend";
+export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserRetired, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, PreviewFileEvent, PreviewOptions, ProblemKind } from "./browserBackend";
 export { createWebBackend } from "./webBackend";
 export { PAUSED_LABEL, isBrowserPaused, lastBrowserState, useBrowserPaused, watchBrowserState } from "./lastBrowserState";
 export { SEARCH_ENGINES, isFixedSearchEngine, searchEngineHost } from "./searchEngines";
