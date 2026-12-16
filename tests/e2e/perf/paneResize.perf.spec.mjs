@@ -9,7 +9,7 @@
 
 import { expect, test } from "@playwright/test";
 
-import { explorerRow } from "../../browser/core/app.mjs";
+import { explorerRow, shown } from "../../browser/core/app.mjs";
 import { PERF_USE, bootApp, summarize, writeReport } from "./perfHarness.mjs";
 
 test.use({ ...PERF_USE, actionTimeout: 30_000 });
@@ -42,7 +42,7 @@ async function fourTextPanes(page) {
   await splitOf(page, 0, "Split down").click();
   await expect(panes(page)).toHaveCount(4);
   await expect(page.locator('[data-osio-pane] [aria-busy="true"]')).toHaveCount(0, { timeout: 30_000 });
-  await expect(page.locator("[data-osio-pane] .osionos-page")).toHaveCount(4, { timeout: 30_000 });
+  await expect(shown(page, "[data-osio-pane] .osionos-page")).toHaveCount(4, { timeout: 30_000 });
 }
 
 /** The Home dashboard over a long page, beside a database over a long file in the code editor.
@@ -65,8 +65,8 @@ async function fourHeavyPanes(page) {
   // The dashboard, the table and the editor finish loading on their own clocks: no one selector
   // says all four are at rest.
   await page.waitForTimeout(3_000);
-  const shown = await panes(page).evaluateAll((list) => list.map((pane) => pane.querySelector("[data-tab-id][data-active]")?.textContent?.trim() ?? ""));
-  console.log(`${SPEC}: heavy panes show ${JSON.stringify(shown)}`);
+  const titles = await panes(page).evaluateAll((list) => list.map((pane) => pane.querySelector("[data-tab-id][data-active]")?.textContent?.trim() ?? ""));
+  console.log(`${SPEC}: heavy panes show ${JSON.stringify(titles)}`);
 }
 
 // In page: records every frame's interval and main-thread cost, and how many pane cells took a
