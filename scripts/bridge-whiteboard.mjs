@@ -23,9 +23,9 @@
  * (OSIONOS_WHITEBOARD_ORIGIN), with no credentials, and only a whiteboard token (C598, C599);
  * without that origin configured the whole module is off and every path is the bridge's 404.
  *
- * Caveat: the scene check is the envelope and each element's id and isDeleted, not hydrawn's
- * full element schema; a malformed element otherwise is stored as sent and only the hydrawn
- * client that wrote it can misread it, since a board is never read by another user.
+ * What a board may hold, and each refusal's words, are bridge-whiteboard-contract.mjs, which ASAP
+ * Local serves too; this file is the bridge's half: the origin, the token, the store, the limits
+ * on how often.
  * Caveat: the list pages by offset over updated_at, so a board saved while the gallery pages
  * moves to the front and the next page repeats one board or skips one.
  */
@@ -34,29 +34,18 @@ import { randomBytes } from 'node:crypto';
 import { readRawBody } from './bridge-chat-media.mjs';
 import { writeJsonResponse } from './bridge-json-response.mjs';
 import { takeToken } from './bridge-ratelimit.mjs';
-import { bearerToken, httpError, readJsonBody, safeText, sendJson } from './bridge-social-core.mjs';
+import { bearerToken, readJsonBody, sendJson } from './bridge-social-core.mjs';
+import {
+	EMPTY_SCENE, MAX_BOARDS, MAX_SCENE_BYTES, MAX_THUMBNAIL_BYTES, SLUG,
+	expectedRev, isPng, keyedLock, pageOf, parseScene, refusal as fail, refuseShrink, requestedSlug, sceneColumns, shownScene, summaryOf, titleOf,
+} from './bridge-whiteboard-contract.mjs';
 import { createWhiteboardStore } from './bridge-whiteboard-store.mjs';
 import { signWhiteboardToken, verifyWhiteboardToken } from './bridge-whiteboard-token.mjs';
 
 const V1 = '/api/whiteboard/v1/boards';
 const BOARD_PATH = /^\/api\/whiteboard\/v1\/boards\/([^/]+)(\/thumbnail)?$/;
-// hydrawn's slug rule (6-32) met with the bridge's minimum (C605); minted at 12.
-const SLUG = /^[a-z0-9]{8,32}$/;
+// hydrawn's slug rule (6-32) met with the bridge's minimum (C605, the contract's SLUG); minted at 12.
 const SLUG_LENGTH = 12;
-// The grobase WAF parses every board body before Kong checks a key; past 2 MiB a few
-// concurrent saves OOM-kill its 256 MiB container (C621, measured 2026-10-28).
-const MAX_SCENE_BYTES = 2 * 1024 * 1024;
-const MAX_THUMBNAIL_BYTES = 512 * 1024;
-const MAX_ELEMENTS = 20_000;
-const MAX_ID_LENGTH = 128;
-const MAX_TITLE_LENGTH = 200;
-const MAX_BOARDS = 200;
-const MAX_OFFSET = 10_000;
-const PAGE = { fallback: 24, max: 100 };
-const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-// A board refused when a save would keep under a fifth of its entries (C612). Entries count
-// tombstones, which a merge never drops, so only a wipe shrinks them, never a user's delete.
-const SHRINK = { minEntries: 20, keptRatio: 0.2 };
 // Autosave is one save per 800 ms of drawing, one in flight: 30 absorbs a burst, 0.5/s
 // a steady session. The token is asked once per 5 minutes per open frame.
 const BUCKETS = {
@@ -65,7 +54,6 @@ const BUCKETS = {
 	token: { capacity: 30, refillPerSec: 0.2 },
 };
 
-const fail = (status, code, message) => Object.assign(httpError(message, status), { code });
 const CODES = { 400: 'bad_request', 401: 'unauthorized', 404: 'not_found', 409: 'conflict', 413: 'payload_too_large', 429: 'rate_limited' };
 
 function corsHeaders(request, origin) {
@@ -107,19 +95,7 @@ function preflight(request, response, origin) {
 
 // Caveat: per process. Two bridge replicas could each create the same client slug for one
 // user; live runs one bridge.
-const slugLocks = new Map();
-
-async function withSlugLock(key, run) {
-	const previous = slugLocks.get(key) ?? Promise.resolve();
-	const current = previous.then(run, run);
-	const settled = current.then(() => {}, () => {});
-	slugLocks.set(key, settled);
-	try {
-		return await current;
-	} finally {
-		if (slugLocks.get(key) === settled) slugLocks.delete(key);
-	}
-}
+const withSlugLock = keyedLock();
 
 function mintSlug() {
 	let slug = '';
@@ -127,87 +103,8 @@ function mintSlug() {
 	return slug.slice(0, SLUG_LENGTH);
 }
 
-function boundedInt(raw, { fallback, min, max }, name) {
-	if (raw === null) return fallback;
-	if (!/^\d{1,6}$/.test(raw)) throw fail(400, 'bad_request', `${name} must be a whole number.`);
-	return Math.min(max, Math.max(min, Number(raw)));
-}
-
-function titleOf(value) {
-	const title = safeText(value, MAX_TITLE_LENGTH);
-	if (!title) throw fail(400, 'bad_request', 'A board needs a title.');
-	return title;
-}
-
-/** hydrawn's BoardSummary from a stored row. */
-function summaryOf(row) {
-	return {
-		slug: row.slug,
-		title: row.title,
-		elementCount: Number(row.element_count ?? 0),
-		bounds: row.bounds ?? null,
-		rev: Number(row.rev ?? 0),
-		createdAt: String(row.created_at),
-		updatedAt: String(row.updated_at),
-		thumbnailAt: row.thumbnail_at ?? null,
-	};
-}
-
-/**
- * hydrawn's sceneBounds (packages/contract/src/bounds.ts), denormalised on save as its own API
- * does, so the gallery can frame a board without reading its scene.
- * Caveat: an element whose x, y, width or height is not a finite number is left out rather than
- * refused, so a malformed element can make the extent smaller than what the engine draws.
- */
-function sceneBounds(elements) {
-	let bounds = null;
-	for (const { x, y, width, height, isDeleted } of elements) {
-		if (isDeleted || ![x, y, width, height].every(Number.isFinite)) continue;
-		const minX = width < 0 ? x + width : x;
-		const minY = height < 0 ? y + height : y;
-		const maxX = minX + Math.abs(width);
-		const maxY = minY + Math.abs(height);
-		bounds = bounds === null
-			? { minX, minY, maxX, maxY }
-			: { minX: Math.min(bounds.minX, minX), minY: Math.min(bounds.minY, minY), maxX: Math.max(bounds.maxX, maxX), maxY: Math.max(bounds.maxY, maxY) };
-	}
-	return bounds;
-}
-
-function sceneOf(row, withTombstones) {
-	const scene = JSON.parse(row.scene);
-	return withTombstones ? scene : { ...scene, elements: scene.elements.filter((element) => !element.isDeleted) };
-}
-
-/** The fields hydrawn's replace accepts, and nothing else (C606). */
-function parseScene(buffer) {
-	let body;
-	try {
-		body = JSON.parse(buffer.toString('utf8'));
-	} catch {
-		throw fail(400, 'bad_request', 'The board must be JSON.');
-	}
-	const elements = body?.elements;
-	if (body?.type !== 'osidraw' || body.version !== 1 || !Array.isArray(elements) || elements.length > MAX_ELEMENTS) {
-		throw fail(400, 'bad_request', 'The board is not an osidraw scene this server accepts.');
-	}
-	for (const element of elements) {
-		const id = element?.id;
-		if (typeof id !== 'string' || !id || id.length > MAX_ID_LENGTH || typeof element.isDeleted !== 'boolean') {
-			throw fail(400, 'bad_request', 'Every element needs an id and isDeleted.');
-		}
-	}
-	const scene = { type: 'osidraw', version: 1, elements };
-	return { scene, title: body.title === undefined ? undefined : titleOf(body.title) };
-}
-
-function expectedRev(request) {
-	const header = String(request.headers['if-match'] ?? '').trim();
-	if (!header) throw fail(428, 'precondition_required', 'If-Match is required: send the ETag from your last GET.');
-	const match = /^(?:W\/)?"?(\d{1,15})"?$/.exec(header);
-	if (!match) throw fail(400, 'bad_if_match', 'If-Match must be an ETag from a prior GET.');
-	return Number(match[1]);
-}
+/** A stored row's scene, as a reader asked for it. */
+const sceneOf = (row, withTombstones) => shownScene(JSON.parse(row.scene), withTombstones);
 
 async function requireBoard(store, userId, slug, options) {
 	const row = await store.findBoard(userId, slug, options);
@@ -217,8 +114,7 @@ async function requireBoard(store, userId, slug, options) {
 
 function createRoutes(store) {
 	async function list(ctx) {
-		const limit = boundedInt(ctx.url.searchParams.get('limit'), { fallback: PAGE.fallback, min: 1, max: PAGE.max }, 'limit');
-		const offset = boundedInt(ctx.url.searchParams.get('cursor'), { fallback: 0, min: 0, max: MAX_OFFSET }, 'cursor');
+		const { limit, offset } = pageOf(ctx.url.searchParams);
 		const { rows, total } = await store.list(ctx.userId, { limit, offset });
 		const next = offset + rows.length;
 		return reply(ctx.response, 200, { boards: rows.map(summaryOf), nextCursor: rows.length > 0 && next < total ? String(next) : null }, ctx.cors);
@@ -231,8 +127,7 @@ function createRoutes(store) {
 	async function create(ctx) {
 		const body = await readJsonBody(ctx.request, 4096);
 		const title = titleOf(body?.title);
-		const requested = body?.slug;
-		if (requested !== undefined && (typeof requested !== 'string' || !SLUG.test(requested))) throw fail(400, 'bad_slug', 'That is not a board slug.');
+		const requested = requestedSlug(body?.slug);
 		return requested === undefined ? createNew(ctx, mintSlug(), title) : withSlugLock(`${ctx.userId}:${requested}`, () => createOnce(ctx, requested, title));
 	}
 
@@ -244,8 +139,7 @@ function createRoutes(store) {
 
 	async function createNew(ctx, slug, title) {
 		if (await store.countLive(ctx.userId) >= MAX_BOARDS) throw fail(403, 'board_limit', `A whiteboard account keeps at most ${MAX_BOARDS} boards.`);
-		const empty = JSON.stringify({ type: 'osidraw', version: 1, elements: [] });
-		const row = await store.createBoard(ctx.userId, { slug, title, scene: empty, element_count: 0, entry_count: 0, rev: 0, thumbnail_at: null });
+		const row = await store.createBoard(ctx.userId, { slug, title, scene: EMPTY_SCENE, element_count: 0, entry_count: 0, rev: 0, thumbnail_at: null });
 		return reply(ctx.response, 201, summaryOf(row), ctx.cors);
 	}
 
@@ -257,17 +151,12 @@ function createRoutes(store) {
 
 	async function replace(ctx, slug) {
 		await takeToken(`whiteboard-put:${ctx.userId}`, BUCKETS.put);
-		const rev = expectedRev(ctx.request);
-		const { scene, title } = parseScene(await readRawBody(ctx.request, MAX_SCENE_BYTES));
+		const rev = expectedRev(ctx.request.headers['if-match']);
+		const { scene, title } = parseScene((await readRawBody(ctx.request, MAX_SCENE_BYTES)).toString('utf8'));
 		const row = await requireBoard(store, ctx.userId, slug);
 		if (Number(row.rev) !== rev) throw fail(409, 'conflict', 'The board changed since it was read.');
-		const entries = scene.elements.length;
-		const forced = ctx.url.searchParams.get('force') === '1';
-		if (!forced && row.entry_count >= SHRINK.minEntries && entries < row.entry_count * SHRINK.keptRatio) {
-			throw fail(422, 'shrink_refused', 'This save would drop most of the board; it was not stored.');
-		}
-		const elementCount = scene.elements.filter((element) => !element.isDeleted).length;
-		const patch = { scene: JSON.stringify(scene), element_count: elementCount, entry_count: entries, bounds: sceneBounds(scene.elements), rev: rev + 1, ...(title ? { title } : {}) };
+		refuseShrink(row.entry_count, scene.elements.length, ctx.url.searchParams.get('force') === '1');
+		const patch = { scene: JSON.stringify(scene), ...sceneColumns(scene), rev: rev + 1, ...(title ? { title } : {}) };
 		const saved = await store.patchBoardAt(ctx.userId, row.id, rev, patch);
 		const board = { ...summaryOf({ ...row, ...saved, ...patch }), scene: sceneOf({ scene: patch.scene }, true) };
 		return reply(ctx.response, 200, board, ctx.cors, { etag: `"${board.rev}"` });
@@ -284,7 +173,7 @@ function createRoutes(store) {
 	async function putThumbnail(ctx, slug) {
 		if (!String(ctx.request.headers['content-type'] ?? '').startsWith('image/png')) throw fail(415, 'unsupported_media_type', 'A thumbnail is a PNG.');
 		const png = await readRawBody(ctx.request, MAX_THUMBNAIL_BYTES);
-		if (!png.subarray(0, PNG_MAGIC.length).equals(PNG_MAGIC)) throw fail(415, 'unsupported_media_type', 'A thumbnail is a PNG.');
+		if (!isPng(png)) throw fail(415, 'unsupported_media_type', 'A thumbnail is a PNG.');
 		const row = await requireBoard(store, ctx.userId, slug);
 		const stored = await store.findThumbnail(ctx.userId, slug);
 		if (stored) await store.patchThumbnail(ctx.userId, stored.id, png.toString('base64'));
