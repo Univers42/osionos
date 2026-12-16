@@ -12,7 +12,7 @@
 
 import React, { useState } from "react";
 
-import { displayHost, safeHttpUrl, type EmbedInfo } from "@/shared/lib/embed";
+import { displayHost, foreignPageHost, heldUrl, safeHttpUrl, type EmbedInfo } from "@/shared/lib/embed";
 
 import { Favicon } from "./Favicon";
 
@@ -27,7 +27,9 @@ export const LinkCard: React.FC<{ data: LinkCardData }> = ({ data }) => {
   const [isImageBroken, setIsImageBroken] = useState(false);
   const href = safeHttpUrl(data.url);
   if (href === "") return <span className="break-all text-sm text-[var(--osio-fg-muted)]">{data.url}</span>;
-  const image = isImageBroken ? "" : safeHttpUrl(data.image ?? "");
+  // The card is someone else's to write: in the desktop app a picture on this machine or the
+  // owner's network is not asked for (ruling apps-os AO88).
+  const image = isImageBroken ? "" : safeHttpUrl(heldUrl(data.image ?? "", foreignPageHost()));
   const title = data.title ?? "";
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={CARD}>

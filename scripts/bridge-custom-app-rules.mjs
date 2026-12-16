@@ -102,6 +102,28 @@ function isRefusedName(hostname) {
 	return REFUSED_SUFFIXES.some((suffix) => name.endsWith(suffix));
 }
 
+// Names a tailnet hands out: public DNS, an address only the owner's devices reach.
+const TAILNET_SUFFIXES = ['.ts.net'];
+
+/**
+ * True when a host, as the URL parser normalised it, names this machine, the owner's network or
+ * a tailnet: a loopback, private, CGNAT, unique-local or link-local address (also IPv4-mapped),
+ * 0.0.0.0, a single-label or local-only name, a tailnet name. For a page that frames or loads
+ * someone else's URL and must keep it off those (ruling apps-os AO87).
+ *
+ * Caveat: the literal host only, no DNS. "nas.lan", "router.home", "x.corp" and a public name
+ * that resolves to a private address (nip.io) read as public here; whoever connects must judge
+ * the resolved address too (the desktop's widget guard does, per request).
+ * @param {string} hostname
+ */
+export function isPrivateHostAsWritten(hostname) {
+	const host = hostname.toLowerCase();
+	const kind = classifyHost(host);
+	if (kind !== 'name') return kind !== 'public';
+	const name = host.replace(/\.$/, '');
+	return isRefusedName(name) || TAILNET_SUFFIXES.some((suffix) => name.endsWith(suffix));
+}
+
 /** The authority of the raw input ("user@host:1"), read before the parser drops an empty "@". */
 function rawAuthority(withScheme) {
 	return withScheme.replace(EXPLICIT_SCHEME, '').split(/[/?#\\]/, 1)[0];

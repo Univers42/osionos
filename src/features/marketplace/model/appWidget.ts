@@ -16,6 +16,8 @@
 import { APP_WIDGET_LIMITS, hostsOf, isOwnSite, widgetSiteRefusal } from "../../../../scripts/bridge-app-widget-rules.mjs";
 
 import type { PagePropertyEntry } from "@/entities/page";
+// Not the barrel: it re-exports the bridge client, which reads import.meta.env at load.
+import { foreignPageHost } from "@/shared/lib/embed/foreignFrame";
 
 import { healthPathOf, type AppEndpoint } from "./appEndpoints";
 import { APP_KEYS, type AppMeta } from "./appMeta";
@@ -48,7 +50,7 @@ export interface WidgetHost {
  * widget's frame may reach (ruling apps-os AO60); a desktop that says nothing frames none.
  */
 export function framesWidgetsHere(scope: { osionosDesktop?: { widgetFrames?: unknown } } = globalThis as never): boolean {
-  return scope.osionosDesktop === undefined || scope.osionosDesktop.widgetFrames === true;
+  return foreignPageHost(scope).framesForeignPages;
 }
 
 export const WIDGET_HOLD_NOTE: Readonly<Record<WidgetHold, string>> = {

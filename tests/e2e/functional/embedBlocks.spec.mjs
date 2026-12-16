@@ -74,6 +74,8 @@ test.describe("embed and bookmark blocks", () => {
     const frame = linkBlock(page).locator("iframe");
     await expect(frame).toHaveAttribute("src", /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?.*autoplay=1/);
     await expect(frame).toHaveAttribute("sandbox", SANDBOX);
+    // The name the desktop app filters a frame of someone else's page by (ruling apps-os AO83).
+    await expect(frame).toHaveAttribute("name", "osio-widget");
     await expectAllow(page, frame, PROVIDER_ALLOW);
     await expect(frame).toHaveAttribute("allowfullscreen", "");
     await expect(frame).toHaveAttribute("referrerpolicy", "strict-origin-when-cross-origin");

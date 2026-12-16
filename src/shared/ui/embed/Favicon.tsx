@@ -13,15 +13,16 @@
 import React, { useState } from "react";
 import { Globe } from "lucide-react";
 
-import { safeHttpUrl } from "@/shared/lib/embed";
+import { foreignPageHost, heldUrl, safeHttpUrl, type ForeignPageHost } from "@/shared/lib/embed";
 
 /** The icon candidates in order: the resolved favicon, then the origin's
  *  `/favicon.ico`. A third-party icon service is not on the list: it would be told
- *  every hostname a user views. */
-function faviconCandidates(favicon: string, pageUrl: string): string[] {
+ *  every hostname a user views. In the desktop app an icon on this machine or the owner's
+ *  network is not asked for (ruling apps-os AO88): the link is someone else's to write. */
+export function faviconCandidates(favicon: string, pageUrl: string, host: ForeignPageHost = foreignPageHost()): string[] {
   const href = safeHttpUrl(pageUrl);
   const own = href === "" ? "" : `${new URL(href).origin}/favicon.ico`;
-  return [safeHttpUrl(favicon), own].filter((candidate, index, all) => candidate !== "" && all.indexOf(candidate) === index);
+  return [safeHttpUrl(favicon), own].map((candidate) => heldUrl(candidate, host)).filter((candidate, index, all) => candidate !== "" && all.indexOf(candidate) === index);
 }
 
 interface Props {

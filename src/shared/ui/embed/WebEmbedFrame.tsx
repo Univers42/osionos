@@ -17,6 +17,7 @@ import { frameAllow } from "@/shared/lib/dom/frameAllow";
 import {
   DEFAULT_EMBED_ASPECT,
   EMBED_REFERRER_POLICY,
+  FOREIGN_FRAME_NAME,
   THIRD_PARTY_SANDBOX,
   allowForPolicy,
   appForbiddenOrigins,
@@ -40,7 +41,8 @@ export interface WebEmbedFrameProps {
 }
 
 /** The one third-party iframe. Third-party only: first-party apps use
- *  `widgets/embed-app/ui/EmbedFrame`, which has a different sandbox on purpose. It
+ *  `widgets/embed-app/ui/EmbedFrame`, which has a different sandbox on purpose. Its frame
+ *  is born with the name the desktop app filters by (`FOREIGN_FRAME_NAME`). It
  *  validates its own `src` because it is the last line before the browser: a caller
  *  that forgot to is not able to frame the app's own origin or a `javascript:` URL. */
 export const WebEmbedFrame: React.FC<WebEmbedFrameProps> = ({
@@ -54,6 +56,7 @@ export const WebEmbedFrame: React.FC<WebEmbedFrameProps> = ({
     <div data-embed-frame-box style={boxStyle} className="relative w-full overflow-hidden rounded-md bg-[var(--osio-bg-subtle)]">
       {isActive ? (
         <iframe
+          name={FOREIGN_FRAME_NAME}
           src={safeSrc}
           title={title}
           sandbox={THIRD_PARTY_SANDBOX}
