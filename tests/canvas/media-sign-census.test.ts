@@ -72,6 +72,8 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/shared/lib/media/imageSource.ts"] },
   { site: "Background picker Unsplash results (H3)", status: "not-upload", why: "search thumbnails from images.unsplash.com; a chosen upload is drawn by the background renderer through appMediaSigner",
     files: ["src/features/backgrounds/ui/PhotoTab.tsx"] },
+  { site: "File icons", status: "not-upload", why: "hashed static SVGs of the built-in icon pack, drawn as <img> or a CSS mask; never a bridge upload",
+    files: ["src/features/ide/ui/ExplorerRowIcon.tsx"] },
   { site: "Brand mark", status: "not-upload", why: "/favicon.svg: a static file of the app shell, never a bridge upload",
     files: ["src/shared/ui/brand/BrandMark.tsx"] },
   { site: "Bot portraits", status: "not-upload", why: "/bots/*.webp: static files of the app shell, never a bridge upload",
@@ -102,7 +104,7 @@ const MEDIA_CENSUS: Row[] = [
       "src/features/ai/model/deviceInferencePort.ts", "src/features/chat/model/assistantMarkdown.ts",
       "src/features/chat/model/researchParts.ts", "src/features/chat/model/approvalCard.ts", "src/features/chat/model/toolActivityLine.ts",
       "src/features/collab/api/realtimeTransportGrobase.adapter.ts", "src/features/ide/model/previewDocument.ts",
-      "src/features/page-file/model/blockOverlay.ts", "src/shared/lib/media/bridgeMediaUrl.ts",
+      "src/features/page-file/model/blockOverlay.ts", "src/shared/file-kinds/types.ts", "src/shared/lib/media/bridgeMediaUrl.ts",
       "src/widgets/database-view/model/sysDatabaseState.ts", "src/widgets/database-view/model/sysDatabaseViews.ts",
       `${KIT}components/blocks/CodeBlock.tsx`] },
 ];

@@ -30,7 +30,9 @@ const AA = 4.5;
 const TOKENS = readAppFile("src/app/styles/tokens.generated.css");
 const SHEET = readAppFile("src/app/styles/backgrounds.css");
 const ALIASES = blocksOf(TOKENS, /^:root, \[data-theme\]$/).get(":root, [data-theme]") ?? {};
-const THEMES = [...blocksOf(TOKENS, /\[data-theme="(light|dark)"\]$/)];
+// The Code colours blocks (data-code-colours) end in the same data-theme selector but hold syntax
+// tokens only, so they are not themes a background can sit on.
+const THEMES = [...blocksOf(TOKENS, /\[data-theme="(light|dark)"\]$/)].filter(([selector]) => !selector.includes("data-code-colours"));
 const TINTS = PALETTE_TOKENS.filter((token) => token !== "accent");
 
 function colour(name: string, theme: Record<string, string>, depth = 0): Rgb {
