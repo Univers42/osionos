@@ -24,8 +24,8 @@ const StatusBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div role="status" className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--osio-fg-muted)]">{children}</div>
 );
 
-/** A web tab restored from storage, or one whose view the desktop closed to save memory
- *  (ADR 0111 BD14, WM2, WM3): nothing loads until this is pressed. */
+/** A web tab restored from storage, or one whose view the desktop closed while it was on screen
+ *  (ADR 0111 BD14, WM2): nothing loads until this is pressed. */
 export const LoadPrompt: React.FC<{ host: string; onLoad: () => void }> = ({ host, onLoad }) => (
   <StatusBox>
     <p>This web tab is not loaded.</p>
@@ -48,6 +48,11 @@ export const DiscardedApp: React.FC<{ title: string; picture: string | null; onS
     </div>
   );
 };
+
+/** A tab whose closed view is loading again because its owner came back to it (WR-5). */
+export const ReturningNotice: React.FC<{ host: string }> = ({ host }) => (
+  <StatusBox><p>{host ? `Loading ${host}…` : "Loading the page…"}</p></StatusBox>
+);
 
 /** A preview restored from storage or whose token main dropped (ADR 0112 LP10): no Load, since the
  *  app never mints a token; only the Explorer asks main for a new one. */

@@ -24,9 +24,10 @@ import { ensurePageFocusWatch, neighbourPageTab, recentPageTabIds } from "@/widg
 import { chordAction } from "../model/browserPaneView";
 import { saveDisabledReason, saveToPage } from "../model/saveToPage";
 import { pageStoreSaveDeps } from "../model/saveToPageDeps";
+import { useAutoReload } from "../model/useAutoReload";
 import { useWebTab, type WebTab } from "../model/useWebTab";
 import { BrowserToolbar } from "./BrowserToolbar";
-import { DiscardedApp, EndedNotice, LoadPrompt, IsolationNotice, ProblemNotice } from "./BrowserStatus";
+import { DiscardedApp, EndedNotice, LoadPrompt, IsolationNotice, ProblemNotice, ReturningNotice } from "./BrowserStatus";
 import { NativePageSlot } from "./NativePageSlot";
 import { WebPageFrame } from "./WebPageFrame";
 
@@ -64,9 +65,9 @@ function useSaveTarget(tabId: string): WorkspaceTab | null {
   return paneId ? neighbourPageTab(root, paneId, recentPageTabIds()) : null;
 }
 
-interface PageAreaProps { web: WebTab; tab: WorkspaceTab; mode: "desktop" | "web"; reloads: number; act: (action: BrowserAction) => void }
+interface PageAreaProps { web: WebTab; tab: WorkspaceTab; mode: "desktop" | "web"; reloads: number; returning: boolean; act: (action: BrowserAction) => void }
 
-const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, act }) => {
+const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, returning, act }) => {
   const url = web.state?.url ?? tab.url ?? "";
   const external = () => act("external");
   // Only an app's tab is ever pictured, so every other tab reads null here.
@@ -78,6 +79,8 @@ const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, act }) => 
   // An app that ran in this session and was discarded comes back by being looked at; a tab
   // restored from storage waits for a click, so nothing is asked of any address at launch (AO24).
   if (web.view === "load" && tab.appId && web.state && !web.refusal) return <DiscardedApp title={tab.title ?? "the app"} picture={picture} onSeen={reopen} />;
+  // WR-5: a return that main refused (web.refusal) falls back to the button.
+  if (web.view === "load" && returning && !web.refusal) return <ReturningNotice host={displayHost(url)} />;
   if (web.view === "load") return <LoadPrompt host={displayHost(url)} onLoad={reopen} />;
   if (web.view === "problem" && web.state?.problem) {
     const outside = isPreviewAddress(url) ? {} : { externalLabel: mode === "desktop" ? "Open in system browser" : "Open in a new tab", onExternal: external };
@@ -90,6 +93,8 @@ const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, act }) => 
 export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   const [mode] = useState(() => webTabMode());
   const web = useWebTab(tab);
+  // An app's tab has its own return (DiscardedApp, ruling apps-os AO28): only a web tab is fed here.
+  const returning = useAutoReload({ tabId: tab.tabId, state: tab.appId ? null : web.state, open: web.open, backend: browserBackend() });
   const [reloads, setReloads] = useState(0);
   const addressRef = useRef<HTMLInputElement>(null);
   useChords(tab.tabId, addressRef);
@@ -108,7 +113,7 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
       {web.refusal ? <p role="alert" className="px-3 py-1 text-xs text-[var(--osio-danger)]">{web.refusal}</p> : null}
       <IsolationNotice url={address} />
       {mode === "web" ? <p className="px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">Sites that refuse to be embedded open in a new tab.</p> : null}
-      <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} act={act} /></div>
+      <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} returning={returning} act={act} /></div>
     </div>
   );
 };

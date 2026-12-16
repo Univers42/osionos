@@ -22,7 +22,11 @@ import { createWebBackend, searchByOpen } from "./webBackend";
 export type BrowserAction = "back" | "forward" | "reload" | "stop" | "external" | "focus";
 export type OpenResult = { ok: true; url: string } | { ok: false; reason: AddressRefusal | "off" | "refused-template" | "ended" | "gone" };
 export type ProblemKind = "certificate" | "blocked" | "failed" | "crashed";
-export interface BrowserProblem { kind: ProblemKind; detail: string }
+/** `code` and `retryable` come from a desktop of 2026-12-16 or later: main alone judges whether a
+ *  failed load may be asked again (a GET that died of the network), the page never reads `detail`. */
+export interface BrowserProblem { kind: ProblemKind; detail: string; code?: number; retryable?: boolean }
+/** Why main closed a tab's view, whether the view was on screen then, and which close it is. */
+export interface BrowserRetired { why: "idle" | "room"; wasShown: boolean; n: number }
 
 export interface BrowserState {
   tabId: string;
@@ -35,6 +39,8 @@ export interface BrowserState {
   /** An app's page, frozen while its view is hidden (ruling apps-os AO28); absent otherwise. */
   paused?: boolean;
   problem: BrowserProblem | null;
+  /** Present only while the view is closed for idleness or room (desktop of 2026-12-16 or later). */
+  retired?: BrowserRetired;
 }
 
 export interface BrowserBackend {

@@ -18,6 +18,7 @@ import type { PaneNode, WorkspaceTab } from "../model/layoutTree";
 import { useReplayPageTransition } from "@/features/theme/model/replayPageTransition";
 import { normalizePaneZoom } from "../model/paneZoom";
 import { keepRecentTabs } from "../model/keptTabs";
+import { TabShownContext } from "../model/tabShown";
 import { forgetFreshPane, isFreshPane } from "../model/freshPanes";
 import { TabStrip } from "./TabStrip";
 import { EmptyWorkspace } from "./EmptyWorkspace";
@@ -85,7 +86,7 @@ const TabSlot: React.FC<{ tab: WorkspaceTab; hidden: boolean; children: React.Re
   useReplayPageTransition(ref, tab.pageId);
   return (
     <div ref={ref} className="absolute inset-0" inert={hidden} data-tab-visible={hidden ? undefined : ""} style={hidden ? HIDDEN_TAB_STYLE : undefined}>
-      {children}
+      <TabShownContext value={!hidden}>{children}</TabShownContext>
     </div>
   );
 };
