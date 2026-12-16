@@ -19,7 +19,7 @@
  */
 
 import React, { useEffect, useRef, useState } from "react";
-import { Database, Home, Images, LayoutDashboard, Network } from "lucide-react";
+import { Database, Home, Images, LayoutDashboard, LayoutGrid, Network } from "lucide-react";
 
 import { useHomeVariantStore, type HomeVariant } from "@/widgets/home-variants/model/homeVariantStore";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
@@ -32,6 +32,7 @@ const HOME_VARIANTS: Array<{ id: HomeVariant; label: string; Icon: typeof Home }
   { id: "graph", label: "Second Brain", Icon: Network },
   { id: "database", label: "Database", Icon: Database },
   { id: "workspace", label: "Gallery", Icon: Images },
+  { id: "apps", label: "Apps", Icon: LayoutGrid },
 ];
 
 export const RailHomeButton: React.FC = () => {
