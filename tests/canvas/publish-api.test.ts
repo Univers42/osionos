@@ -43,6 +43,7 @@ export class ApiError extends Error {
   }
 }
 export function getActivePageJwt() { return "jwt"; }
+export function getActivePageUserId() { return "user-1"; }
 async function send(method, path, body) {
   const res = await globalThis.__publishFetch(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!res.ok) {

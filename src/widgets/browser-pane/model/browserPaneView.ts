@@ -45,9 +45,15 @@ const PROBLEM_MESSAGE: Readonly<Record<ProblemKind, string>> = {
   crashed: "The page stopped working.",
 };
 
+// What main says of a page it blocked, where the plain line would mislead.
+const BLOCKED_MESSAGE: Readonly<Record<string, string>> = {
+  "mixed-content": "An http page cannot show inside this https app.",
+  "address-changed": "This app no longer answers from where it was added, so its page was not shown. If you moved it, remove the app and add it again.",
+};
+
 export function problemMessage(problem: BrowserProblem): string {
-  if (problem.kind === "blocked" && problem.detail === "mixed-content") return "An http page cannot show inside this https app.";
-  return PROBLEM_MESSAGE[problem.kind];
+  const said = problem.kind === "blocked" && Object.hasOwn(BLOCKED_MESSAGE, problem.detail) ? BLOCKED_MESSAGE[problem.detail] : undefined;
+  return said ?? PROBLEM_MESSAGE[problem.kind];
 }
 
 export const PREVIEW_ENDED = "This preview ended. Open the file again from the Explorer.";
@@ -59,6 +65,7 @@ const REFUSAL_MESSAGE: Readonly<Record<Exclude<OpenResult, { ok: true }>["reason
   off: "Web tabs are turned off in this app.",
   "refused-template": "The web search engine is not an https address with {query} in it.",
   ended: PREVIEW_ENDED,
+  gone: "This app has no address any more.",
 };
 
 export const openRefusalMessage = (result: OpenResult): string | null => (result.ok ? null : REFUSAL_MESSAGE[result.reason]);
@@ -80,11 +87,13 @@ export const chordAction = (chord: string): ChordAction | null => CHORD_ACTION.g
  *  refusing fires load and is not detected; the new-tab button covers both. */
 export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
 
-export interface WebTabRef { tabId: string; url?: string }
+export interface WebTabRef { tabId: string; url?: string; appId?: string }
 
 /** A tab opened in this session with an address loads at once, one opened for a search searches;
  *  one opened for a preview asks main to show it; any other waits for a click. */
-export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "openPreview">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "openPreview" | "openApp">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
+  // An app is opened by its id and nothing else: its stored address is never handed to open.
+  if (tab.appId) return intent === "load" ? backend.openApp(tab.tabId, tab.appId) : null;
   if (isSearchIntent(intent)) return backend.search(tab.tabId, intent.template, intent.search);
   if (intent === "preview") return tab.url ? backend.openPreview(tab.tabId, tab.url) : null;
   if (intent === "live-preview") return tab.url ? backend.openPreview(tab.tabId, tab.url, { live: true }) : null;

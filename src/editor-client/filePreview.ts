@@ -6,13 +6,14 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/16 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
 // Asking main how a file opens (groot ADR 0113 BF4): main is the only resolver. It answers a token URL for a
 // type the web tab renders, or "file" with the reason a browser type could not be shown. The page gets the
 // URL and the file's base name, never a path. A reason travels to the file tab, which shows it as a notice (BF44).
+import { isFsError } from "../features/ide/vfs/errors";
 import { baseName } from "../features/ide/model/workspacePath";
 import { EDITOR_OPEN_PREVIEW, EDITOR_OPEN_TAB, type PreviewPlacement } from "../features/machines/model/editorFrameProtocol";
 import { isHtmlName, isPreviewUrl } from "../shared/lib/webTab/previewUrl";
@@ -26,7 +27,7 @@ type Client = { request(op: string, fields: Record<string, unknown>): Promise<un
 type PreviewMessage = { type: typeof EDITOR_OPEN_PREVIEW; url: string; title: string; placement: PreviewPlacement; file: string; live?: true };
 type TabMessage = { type: typeof EDITOR_OPEN_TAB; key: string; title: string; why?: string };
 export type PreviewSession = { client: Client; link: { tell(message: PreviewMessage | TabMessage): void } };
-type OpenAnswer = { url: string } | { line: string | null; why?: string };
+type OpenAnswer = { url: string } | { line: string | null; why?: string; noTab?: true };
 
 const fieldOf = (answer: unknown, name: string): unknown =>
   typeof answer === "object" && answer !== null ? (answer as Record<string, unknown>)[name] : undefined;
@@ -37,7 +38,9 @@ export async function askOpen(client: Client, at: { root: string; rel: string })
   try {
     answer = await client.request("open", { root: at.root, rel: at.rel });
   } catch (error) {
-    return { line: refusalLine("open", error) ?? NO_ANSWER };
+    const line = refusalLine("open", error) ?? NO_ANSWER;
+    // Every read refuses a link out of the folder too, so a file tab would only say it could not be read (#264).
+    return isFsError(error) && error.detail === "link-outside" ? { line, noTab: true } : { line };
   }
   const viewer = fieldOf(answer, "viewer");
   const url = fieldOf(answer, "url");
@@ -62,7 +65,7 @@ export function openerOf(session: PreviewSession, root: string, tell: (line: str
     const why = "why" in answer ? answer.why : undefined;
     const line = asFile && why !== undefined ? null : answer.line ?? (asFile ? null : openLine("not-previewable"));
     if (line !== null) tell(line);
-    asFile?.(why);
+    if (!("noTab" in answer)) asFile?.(why);
   };
 }
 

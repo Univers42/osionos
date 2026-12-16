@@ -65,6 +65,8 @@ export function createWebBackend(deps: WebBackendDeps): BrowserBackend {
     search: searchByOpen(open),
     // Only main mints a preview's token (ADR 0112), so a plain browser has none to show.
     openPreview: async () => ({ ok: false, reason: "off" }),
+    // An app's own view is the desktop's; in a plain browser an app opens in a tab of the browser.
+    openApp: async () => ({ ok: false, reason: "off" }),
     place: () => undefined,
     act: (tabId, action) => {
       const url = urls.get(tabId);

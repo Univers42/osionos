@@ -4,7 +4,7 @@ import { Modal } from "@osionos/ui/primitives/Modal";
 import { Button } from "@osionos/ui/atoms/Button";
 import type { PageEntry } from "@/entities/page";
 
-import { customAppDraft } from "../model/customApp";
+import { customAppDraft, customAppOpensNote } from "../model/customApp";
 import { createCustomApp } from "../model/useMarketplaceApps";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)] aria-[invalid=true]:border-[var(--osio-danger)]";
@@ -22,13 +22,15 @@ interface Props {
   onAdded: (app: PageEntry) => void;
   /** The pre-U1 flow: an empty draft opened in the editor. */
   onBuildDraft: () => void;
+  /** What a dropped link or shortcut named: the fields start filled and already checked. */
+  initial?: { name: string; address: string };
 }
 
 /** "Add app": name + address, Link mode only (groot ADR 0087 U1). Private to its creator (RL22). */
-export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft }) => {
-  const [name, setName] = useState("");
-  const [address, setAddress] = useState("");
-  const [touched, setTouched] = useState(false);
+export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft, initial }) => {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [address, setAddress] = useState(initial?.address ?? "");
+  const [touched, setTouched] = useState(Boolean(initial));
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
   const ids = { address: useId(), hint: useId() };
@@ -71,7 +73,7 @@ export const AddAppSheet: React.FC<Props> = ({ onClose, onAdded, onBuildDraft })
           spellCheck={false}
         />
         <p id={ids.hint} aria-live="polite" className={`-mt-2 text-xs ${addressError ? "text-[var(--osio-danger)]" : "text-[var(--osio-fg-subtle)]"}`}>
-          {addressError ?? (draft.ok ? `Opens ${draft.displayHost}${draft.isPrivate ? " — a private address, reachable only from your own network" : ""}` : "A URL, host:port or IP address.")}
+          {addressError ?? (draft.ok ? customAppOpensNote(draft) : "A URL, host:port or IP address.")}
         </p>
         <fieldset className="flex flex-col gap-1">
           <legend className="mb-1 text-xs font-medium text-[var(--osio-fg-subtle)]">Mode</legend>

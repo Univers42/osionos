@@ -29,6 +29,9 @@ export interface WorkspaceTab {
   machine?: string;
   /** Source URL for `kind: "embed"` tabs (Mail/Calendar iframe apps), and the page a `kind: "browser"` web tab shows; absent on an empty web tab. */
   url?: string;
+  /** For a `kind: "browser"` tab that is one of the owner's apps: the app's id. The desktop opens
+   *  it by this id, in the app's own view; `url` is then only what the placeholder names. */
+  appId?: string;
 }
 
 /** Leaf of the layout tree: a tab-group (one visible tab at a time). */

@@ -7,6 +7,7 @@ import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerControll
 import { ContextMenu } from "../shared/ui/molecules/ContextMenu";
 import { desktopMenuItems, type DesktopMenuItemId, type MenuOs, type MenuRoot } from "./desktopMenu";
 import { pasteDirOf, type ClipActions } from "./diskClip";
+import { hidesDotFiles, setHidesDotFiles } from "./dotFiles";
 import type { PreviewPlacement } from "./filePreview";
 import { baseName } from "../features/ide/model/workspacePath";
 import { menuWire, popNative, watchPointerMenus, type MenuWire } from "./nativeRowMenu";
@@ -17,7 +18,7 @@ type MenuHost = { request(op: "menu", fields: MenuWire): Promise<unknown> };
 const pointer = typeof window === "undefined" ? null : watchPointerMenus(window);
 
 /** The items main runs from the folder id and the row's rel; no path is built here (LF25). */
-export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath";
+export type HostItemId = "reveal" | "openTerminal" | "copyPath" | "copyRelPath" | "openInBrowser" | "serveStart";
 
 type Props = {
   request: ExplorerMenuRequest;
@@ -51,12 +52,15 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
     openToSide: onOpenToSide,
     preview: () => onPreview?.("beside"),
     livePreview: () => onPreview?.("beside", true),
+    openInBrowser: () => onHost("openInBrowser"),
     previewFull: () => onPreview?.("here"),
     reveal: () => onHost("reveal"),
     openTerminal: () => onHost("openTerminal"),
+    serveStart: () => onHost("serveStart"),
     copyPath: () => onHost("copyPath"),
     copyRelPath: () => onHost("copyRelPath"),
     collapse: request.collapseAll,
+    dotFiles: () => setHidesDotFiles(!hidesDotFiles()),
     newFile: () => request.create("file"),
     newFolder: () => request.create("dir"),
     cut: () => told(clip.cut(request.rel)),
@@ -72,7 +76,7 @@ export function menuRunners(request: ExplorerMenuRequest, { clip, onClipFailed, 
 }
 
 export const DesktopRowMenu: React.FC<Props> = ({ request, held, edits, root, os, clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onMakeFileReadOnly, onOpenToSide, onPreview, onClose, host }) => {
-  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os })
+  const items = desktopMenuItems({ row: request.rel !== "", file: request.kind !== "dir", name: baseName(request.rel), held, edits, root, os, dotHidden: hidesDotFiles() })
     .map((item) => (item.id === "delete" ? { ...item, destructive: true } : item));
   const run = menuRunners(request, { clip, onClipFailed, onHost, onAllowEdits, onMakeReadOnly, onMakeFileReadOnly, onOpenToSide, onPreview });
   const close = (refocus = true) => { onClose(); if (refocus) request.restoreFocus(); };

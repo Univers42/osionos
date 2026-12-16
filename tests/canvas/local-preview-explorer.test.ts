@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/16 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 
@@ -90,6 +90,16 @@ test("a thrown refusal is worded, and a dead link says ASAP did not answer", asy
   }
   const silent = await askOpen({ request: async () => { throw new Error("socket closed"); } }, { root: "r1", rel: "a.pdf" });
   assert.deepEqual(silent, { line: "ASAP did not answer, so nothing was done. Try again." });
+});
+
+test("a link out of the folder says so and opens no tab; a private file still opens its tab (#264)", async () => {
+  const refusing = (why: string) => ({ client: { request: async () => { throw wireError("PermissionDenied", why); } }, link: { tell: () => undefined } });
+  const lines: string[] = [];
+  let tabs = 0;
+  await openerOf(refusing("link-outside"), "r1", (line) => lines.push(line))("out.txt", "here", () => { tabs += 1; });
+  assert.deepEqual([lines, tabs], [["This link points outside the folder, so ASAP does not follow it."], 0]);
+  await openerOf(refusing("private"), "r1", (line) => lines.push(line))(".asap/x.pdf", "here", () => { tabs += 1; });
+  assert.equal(tabs, 1);
 });
 
 test("a browser answer reaches the page as the url, the base name, the placement and the file's opaque key", async () => {

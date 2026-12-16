@@ -2,6 +2,7 @@
 // theme on `ready`, and only what editorFrameProtocol.ts lets through. The app never sees a path, a
 // listing or a file's content: it hears a base name and whether it has unsaved changes. A token it
 // mints carries "Remember this computer" only after a step-up that drew the box (TB5).
+import { useIconTransport } from "@/shared/file-kinds/userPacks/transport";
 import { watchAppearance } from "@/features/ide/ui/watchAppearance";
 import React from "react";
 
@@ -35,6 +36,7 @@ export function useEditorFrame({ armed, mayPromptStepUp, onMessage }: {
   const [attempt, setAttempt] = React.useState(0);
   const [phase, setPhase] = React.useState<EditorFramePhase>("idle");
   const [ready, setReady] = React.useState(false);
+  const [starts, setStarts] = React.useState(0);
   const [consent] = React.useState(() => createRememberConsent(() => useTerminalFrameStore.getState().remember));
   const handler = React.useRef(onMessage);
   React.useEffect(() => { handler.current = onMessage; }, [onMessage]);
@@ -50,6 +52,7 @@ export function useEditorFrame({ armed, mayPromptStepUp, onMessage }: {
       if (readIdeMessage(event.data, event.origin, LOCAL_NODE_ORIGIN)?.type === "osionos-ide/ready") {
         post({ type: EDITOR_THEME, theme: appTheme() });
         setReady(true);
+        setStarts((count) => count + 1);
       }
       const message = readEditorToApp(event.data);
       if (message) handler.current?.(message);
@@ -82,5 +85,6 @@ export function useEditorFrame({ armed, mayPromptStepUp, onMessage }: {
     return watchAppearance(host, () => post({ type: EDITOR_THEME, theme: appTheme() }));
   }, [armed, ready, post]);
 
+  useIconTransport(armed && ready ? starts : 0, post);
   return { frameRef, attempt, phase, ready, post, rememberShown: consent.shown, tryAgain: React.useCallback(() => setAttempt((count) => count + 1), []) };
 }

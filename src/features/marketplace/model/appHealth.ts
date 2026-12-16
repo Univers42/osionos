@@ -17,6 +17,8 @@
 
 import { create } from "zustand";
 
+import { withHealthDetail, type AppHealthDetail } from "./appHealthDetail";
+
 export type AppHealthState = "checking" | "up" | "down" | "address_changed" | "refused_address";
 
 /** One address of one app, as the desktop last saw it. */
@@ -64,12 +66,20 @@ export function appHealthSummary(states: Readonly<Record<string, AppHealthState>
   return (["up", "address_changed", "refused_address", "checking", "down"] as const).find((state) => seen.has(state)) ?? null;
 }
 
-export const useAppHealthStore = create<{ byApp: HealthByApp }>(() => ({ byApp: {} }));
+type DetailsByApp = Readonly<Record<string, Readonly<Record<string, AppHealthDetail>>>>;
+
+export const useAppHealthStore = create<{ byApp: HealthByApp; details: DetailsByApp }>(() => ({ byApp: {}, details: {} }));
 
 /** The app's summary, re-rendering its row only when that one word changes. */
 export const useAppHealth = (appId: string): AppHealthState | null => useAppHealthStore((store) => appHealthSummary(store.byApp[appId]));
 
-const apply = (change: AppHealthEntry) => useAppHealthStore.setState((store) => ({ byApp: withAppHealthChange(store.byApp, change) }));
+/** What the desktop last saw of each address of the app, by address id; undefined before any check. */
+export const useAppHealthDetails = (appId: string): Readonly<Record<string, AppHealthDetail>> | undefined => useAppHealthStore((store) => store.details[appId]);
+
+/** One address's own word, for the line beside its detail. */
+export const useAppAddressStates = (appId: string): Readonly<Record<string, AppHealthState>> | undefined => useAppHealthStore((store) => store.byApp[appId]);
+
+const apply = (change: AppHealthEntry) => useAppHealthStore.setState((store) => ({ byApp: withAppHealthChange(store.byApp, change), details: withHealthDetail(store.details, change) }));
 let connected: AppHealthBridge | null = null;
 
 /** Reads what the desktop already knows and follows its changes; asks for no check (AO24).

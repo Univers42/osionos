@@ -17,16 +17,9 @@ import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import { Button } from "@osionos/ui/atoms/Button";
 import type { PageEntry } from "@/entities/page";
 
-import { APP_HEALTH_LABEL, checkAppHealth, useAppHealth, type AppHealthState } from "../model/appHealth";
+import { APP_HEALTH_LABEL, checkAppHealth, useAppHealth } from "../model/appHealth";
 import { readAppMeta } from "../model/appMeta";
-
-const HEALTH_DOT: Readonly<Record<AppHealthState, string>> = {
-  checking: "animate-pulse bg-[var(--osio-fg-subtle)]",
-  up: "bg-[var(--osio-success)]",
-  down: "bg-[var(--osio-danger)]",
-  address_changed: "bg-[var(--osio-warning)]",
-  refused_address: "bg-[var(--osio-warning)]",
-};
+import { AppHealthDot } from "./AppHealthDot";
 
 interface Props {
   app: PageEntry;
@@ -39,6 +32,8 @@ interface Props {
   onConfig?: () => void;
   /** A custom Link app: the row opens this address in a new tab instead of calling onOpen. */
   link?: { href: string; displayHost: string } | null;
+  /** The click on that link: where the app has a view of its own, the caller opens it there. */
+  onLaunch?: (event: React.MouseEvent) => void;
   /** A custom app (private by default, RL22): labelled Private. */
   isCustom?: boolean;
   /** This desktop checks app addresses: the row offers a check and shows what it saw. */
@@ -46,7 +41,7 @@ interface Props {
 }
 
 /** One marketplace list row: icon · title (+ Draft / Built in pill) · description · company✓ + install count / Install. */
-export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig, link, isCustom, canCheck }) => {
+export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, isBuiltIn, onOpen, onInstall, onConfig, link, onLaunch, isCustom, canCheck }) => {
   const meta = readAppMeta(app);
   const health = useAppHealth(app._id);
   const description = isCustom ? (link?.displayHost ?? "This address can no longer be opened.") : meta.description;
@@ -64,7 +59,7 @@ export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, is
         <span className="mt-0.5 flex items-center gap-1 text-xs text-[var(--osio-fg-subtle)]">
           {health ? (
             <span className="flex min-w-0 items-center gap-1">
-              <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${HEALTH_DOT[health]}`} />
+              <AppHealthDot state={health} />
               <span className="truncate">{APP_HEALTH_LABEL[health]}</span>
             </span>
           ) : null}
@@ -79,7 +74,7 @@ export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, is
   return (
     <div className="group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-[var(--osio-bg-hover)]">
       {link ? (
-        <a href={link.href} target="_blank" rel="noopener noreferrer" className={main} onClick={() => checkAppHealth(app._id)}>{body}</a>
+        <a href={link.href} target="_blank" rel="noopener noreferrer" className={main} onClick={onLaunch ?? (() => checkAppHealth(app._id))}>{body}</a>
       ) : (
         <button type="button" onClick={onOpen} className={main}>{body}</button>
       )}

@@ -16,23 +16,23 @@ const HELD_READ_ONLY = HELD.readOnly;
 
 test("a file on this computer: Open, Open to the Side, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
-    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeFileReadOnly", "makeReadOnly"]);
+    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeFileReadOnly"]);
 });
 
 test("a folder on this computer has no Open: a click already expands it", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete"]);
 });
 
 test("the empty area and a folder header add Collapse Folders, and no Rename or Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "paste", "copyPath", "copyRelPath", "collapse", "makeReadOnly"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "serveStart", "paste", "copyPath", "copyRelPath", "collapse", "dotFiles", "makeReadOnly"]);
 });
 
 test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
-  assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete", "makeReadOnly"]);
-  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "makeReadOnly"]);
+  assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete"]);
+  assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "dotFiles", "makeReadOnly"]);
 });
 
 test("a machine's folder with edits off holds Cut, Paste and Duplicate, and still allows Copy (MW21)", () => {
@@ -46,15 +46,17 @@ test("a Windows folder is read-only: no create, cut, paste, rename, delete or ed
     assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, held: null, edits, root: WINDOWS })),
       ["open", "openToSide", "reveal", "openTerminal", "copy", "copyPath", "copyRelPath"]);
     assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, held: null, edits, root: WINDOWS })),
-      ["reveal", "openTerminal", "copyPath", "copyRelPath", "collapse"]);
+      ["reveal", "openTerminal", "copyPath", "copyRelPath", "collapse", "dotFiles"]);
   }
 });
 
 test("held writes stay greyed with the reason; the host items are never held, they write nothing on disk", () => {
-  const items = desktopMenuItems({ row: true, file: true, held: heldReason({ edits: false }), edits: false, root: LOCAL });
+  const items = desktopMenuItems({ row: true, file: true, name: "index.html", held: heldReason({ edits: false }), edits: false, root: LOCAL });
   const disabled = items.filter((item) => item.disabled).map((item) => item.id);
   assert.deepEqual(disabled, ["cut", "paste", "duplicate", "rename", "delete"]);
-  for (const id of HOST_ITEMS) assert.equal(items.find((item) => item.id === id)?.disabled, false, id);
+  // Start Live Server is on the folder's own menu, Open in Browser on a page's row: each is never held.
+  const header = desktopMenuItems({ row: false, file: false, held: heldReason({ edits: false }), edits: false, root: LOCAL });
+  for (const id of HOST_ITEMS) assert.equal((items.find((item) => item.id === id) ?? header.find((item) => item.id === id))?.disabled, false, id);
 });
 
 test("groups follow VS Code: open/create, reveal/terminal, clip, paths, edits, view", () => {
@@ -70,8 +72,8 @@ test("Reveal is named as the OS names it", () => {
   assert.equal(label("Mozilla/5.0 (X11; Linux x86_64) Electron/33"), "Open Containing Folder");
 });
 
-test("the host items are exactly the ones main runs: reveal, terminal and both copies", () => {
-  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "copyPath", "copyRelPath"]);
+test("the host items are exactly the ones main runs: reveal, terminal, Live Server, both copies and Open in Browser", () => {
+  assert.deepEqual([...HOST_ITEMS], ["reveal", "openTerminal", "serveStart", "copyPath", "copyRelPath", "openInBrowser"]);
 });
 
 test("Make file read-only shows only on a local file row with edits on, enabled with no click gate", () => {

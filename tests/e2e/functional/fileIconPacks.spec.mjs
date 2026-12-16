@@ -174,3 +174,42 @@ test("forced colours keep Classic in currentColor through the Modern lazy swap",
   expect(await image.locator("..").boundingBox()).toEqual(before);
   expect(await page.evaluate(() => globalThis.__cls)).toBe(0);
 });
+
+test("import a device icon set and override a file type without changing its pack", async ({ page }) => {
+  test.setTimeout(180_000);
+  await bootExplorer(page, "modern", "colour", "light");
+  const python = explorerRow(page, "main.py");
+  await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
+  await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+  const settings = page.locator('[data-settings-anchor="file-icons"]');
+  await settings.getByLabel("Icon files").setInputFiles([
+    "tests/fixtures/file-icons/manifest.json", "tests/fixtures/file-icons/planet.svg",
+  ]);
+  const image = python.locator("img");
+  await expect(image).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+  const source = await image.getAttribute("src");
+  const cleaned = Buffer.from(source.split(",")[1], "base64").toString();
+  expect(cleaned).toContain("<ellipse");
+  expect(cleaned).not.toMatch(/script|style|onload|foreignObject|image|animate|<set|iframe|audio|video|bad|999999/i);
+  await expect.poll(() => image.evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+  await settings.getByLabel("Extension", { exact: true }).fill(".py");
+  await settings.getByLabel("Your emoji").fill("🪐");
+  await settings.getByRole("button", { name: "Add icon" }).click();
+  await expect(python).toContainText("🪐");
+  const { violations } = await new AxeBuilder({ page }).withTags(WCAG_AA).include('[data-settings-anchor="file-icons"]').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+  await settings.screenshot({ path: "test-results/file-icon-shots/user-settings.png" });
+  await page.locator(FILES).screenshot({ path: "test-results/file-icon-shots/user-explorer.png" });
+  await settings.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(image).toHaveAttribute("src", source);
+  const picker = settings.getByLabel("Icon pack", { exact: true });
+  const orbit = await picker.inputValue();
+  for (let i = 0; i < 10; i++) {
+    await picker.selectOption("modern");
+    await expect(image).toHaveAttribute("src", /\.svg$/);
+    await picker.selectOption(orbit);
+    await expect(image).toHaveAttribute("src", source);
+  }
+  await settings.getByRole("button", { name: "Remove Orbit" }).click();
+  await expect(image).toHaveAttribute("src", /\.svg$/);
+});

@@ -37,7 +37,7 @@ test("readEndpoints keeps valid entries in order and drops a refused one", () =>
     { url: "grafana.example.com" },
   ];
   const endpoints = readEndpoints(raw, "https://fallback.example/");
-  assert.deepEqual(endpoints.map((e) => e.url), ["https://192.168.1.20:8123/", "https://100.101.1.2/", "https://grafana.example.com/"]);
+  assert.deepEqual(endpoints.map((e) => e.url), ["http://192.168.1.20:8123/", "http://100.101.1.2/", "https://grafana.example.com/"]);
   assert.equal(endpoints[0].label, "Office LAN");
   assert.equal(endpoints[0].id, "e0");
   assert.equal(endpoints[1].id, "tail");
@@ -86,13 +86,53 @@ test("readEndpoints classifies each endpoint's network", () => {
 });
 
 test("the default address answer keeps its exact shape and refusals (AO15)", () => {
-  assert.deepEqual(normalizeAppAddress("192.168.1.20:8123"), { ok: true, url: "https://192.168.1.20:8123/", displayHost: "192.168.1.20:8123", isPrivate: true });
+  assert.deepEqual(normalizeAppAddress("192.168.1.20:8123"), { ok: true, url: "http://192.168.1.20:8123/", displayHost: "192.168.1.20:8123", isPrivate: true });
   assert.equal(normalizeAppAddress("127.0.0.1:3000").ok, false);
   assert.equal(normalizeAppAddress("printer.local").ok, false);
   assert.equal(normalizeAppAddress("169.254.1.1").ok, false);
   assert.equal(normalizeAppAddress("169.254.1.1", { allowLocal: true }).ok, false);
   assert.equal(normalizeAppAddress("0.0.0.0", { allowLocal: true }).ok, false);
   assert.equal(normalizeAppAddress("example.com:0", { allowLocal: true }).ok, false);
+});
+
+test("an address typed without a scheme opens over http on the owner's own network, https elsewhere", () => {
+  const urlOf = (typed: string) => { const read = normalizeAppAddress(typed, { allowLocal: true }); return read.ok ? read.url : read.reason; };
+  const own = [
+    ["192.168.1.20:8123", "http://192.168.1.20:8123/"],
+    ["10.0.0.5", "http://10.0.0.5/"],
+    ["100.100.1.2:3000/admin?x=1", "http://100.100.1.2:3000/admin?x=1"],
+    ["[fd00::50]:8080", "http://[fd00::50]:8080/"],
+    ["127.0.0.1:4877", "http://127.0.0.1:4877/"],
+    ["[::1]:8080", "http://[::1]:8080/"],
+    ["localhost:3000", "http://localhost:3000/"],
+    ["homeassistant.local:8123", "http://homeassistant.local:8123/"],
+    ["router", "http://router/"],
+    ["192.168.1.20:80", "http://192.168.1.20/"],
+    ["100.64.0.1", "http://100.64.0.1/"],
+    ["[fd00::1]:8080", "http://[fd00::1]:8080/"],
+    ["nas:5000", "http://nas:5000/"],
+  ];
+  for (const [typed, url] of own) assert.equal(urlOf(typed), url, typed);
+  const kept = [
+    ["192.168.1.20:443", "https://192.168.1.20/"],
+    ["nas.local:443/ui", "https://nas.local/ui"],
+    ["https://192.168.1.20:8123", "https://192.168.1.20:8123/"],
+    ["HTTPS://nas.local", "https://nas.local/"],
+    ["http://192.168.1.20:443", "http://192.168.1.20:443/"],
+    ["example.com", "https://example.com/"],
+    ["example.com:8080", "https://example.com:8080/"],
+    ["example.com:8123", "https://example.com:8123/"],
+    ["nas.lan:5000", "https://nas.lan:5000/"],
+    ["HTTP://192.168.1.20", "http://192.168.1.20/"],
+    ["93.184.216.34:8080", "https://93.184.216.34:8080/"],
+    ["[2606:4700::1111]", "https://[2606:4700::1111]/"],
+    ["nas.tailnet.ts.net", "https://nas.tailnet.ts.net/"],
+  ];
+  for (const [typed, url] of kept) assert.equal(urlOf(typed), url, typed);
+  for (const typed of ["169.254.1.1", "0.0.0.0", "192.168.1.20:0", "user@192.168.1.20"]) assert.equal(normalizeAppAddress(typed, { allowLocal: true }).ok, false, typed);
+  assert.equal(normalizeAppAddress("192.168.1.20:8123").ok && normalizeAppAddress("192.168.1.20:8123", {}).ok, true);
+  for (const typed of ["localhost:3000", "127.0.0.1:4877", "nas:5000", "[::ffff:127.0.0.1]"]) assert.equal(normalizeAppAddress(typed).ok, false, `the hosted rule still refuses ${typed}`);
+  assert.equal(urlOf("[::ffff:127.0.0.1]"), "http://[::ffff:7f00:1]/", "this device in its IPv4-mapped form, as before, now over http");
 });
 
 test("allowLocal accepts loopback and local-only names with their kind", () => {

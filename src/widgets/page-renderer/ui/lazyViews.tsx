@@ -73,6 +73,10 @@ export const LazyHomeWorkspaceMode = lazy(() =>
   import("@/widgets/home-variants/ui/HomeWorkspaceMode").then((m) => ({ default: m.HomeWorkspaceMode })),
 );
 
+export const LazyAppsDesktop = lazy(() =>
+  import("@/widgets/apps-desktop/ui/AppsDesktop").then((m) => ({ default: m.AppsDesktop })),
+);
+
 // The BaaS console is its own self-contained lazy boundary (Suspense lives
 // inside the feature), re-exported here so PaneContent imports it like the rest.
 export { LazyBaasConsoleView } from "@/features/baas-console";

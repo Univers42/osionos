@@ -20,6 +20,7 @@ import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFold
 import { clipKeyHandler, createClipActions } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
+import { dotListing } from "./dotFiles";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { clickOpenerOf, openerOf } from "./filePreview";
@@ -108,7 +109,8 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     session.peers.postMessage({ type: FILES_MOVED });
   }, [root.id, session.peers]);
   const ops = React.useMemo(() => {
-    const { ops: plain } = createDiskOps(session.client, root.id);
+    // asap #247: the dot-file switch is the desktop menu's, so only a desktop tree reads it.
+    const { ops: plain } = createDiskOps(session.client, root.id, session.desktop ? dotListing : {});
     if (!session.desktop) return tellingMoves(plain, onMoved);
     const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).

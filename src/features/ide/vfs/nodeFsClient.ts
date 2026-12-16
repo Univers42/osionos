@@ -16,14 +16,23 @@ const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
   "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name", "cannot-repair",
   "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
+  // A link whose target is outside its root (groot #264).
+  "link-outside",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
   // Run panel (groot ADR 0109 U4).
   "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
+  // Open in Browser (groot ADR 0117 HL14 HL15).
+  "not-html", "declined",
+  // Source Control's Discard (groot ruling scm-row-menus SR3 SR5).
+  "git-filter", "restore-failed",
+  // Live Server (groot ADR 0122 HL28 HL30).
+  "broad", "limit",
 ]);
 
-export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server" | "special";
-const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server", "special"]);
+// groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".
+export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server";
+const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server"]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person.
  *  A delete main's box was asking about answers it too, when the item changed meanwhile. */
@@ -64,6 +73,8 @@ export interface NodeFsClient {
   request(op: string, fields: Record<string, unknown>): Promise<Record<string, unknown>>;
   onWatch(id: number, listener: (message: WatchMessage) => void): () => void;
   onRootsChanged(listener: () => void): () => void;
+  /** Main's live servers changed (groot ADR 0122); absent where no server can run. */
+  onServesChanged?(listener: () => void): () => void;
   close(): void;
 }
 

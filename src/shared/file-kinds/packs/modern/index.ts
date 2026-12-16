@@ -23,3 +23,6 @@ import { modernLayer } from "./layer";
 const urls = import.meta.glob<string>("./icons/*.svg", { query: "?url", import: "default", eager: true });
 
 export const MODERN_LAYER = modernLayer((kind) => urls[`./icons/${kind}.svg`] ?? urls["./icons/file.svg"]);
+
+export const MODERN_ICONS = new Map(Object.entries(urls).map(([path, url]) =>
+  [path.slice("./icons/".length, -4), { kind: "image", url }] as const));

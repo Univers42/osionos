@@ -27,13 +27,13 @@ test.beforeEach(() => {
   test.setTimeout(300_000);
 });
 
-test("FI-5/U3: the files frame draws Modern icons from its own hashed /editor/assets/ SVGs", async ({ context, page, baseURL }) => {
+test("FI-5 and FI-16: the files frame draws local Modern assets and follows live pack and override changes", async ({ context, page, baseURL }) => {
   const project = {
     "main.ts": "const a = 1;\n",
     "README.md": "# Preview check\n",
     "Dockerfile": "FROM scratch\n",
     "style.css": "body { margin: 0; }\n",
-    "app.py": "print(1)\n",
+    "main.py": "print(1)\n",
   };
   const node = await startRememberingNode(new URL(baseURL).origin, { project });
   try {
@@ -66,6 +66,25 @@ test("FI-5/U3: the files frame draws Modern icons from its own hashed /editor/as
     const served = await context.request.get(resolved.href);
     expect(served.status()).toBe(200);
     expect(served.headers()["content-type"]).toMatch(/image\/svg\+xml/);
+
+    const python = explorer.getByRole("treeitem", { name: "main.py", exact: true });
+    const started = await python.evaluate(() => performance.timeOrigin);
+    await page.getByRole("tab", { name: "Settings", exact: true }).first().click();
+    await page.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance", exact: true }).click();
+    const settings = page.locator('[data-settings-anchor="file-icons"]');
+    await settings.getByRole("tab", { name: "Emoji", exact: true }).click();
+    await expect(python).toContainText("🐍");
+    await settings.getByLabel("Extension", { exact: true }).fill(".py");
+    await settings.getByLabel("Your emoji").fill("🪐");
+    await settings.getByRole("button", { name: "Add icon" }).click();
+    await expect(python).toContainText("🪐");
+    await settings.getByRole("button", { name: "Remove", exact: true }).click();
+    await settings.getByLabel("Icon files").setInputFiles([
+      "tests/fixtures/file-icons/manifest.json", "tests/fixtures/file-icons/planet.svg",
+    ]);
+    await expect(python.locator("img")).toHaveAttribute("src", /^data:image\/svg\+xml;base64,/);
+    await expect.poll(() => python.locator("img").evaluate((img) => img.naturalWidth)).toBeGreaterThan(0);
+    expect(await python.evaluate(() => performance.timeOrigin)).toBe(started);
   } finally {
     node.stop();
   }
