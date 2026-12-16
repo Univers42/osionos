@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { onReveal, requestFocus, requestReveal, takeReveal } from "../../src/editor-client/fileReveal.ts";
+import { dropFocusAsk, mayTakeFocus, onReveal, requestFocus, requestReveal, takeReveal } from "../../src/editor-client/fileReveal.ts";
 
 test("an ask made before the editor is up waits for it, and is taken once", () => {
   requestReveal({ line: 12, col: 3 });
@@ -43,4 +43,37 @@ test("returning focus preserves an untaken line reveal", () => {
   requestReveal({ line: 8, col: 4 });
   requestFocus();
   assert.deepEqual(takeReveal(), { line: 8, col: 4 });
+});
+
+type Scope = Parameters<typeof mayTakeFocus>[1];
+const body = {} as Element;
+const scopeOf = (focused: boolean, active: Element | null): Scope => ({ hasFocus: () => focused, activeElement: active, body } as unknown as Scope);
+
+// asap #292: the app hands focus to a file pane before its file has loaded.
+test("a focus ask no editor took waits while the frame holds the focus, for an editor that mounts later", () => {
+  requestFocus();
+  assert.equal(mayTakeFocus(true, scopeOf(false, body)), false);
+  assert.equal(mayTakeFocus(true, scopeOf(true, body)), true);
+  assert.equal(takeReveal(), null);
+  assert.equal(mayTakeFocus(true, scopeOf(false, body)), true);
+});
+
+test("a blur drops a waiting focus ask, so a late editor pulls nothing", () => {
+  requestFocus();
+  dropFocusAsk();
+  assert.equal(mayTakeFocus(true, scopeOf(false, body)), true);
+});
+
+test("a late editor leaves the focus on what took it inside the frame; the app's own ask still moves it", () => {
+  const button = {} as Element;
+  requestFocus();
+  assert.equal(mayTakeFocus(true, scopeOf(true, button)), false);
+  assert.equal(mayTakeFocus(false, scopeOf(true, button)), true);
+  dropFocusAsk();
+});
+
+test("a blur keeps a line reveal for the editor", () => {
+  requestReveal({ line: 3, col: 1 });
+  dropFocusAsk();
+  assert.deepEqual(takeReveal(), { line: 3, col: 1 });
 });

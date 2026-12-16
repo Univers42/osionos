@@ -8,7 +8,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { DESKTOP_FILES_PAGE } from "@/features/machines/model/desktopFilesFrame";
-import { fileFrameTitle, markMachineFile, openMachineFile, openMachineFileToSide } from "@/features/machines/model/machineFileTab";
+import { askOpenFocus, fileFrameTitle, markMachineFile, openMachineFile, openMachineFileToSide, takeOpenFocus, useOpenFocusAsk } from "@/features/machines/model/machineFileTab";
 import { DesktopFileTab } from "@/features/machines/ui/DesktopFileTab";
 import { collectPanes } from "@/widgets/workspace-grid/model/layoutTree";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
@@ -87,4 +87,26 @@ test("Open to the Side puts the file in a new pane to the right and leaves the c
 test("a file pane grants its frame the clipboard, read and write, and nothing else", () => {
   const html = renderToStaticMarkup(React.createElement(DesktopFileTab, { fileKey: KEY }));
   assert.match(html, /<iframe[^>]* allow="clipboard-read; clipboard-write"/);
+});
+
+// asap #292 (ADR 0118 C4): a file a person opens takes the focus once its pane is up, unless it moved.
+test("an open asks for the focus once, and only where the open left it", () => {
+  const tree = {} as Element;
+  const elsewhere = {} as Element;
+  askOpenFocus(KEY, tree);
+  const ask = useOpenFocusAsk.getState().ask;
+  assert.equal(ask?.key, KEY);
+  assert.equal(takeOpenFocus(ask!, tree), true);
+  assert.equal(takeOpenFocus(ask!, tree), false);
+  askOpenFocus(KEY, tree);
+  assert.equal(takeOpenFocus(useOpenFocusAsk.getState().ask!, elsewhere), false);
+  assert.equal(useOpenFocusAsk.getState().ask, null);
+});
+
+test("opening, and opening to the side, both ask for the focus", () => {
+  openMachineFile(KEY, "notes.omd");
+  assert.equal(useOpenFocusAsk.getState().ask?.key, KEY);
+  openMachineFileToSide("zyxwvutsrq9876543210", "main.c");
+  assert.equal(useOpenFocusAsk.getState().ask?.key, "zyxwvutsrq9876543210");
+  useOpenFocusAsk.setState({ ask: null });
 });

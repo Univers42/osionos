@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { focusOnArrival, focusShownView } from "../../src/editor-client/frameFocus.ts";
-import { onReveal } from "../../src/editor-client/fileReveal.ts";
+import { mayTakeFocus, onReveal, takeReveal } from "../../src/editor-client/fileReveal.ts";
 
 type Row = { focused: FocusOptions[]; focus(options: FocusOptions): void };
 
@@ -86,4 +86,19 @@ test("focus arriving while something inside holds it moves nothing", () => {
   assert.equal(woke, 0);
   assert.deepEqual(asked, []);
   assert.deepEqual(treeRow.focused, []);
+});
+
+// asap #292: a file pane focused before its file loads keeps the ask for the editor only while focused.
+test("a blur drops the focus ask that arrived before the editor", () => {
+  const body = {};
+  const win = frameWindow();
+  const stop = focusOnArrival(win, scope(body, body, null, []));
+  const blurred = { hasFocus: () => false, activeElement: body, body } as unknown as Parameters<typeof mayTakeFocus>[1];
+  win.listeners.get("focus")?.();
+  assert.equal(mayTakeFocus(true, blurred), false);
+  win.listeners.get("blur")?.();
+  assert.equal(mayTakeFocus(true, blurred), true);
+  stop();
+  assert.equal(win.listeners.size, 0);
+  takeReveal();
 });
