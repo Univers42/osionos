@@ -67,3 +67,10 @@ test("ASAP Local serves the userspace marketplace routes only (AO13, AO23)", () 
   assert.equal(servedLocally("GET", "/api/marketplace/workspaces/w1/apps"), false);
   assert.equal(servedLocally("GET", "/api/marketplace/apps/a/b"), false);
 });
+
+test("the Second Brain's graph is read from the workspace folders, by the bridge's two routes", () => {
+  assert.equal(servedLocally("GET", "/api/graph/pages"), true);
+  assert.equal(servedLocally("GET", "/api/graph/data"), true);
+  assert.equal(servedLocally("POST", "/api/graph/pages"), false);
+  assert.equal(servedLocally("GET", "/api/graph/neighbors"), false);
+});
