@@ -118,17 +118,20 @@
   animation: none;
 }
 
-/* Reveal the overlay with the kit's own progress. A separate CSS clock would
-   expose the full rectangle before the glass has left the pill on slow frames. */
+/* Cut the overlay to the glass itself: the kit publishes its surface's box on every frame of
+   the morph (--glass-box-*, P19). Before its first frame and at rest the kit's own progress
+   stands in. A separate CSS clock would expose the full rectangle before the glass has left
+   the pill on slow frames, and a cut that follows the content's fade (the old one) hid the
+   glass's own edge behind a straight one for most of the way out. */
 .osio-launcher-panel[data-anchored][data-open]:not([data-glass-off]) {
   --remaining: calc(1 - var(--glass-out, 0));
   --edge: calc(-1 * var(--launcher-bleed) * var(--glass-out, 0));
   clip-path: inset(
-    var(--edge)
-    calc(var(--edge) + var(--pill-right) * var(--remaining))
-    calc(var(--edge) + (100% - var(--pill-h)) * var(--remaining))
-    calc(var(--edge) + var(--pill-left) * var(--remaining))
-    round calc(var(--pill-h) / 2 - var(--edge))
+    calc(var(--edge) + var(--glass-box-top, 0px))
+    calc(var(--edge) + var(--glass-box-right, calc(var(--pill-right) * var(--remaining))))
+    calc(var(--edge) + var(--glass-box-bottom, calc((100% - var(--pill-h)) * var(--remaining))))
+    calc(var(--edge) + var(--glass-box-left, calc(var(--pill-left) * var(--remaining))))
+    round calc(var(--glass-box-round, calc(var(--pill-h) / 2)) - var(--edge))
   );
 }
 
