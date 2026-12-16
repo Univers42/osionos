@@ -24,6 +24,8 @@ const WIRE_WHYS = new Set<unknown>([
   "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
   // Open in Browser (groot ADR 0117 HL14 HL15).
   "not-html", "declined",
+  // Source Control's Discard (groot ruling scm-row-menus SR3 SR5).
+  "git-filter", "restore-failed",
 ]);
 
 // groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".

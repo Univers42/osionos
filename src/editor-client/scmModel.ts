@@ -41,13 +41,21 @@ const WHY_COPY: Record<string, string> = {
   "read-only": "Committing from ASAP is not available on this system yet.",
   "git-off": "Source control is turned off in this build of ASAP Local.",
   machine: MACHINE_NOTE,
+  // Discard (ruling scm-row-menus SR3 SR5).
+  "git-filter": "Git LFS or another filter manages this file, so ASAP does not discard it. Use git in a terminal.",
+  "no-trash": "This could not be moved to the Trash, so nothing was discarded.",
+  "restore-failed": "Git could not restore this file. Its version from before is in the Trash.",
+  link: "This is a link, and ASAP does not move links to the Trash.",
 };
+
+const CHANGED = "This changed since the list was shown, so nothing was done. Look again, then retry.";
 
 const HELD = "Allow edits for this folder in the Explorer to stage and commit here.";
 
 export function refusalCopy(error: unknown): string {
   if (!isFsError(error)) return "Source control could not read this folder.";
   if (error.detail && WHY_COPY[error.detail]) return WHY_COPY[error.detail];
+  if (error.code === "Conflict") return CHANGED;
   // A bare ReadOnly is main's editable() refusing a root whose owner has not said yes (LF34).
   return error.code === "ReadOnly" ? HELD : "Source control could not read this folder.";
 }

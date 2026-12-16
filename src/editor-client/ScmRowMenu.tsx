@@ -6,12 +6,12 @@ import { ContextMenu } from "../shared/ui/molecules/ContextMenu";
 import { runHostItem } from "./desktopHostActions";
 import { clickOpenerOf } from "./filePreview";
 import type { ScmCommit, ScmFile } from "./scmModel";
-import { SCM_COMMIT_ITEMS, copyCommitId, scmFileMenuItems, type ScmCommitItemId, type ScmFileItemId } from "./scmMenu";
+import { SCM_COMMIT_ITEMS, copyCommitId, scmFileMenuItems, type DiscardKind, type ScmCommitItemId, type ScmFileItemId } from "./scmMenu";
 import type { ScmWriter } from "./ScmWrite";
 import type { EditorSession } from "./session";
 
 type At = { at: { x: number; y: number }; back: HTMLElement };
-export type ScmMenuRequest = At & ({ file: ScmFile; staged: boolean; code: string } | { commit: ScmCommit });
+export type ScmMenuRequest = At & ({ file: ScmFile; staged: boolean; code: string; discard: DiscardKind } | { commit: ScmCommit });
 
 type Props = {
   request: ScmMenuRequest;
@@ -20,6 +20,7 @@ type Props = {
   /** null while main takes no git writes or the folder's edits are off: no Stage or Unstage. */
   stager: ScmWriter | null;
   onOpenChanges(file: ScmFile, staged: boolean): void;
+  onOpenCommit(commit: ScmCommit): void;
   onNotice(line: string): void;
   onClose(): void;
 };
@@ -37,19 +38,22 @@ export function menuAt(event: React.MouseEvent<HTMLElement>): At {
 type Runs = Omit<Props, "request" | "onClose">;
 
 /** A changed file's items, each run through the op main serves for it; resolves once the op answered. */
-export function fileItemRunner({ session, rootId, stager, onOpenChanges, onNotice }: Runs, file: ScmFile, staged: boolean) {
+export function fileItemRunner({ session, rootId, stager, onOpenChanges, onNotice }: Runs, file: ScmFile, staged: boolean, discard: DiscardKind = null) {
   return async (id: ScmFileItemId): Promise<void> => {
     if (id === "openFile") return clickOpenerOf(session, rootId, onNotice)(file.rel);
     if (id === "openChanges") return onOpenChanges(file, staged);
     if (id === "stage" || id === "unstage") return void (await stager?.run(id === "stage" ? "gitStage" : "gitUnstage", { rels: [file.rel] }));
+    // Main asks its owner and moves the current bytes to the Trash first (SR3, SR7).
+    if (id === "discard") return void (discard && (await stager?.run("gitDiscard", { rel: file.rel, kind: discard })));
     const line = await runHostItem(session.client, id, { root: rootId, rel: file.rel });
     if (line !== null) onNotice(line);
   };
 }
 
 /** A commit's items; a copy the clipboard refused says so. */
-export function commitItemRunner({ onNotice }: Pick<Runs, "onNotice">, commit: ScmCommit, clipboard?: Pick<Clipboard, "writeText">) {
+export function commitItemRunner({ onNotice, onOpenCommit }: Pick<Runs, "onNotice" | "onOpenCommit">, commit: ScmCommit, clipboard?: Pick<Clipboard, "writeText">) {
   return async (id: ScmCommitItemId): Promise<void> => {
+    if (id === "openCommit") return onOpenCommit(commit);
     if (id === "copyCommitId" && !(await copyCommitId(commit.hash, clipboard ?? navigator.clipboard))) onNotice(COPY_FAILED);
   };
 }
@@ -60,7 +64,7 @@ export const ScmRowMenu: React.FC<Props> = ({ request, onClose, ...runs }) => {
     const run = commitItemRunner(runs, request.commit);
     return <ContextMenu at={request.at} label="Commit actions" items={SCM_COMMIT_ITEMS} onRun={(id) => void run(id)} onClose={close} />;
   }
-  const run = fileItemRunner(runs, request.file, request.staged);
-  const items = scmFileMenuItems({ staged: request.staged, code: request.code, canStage: runs.stager !== null });
+  const run = fileItemRunner(runs, request.file, request.staged, request.discard);
+  const items = scmFileMenuItems({ staged: request.staged, code: request.code, canStage: runs.stager !== null, discard: request.discard });
   return <ContextMenu at={request.at} label="Change actions" items={items} onRun={(id) => void run(id)} onClose={close} />;
 };

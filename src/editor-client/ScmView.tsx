@@ -9,10 +9,12 @@ import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { branchLabel, diffLines, refusalCopy, scmGroups, type DiffLine, type ScmCommit, type ScmFile, type ScmGroups, type ScmStatus, WRITE_HELD_NOTE, writeControls } from "./scmModel";
 import { ScmCommitBox, ScmStageButton, useScmWriter, type ScmWriter } from "./ScmWrite";
 import { ScmRowMenu, menuAt, type ScmMenuRequest } from "./ScmRowMenu";
+import { discardKindOf } from "./scmMenu";
 import type { EditorSession } from "./session";
 
 type Root = { id: string; label: string; missing?: boolean; allowEdits?: boolean };
-type Shown = { rel: string; staged: boolean; lines: DiffLine[] | null; error: string | null };
+// A commit's changes (SR13) carry its title and the hash as rel, which names no file row.
+type Shown = { rel: string; staged: boolean; lines: DiffLine[] | null; error: string | null; title?: string };
 type Props = { session: EditorSession; epoch: number };
 
 const GROUPS: { key: keyof ScmGroups; title: string; staged: boolean }[] = [
@@ -84,6 +86,16 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
     );
   }, [session.client, rootId]);
 
+  const showCommit = React.useCallback((commit: ScmCommit) => {
+    if (!rootId) return;
+    const title = `${commit.short} ${commit.subject}`;
+    setShown({ rel: commit.hash, staged: false, lines: null, error: null, title });
+    session.client.request("gitShow", { root: rootId, hash: commit.hash }).then(
+      (answer) => setShown({ rel: commit.hash, staged: false, lines: diffLines(typeof answer.text === "string" ? answer.text : ""), error: null, title }),
+      (refused: unknown) => setShown({ rel: commit.hash, staged: false, lines: null, error: refusalCopy(refused), title }),
+    );
+  }, [session.client, rootId]);
+
   const root = roots?.find((each) => each.id === rootId);
   const writes = writeControls(status?.canWrite === true, root?.allowEdits);
   const stager = writes === "shown" ? writer : null;
@@ -105,7 +117,7 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
           {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
           {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} onMenu={setMenu} /> : null}
           {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} onMenu={setMenu} />}
-          {menu && rootId ? <ScmRowMenu request={menu} session={session} rootId={rootId} stager={stager} onOpenChanges={showDiff} onNotice={setNotice} onClose={() => setMenu(null)} /> : null}
+          {menu && rootId ? <ScmRowMenu request={menu} session={session} rootId={rootId} stager={stager} onOpenChanges={showDiff} onOpenCommit={showCommit} onNotice={setNotice} onClose={() => setMenu(null)} /> : null}
         </>
       ) : null}
     </div>
@@ -141,7 +153,7 @@ const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager, onMenu 
               const current = shown?.rel === file.rel && shown.staged === group.staged;
               return (
                 <li key={file.rel} className="flex items-center">
-                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)} onContextMenu={(event) => { event.preventDefault(); onMenu({ ...menuAt(event), file, staged: group.staged, code: codeOf(file, group.staged) }); }}>
+                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)} onContextMenu={(event) => { event.preventDefault(); onMenu({ ...menuAt(event), file, staged: group.staged, code: codeOf(file, group.staged), discard: discardKindOf(group.key) }); }}>
                     <span className="min-w-0 flex-1 truncate">{file.from ? `${file.from} → ${file.rel}` : file.rel}</span>
                     <span className="shrink-0 font-mono text-[var(--osio-fg-muted)]">{codeOf(file, group.staged)}</span>
                   </button>
@@ -163,9 +175,9 @@ function codeOf(file: ScmFile, staged: boolean): string {
 }
 
 const ScmDiff: React.FC<{ shown: Shown; onClose(): void }> = ({ shown, onClose }) => (
-  <section data-scm-diff={shown.rel} aria-label={`Changes in ${shown.rel}`} className="flex min-h-0 flex-1 flex-col border-t border-[var(--osio-border-default)]">
+  <section data-scm-diff={shown.rel} aria-label={`Changes in ${shown.title ?? shown.rel}`} className="flex min-h-0 flex-1 flex-col border-t border-[var(--osio-border-default)]">
     <div className="flex shrink-0 items-center gap-2 px-2 py-1">
-      <span className="min-w-0 flex-1 truncate font-semibold">{shown.rel}{shown.staged ? " (staged)" : ""}</span>
+      <span className="min-w-0 flex-1 truncate font-semibold">{shown.title ?? shown.rel}{shown.staged ? " (staged)" : ""}</span>
       <button type="button" className="shrink-0 rounded-sm px-1 hover:bg-[var(--osio-bg-hover)]" onClick={onClose}>Close</button>
     </div>
     {shown.error ? <p role="status" className="px-2 text-[var(--osio-fg-muted)]">{shown.error}</p> : null}

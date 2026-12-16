@@ -12,7 +12,7 @@ import type { EditorSession } from "./session";
 export type ScmWriter = {
   busy: boolean;
   /** One write, then a fresh read; a refusal becomes the panel's notice. */
-  run(op: "gitStage" | "gitUnstage" | "gitCommit", fields: Record<string, unknown>): Promise<Record<string, unknown> | null>;
+  run(op: "gitStage" | "gitUnstage" | "gitCommit" | "gitDiscard", fields: Record<string, unknown>): Promise<Record<string, unknown> | null>;
 };
 
 export function useScmWriter(session: EditorSession, rootId: string | null, onDone: () => void, onNotice: (line: string | null) => void): ScmWriter {
