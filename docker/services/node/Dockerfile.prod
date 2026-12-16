@@ -30,6 +30,7 @@ COPY scripts/bridge-cover-rules.mjs ./scripts/bridge-cover-rules.mjs
 COPY scripts/bridge-background-rules.mjs ./scripts/bridge-background-rules.mjs
 COPY scripts/bridge-workspace-backgrounds.mjs ./scripts/bridge-workspace-backgrounds.mjs
 COPY scripts/bridge-custom-app-rules.mjs ./scripts/bridge-custom-app-rules.mjs
+COPY scripts/bridge-app-widget-rules.mjs ./scripts/bridge-app-widget-rules.mjs
 # The default look (ASAP) and its compiler are shared with build-tokens.mjs, which writes the
 # first-paint block of index.html from them (src/shared/config/defaultLook.ts imports both).
 COPY scripts/tokens/defaultLook.mjs ./scripts/tokens/defaultLook.mjs

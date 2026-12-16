@@ -84,9 +84,22 @@ export async function createCustomApp(body: CustomAppBody): Promise<{ ok: true; 
   }
 }
 
-/** Owner-only update of a draft app's title / icon / properties. */
-export async function updateApp(id: string, patch: { title?: string; icon?: string; properties?: PagePropertyEntry[] }): Promise<PageEntry | null> {
-  return api.patch<PageEntry>(`/api/marketplace/apps/${id}`, patch, getActivePageJwt() ?? undefined).catch(() => null);
+interface AppPatch { title?: string; icon?: string; properties?: PagePropertyEntry[] }
+
+/** Owner-only update of an app's title / icon / properties. A refusal carries the bridge's own
+ *  words (an address or a widget it will not store), which the editor shows as they are. */
+export async function saveApp(id: string, patch: AppPatch): Promise<{ ok: true; app: PageEntry } | { ok: false; message: string }> {
+  try {
+    return { ok: true, app: await api.patch<PageEntry>(`/api/marketplace/apps/${id}`, patch, getActivePageJwt() ?? undefined) };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The app could not be saved." };
+  }
+}
+
+/** `saveApp` for a caller that only needs to know whether it worked. */
+export async function updateApp(id: string, patch: AppPatch): Promise<PageEntry | null> {
+  const saved = await saveApp(id, patch);
+  return saved.ok ? saved.app : null;
 }
 
 /**

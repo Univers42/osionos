@@ -13,6 +13,8 @@
 import type { PageEntry } from "@/entities/page";
 
 import { IS_LOCAL_FILES_EDITION } from "@/shared/api/client";
+import { APP_WIDGET_LIMITS } from "../../../../scripts/bridge-app-widget-rules.mjs";
+
 import { healthPathOf, readEndpoints, type AppEndpoint } from "./appEndpoints";
 
 /** Fixed ids of the shared, system-owned global marketplace (must match the seed). */
@@ -73,7 +75,7 @@ export interface AppMeta {
 }
 
 function isTileSize(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= 12;
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= APP_WIDGET_LIMITS.span;
 }
 
 function readWidget(raw: unknown): { path: string; w: number; h: number } | null {

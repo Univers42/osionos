@@ -26,6 +26,7 @@ import { readLinkEdges } from './bridge-graph-edges.mjs';
 import { overviewRequest, mergeGraphs } from './bridge-graph-data.mjs';
 import { pkColumnForEngine, recordNoteId, recordNotePageBody, recordNoteRefresh, recordSubitemNoteBody } from './bridge-records.mjs';
 import { customAppProperties, customAppWrite, isCustomAppProperties } from './bridge-custom-app-rules.mjs';
+import { hostsOf } from './bridge-app-widget-rules.mjs';
 import { resetApprovalsOnAddressChange } from './bridge-app-approvals.mjs';
 import { MARKETPLACE_WORKSPACE_ID, canChangePageSharing, canReadAsNonMember, canReadPageRow, canReadPageRowAsMember, ownerHoldsPage, pageVisibility, sameId, withoutForeignSharingChanges } from './bridge-page-read.mjs';
 import { pageContentText, pagePublishText } from './bridge-page-text.mjs';
@@ -219,6 +220,12 @@ export function configFromEnv(env = process.env) {
 		appUrl,
 		callbackPath: env.OSIONOS_BRIDGE_CALLBACK_PATH ?? '/',
 		allowedOrigin: env.OSIONOS_ALLOWED_ORIGIN ?? appUrl,
+		// The hosts this deployment is served from, the bridge's own included: an app's widget is
+		// never framed from one of their sites (apps-os AO58). OSIONOS_OWN_SITES names any other.
+		ownHosts: hostsOf([
+			appUrl, env.OSIONOS_ALLOWED_ORIGIN, env.PUBLIC_OSIONOS_APP_URL, env.OSIONOS_BAAS_URL, env.PUBLIC_BAAS_URL,
+			env.OSIONOS_OAUTH_REDIRECT_URI, ...String(env.OSIONOS_OWN_SITES ?? '').split(','),
+		]),
 		sharedSecret: env.OSIONOS_BRIDGE_SHARED_SECRET ?? '',
 		appSessionSecret: env.OSIONOS_APP_SESSION_SECRET ?? '',
 		// Google OAuth for the Connections catalog `live` apps. Reuses the same
@@ -3472,8 +3479,8 @@ async function handleMarketplaceUpdate(appId, request, response, config, fetchIm
 }
 
 /** customAppWrite (ADR 0087 RL22/RL23) as a thrown status, for the two paths that write an app row. */
-function customAppPatch(storedRow, patch) {
-	const result = customAppWrite(storedRow, patch);
+function customAppPatch(storedRow, patch, config) {
+	const result = customAppWrite(storedRow, patch, { ownHosts: config.ownHosts });
 	if (!result.ok) throw Object.assign(new Error(result.message), { status: result.status });
 	return result.patch;
 }
@@ -3493,7 +3500,7 @@ async function marketplacePagePayload(existing, payload, config, fetchImpl, chan
  * address change voids (apps-os AO52), reset and audited before the row itself is written.
  */
 async function appRowPatch(storedRow, patch, { pg, env, config, request, session }) {
-	const body = customAppPatch(storedRow, patch);
+	const body = customAppPatch(storedRow, patch, config);
 	await resetApprovalsOnAddressChange({ pg, config, env }, { session, request, app: storedRow, nextProperties: body.properties });
 	return body;
 }
