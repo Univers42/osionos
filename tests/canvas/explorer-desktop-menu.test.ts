@@ -132,7 +132,7 @@ test("the desktop menu names each item, and a held item is aria-disabled and poi
 
 test("the desktop menu of an open folder with edits on has nothing disabled", () => {
   const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
-  assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Start Live Server", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
+  assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Start Live Server", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Hide Dot Files", "Make read-only"]);
   assert.doesNotMatch(html, /aria-disabled/);
 });
 

@@ -1,5 +1,5 @@
 // A root's file operations, for the tree. The same core the cloud workspace uses, over the disk.
-import { createDiskProvider, DISK_SCHEME, type DiskProvider } from "../features/ide/vfs/diskProvider";
+import { createDiskProvider, DISK_SCHEME, type DiskListing, type DiskProvider } from "../features/ide/vfs/diskProvider";
 import { isFsError } from "../features/ide/vfs/errors";
 import type { MountTable } from "../features/ide/vfs/types";
 import type { NodeFsClient } from "../features/ide/vfs/nodeFsClient";
@@ -10,8 +10,8 @@ import { joinRel, parentOf } from "../features/ide/model/workspacePath";
 const uriOf = (rootId: string, rel: string): string =>
   `${DISK_SCHEME}://${rootId}/${rel.split("/").filter(Boolean).map(encodeURIComponent).join("/")}`;
 
-export function createDiskOps(client: NodeFsClient, rootId: string): { ops: WorkspaceFileOps; provider: DiskProvider } {
-  const provider = createDiskProvider(client, rootId);
+export function createDiskOps(client: NodeFsClient, rootId: string, listing: DiskListing = {}): { ops: WorkspaceFileOps; provider: DiskProvider } {
+  const provider = createDiskProvider(client, rootId, listing);
   const mounts: MountTable = {
     resolve: (uri) => ({ provider, path: parseVPath(uri) }),
     mounts: () => [{ scheme: DISK_SCHEME, authority: rootId, provider }],

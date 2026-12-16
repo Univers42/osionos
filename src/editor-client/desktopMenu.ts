@@ -14,12 +14,13 @@ export const HELD = {
 
 export type DesktopMenuItemId =
   | "open" | "openToSide" | "preview" | "livePreview" | "openInBrowser" | "previewFull" | "newFile" | "newFolder" | "reveal" | "openTerminal" | "serveStart" | "cut" | "copy" | "paste" | "duplicate"
-  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
+  | "copyPath" | "copyRelPath" | "rename" | "delete" | "collapse" | "dotFiles" | "allowEdits" | "makeFileReadOnly" | "makeReadOnly";
 export type DesktopMenuItem = { id: DesktopMenuItemId; label: string; group: number; disabled: boolean; reason?: string };
 /** A machine's folder has no local item to reveal and no shell grant; a read-only one (Windows, LF49) takes no write. */
 export type MenuRoot = { kind: "local" | "machine"; readOnly: boolean };
 export type MenuOs = HostOs;
-type MenuAt = { row: boolean; file?: boolean; name?: string; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs };
+/** `dotHidden`: the Explorer's dot-file switch is on (asap #247). */
+type MenuAt = { row: boolean; file?: boolean; name?: string; held: string | null; edits: boolean; root?: MenuRoot; os?: MenuOs; dotHidden?: boolean };
 
 /** The items main runs from root + rel; they write nothing on disk, so the edits gate does not hold them. */
 export const HOST_ITEMS: readonly DesktopMenuItemId[] = ["reveal", "openTerminal", "serveStart", "copyPath", "copyRelPath", "openInBrowser"];
@@ -60,6 +61,8 @@ const ROWS: Row[] = [
   { id: "rename", group: 4, label: () => "Rename", shows: (at) => at.row && writable(at), held: true },
   { id: "delete", group: 4, label: () => "Delete", shows: (at) => at.row && writable(at), held: true },
   { id: "collapse", group: 5, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
+  // asap #247: one switch for every tree; it changes what is listed, never what is on disk.
+  { id: "dotFiles", group: 5, label: (at) => (at.dotHidden ? "Show Dot Files" : "Hide Dot Files"), shows: (at) => !at.row },
   { id: "allowEdits", group: 5, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
   { id: "makeFileReadOnly", group: 5, label: () => "Make file read-only", shows: (at) => at.row && at.file && at.edits && local(at) && writable(at), held: true },
   // The whole folder's switch, so only where the menu is about the folder: never on a row (asap #238).
@@ -77,7 +80,7 @@ export function heldReason(state: { edits: boolean }): string | null {
  *  while edits are on, which main does with no box, on the area and header only, or Allow edits…,
  *  which main asks its owner about, on rows too. */
 export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
-  const full: Required<MenuAt> = { ...at, file: at.file ?? false, name: at.name ?? "", root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };
+  const full: Required<MenuAt> = { ...at, file: at.file ?? false, name: at.name ?? "", root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs(), dotHidden: at.dotHidden ?? false };
   return ROWS.filter((row) => row.shows(full)).map((row) => {
     const item: DesktopMenuItem = { id: row.id, label: row.label(full), group: row.group, disabled: false };
     return row.held && full.held !== null ? { ...item, disabled: true, reason: full.held } : item;
