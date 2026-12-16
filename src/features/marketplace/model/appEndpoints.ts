@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { normalizeAppAddress } from "../../../../scripts/bridge-custom-app-rules.mjs";
+import { APP_ADDRESS_LIMITS, normalizeAppAddress } from "../../../../scripts/bridge-custom-app-rules.mjs";
 
 export type EndpointClass = "loopback" | "lan" | "tailnet" | "public" | "named";
 
@@ -30,8 +30,6 @@ interface EndpointOptions {
   allowLocal?: boolean;
 }
 
-const MAX_ENDPOINTS = 8;
-const HEALTH_PATH_MAX_LENGTH = 256;
 // A reserved invalid TLD: parsing a healthPath against it can never reach a real host.
 const HEALTH_PATH_BASE = "https://healthpath.invalid";
 
@@ -60,7 +58,7 @@ function isSingleSlashPath(path: string): boolean {
 
 /** AO18: a healthPath is a path on the endpoint's own origin, never an address of its own. */
 export function healthPathOf(raw: unknown): string | null {
-  if (typeof raw !== "string" || raw.length === 0 || raw.length > HEALTH_PATH_MAX_LENGTH) return null;
+  if (typeof raw !== "string" || raw.length === 0 || raw.length > APP_ADDRESS_LIMITS.healthPath) return null;
   if (!isSingleSlashPath(raw)) return null;
   let decoded: string;
   try {
@@ -107,7 +105,7 @@ function primaryEndpoints(launchUrl: string, options?: EndpointOptions): AppEndp
 
 /**
  * The stored `endpoints` property as the app's ordered address list (AO14): refused entries
- * drop, duplicate origins keep the first, at most 8 survive in order. A record with no
+ * drop, duplicate origins keep the first, at most APP_ADDRESS_LIMITS.endpoints survive in order. A record with no
  * surviving entry reads as one `primary` endpoint equal to its launchUrl, or none when the
  * launchUrl is refused too — a v1 record is never rewritten to be read.
  */
@@ -116,7 +114,7 @@ export function readEndpoints(rawEndpoints: unknown, launchUrl: string, options?
   const kept: AppEndpoint[] = [];
   const origins = new Set<string>();
   for (const entry of entries) {
-    if (kept.length >= MAX_ENDPOINTS) break;
+    if (kept.length >= APP_ADDRESS_LIMITS.endpoints) break;
     const endpoint = readEntry(entry, kept.length, options);
     if (endpoint === null || origins.has(endpoint.origin)) continue;
     origins.add(endpoint.origin);

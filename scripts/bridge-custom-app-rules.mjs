@@ -175,9 +175,13 @@ export function customAppProperties(launchUrl) {
 	return { ok: true, displayHost: address.displayHost, properties: withValues([], { custom: true, launchKind: 'external', launchUrl: address.url }) };
 }
 
-const MAX_ENDPOINTS = 8;
-const MAX_LABEL_LENGTH = 200;
-const MAX_HEALTH_PATH_LENGTH = 256;
+/**
+ * The one table of sizes an app's address list may take, read by this write policy and by the
+ * app's reader (appEndpoints.ts), so the two can never disagree and no message repeats a number.
+ * Caveat: `endpoints` bounds the routes one app is tried on (loopback, LAN, tailnet, public and a
+ * few spares); an app that needs more is several apps, or a load balancer's one address.
+ */
+export const APP_ADDRESS_LIMITS = Object.freeze({ endpoints: 8, label: 200, healthPath: 256 });
 const ENDPOINT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** scope has no meaning before S4 (AO13); localOnly is only ever written by the device's own main (AO15). */
 function stripPolicyKeys(properties, extra = []) {
@@ -198,19 +202,19 @@ function cleanEndpointEntry(raw, opts) {
 	if (raw.label !== undefined) {
 		if (typeof raw.label !== 'string') return { ok: false, message: 'An address label is text.' };
 		const label = raw.label.trim();
-		if (label.length > MAX_LABEL_LENGTH) return { ok: false, message: 'An address label is at most 200 characters.' };
+		if (label.length > APP_ADDRESS_LIMITS.label) return { ok: false, message: `An address label is at most ${APP_ADDRESS_LIMITS.label} characters.` };
 		if (label) entry.label = label;
 	}
 	// Stored as given: the app applies AO18's path rules at read time, not the write policy.
 	if (raw.healthPath !== undefined) {
-		if (typeof raw.healthPath !== 'string' || raw.healthPath.length > MAX_HEALTH_PATH_LENGTH) return { ok: false, message: 'A health path is text of at most 256 characters.' };
+		if (typeof raw.healthPath !== 'string' || raw.healthPath.length > APP_ADDRESS_LIMITS.healthPath) return { ok: false, message: `A health path is text of at most ${APP_ADDRESS_LIMITS.healthPath} characters.` };
 		entry.healthPath = raw.healthPath;
 	}
 	return { ok: true, entry };
 }
 
 function cleanEndpointList(raw, opts) {
-	if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ENDPOINTS) return { ok: false, message: 'An app has between 1 and 8 addresses.' };
+	if (!Array.isArray(raw) || raw.length < 1 || raw.length > APP_ADDRESS_LIMITS.endpoints) return { ok: false, message: `An app has between 1 and ${APP_ADDRESS_LIMITS.endpoints} addresses.` };
 	const entries = [];
 	for (const item of raw) {
 		const cleaned = cleanEndpointEntry(item, opts);
