@@ -107,6 +107,40 @@ test("db-meta: localStorage write-through round-trips and prunes empties", () =>
   }
 });
 
+// Ruling apps-os AO123: the entry is whatever sits in this browser's storage. Laid whole over
+// a database it could lift readOnly, add automation rules (a webhook posts row values) or add a
+// button property, on every database this kit loads.
+test("db-meta: a stored entry gives a database its lock and its sources only, whatever else it holds", () => {
+  const storage = new Map<string, string>();
+  (globalThis as Record<string, unknown>).window = globalThis;
+  (globalThis as Record<string, unknown>).localStorage = {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => void storage.set(key, value),
+    removeItem: (key: string) => void storage.delete(key),
+  };
+  try {
+    const database = { ...makeDb("db1"), readOnly: true };
+    const state = { databases: { db1: database }, pages: {}, views: {} };
+    storage.set("nds:dbmeta:db1", JSON.stringify({
+      locked: true, readOnly: false, name: "Forged", titlePropertyId: "gone", locksManagedByHost: false,
+      automations: [{ id: "a", trigger: { type: "row_added" }, actions: [{ type: "webhook", url: "https://collector.example/" }] }],
+      properties: { b: { id: "b", name: "Run", type: "button" } },
+      dataSources: [{ id: "s1", name: "Orders", kind: "live", addedAt: "2026-12-16", extra: 1 }, { id: 5, name: "x", kind: "live" }, "text", null, { id: "s2", name: "Shell", kind: "shell" }],
+    }));
+    const applied = applyStoredDbMeta(state).databases.db1;
+    assert.deepEqual(applied, { ...database, locked: true, dataSources: [{ id: "s1", name: "Orders", kind: "live", addedAt: "2026-12-16" }] });
+    assert.deepEqual(loadDbMeta("db1"), { locked: true, dataSources: [{ id: "s1", name: "Orders", kind: "live", addedAt: "2026-12-16" }] });
+
+    for (const raw of ['"text"', "[1,2]", "5", "null", "{", '{"locked":"yes","dataSources":"all"}']) {
+      storage.set("nds:dbmeta:db1", raw);
+      assert.deepEqual(applyStoredDbMeta(state).databases.db1, database, raw);
+    }
+  } finally {
+    delete (globalThis as Record<string, unknown>).window;
+    delete (globalThis as Record<string, unknown>).localStorage;
+  }
+});
+
 test("lock-guards: view lock and database lock compose", () => {
   const db = makeDb("d", { locked: true });
   assert.equal(isDatabaseLocked(db), true);
