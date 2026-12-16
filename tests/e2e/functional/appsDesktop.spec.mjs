@@ -48,7 +48,7 @@ test.describe("the Apps desktop", () => {
     await expect(sheet).toBeHidden();
     await expect(page.getByRole("heading", { name: /Private/ })).toContainText("1");
     const tile = page.getByRole("link", { name: /Home router/ });
-    await expect(tile).toHaveAttribute("href", "https://192.168.1.20:8123/");
+    await expect(tile).toHaveAttribute("href", "http://192.168.1.20:8123/");
     await expect(tile).toHaveAttribute("target", "_blank");
     await expect(tile).toHaveAttribute("rel", "noopener noreferrer");
     await page.getByRole("searchbox", { name: "Search apps" }).fill("zzz");

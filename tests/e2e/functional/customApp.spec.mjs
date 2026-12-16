@@ -54,14 +54,14 @@ test.describe("adding a custom Link app", () => {
     await expect(sheet(page).getByRole("radio", { name: /Link/ })).toBeChecked();
     await typeInto(page, "Name", "Home router");
     await typeInto(page, "Address", "192.168.1.20:8123");
-    await expect(sheet(page).getByText(/Opens 192\.168\.1\.20:8123 — a private address/)).toBeVisible();
+    await expect(sheet(page).getByText(/Opens http:\/\/192\.168\.1\.20:8123 — a private address.*Not encrypted/)).toBeVisible();
     await sheet(page).getByRole("button", { name: "Add app", exact: true }).click();
     await expect(sheet(page)).toBeHidden();
-    expect(posts).toEqual([{ title: "Home router", custom: true, launchUrl: "https://192.168.1.20:8123/" }]);
+    expect(posts).toEqual([{ title: "Home router", custom: true, launchUrl: "http://192.168.1.20:8123/" }]);
     const panel = page.getByRole("navigation", { name: "Marketplace" });
     await expect(panel.getByText("Your apps")).toBeVisible();
     const link = panel.getByRole("link", { name: /Home router/ });
-    await expect(link).toHaveAttribute("href", "https://192.168.1.20:8123/");
+    await expect(link).toHaveAttribute("href", "http://192.168.1.20:8123/");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(link).toHaveAttribute("rel", "noopener noreferrer");
     await expect(link.getByText("Private", { exact: true })).toBeVisible();
