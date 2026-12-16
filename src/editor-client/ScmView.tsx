@@ -1,5 +1,6 @@
 // Source Control for this computer's folders (groot ADR 0109 U3): one root's branch, its changed files
-// in the groups VS Code shows, a file's diff on a click, and the recent log. Main runs git and answers
+// in the groups VS Code shows, a file's diff on a click, the recent log, and a right-click menu on a file or a
+// commit (ScmRowMenu, asap #236). Main runs git and answers
 // only parsed fields and a why; nothing here sees git's own words or a path outside the root (LF25).
 import { GitBranch, RefreshCw } from "lucide-react";
 import React from "react";
@@ -7,6 +8,7 @@ import React from "react";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import { branchLabel, diffLines, refusalCopy, scmGroups, type DiffLine, type ScmCommit, type ScmFile, type ScmGroups, type ScmStatus, WRITE_HELD_NOTE, writeControls } from "./scmModel";
 import { ScmCommitBox, ScmStageButton, useScmWriter, type ScmWriter } from "./ScmWrite";
+import { ScmRowMenu, menuAt, type ScmMenuRequest } from "./ScmRowMenu";
 import type { EditorSession } from "./session";
 
 type Root = { id: string; label: string; missing?: boolean; allowEdits?: boolean };
@@ -36,6 +38,7 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
   const [shown, setShown] = React.useState<Shown | null>(null);
   const [reads, setReads] = React.useState(0);
   const [notice, setNotice] = React.useState<string | null>(null);
+  const [menu, setMenu] = React.useState<ScmMenuRequest | null>(null);
   const refresh = React.useCallback(() => setReads((count) => count + 1), []);
   const writer = useScmWriter(session, rootId, refresh, setNotice);
 
@@ -95,13 +98,14 @@ export const ScmView: React.FC<Props> = ({ session, epoch }) => {
       ) : null}
       {roots?.length ? (
         <>
-          <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); }} status={status} onRefresh={refresh} />
+          <ScmHeader roots={roots} rootId={rootId} onRoot={(id) => { setRootId(id); setShown(null); setNotice(null); setMenu(null); }} status={status} onRefresh={refresh} />
           {error ? <p role="status" className="px-2 py-2 text-[var(--osio-fg-muted)]">{error}</p> : null}
           {status && writes === "shown" ? <ScmCommitBox writer={writer} hasStaged={status.files.some((file) => !file.conflict && file.x !== "." && file.x !== "?")} /> : null}
           {status && writes === "ask" ? <p className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{WRITE_HELD_NOTE}</p> : null}
           {notice ? <p role="status" data-scm-notice="" className="px-2 py-1.5 text-[var(--osio-fg-muted)]">{notice}</p> : null}
-          {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} /> : null}
-          {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} />}
+          {status ? <ScmFiles status={status} shown={shown} onOpen={showDiff} stager={stager} onMenu={setMenu} /> : null}
+          {shown ? <ScmDiff shown={shown} onClose={() => setShown(null)} /> : <ScmLog commits={log} onMenu={setMenu} />}
+          {menu && rootId ? <ScmRowMenu request={menu} session={session} rootId={rootId} stager={stager} onOpenChanges={showDiff} onNotice={setNotice} onClose={() => setMenu(null)} /> : null}
         </>
       ) : null}
     </div>
@@ -122,9 +126,9 @@ const ScmHeader: React.FC<HeaderProps> = ({ roots, rootId, onRoot, status, onRef
   </div>
 );
 
-type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void; stager: ScmWriter | null };
+type FilesProps = { status: ScmStatus; shown: Shown | null; onOpen(file: ScmFile, staged: boolean): void; stager: ScmWriter | null; onMenu(request: ScmMenuRequest): void };
 
-const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager }) => {
+const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager, onMenu }) => {
   const groups = scmGroups(status.files);
   if (status.files.length === 0) return <p className="px-2 py-2 text-[var(--osio-fg-muted)]">No changes.</p>;
   return (
@@ -137,7 +141,7 @@ const ScmFiles: React.FC<FilesProps> = ({ status, shown, onOpen, stager }) => {
               const current = shown?.rel === file.rel && shown.staged === group.staged;
               return (
                 <li key={file.rel} className="flex items-center">
-                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)}>
+                  <button type="button" data-scm-file={file.rel} aria-current={current || undefined} className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-0.5 text-left hover:bg-[var(--osio-bg-hover)] ${current ? "bg-[var(--osio-bg-hover)]" : ""}`} onClick={() => onOpen(file, group.staged)} onContextMenu={(event) => { event.preventDefault(); onMenu({ ...menuAt(event), file, staged: group.staged, code: codeOf(file, group.staged) }); }}>
                     <span className="min-w-0 flex-1 truncate">{file.from ? `${file.from} → ${file.rel}` : file.rel}</span>
                     <span className="shrink-0 font-mono text-[var(--osio-fg-muted)]">{codeOf(file, group.staged)}</span>
                   </button>
@@ -174,12 +178,13 @@ const ScmDiff: React.FC<{ shown: Shown; onClose(): void }> = ({ shown, onClose }
   </section>
 );
 
-const ScmLog: React.FC<{ commits: ScmCommit[] }> = ({ commits }) => (
+const ScmLog: React.FC<{ commits: ScmCommit[]; onMenu(request: ScmMenuRequest): void }> = ({ commits, onMenu }) => (
   <section aria-label="History" data-scm-log="" className="min-h-0 flex-1 overflow-y-auto border-t border-[var(--osio-border-default)] py-1">
     <h3 className="px-2 pt-1 font-semibold uppercase tracking-wide text-[var(--osio-fg-muted)]">History</h3>
     <ul>
       {commits.map((commit) => (
-        <li key={commit.hash} className="flex items-baseline gap-2 px-2 py-0.5" title={`${commit.author} · ${new Date(commit.time * 1000).toLocaleString()}`}>
+        // Focusable so the menu key opens Copy Commit Id from the keyboard too.
+        <li key={commit.hash} tabIndex={0} data-scm-commit-row={commit.short} onContextMenu={(event) => { event.preventDefault(); onMenu({ ...menuAt(event), commit }); }} className="flex items-baseline gap-2 px-2 py-0.5 hover:bg-[var(--osio-bg-hover)] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--osio-accent)]" title={`${commit.author} · ${new Date(commit.time * 1000).toLocaleString()}`}>
           <span className="shrink-0 font-mono text-[var(--osio-fg-muted)]">{commit.short}</span>
           <span className="min-w-0 flex-1 truncate">{commit.subject}</span>
         </li>
