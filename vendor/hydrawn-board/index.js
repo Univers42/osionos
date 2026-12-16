@@ -4870,11 +4870,11 @@ function q5() {
     wv();
 }
 const Y5 = -7169;
-function zt(t, e) {
+function Ot(t, e) {
   t.f = t.f & Y5 | e;
 }
 function Ru(t) {
-  (t.f & zn) !== 0 || t.deps === null ? zt(t, Kt) : zt(t, Zn);
+  (t.f & zn) !== 0 || t.deps === null ? Ot(t, Kt) : Ot(t, Zn);
 }
 function kv(t) {
   if (t !== null)
@@ -4885,7 +4885,7 @@ function kv(t) {
       ));
 }
 function Sv(t, e, n) {
-  (t.f & Bt) !== 0 ? e.add(t) : (t.f & Zn) !== 0 && n.add(t), kv(t.deps), zt(t, Kt);
+  (t.f & Bt) !== 0 ? e.add(t) : (t.f & Zn) !== 0 && n.add(t), kv(t.deps), Ot(t, Kt);
 }
 let Es = !1;
 function X5(t) {
@@ -5124,7 +5124,7 @@ function Nu(t) {
 function Cv(t) {
   var e = Nu(t);
   if (!t.equals(e) && (t.wv = Vv(), (!Qe?.is_fork || t.deps === null) && (Qe !== null ? (Qe.capture(t, e, !0), kc?.capture(t, e, !0)) : t.v = e, t.deps === null))) {
-    zt(t, Kt);
+    Ot(t, Kt);
     return;
   }
   mr || (Hn !== null ? (Hu() || Qe?.is_fork) && Hn.set(t, e) : Ru(t));
@@ -5265,18 +5265,18 @@ class Ur {
     if (r) {
       this.#f.delete(e);
       for (var o of r.d)
-        zt(o, Bt), n(o);
+        Ot(o, Bt), n(o);
       for (o of r.m)
-        zt(o, Zn), n(o);
+        Ot(o, Zn), n(o);
     }
     this.#v.add(e);
   }
   #m() {
     this.#t = !0, vh++ > 1e3 && (this.#p(), iS());
     for (const c of this.#c)
-      this.#u.delete(c), zt(c, Bt), this.schedule(c);
+      this.#u.delete(c), Ot(c, Bt), this.schedule(c);
     for (const c of this.#u)
-      zt(c, Zn), this.schedule(c);
+      Ot(c, Zn), this.schedule(c);
     const e = this.#o;
     this.#o = [], this.apply();
     var n = Ao = [], r = [], o = js = [];
@@ -5386,7 +5386,7 @@ class Ur {
               /** @type {Effect} */
               l
             );
-            i & (zo | Un) && !this.async_deriveds.has(a) && (this.#u.delete(a), zt(a, Bt), this.schedule(a));
+            i & (zo | Un) && !this.async_deriveds.has(a) && (this.#u.delete(a), Ot(a, Bt), this.schedule(a));
           }
         }
     };
@@ -5483,7 +5483,7 @@ class Ur {
           }).map(([h]) => h);
           if (u.length > 0)
             for (const h of this.#g)
-              (h.f & (vn | dn | na)) === 0 && Bu(h, u, l) && ((h.f & (zo | Un)) !== 0 ? (zt(h, Bt), d.schedule(h)) : d.#c.add(h));
+              (h.f & (vn | dn | na)) === 0 && Bu(h, u, l) && ((h.f & (zo | Un)) !== 0 ? (Ot(h, Bt), d.schedule(h)) : d.#c.add(h));
           if (d.#o.length > 0 && !d.#d) {
             d.apply();
             for (var f of d.#o)
@@ -5642,7 +5642,7 @@ function Pv(t, e, n, r) {
         e,
         n,
         r
-      ) : (i & (zo | Un)) !== 0 && (i & Bt) === 0 && Bu(o, e, r) && (zt(o, Bt), ju(
+      ) : (i & (zo | Un)) !== 0 && (i & Bt) === 0 && Bu(o, e, r) && (Ot(o, Bt), ju(
         /** @type {Effect} */
         o
       ));
@@ -5674,13 +5674,13 @@ function ju(t) {
 }
 function Iv(t, e) {
   if (!((t.f & Ln) !== 0 && (t.f & Kt) !== 0)) {
-    (t.f & Bt) !== 0 ? e.d.push(t) : (t.f & Zn) !== 0 && e.m.push(t), zt(t, Kt);
+    (t.f & Bt) !== 0 ? e.d.push(t) : (t.f & Zn) !== 0 && e.m.push(t), Ot(t, Kt);
     for (var n = t.first; n !== null; )
       Iv(n, e), n = n.next;
   }
 }
 function Mv(t) {
-  zt(t, Kt);
+  Ot(t, Kt);
   for (var e = t.first; e !== null; )
     Mv(e), e = e.next;
 }
@@ -5734,7 +5734,7 @@ function Ko(t, e, n = null) {
 function aS() {
   Ov = !1;
   for (const t of ia) {
-    (t.f & Kt) !== 0 && zt(t, Zn);
+    (t.f & Kt) !== 0 && Ot(t, Zn);
     let e;
     try {
       e = is(t);
@@ -5753,7 +5753,7 @@ function zv(t, e, n) {
   if (r !== null)
     for (var o = r.length, i = 0; i < o; i++) {
       var a = r[i], l = a.f, c = (l & Bt) === 0;
-      if (c && zt(a, e), (l & na) !== 0)
+      if (c && Ot(a, e), (l & na) !== 0)
         ia.add(
           /** @type {Effect} */
           a
@@ -6048,7 +6048,7 @@ function Hu() {
 }
 function Aa(t) {
   const e = nr(Ta, null);
-  return zt(e, Kt), e.teardown = t, e;
+  return Ot(e, Kt), e.teardown = t, e;
 }
 function ht(t) {
   fS();
@@ -6198,7 +6198,7 @@ function sa(t) {
 }
 function Zv(t, e) {
   if ((t.f & Mu) === 0 && (t.f & dn) !== 0) {
-    t.f ^= dn, (t.f & Kt) === 0 && (zt(t, Bt), Ur.ensure().schedule(t));
+    t.f ^= dn, (t.f & Kt) === 0 && (Ot(t, Bt), Ur.ensure().schedule(t));
     for (var n = t.first; n !== null; ) {
       var r = n.next, o = (n.f & uo) !== 0 || (n.f & Ln) !== 0;
       Zv(n, o ? e : !1), n = r;
@@ -6264,7 +6264,7 @@ function is(t) {
     }
     (e & zn) !== 0 && // During time traveling we don't want to reset the status so that
     // traversal of the graph in the other batches still happens
-    Hn === null && zt(t, Kt);
+    Hn === null && Ot(t, Kt);
   }
   return !1;
 }
@@ -6278,7 +6278,7 @@ function Gv(t, e, n = !0) {
         i,
         e,
         !1
-      ) : e === i && (n ? zt(i, Bt) : (i.f & Kt) !== 0 && zt(i, Zn), ju(
+      ) : e === i && (n ? Ot(i, Bt) : (i.f & Kt) !== 0 && Ot(i, Zn), ju(
         /** @type {Effect} */
         i
       ));
@@ -6356,7 +6356,7 @@ function yS(t, e) {
       e
     );
     (i.f & zn) !== 0 && (i.f ^= zn, i.f &= ~fo), i.v !== Dt && Ru(i), i.ac !== null && ni(() => {
-      i.ac.abort(ns), i.ac = null, zt(i, Bt);
+      i.ac.abort(ns), i.ac = null, Ot(i, Bt);
     }), nS(i), Yi(i, 0);
   }
 }
@@ -6369,7 +6369,7 @@ function Yi(t, e) {
 function Jo(t) {
   var e = t.f;
   if ((e & vn) === 0) {
-    zt(t, Kt);
+    Ot(t, Kt);
     var n = nt, r = Us;
     nt = t, Us = (e & (Ln | vr)) === 0;
     try {
@@ -8319,6 +8319,26 @@ let Oc = class {
   deleteSelection() {
     _.drawengine_deleteSelection(this.__wbg_ptr);
   }
+  /**
+   * Stops the engine and gives back what the host handed it: the canvas, its context
+   * and the seven callbacks.
+   *
+   * Two things used to keep a destroyed engine alive for the life of the page, and with
+   * it the whole DOM tree the host had mounted around the canvas. Thirty mount/destroy
+   * cycles of one host kept 25 000 nodes (Univers42/draw-engine#9).
+   *
+   * - The pending frame was cancelled. Its callback is a `Closure::once_into_js` that
+   *   owns a strong handle on this cell, and such a closure is freed only by being
+   *   called. So the frame is left to run: it finds the engine disposed, paints nothing,
+   *   asks for no other frame, and is freed.
+   * - The canvas and the callbacks sit in wasm-bindgen's reference table, which the
+   *   garbage collector treats as a root. They lead back to the host, and the host holds
+   *   this object's JS wrapper, so the wrapper was never collected and never freed the
+   *   cell. Dropping them here breaks that cycle.
+   *
+   * What is left, the scene, goes when the wrapper is collected or the host calls
+   * `free()`. A call made after this one still answers from that scene.
+   */
   destroy() {
     _.drawengine_destroy(this.__wbg_ptr);
   }
@@ -9681,12 +9701,12 @@ function o9() {
         e._wbg_cb_unref();
       },
       __wbg_apply_3886db735292d1f0: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           return Reflect.apply(e, n, r);
         }, arguments);
       },
       __wbg_arc_e3bb5e0478f5d999: function() {
-        return Mt(function(e, n, r, o, i, a) {
+        return zt(function(e, n, r, o, i, a) {
           e.arc(n, r, o, i, a);
         }, arguments);
       },
@@ -9703,13 +9723,8 @@ function o9() {
         e.bezierCurveTo(n, r, o, i, a, l);
       },
       __wbg_call_6bcf8d3e20937e46: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           return e.call(n, r);
-        }, arguments);
-      },
-      __wbg_cancelAnimationFrame_4fc0f227c45abccf: function() {
-        return Mt(function(e, n) {
-          e.cancelAnimationFrame(n);
         }, arguments);
       },
       __wbg_clearRect_60e914c5e35403c7: function(e, n, r, o, i) {
@@ -9731,7 +9746,7 @@ function o9() {
         return e.complete;
       },
       __wbg_createElement_b9024dc5ba95ac27: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           return e.createElement(Re(n, r));
         }, arguments);
       },
@@ -9740,17 +9755,17 @@ function o9() {
         return We(n) ? 0 : tn(n);
       },
       __wbg_drawImage_528b1fef60ca83d0: function() {
-        return Mt(function(e, n, r, o, i, a) {
+        return zt(function(e, n, r, o, i, a) {
           e.drawImage(n, r, o, i, a);
         }, arguments);
       },
       __wbg_drawImage_a058067efeef931f: function() {
-        return Mt(function(e, n, r, o) {
+        return zt(function(e, n, r, o) {
           e.drawImage(n, r, o);
         }, arguments);
       },
       __wbg_ellipse_6bf2ec2f8845cba9: function() {
-        return Mt(function(e, n, r, o, i, a, l, c) {
+        return zt(function(e, n, r, o, i, a, l, c) {
           e.ellipse(n, r, o, i, a, l, c);
         }, arguments);
       },
@@ -9758,7 +9773,7 @@ function o9() {
         e.fillRect(n, r, o, i);
       },
       __wbg_fillText_9b463cd65b9c1016: function() {
-        return Mt(function(e, n, r, o, i) {
+        return zt(function(e, n, r, o, i) {
           e.fillText(Re(n, r), o, i);
         }, arguments);
       },
@@ -9769,7 +9784,7 @@ function o9() {
         e.fill(n);
       },
       __wbg_getContext_e0c05ffee530bdcf: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           const o = e.getContext(Re(n, r));
           return We(o) ? 0 : tn(o);
         }, arguments);
@@ -9784,7 +9799,7 @@ function o9() {
         return e.getMonth();
       },
       __wbg_get_989d0a1309644f2b: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           return Reflect.get(e, n);
         }, arguments);
       },
@@ -9828,7 +9843,7 @@ function o9() {
         e.lineTo(n, r);
       },
       __wbg_measureText_1733ac2408cd5f5e: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           return e.measureText(Re(n, r));
         }, arguments);
       },
@@ -9845,12 +9860,12 @@ function o9() {
         return new Uint8Array(e);
       },
       __wbg_new_271ea6bf8dae55cf: function() {
-        return Mt(function() {
+        return zt(function() {
           return new Path2D();
         }, arguments);
       },
       __wbg_new_766fc336a755bf11: function() {
-        return Mt(function() {
+        return zt(function() {
           return new Image();
         }, arguments);
       },
@@ -9880,12 +9895,12 @@ function o9() {
         return new Uint8Array(zc(e, n));
       },
       __wbg_new_with_path_string_a6c70c301cea56a3: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           return new Path2D(Re(e, n));
         }, arguments);
       },
       __wbg_new_with_u8_array_sequence_and_options_19dab14721682b5e: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           return new Blob(e, n);
         }, arguments);
       },
@@ -9918,7 +9933,7 @@ function o9() {
         e.rect(n, r, o, i);
       },
       __wbg_requestAnimationFrame_4988887658fcee2e: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           return e.requestAnimationFrame(n);
         }, arguments);
       },
@@ -9926,7 +9941,7 @@ function o9() {
         e.restore();
       },
       __wbg_roundRect_6350b7b8c0e3129c: function() {
-        return Mt(function(e, n, r, o, i, a) {
+        return zt(function(e, n, r, o, i, a) {
           e.roundRect(n, r, o, i, a);
         }, arguments);
       },
@@ -9934,17 +9949,17 @@ function o9() {
         e.save();
       },
       __wbg_setLineDash_533fe9be7e5b7502: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           e.setLineDash(n);
         }, arguments);
       },
       __wbg_setTransform_a79839e493a9863e: function() {
-        return Mt(function(e, n, r, o, i, a, l) {
+        return zt(function(e, n, r, o, i, a, l) {
           e.setTransform(n, r, o, i, a, l);
         }, arguments);
       },
       __wbg_set_a377297433dfea63: function() {
-        return Mt(function(e, n, r) {
+        return zt(function(e, n, r) {
           return Reflect.set(e, n, r);
         }, arguments);
       },
@@ -10010,7 +10025,7 @@ function o9() {
         e.stroke(n);
       },
       __wbg_toBlob_781834792cb24a84: function() {
-        return Mt(function(e, n) {
+        return zt(function(e, n) {
           e.toBlob(n);
         }, arguments);
       },
@@ -10089,7 +10104,7 @@ let Pi = null;
 function Ro() {
   return (Pi === null || Pi.byteLength === 0) && (Pi = new Uint8Array(_.memory.buffer)), Pi;
 }
-function Mt(t, e) {
+function zt(t, e) {
   try {
     return t.apply(this, e);
   } catch (n) {
@@ -10349,7 +10364,7 @@ function gm() {
   return Bl === null && (Bl = dm().then(() => {
   })), Bl;
 }
-function Ot(t, e) {
+function Mt(t, e) {
   try {
     return JSON.parse(t);
   } catch {
@@ -10359,7 +10374,7 @@ function Ot(t, e) {
 function A9(t, e) {
   if (e.onCameraChange) {
     const n = e.onCameraChange;
-    t.setOnCameraChange((r) => n(Ot(r, { x: 0, y: 0, scale: 1 })));
+    t.setOnCameraChange((r) => n(Mt(r, { x: 0, y: 0, scale: 1 })));
   }
   if (e.onToolChange) {
     const n = e.onToolChange;
@@ -10367,19 +10382,19 @@ function A9(t, e) {
   }
   if (e.onSelectionChange) {
     const n = e.onSelectionChange;
-    t.setOnSelectionChange((r) => n(Ot(r, [])));
+    t.setOnSelectionChange((r) => n(Mt(r, [])));
   }
   if (e.onRequestTextEdit) {
     const n = e.onRequestTextEdit;
     t.setOnRequestTextEdit((r) => {
-      const o = Ot(r, null);
+      const o = Mt(r, null);
       o && n(o);
     });
   }
   if (e.onRequestFrameRename) {
     const n = e.onRequestFrameRename;
     t.setOnRequestFrameRename((r) => {
-      const o = Ot(r, null);
+      const o = Mt(r, null);
       o && n(o);
     });
   }
@@ -10460,17 +10475,17 @@ class F9 {
     this.inner = new Oc(e.canvas), A9(this.inner, e);
   }
   get camera() {
-    return Ot(this.inner.cameraJson(), { x: 0, y: 0, scale: 1 });
+    return Mt(this.inner.cameraJson(), { x: 0, y: 0, scale: 1 });
   }
   /** Where the camera is headed: an eased move's end (a fit, a reveal) while one runs, else `camera`. */
   get cameraTarget() {
-    return Ot(this.inner.cameraTargetJson(), this.camera);
+    return Mt(this.inner.cameraTargetJson(), this.camera);
   }
   setScene(e) {
     this.inner.setSceneJson(JSON.stringify({ type: "osidraw", version: 1, elements: e.toArray() }));
   }
   getScene() {
-    const e = Ot(this.inner.exportJson(), {}).elements ?? [];
+    const e = Mt(this.inner.exportJson(), {}).elements ?? [];
     return new hm(e);
   }
   setTheme(e) {
@@ -10531,7 +10546,7 @@ class F9 {
    * outside those look identical until something is measured against the wrong guess.
    */
   paintStats() {
-    return Ot(this.inner.paintStatsJson(), { redraws: 0, scrolls: 0, reuses: 0 });
+    return Mt(this.inner.paintStatsJson(), { redraws: 0, scrolls: 0, reuses: 0 });
   }
   /** Move by a screenful, in page counts: `pageBy(0, -1)` is one page up. */
   pageBy(e, n) {
@@ -10554,7 +10569,7 @@ class F9 {
   }
   hitTest(e, n, r = 0) {
     const o = E9(() => this.inner.hitTest(e, n, r));
-    return o ? Ot(o, null) : null;
+    return o ? Mt(o, null) : null;
   }
   /**
    * Whether `(sx, sy)` lands inside the padded common bounding box of the current
@@ -10590,7 +10605,7 @@ class F9 {
    * moved or resized, so it moves on their screens too.
    */
   gestureElements() {
-    return Ot(this.inner.gestureElementsJson(), []);
+    return Mt(this.inner.gestureElementsJson(), []);
   }
   /**
    * Everything the engine and the host know about the current state, in one object.
@@ -10603,7 +10618,7 @@ class F9 {
    * call, it is all state that already exists.
    */
   debugSnapshot() {
-    return { ...Ot(
+    return { ...Mt(
       this.inner.debugSnapshotJson(),
       {}
     ), host: T9() };
@@ -10660,7 +10675,7 @@ class F9 {
     this.inner.setGridJson(JSON.stringify({ ...this.getGrid(), ...e }));
   }
   getGrid() {
-    return Ot(this.inner.getGridJson(), fm);
+    return Mt(this.inner.getGridJson(), fm);
   }
   /** Snapping to other elements while moving. Off by default, as in Excalidraw. */
   setObjectsSnap(e) {
@@ -10748,7 +10763,7 @@ class F9 {
     this.inner.setNextStyleJson(JSON.stringify(e));
   }
   getNextStyle() {
-    return Ot(this.inner.getNextStyleJson(), cr);
+    return Mt(this.inner.getNextStyleJson(), cr);
   }
   /** What the Shapes picker sets: which figure the tool draws next. Never restyles a
    *  selected figure — the inspector's own sides stepper and ratio slider do that. */
@@ -10756,13 +10771,13 @@ class F9 {
     this.inner.setNextFigureJson(JSON.stringify(e));
   }
   getNextFigure() {
-    return Ot(this.inner.getNextFigureJson(), _9);
+    return Mt(this.inner.getNextFigureJson(), _9);
   }
   getSelection() {
-    return Ot(this.inner.getSelectionJson(), []);
+    return Mt(this.inner.getSelectionJson(), []);
   }
   getSelectedElements() {
-    return Ot(this.inner.getSelectedElementsJson(), []);
+    return Mt(this.inner.getSelectedElementsJson(), []);
   }
   applyStyle(e) {
     this.inner.applyStyleJson(JSON.stringify(e));
@@ -11120,7 +11135,7 @@ class F9 {
   }
   /** Where the open text is and how it looks; null when none is open. */
   textEditLayout() {
-    return Ot(this.inner.textEditLayoutJson(), null);
+    return Mt(this.inner.textEditLayoutJson(), null);
   }
   /**
    * The text element `id` as it would be with `text` in it, without committing it —
@@ -11129,7 +11144,7 @@ class F9 {
    * text grows too. Null when `id` is not a text.
    */
   textPreview(e, n) {
-    return Ot(this.inner.textPreviewJson(e, n), null);
+    return Mt(this.inner.textPreviewJson(e, n), null);
   }
   /** The heads of the selected lines and arrows, and always of the next arrow drawn. */
   setArrowheads(e) {
@@ -11336,7 +11351,7 @@ class F9 {
       n.rings.lengths,
       n.rings.coords,
       o
-    ) : this.inner.vectorizeToPicture(e, n.dataUrl, o), a = Ot(
+    ) : this.inner.vectorizeToPicture(e, n.dataUrl, o), a = Mt(
       i,
       { refused: "malformed" }
     );
@@ -11344,7 +11359,7 @@ class F9 {
   }
   /** Everything the properties panel shows. Ask again when `styleRevision()` moves. */
   selectionStyle() {
-    return Ot(this.inner.selectionStyleJson(), pm);
+    return Mt(this.inner.selectionStyleJson(), pm);
   }
   /** Moves whenever `selectionStyle()` may have: selection, style, undo, a peer's edit. */
   styleRevision() {
@@ -11363,7 +11378,7 @@ class F9 {
   }
   /** How many live elements use each stroke or background colour. */
   colorCounts(e) {
-    return Ot(
+    return Mt(
       this.inner.colorCountsJson(e === "backgroundColor"),
       []
     );
@@ -11389,7 +11404,7 @@ class F9 {
   }
   /** The pending cluster, for host UI that needs it outside the canvas painter. */
   pendingFlowchartElements() {
-    return Ot(this.inner.pendingFlowchartElementsJson(), []);
+    return Mt(this.inner.pendingFlowchartElementsJson(), []);
   }
   /** Alt+Arrow: selects the connected node in that direction. Returns its id, if any. */
   flowchartNavigate(e) {
