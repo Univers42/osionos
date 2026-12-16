@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { onReveal, requestReveal, takeReveal } from "../../src/editor-client/fileReveal.ts";
+import { onReveal, requestFocus, requestReveal, takeReveal } from "../../src/editor-client/fileReveal.ts";
 
 test("an ask made before the editor is up waits for it, and is taken once", () => {
   requestReveal({ line: 12, col: 3 });
@@ -22,4 +22,25 @@ test("a later ask replaces an untaken one and wakes the listener", () => {
   requestReveal({ line: 2, col: 2 });
   assert.equal(heard, 2);
   takeReveal();
+});
+
+test("a request for focus wakes the listener without supplying a line", () => {
+  let heard = 0;
+  const stop = onReveal(() => { heard += 1; });
+  requestFocus();
+  stop();
+  assert.equal(heard, 1);
+  assert.equal(takeReveal(), null);
+});
+
+test("a later line reveal replaces a request for focus", () => {
+  requestFocus();
+  requestReveal({ line: 7, col: 2 });
+  assert.deepEqual(takeReveal(), { line: 7, col: 2 });
+});
+
+test("returning focus preserves an untaken line reveal", () => {
+  requestReveal({ line: 8, col: 4 });
+  requestFocus();
+  assert.deepEqual(takeReveal(), { line: 8, col: 4 });
 });

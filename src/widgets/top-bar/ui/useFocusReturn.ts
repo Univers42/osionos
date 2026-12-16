@@ -13,7 +13,7 @@
 import { useRef, type FocusEvent, type RefObject } from "react";
 import { useBlockSelection } from "@/features/block-editor/model/blockSelectionStore";
 import type { MenuAction } from "../model/menuTypes";
-import { rememberEditableFocus, restoreRememberedEditable } from "../model/menus/editableFocus";
+import { rememberEditableFocus, restoreRememberedEditable, restoreRememberedFrame } from "../model/menus/editableFocus";
 
 /** True while blocks are selected: focusing a block would clear that selection (BlockEditorSurface focusin). */
 function hasBlockSelection(): boolean {
@@ -38,7 +38,7 @@ export interface FocusReturn {
  * undo act on the focused element's selection. Every other row runs first and
  * focus returns on the next frame, never into a block while blocks are
  * selected: focusin there clears the marquee selection that Edit › Copy/Cut/
- * Delete act on. When no editable takes focus back and focus sits on <body>,
+ * Delete act on. When no editable or frame takes focus back and focus sits on <body>,
  * it lands on `fallbackRef` (the opener).
  */
 export function useFocusReturn(containerRef: RefObject<HTMLElement | null>, fallbackRef?: RefObject<HTMLElement | null>): FocusReturn {
@@ -52,14 +52,16 @@ export function useFocusReturn(containerRef: RefObject<HTMLElement | null>, fall
   };
 
   const refocus = (): void => {
-    if (!hasBlockSelection()) restoreRememberedEditable();
+    if (!hasBlockSelection() && !restoreRememberedEditable()) restoreRememberedFrame();
   };
 
   const restoreAfterRun = (): void => {
     const active = document.activeElement;
     if (active !== document.body && !containerRef.current?.contains(active)) return;
     refocus();
-    if (document.activeElement === document.body) fallbackRef?.current?.focus({ preventScroll: true });
+    if (document.activeElement === document.body && !restoreRememberedFrame()) {
+      fallbackRef?.current?.focus({ preventScroll: true });
+    }
   };
 
   return {

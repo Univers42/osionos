@@ -9,14 +9,14 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_FOCUS, EDITOR_HOST, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_THEME, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
 import { TasksView } from "./TasksView";
-import { requestReveal } from "./fileReveal";
+import { requestFocus, requestReveal } from "./fileReveal";
 import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
@@ -61,6 +61,7 @@ const App: React.FC = () => {
       else if (message.type === EDITOR_SCM) setScm(true);
       else if (message.type === EDITOR_RUN) setRun(true);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
+      else if (message.type === EDITOR_FOCUS) requestFocus();
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
       else if (message.type === EDITOR_REVEAL) showKey(message.key);
       else if (message.type === EDITOR_HOST && sessionRef.current) void runKeyedHostItem(sessionRef.current, message.key, message.item, setNotice);

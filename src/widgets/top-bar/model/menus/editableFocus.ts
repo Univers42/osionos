@@ -10,6 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { returnFocus } from "@/shared/lib/dom/returnFocus";
+
 // The editable the menubar remembers: the element that held focus before the
 // menu took it, and the selection it held. The menu model reads this when a
 // row renders (`disabled`) and when it runs, so opening a menu never disables
@@ -28,6 +30,8 @@ export interface RememberedEditable {
 const EDITABLE = 'input, textarea, [contenteditable="true"], [data-block-id]';
 
 let remembered: RememberedEditable | null = null;
+// A frame can take focus back without enabling Edit rows for a page selection.
+let rememberedFrame: HTMLElement | null = null;
 
 /** The element itself when it is (or sits inside) an editable; null otherwise. */
 export function editableOrNull(element: EventTarget | null): HTMLElement | null {
@@ -62,7 +66,8 @@ function selectionOf(element: HTMLElement): Pick<RememberedEditable, "field" | "
  * the browser collapsed it on mousedown.
  */
 export function rememberEditableFocus(from: EventTarget | null, keepSelection = false): void {
-  const element = editableOrNull(from);
+  rememberedFrame = from instanceof HTMLElement && from.tagName === "IFRAME" ? from : null;
+  const element = rememberedFrame ? null : editableOrNull(from);
   if (!element) {
     remembered = null;
     return;
@@ -72,6 +77,14 @@ export function rememberEditableFocus(from: EventTarget | null, keepSelection = 
     ? { field: previous.field, range: previous.range }
     : selectionOf(element);
   remembered = { element, ...selection };
+}
+
+export function restoreRememberedFrame(): boolean {
+  const frame = rememberedFrame;
+  rememberedFrame = null;
+  if (!frame?.isConnected) return false;
+  returnFocus(frame);
+  return true;
 }
 
 /** The remembered editable, while it is still in the document. */

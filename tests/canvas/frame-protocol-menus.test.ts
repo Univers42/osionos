@@ -39,3 +39,10 @@ test("the app's material and motion reach a frame, and an unsafe value does not"
   assert.deepEqual(readAppToEditor({ type: EDITOR_THEME, theme }), { type: EDITOR_THEME, theme });
   assert.equal(readAppToEditor({ type: EDITOR_THEME, theme: { material: "glass;color:red" } }), null);
 });
+
+test("only the app can request editor focus and the reader drops extra fields", () => {
+  const focus = { type: "osionos-editor/focus" };
+  assert.deepEqual(readAppToEditor(focus), focus);
+  assert.deepEqual(readAppToEditor({ ...focus, line: 13 }), focus);
+  assert.equal(readEditorToApp(focus), null);
+});
