@@ -1,5 +1,6 @@
 // What the app and the node's editor page may say to each other (devil verdict 2026-11-01 editor on
 // disk, F1): the app's half of the rule that no app code holds a path, a listing or file content.
+// A tree drop alone can return bounded content, tied to the app's one-use request (TD-6).
 // Past the terminal's credential messages, the app may ask to show a file by an opaque key, ask for
 // the picker, send its theme, and, from a right-click menu, name one of main's host items or a
 // reveal for a key. The page may name a file's base name and whether it has unsaved
@@ -76,7 +77,25 @@ export type EditorTheme = Partial<Record<(typeof THEME_ATTRIBUTES)[number], stri
   tokens?: Record<string, string>;
 };
 
+export const EDITOR_DRAG_START = "osionos-editor/drag-start";
+export const EDITOR_DRAG_END = "osionos-editor/drag-end";
+export const EDITOR_DRAG_AT = "osionos-editor/drag-at";
+export const EDITOR_DRAG_DROP = "osionos-editor/drag-drop";
+/** The drop frame saw a pointer event, which no document gets during a native drag. */
+export const EDITOR_DRAG_STRAY = "osionos-editor/drag-stray";
+export const EDITOR_DROP_READ = "osionos-editor/drop-read";
+export const EDITOR_DROP_CONTENT = "osionos-editor/drop-content";
+
+const reasons = ["too-large", "binary", "empty", "sensitive", "unsupported", "unreadable", "timeout"] as const;
+export type DropReason = typeof reasons[number];
+export type DropResult =
+  | { kind: "text"; fileName: string; language: string; text: string }
+  | { kind: "image"; fileName: string; dataUrl: string }
+  | { kind: "page"; pageId: string }
+  | { kind: "refused"; reason: DropReason };
+
 export type AppToEditor =
+  | { type: typeof EDITOR_DROP_READ; key: string; request: string }
   | { type: typeof EDITOR_ICONS; icons: unknown }
   | { type: typeof EDITOR_OPEN; key: string; why?: string; ts?: true }
   | { type: typeof EDITOR_PICK }
@@ -92,6 +111,10 @@ export type AppToEditor =
   | { type: typeof EDITOR_PREVIEW_ACT; key: string; action: PreviewAct; rel?: string };
 
 export type EditorToApp =
+  | { type: typeof EDITOR_DRAG_START; key: string; title: string }
+  | { type: typeof EDITOR_DRAG_END | typeof EDITOR_DRAG_STRAY }
+  | { type: typeof EDITOR_DRAG_AT | typeof EDITOR_DRAG_DROP; x: number; y: number }
+  | { type: typeof EDITOR_DROP_CONTENT; request: string; result: DropResult }
   | { type: typeof EDITOR_OPEN_TAB; key: string; title: string; side?: true; why?: string }
   | { type: typeof EDITOR_REVEAL_IN_EXPLORER; key: string }
   | { type: typeof EDITOR_TITLE; key: string; title: string; dirty: boolean }
@@ -158,8 +181,37 @@ function readTheme(value: unknown): EditorTheme | null {
   return theme;
 }
 
+const exact = (data: Record<string, unknown>, ...keys: string[]) =>
+  !Array.isArray(data) && Object.keys(data).length === keys.length && keys.every((key) => Object.hasOwn(data, key));
+const requestId = (id: unknown): id is string => typeof id === "string" && /^[A-Za-z0-9_-]{22}$/.test(id);
+const coordinate = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 16384;
+
+export function readDropResult(data: unknown): DropResult | null {
+  if (!isRecord(data)) return null;
+  const { kind, reason, pageId, fileName, text, language, dataUrl } = data;
+  if (kind === "refused" && exact(data, "kind", "reason")) {
+    const known = reasons.find((item) => item === reason);
+    return known ? { kind, reason: known } : null;
+  }
+  if (kind === "page" && exact(data, "kind", "pageId") && typeof pageId === "string" && PAGE_ID.test(pageId)) {
+    return { kind, pageId };
+  }
+  if (!isTitle(fileName)) return null;
+  if (kind === "image" && exact(data, "kind", "fileName", "dataUrl") && typeof dataUrl === "string") {
+    return { kind, fileName, dataUrl };
+  }
+  if (kind === "text" && exact(data, "kind", "fileName", "language", "text")
+    && typeof language === "string" && /^[a-z0-9_+.-]{1,64}$/i.test(language) && typeof text === "string") {
+    return { kind, fileName, language, text };
+  }
+  return null;
+}
+
 export function readAppToEditor(data: unknown): AppToEditor | null {
   if (!isRecord(data)) return null;
+  if (data.type === EDITOR_DROP_READ && exact(data, "type", "key", "request") && isKey(data.key) && requestId(data.request)) {
+    return { type: data.type, key: data.key, request: data.request };
+  }
   if (data.type === EDITOR_ICONS) return { type: EDITOR_ICONS, icons: data.icons };
   if (data.type === EDITOR_PICK) return { type: EDITOR_PICK };
   if (data.type === EDITOR_FOCUS) return { type: EDITOR_FOCUS };
@@ -191,6 +243,18 @@ export function readAppToEditor(data: unknown): AppToEditor | null {
 
 export function readEditorToApp(data: unknown): EditorToApp | null {
   if (!isRecord(data)) return null;
+  if (data.type === EDITOR_DRAG_START && exact(data, "type", "key", "title") && isKey(data.key) && isTitle(data.title)) {
+    return { type: data.type, key: data.key, title: data.title };
+  }
+  if ((data.type === EDITOR_DRAG_END || data.type === EDITOR_DRAG_STRAY) && exact(data, "type")) return { type: data.type };
+  if ((data.type === EDITOR_DRAG_AT || data.type === EDITOR_DRAG_DROP)
+    && exact(data, "type", "x", "y") && coordinate(data.x) && coordinate(data.y)) {
+    return { type: data.type, x: data.x, y: data.y };
+  }
+  if (data.type === EDITOR_DROP_CONTENT && exact(data, "type", "request", "result") && requestId(data.request)) {
+    const result = readDropResult(data.result);
+    return result && { type: data.type, request: data.request, result };
+  }
   if (data.type === EDITOR_SHOW_TERMINAL) return { type: EDITOR_SHOW_TERMINAL };
   if (data.type === EDITOR_READY) return { type: EDITOR_READY };
   if (data.type === EDITOR_REVEAL_IN_EXPLORER) return isKey(data.key) ? { type: EDITOR_REVEAL_IN_EXPLORER, key: data.key } : null;
@@ -223,5 +287,23 @@ export function readEditorToApp(data: unknown): EditorToApp | null {
       ? { type: EDITOR_TITLE, key: data.key, title: data.title, dirty: data.dirty }
       : null;
   }
+  return null;
+}
+
+// A page holding one dropped code block opens in (median / p95, production build, n=30, 2026-12-16):
+// 64 KiB 29.9 / 36.4 ms, 128 KiB 51.1 / 61.4 ms, 256 KiB 84 / 92 ms and 93.4 / 102.0 ms on another run,
+// against 28.2 / 28.7 ms with none and a 100 ms budget. 256 KiB does not hold the budget; the ruling's
+// fallback is 64 KiB (groot ADR 0121, U-T5; treeDropLargeBlock.perf.spec.mjs keeps it).
+export const DROP_TEXT_LIMIT = 64 * 1024;
+export const DROP_IMAGE_LIMIT = 512 * 1024;
+// Caveat: slow SSH reads may still succeed after this deadline. Their late replies must never insert.
+export const DROP_LIFETIME = 10_000;
+
+export function dropImageType(bytes: Uint8Array): string | null {
+  const header = String.fromCharCode(...bytes.subarray(0, 12));
+  if (header.startsWith("\x89PNG\r\n\x1a\n")) return "png";
+  if (header.startsWith("\xff\xd8\xff")) return "jpeg";
+  if (header.startsWith("GIF87a") || header.startsWith("GIF89a")) return "gif";
+  if (header.startsWith("RIFF") && header.slice(8) === "WEBP") return "webp";
   return null;
 }

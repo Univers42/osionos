@@ -56,6 +56,8 @@ import { ColorMenu } from "./ColorMenu";
 import { getBlockSurfaceClass, getBlockSurfaceStyle, resolveBlockTint } from "../model/blockColors";
 import { appendBlockToColumn, insertColumnForTarget } from "../model/columnLayout";
 import { ColumnAppendZone } from "./ColumnAppendZone";
+import { treeSurface, treeSurfaces, watchTreeLine } from "@/features/machines/model/treeDrop";
+import { hasDesktopLocalFolders } from "@/features/machines/model/desktopFilesFrame";
 import { insertBlockRelative } from "../model/blockContextMenu.helpers";
 import { VIRTUAL_BLOCK_FOCUS_EVENT } from "../model/blockDomFocus";
 import { commitBlockDraft, getBlockDraftContent, useBlockDraftContent } from "../model/blockDraftStore";
@@ -466,6 +468,17 @@ const BlockEditorSurfaceBody: React.FC<BlockEditorSurfaceProps> = ({
 		: null;
 	const selectionRootRef = useRef<HTMLDivElement | null>(null);
 	const blocksRef = useRef<Block[]>(blocks);
+	// A page with no block shows one button instead of the block tree: a file dropped from the folder
+	// tree lands on that button and becomes the first block.
+	const emptyRootRef = useRef<HTMLButtonElement | null>(null);
+	const emptyBody = blocks.length === 0;
+	useLayoutEffect(() => {
+		const root = selectionRootRef.current ?? emptyRootRef.current;
+		if (!root || compact || locked || resolvedSource.kind !== "page" || !hasDesktopLocalFolders()) return;
+		root.dataset.treePage = pageId;
+		treeSurfaces.set(root, treeSurface(pageId, () => blocksRef.current, getStructuralContent, commitContent, getDropIntent));
+		return () => { treeSurfaces.delete(root); delete root.dataset.treePage; };
+	}, [emptyBody, compact, locked, pageId, resolvedSource.kind, getStructuralContent, commitContent]);
 	// Pointer-down position on the bottom append zone, to tell a click from a drag.
 	const appendZonePointer = useRef<{ x: number; y: number } | null>(null);
 	const highlightedRootBlockId = useMemo(() => getHighlightedRootBlockId(blocks, focusedBlockId), [blocks, focusedBlockId]);
@@ -793,6 +806,7 @@ const BlockEditorSurfaceBody: React.FC<BlockEditorSurfaceProps> = ({
 		return (
 			<>
 				<button
+					ref={emptyRootRef}
 					type="button"
 					data-page-editor-empty-trigger
 					className={`min-h-[120px] min-w-0 flex-1 cursor-text text-left ${className}`}
@@ -1568,6 +1582,9 @@ const DraggablePlaygroundBlock: React.FC<DraggablePlaygroundBlockProps> = ({
 	// THIS block's own leaf and centered on its first line box. Direct style
 	// write, no state: runs once per hover, never re-renders.
 	const articleRef = useRef<HTMLElement | null>(null);
+	useLayoutEffect(() => {
+		if (hasDesktopLocalFolders()) return watchTreeLine(articleRef.current, setDropPosition);
+	}, []);
 	const handleRef = useRef<HTMLButtonElement | null>(null);
 	const alignHandle = useCallback(() => {
 		const article = articleRef.current;

@@ -9,7 +9,8 @@ import { createRoot } from "react-dom/client";
 
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
 import "./editor.css";
-import { EDITOR_FOCUS, EDITOR_HOST, EDITOR_ICONS, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_SHOWN, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
+import { dropContent } from "./dropContent";
+import { EDITOR_DROP_CONTENT, EDITOR_DROP_READ, EDITOR_FOCUS, EDITOR_HOST, EDITOR_ICONS, EDITOR_OPEN, EDITOR_PICK, EDITOR_PREVIEW_ACT, EDITOR_REVEAL, EDITOR_REVEAL_LINE, EDITOR_RUN, EDITOR_SCM, EDITOR_SHOWN, EDITOR_THEME, EDITOR_TREES, readAppToEditor } from "../features/machines/model/editorFrameProtocol";
 import type { NodeFsState } from "../features/ide/vfs/nodeFsClient";
 import { runKeyedHostItem } from "./desktopHostActions";
 import { ExplorerView } from "./ExplorerView";
@@ -70,6 +71,10 @@ const App: React.FC = () => {
         // The TS service registers before the file's model exists (fileTsSwitch.ts); a failed load still opens the file.
         if (message.ts) void tsProblems.load().then(open);
         else open();
+      }
+      else if (message.type === EDITOR_DROP_READ && sessionRef.current?.desktop) {
+        const { link, client } = sessionRef.current;
+        void dropContent(client, message.key).then((result) => link.tell({ type: EDITOR_DROP_CONTENT, request: message.request, result }));
       }
       else if (message.type === EDITOR_SCM) setScm(true);
       else if (message.type === EDITOR_RUN) setRun(true);
