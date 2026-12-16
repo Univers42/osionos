@@ -31,7 +31,7 @@ import { useDocumentTitle } from "@/widgets/workspace-grid/model/tabTitle";
 import { activeTabOf } from "@/widgets/workspace-grid/model/layoutTree";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
 import { SidebarHosts } from "./SidebarHosts";
-import { LazyMachineView, LazyWorkbench } from "./lazyAppRegions";
+import { LazyMachineView, LazyWorkbench, drawAppWidgetBlock } from "./lazyAppRegions";
 import { syncObjectDbForAccount } from "./objectDbAccountSync";
 import { objectDatabaseServerSyncReady } from "@/widgets/database-view/model/objectDatabaseSyncReady";
 import { ShellHosts } from "./ShellHosts";
@@ -47,6 +47,7 @@ import { useDatabaseAutomationBridge } from "@/widgets/database-view/model/useDa
 import { TopBar } from "@/widgets/top-bar";
 import { followHistoryOwner } from "@/widgets/top-bar/model/launcher/historyOwner";
 import { desktopHistoryBridge } from "@/shared/lib/webTab/historyBridge";
+import { AppWidgetSlotContext } from "@/entities/block/ui/appWidgetSlot";
 import { BindingSourcesProvider } from "@/features/bindings/ui/BindingSourcesProvider";
 import { selectInferencePort } from "@/features/ai/model/aiInferencePort";
 import { localProviderPort } from "@/features/ai/model/localProviderPort";
@@ -134,6 +135,7 @@ export default function SignedInApp(props: SignedInAppProps) {
   if (isPhone) return <PhoneApp />;
 
   return (
+    <AppWidgetSlotContext.Provider value={drawAppWidgetBlock}>
     <BindingSourcesProvider>
       <div
         data-testid="app-shell"
@@ -170,5 +172,6 @@ export default function SignedInApp(props: SignedInAppProps) {
         <ShellHosts />
       </div>
     </BindingSourcesProvider>
+    </AppWidgetSlotContext.Provider>
   );
 }

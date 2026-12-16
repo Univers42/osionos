@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 import {
-  Bookmark, Camera, Clapperboard, Code2, FileText, Globe, LayoutDashboard, Map as MapIcon,
+  AppWindow, Bookmark, Camera, Clapperboard, Code2, FileText, Globe, LayoutDashboard, Map as MapIcon,
   MessageSquare, Music, Palette, PenTool, Play,
 } from "lucide-react";
 import type { ReactNode } from "react";
@@ -21,6 +21,7 @@ import type { SlashLinkBlockCommand } from "./types";
 
 const ICONS: Record<string, ReactNode> = {
   "embeds:embed": <Globe size={16} />, "embeds:bookmark": <Bookmark size={16} />,
+  "embeds:app-widget": <AppWindow size={16} />,
   "embeds:youtube": <Play size={16} />, "embeds:vimeo": <Play size={16} />,
   "embeds:tiktok": <Clapperboard size={16} />, "embeds:twitch": <Clapperboard size={16} />,
   "embeds:spotify": <Music size={16} />, "embeds:soundcloud": <Music size={16} />,

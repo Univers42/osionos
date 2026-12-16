@@ -14,6 +14,8 @@ import React, { useMemo } from "react";
 import { Bookmark, Globe } from "lucide-react";
 
 import { BLOCK_MIN_WIDTH, blockSizeUpdate, type Block } from "@/entities/block";
+import { AppWidgetBlockView } from "@/entities/block/ui/appWidgetSlot";
+import { appWidgetRef, parseAppWidgetRef } from "@/shared/lib/embed/appWidgetRef";
 import { linkPlaceholderText } from "@/shared/lib/embed/embedHints";
 import { parseEmbedSnapshot } from "@/shared/lib/embed/embedInfo";
 import { MAX_EMBED_HEIGHT, MIN_EMBED_HEIGHT, clampEmbedHeight } from "@/shared/lib/embed/embedPolicy";
@@ -54,11 +56,13 @@ export const LinkBlockEditor: React.FC<LinkBlockEditorProps> = ({ block, onKeyDo
   const isGenericFrame = view.kind === "frame" && view.policy === "generic" && view.aspect === undefined;
   const hasUserHeight = isGenericFrame || (view.kind === "card" && view.reason === "unknown");
   const frameHeight = clampEmbedHeight(block.embedHeight);
-  const hasLink = url.trim() !== "";
+  // An app widget names an app, not a link: it has no dialog, no toolbar and no snapshot.
+  const app = kind === "embed" ? parseAppWidgetRef(url) : null;
+  const hasLink = url.trim() !== "" && app === null;
 
   const onWrapperKeyDown = (event: React.KeyboardEvent) => {
     if (event.target !== event.currentTarget) return;
-    if (event.key === "Enter" && !hasLink) {
+    if (event.key === "Enter" && !hasLink && app === null) {
       event.preventDefault();
       actions.openDialog();
       return;
@@ -67,7 +71,9 @@ export const LinkBlockEditor: React.FC<LinkBlockEditorProps> = ({ block, onKeyDo
   };
 
   let body: React.ReactNode;
-  if (actions.resolvingUrl !== null) {
+  if (app !== null) {
+    body = <AppWidgetBlockView appId={app.appId} onPick={(appId) => onUpdateBlock({ content: appWidgetRef(appId), embed: undefined, embedHeight: undefined })} />;
+  } else if (actions.resolvingUrl !== null) {
     body = <div role="status" className={STATUS_ROW}>Loading preview…</div>;
   } else if (!hasLink) {
     body = (
@@ -115,7 +121,7 @@ export const LinkBlockEditor: React.FC<LinkBlockEditorProps> = ({ block, onKeyDo
       {hasLink && actions.resolvingUrl === null ? (
         <LinkBlockToolbar kind={kind} openUrl={safeHttpUrl(url)} onReplace={actions.openDialog} onConvert={actions.convertTo} />
       ) : null}
-      {actions.isDialogOpen ? (
+      {actions.isDialogOpen && app === null ? (
         <LinkBlockDialog
           kind={kind}
           hint={actions.hint}

@@ -16,9 +16,6 @@ import { LayoutGrid, Plus } from "lucide-react";
 import type { PageEntry } from "@/entities/page";
 import { clusterApps, desktopRows, tileColumns, widgetRows, type DesktopRow, type WidgetCell, type WidgetRow } from "@/features/marketplace/model/appClusters";
 import { connectAppHealth } from "@/features/marketplace/model/appHealth";
-import { readAppMeta } from "@/features/marketplace/model/appMeta";
-import { framesWidgetsHere, hostsOf, widgetPlan, type WidgetHost, type WidgetPlan } from "@/features/marketplace/model/appWidget";
-import { customAppLink } from "@/features/marketplace/model/customApp";
 import { useInstalledApps } from "@/features/marketplace/model/useInstalledApps";
 import { useMarketplaceApps } from "@/features/marketplace/model/useMarketplaceApps";
 import { approvedApps } from "@/features/marketplace/model/workspaceApps";
@@ -26,42 +23,29 @@ import { useWorkspaceApps } from "@/features/marketplace/model/workspaceAppsApi"
 import { useUserStore } from "@/features/auth";
 import { DROP_TARGET, useAppDrop } from "@/features/marketplace/ui/useAppDrop";
 import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
-import { appForbiddenOrigins } from "@/shared/lib/embed";
+import { getActivePageUserId } from "@/shared/api/client";
 import { PanelSectionLabel } from "@/shared/ui";
 import { VirtualWindow } from "@/shared/ui/virtual-window/VirtualWindow";
 
+import { TILE_WIDTH, ownWidgets, type OwnWidget } from "../model/ownWidgets";
 import { AppTile, type AppShelf } from "./AppTile";
 import { WidgetTile } from "./WidgetTile";
 
-// One tile column and the two row heights, in px. The grid draws only the rows on screen, so a
-// catalogue of thousands costs what one screen of tiles costs.
-const TILE_WIDTH = 104;
+// The two row heights, in px. The grid draws only the rows on screen, so a catalogue of
+// thousands costs what one screen of tiles costs.
 const ROW_HEIGHT = { label: 40, tiles: 112 } as const;
 // A widget spans whole tile columns, and as many of the same step down; the gap is the tiles' own.
 const TILE_GAP = 8;
 
 interface Tile { app: PageEntry; shelf: AppShelf }
-interface Widget { app: PageEntry; plan: WidgetPlan; href: string }
-type Row = DesktopRow<Tile> | WidgetRow<Widget>;
+type Row = DesktopRow<Tile> | WidgetRow<OwnWidget>;
 
 const rowHeight = (row: Row | undefined): number => (row?.kind === "widgets" ? row.h * TILE_WIDTH : ROW_HEIGHT[row?.kind ?? "tiles"]);
 
-/** What this page is served from, and whether it frames widgets at all (ruling apps-os AO59, AO60). */
-const widgetHost = (): WidgetHost => ({ ownHosts: hostsOf(appForbiddenOrigins()), framesWidgets: framesWidgetsHere() });
-
 /** Each of the owner's apps that has a widget, with how it is drawn: read once per catalogue,
  *  so a keystroke in the search reads no record again. */
-function useWidgets(apps: readonly PageEntry[]): ReadonlyMap<PageEntry, WidgetCell<Widget>> {
-  return useMemo(() => {
-    const host = widgetHost();
-    const cells = new Map<PageEntry, WidgetCell<Widget>>();
-    for (const app of clusterApps(apps, "", () => false).widgets) {
-      const plan = widgetPlan(readAppMeta(app), host);
-      const link = customAppLink(app);
-      if (plan && link) cells.set(app, { item: { app, plan, href: link.href }, w: plan.w, h: plan.h });
-    }
-    return cells;
-  }, [apps]);
+function useWidgets(apps: readonly PageEntry[]): ReadonlyMap<PageEntry, WidgetCell<OwnWidget>> {
+  return useMemo(() => new Map(ownWidgets(apps, getActivePageUserId()).map((item) => [item.app, { item, w: item.plan.w, h: item.plan.h }])), [apps]);
 }
 const SHELVES: ReadonlyArray<{ shelf: AppShelf; label: string; from: "mine" | "installed" | "recommended" }> = [
   { shelf: "private", label: "Private", from: "mine" },

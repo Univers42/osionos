@@ -112,6 +112,8 @@ export interface SlashLinkBlockCommand extends SlashCommandBase {
   kind: "link-block";
   blockType: "embed" | "bookmark";
   hintId?: string;
+  /** What the new block holds from the start; a command that sets it opens no link dialog. */
+  content?: string;
 }
 
 /** A page section from the library (`sectionId`), or one the user saved (`templatePageId`). */

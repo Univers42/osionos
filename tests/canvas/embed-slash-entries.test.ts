@@ -23,9 +23,10 @@ import { mayBeProviderLink } from "../../src/entities/block/model/mediaProviderL
 
 const byId = (id: string) => EMBED_SLASH_ENTRIES.find((entry) => entry.id === id);
 
-test("the Embeds section has /embed, /bookmark and the 17 provider shortcuts", () => {
+test("the Embeds section has /embed, /bookmark, /app widget and the 17 provider shortcuts", () => {
   assert.equal(EMBEDS_SECTION_ID, "embeds");
-  assert.equal(EMBED_SLASH_ENTRIES.length, 2 + 17);
+  assert.deepEqual(EMBED_SLASH_ENTRIES.slice(0, 3).map((entry) => entry.id), ["embeds:embed", "embeds:bookmark", "embeds:app-widget"]);
+  assert.equal(EMBED_SLASH_ENTRIES.length, 3 + 17);
   assert.equal(EMBED_HINTS.length, 17);
   assert.deepEqual(
     EMBED_HINTS.map((hint) => hint.label),

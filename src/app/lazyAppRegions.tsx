@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import { lazy, Suspense } from "react";
+import type { AppWidgetSlotProps } from "@/entities/block/ui/appWidgetSlot";
 import { PHONE_QUERY } from "@/shared/config/useResponsiveSidebar";
 import { contentFallback } from "./contentFallback";
 
@@ -109,3 +110,10 @@ export function LazyMachineView() {
 export function LazyWorkbench() {
   return <Suspense fallback={contentFallback}>{<WorkbenchImpl />}</Suspense>;
 }
+
+const AppWidgetBlockImpl = lazy(() =>
+  import("@/widgets/apps-desktop/ui/AppWidgetBlock").then((m) => ({ default: m.AppWidgetBlock })),
+);
+
+/** What draws a page's app widget block: its code is fetched the first time one is on screen. */
+export const drawAppWidgetBlock = (props: AppWidgetSlotProps): React.ReactNode => <AppWidgetBlockImpl {...props} />;

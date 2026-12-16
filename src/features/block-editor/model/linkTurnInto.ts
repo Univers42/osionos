@@ -16,6 +16,7 @@
 
 import type { Block } from "@/entities/block";
 import { isLinkBlockType, type LinkBlockType } from "@/entities/block/model/linkBlocks";
+import { parseAppWidgetRef } from "@/shared/lib/embed/appWidgetRef";
 import { parseEmbedSnapshot } from "@/shared/lib/embed/embedInfo";
 import { findLinks } from "@/components/blocks/linkSourceEdit";
 import { safeHttpUrl } from "@/shared/lib/embed/embedUrlGuard";
@@ -50,7 +51,12 @@ function option(target: LinkTurnTarget, block: Block): LinkTurnOption {
   return { target, label: LABELS[target], active: block.type === target };
 }
 
+/** An app widget names an app, not a link: it turns into nothing, so no snapshot is ever asked
+ *  for its content and no link is written from it (ruling apps-os AO105). */
+const isAppWidget = (block: Block): boolean => block.type === "embed" && parseAppWidgetRef(block.content) !== null;
+
 export function linkTurnIntoOptions(block: Block): LinkTurnOption[] {
+  if (isAppWidget(block)) return [];
   if (isLinkBlockType(block.type)) return (["embed", "bookmark", "link"] as const).map((target) => option(target, block));
   return soleLinkUrl(block) === "" ? [] : (["bookmark", "embed"] as const).map((target) => option(target, block));
 }
@@ -72,6 +78,7 @@ function linkBlockOf(block: Block, target: LinkBlockType, url: string): Block {
 
 /** The block `block` becomes for `target`, or null when that turn is not offered. */
 export function turnLinkBlockInto(block: Block, target: LinkTurnTarget): LinkTurnResult | null {
+  if (isAppWidget(block)) return null;
   if (isLinkBlockType(block.type)) {
     if (target === "link") return { block: linkParagraph(block), needsSnapshot: false };
     if (target === block.type) return null;

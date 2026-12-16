@@ -31,6 +31,7 @@ import { ReadOnlyBlockList } from "@/entities/block/ui/ReadOnlyBlockList";
 import { VirtualWindow, type VirtualWindowHandle } from "@/shared/ui/virtual-window/VirtualWindow";
 import { BlockVisibilityPopover } from "./visibility/BlockVisibilityPopover";
 import { VisibilityScopeProvider } from "@/entities/block/model/visibilityScope";
+import { AppWidgetPageContext } from "@/entities/block/ui/appWidgetSlot";
 import { ReadOnlyEmbedModeContext } from "@/entities/block/ui/readOnlyEmbedMode";
 import { RenderModeProvider } from "@/entities/block/ui/renderMode";
 import { useLayoutModes } from "@/entities/block/ui/layoutModes";
@@ -900,7 +901,8 @@ const BlockEditorSurfaceBody: React.FC<BlockEditorSurfaceProps> = ({
 						const currentBlocks = flushPendingDrafts("shortcut");
 						blocksRef.current = currentBlocks;
 						if (item.kind === "link-block") {
-							handleSlashMediaSelect(item.blockType, "", currentBlocks, (id) => requestLinkDialog(surfaceId, id, item.hintId));
+							// A command that brings its own content (an app widget) asks for no link.
+							handleSlashMediaSelect(item.blockType, item.content ?? "", currentBlocks, (id) => (item.content === undefined ? requestLinkDialog(surfaceId, id, item.hintId) : undefined));
 							return;
 						}
 						if (item.kind === "turn-into") {
@@ -2065,9 +2067,11 @@ export const BlockEditorSurface: React.FC<BlockEditorSurfaceProps> = (props) => 
 	<EditorSurfaceIdContext.Provider value={useId()}>
 		<RenderModeProvider mode="live">
 			<ReadOnlyEmbedModeContext.Provider value="live">
-				<VisibilityScopeProvider pageId={props.pageId}>
-					<BlockEditorSurfaceBody {...props} />
-				</VisibilityScopeProvider>
+				<AppWidgetPageContext.Provider value={props.pageId}>
+					<VisibilityScopeProvider pageId={props.pageId}>
+						<BlockEditorSurfaceBody {...props} />
+					</VisibilityScopeProvider>
+				</AppWidgetPageContext.Provider>
 			</ReadOnlyEmbedModeContext.Provider>
 		</RenderModeProvider>
 	</EditorSurfaceIdContext.Provider>

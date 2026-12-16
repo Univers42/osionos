@@ -113,3 +113,19 @@ test('a non-custom row is not ruled on here: its surfaces pass through', () => {
 	assert.equal(result.ok, true);
 	assert.deepEqual(valueOf(result.patch.properties, 'surfaces'), WIDGET);
 });
+
+// Ruling apps-os AO106: the bridge's own markdown engine (pages made from an .omd or markdown
+// body) keeps an app widget reference exactly and never grows a preview for it.
+test('the bridge engine keeps an app widget reference exactly, with no preview snapshot (AO106)', async () => {
+	const { markdownImportBlocks } = await import('../../scripts/bridge-markdown-engine.mjs');
+	const refs = ['osionos-app:0b9f3a52-6c1d-4e8a-9f47-2d5c8e1a7b30', 'osionos-app:'];
+	for (const content of refs) {
+		const forged = { content, embed: { url: 'https://203.0.113.7/', title: 'x', player: { src: 'https://203.0.113.7/' } }, embedHeight: 300 };
+		for (const fence of [{ content }, forged]) {
+			const [block, ...rest] = markdownImportBlocks('```osiembed\n' + JSON.stringify(fence) + '\n```\n');
+			assert.deepEqual(rest, []);
+			assert.equal(block.type, 'embed');
+			assert.equal(block.content, content);
+		}
+	}
+});
