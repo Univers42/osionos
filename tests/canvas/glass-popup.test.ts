@@ -98,3 +98,17 @@ test("G4-7a: popups glass in the files edition, never under reduced motion; a Bu
     host.document = saved.document;
   }
 });
+
+// P15 (owner report 2026-12-16): before the engine's first frame an item waited at opacity 1.
+test("P15: a popup's rows wait at 0 until the glass writes its queue; a lost chunk falls back to the CSS overlay", () => {
+  const rule = css.split("\n").find((line) => line.includes("--glass-in:clamp("));
+  assert.ok(rule, "the item reveal rule is there");
+  for (const name of ["--glass-gap", "--glass-fade"]) {
+    for (const use of rule.match(new RegExp(`var\\(${name}[^)]*\\)`, "g")) ?? []) assert.match(use, /,/, `${use} has a fallback`);
+  }
+  assert.match(record, /\*\*P15,/);
+  const provider = readFileSync("packages/osionos-ui/src/glass/GlassPopupProvider.tsx", "utf8");
+  assert.match(provider, /\.catch\(\(\) => \(\{ default: GlassOff \}\)\)/);
+  assert.match(provider, /content\.setAttribute\("data-glass-off", ""\)/);
+  assert.match(provider, /requestIdleCallback\(\(\) => void loadPair\(\)/);
+});

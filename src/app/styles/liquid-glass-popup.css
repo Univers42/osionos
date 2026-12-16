@@ -14,7 +14,11 @@
 /* osionos P7 (G4-8): without WebGL2 the surface is the app's own overlay, so its text keeps the menus' contrast on every theme. */
 [data-glass-popup][data-glass-off]{background:var(--osio-overlay-bg);border:1px solid var(--osio-overlay-border);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 [data-glass-popup]:not([data-glass-off]) :is([role=listbox],[role=menu],[data-glass-list]){opacity:var(--glass-out,0)}
-[data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap)) / var(--glass-fade)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
+[data-glass-popup]:not([data-glass-off]) :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[data-glass-item]){--glass-in:clamp(0,calc((var(--glass-items,0) - var(--glass-i,0) * var(--glass-gap,1)) / var(--glass-fade,1)),1);opacity:calc(var(--glass-base,1) * var(--glass-in));translate:0 calc((1 - var(--glass-in)) * 6px)}
+/* osionos P15 (owner report 2026-12-16): upstream's --glass-gap and --glass-fade had no fallback, and
+   the engine writes them only on its first frame. Until then the calc was invalid and an item's
+   opacity fell back to 1: a menu's rows (the panel is the role=menu itself, so the list rule above
+   never hides them) showed bare text before the glass. With a fallback of 1 an item waits at 0. */
 [data-glass-popup] :is([role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[data-glass-item]):is([data-disabled],[aria-disabled=true],:disabled){--glass-base:.4}
 [data-glass-popup][data-glass-arriving] :is([role=listbox],[role=menu],[data-glass-list]){overflow:hidden}
 [data-glass-popup][data-glass-off] :is([role=listbox],[role=menu],[data-glass-list]){transition:opacity .16s ease}
