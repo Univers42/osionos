@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { DesktopRowMenu } from "@/editor-client/DesktopRowMenu";
 import { HELD, HOST_ITEMS, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
-import { clipKeyHandler, clipKeyOf, createClipActions, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
+import { clipKeyHandler, clipKeyOf, createClipActions, movedByPaste, pasteDirOf, type ClipActions } from "@/editor-client/diskClip";
 import { wireError, type NodeFsClient } from "@/features/ide/vfs/nodeFsClient";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
 
@@ -138,4 +138,23 @@ test("a clip key acts on its row, pastes at the top on the empty area, and leave
   assert.deepEqual(calls, ["copy a/b.md", "paste a", "paste a", "paste "]);
   assert.deepEqual(keys.map((event) => event.prevented), [true, true, true, true, false, false, false, true]);
   assert.deepEqual(lines, [null, null, null, null, "no room"]);
+});
+
+test("a cut pasted inside its own root moves the entry's open tabs; a copy or a Cancel moves nothing (asap #239)", async () => {
+  const moves: Array<[string, string]> = [];
+  const onMoved = (from: string, to: string) => { moves.push([from, to]); };
+  const cut = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/b.md", from: "b.md", kept: [] }));
+  await createClipActions(cut.client, "r1", open, onMoved).paste("notes");
+  const copied = recordingClient(() => ({ ok: true, pasted: true, rel: "notes/b copy.md", kept: [] }));
+  await createClipActions(copied.client, "r1", open, onMoved).paste("notes");
+  const cancelled = recordingClient(() => ({ ok: true, pasted: false }));
+  await createClipActions(cancelled.client, "r1", open, onMoved).paste("notes");
+  assert.deepEqual(moves, [["b.md", "notes/b.md"]]);
+});
+
+test("only a pasted answer that names both places is a move", () => {
+  assert.deepEqual(movedByPaste({ ok: true, pasted: true, rel: "d/x.txt", from: "x.txt" }), { from: "x.txt", to: "d/x.txt" });
+  assert.equal(movedByPaste({ ok: true, pasted: false, rel: "d/x.txt", from: "x.txt" }), null);
+  assert.equal(movedByPaste({ ok: true, pasted: true, rel: "d/x.txt", from: "" }), null);
+  assert.equal(movedByPaste({ ok: true, pasted: true, rel: 3, from: "x.txt" }), null);
 });

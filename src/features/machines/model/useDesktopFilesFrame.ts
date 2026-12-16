@@ -5,9 +5,10 @@
 import React from "react";
 
 import { watchAppearance } from "@/features/ide/ui/watchAppearance";
+import { FOCUS_RETURNED } from "@/shared/lib/dom/returnFocus";
 import { DESKTOP_FILES_ORIGIN, isFromFilesFrame } from "./desktopFilesFrame";
 import { appTheme } from "./editorFrame";
-import { EDITOR_READY, EDITOR_THEME, readEditorToApp, type AppToEditor, type EditorToApp } from "./editorFrameProtocol";
+import { EDITOR_FOCUS, EDITOR_READY, EDITOR_THEME, readEditorToApp, type AppToEditor, type EditorToApp } from "./editorFrameProtocol";
 
 export type DesktopFilesFrame = {
   frameRef: React.RefObject<HTMLIFrameElement | null>;
@@ -39,6 +40,25 @@ export function useDesktopFilesFrame(onMessage: (message: EditorToApp) => void):
     window.addEventListener("message", onWindowMessage);
     return () => window.removeEventListener("message", onWindowMessage);
   }, []);
+
+  // The app handed focus back to this frame (returnFocus): the page inside focuses what it shows, an
+  // editor or a folder tree's row, or typing goes nowhere (asap #284). Every files frame, one place.
+  // Told one frame later and only if the frame still holds the focus: a menu row that gave focus back
+  // and then moved it (a terminal, a dialog) must not have it pulled into the frame (0.6.81 bug).
+  React.useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return undefined;
+    let pending = 0;
+    const focusShown = () => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => { if (document.activeElement === frame) post({ type: EDITOR_FOCUS }); });
+    };
+    frame.addEventListener(FOCUS_RETURNED, focusShown);
+    return () => {
+      cancelAnimationFrame(pending);
+      frame.removeEventListener(FOCUS_RETURNED, focusShown);
+    };
+  }, [starts, post]);
 
   React.useEffect(() => {
     if (starts === 0) return undefined;

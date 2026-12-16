@@ -167,3 +167,12 @@ test("the web edition never honours localOnly: a loopback record reads as no end
   assert.equal(customAppLink(record), null);
   assert.equal(customAppDraft("x", "http://127.0.0.1:8080").ok, false);
 });
+
+test("a resolved address reads with the stored-address rules, and an unreachable one as null", async () => {
+  const { classOfResolvedAddress } = await import("../../src/features/marketplace/model/appEndpoints.ts");
+  const classes = ["127.0.0.1", "::1", "192.168.1.20", "10.0.0.5", "100.100.1.2", "fd7a:115c:a1e0::1", "fd00::1", "93.184.216.34", "2606:4700::1111"].map(classOfResolvedAddress);
+  assert.deepEqual(classes, ["loopback", "loopback", "lan", "lan", "tailnet", "tailnet", "lan", "public", "public"]);
+  for (const refused of ["169.254.169.254", "fe80::1", "0.0.0.0", "224.0.0.1", "::", "example.com", "", "::ffff:169.254.169.254"]) {
+    assert.equal(classOfResolvedAddress(refused), null, refused);
+  }
+});

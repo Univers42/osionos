@@ -13,7 +13,7 @@
 import { useRef, type FocusEvent, type RefObject } from "react";
 import { useBlockSelection } from "@/features/block-editor/model/blockSelectionStore";
 import type { MenuAction } from "../model/menuTypes";
-import { rememberEditableFocus, restoreRememberedEditable, restoreRememberedFrame } from "../model/menus/editableFocus";
+import { forgetRememberedFrame, rememberEditableFocus, restoreRememberedEditable, restoreRememberedFrame } from "../model/menus/editableFocus";
 
 /** True while blocks are selected: focusing a block would clear that selection (BlockEditorSurface focusin). */
 function hasBlockSelection(): boolean {
@@ -28,6 +28,8 @@ export interface FocusReturn {
   };
   /** Close-then-run protocol for a chosen row; see the doc of the hook. */
   activate: (item: MenuAction) => void;
+  /** Escape: back into the file frame the menu was opened from; false leaves focus to the trigger. */
+  escapeBack: () => boolean;
 }
 
 /**
@@ -39,7 +41,9 @@ export interface FocusReturn {
  * focus returns on the next frame, never into a block while blocks are
  * selected: focusin there clears the marquee selection that Edit › Copy/Cut/
  * Delete act on. When no editable or frame takes focus back and focus sits on <body>,
- * it lands on `fallbackRef` (the opener).
+ * it lands on `fallbackRef` (the opener). A file frame the menu was opened from
+ * gets focus back before any row runs (a dialog the row opens returns there on
+ * close) and on Escape, so typing goes back into the file (asap #284).
  */
 export function useFocusReturn(containerRef: RefObject<HTMLElement | null>, fallbackRef?: RefObject<HTMLElement | null>): FocusReturn {
   // A pointer entry captures the selection on pointerdown, intact; the focus
@@ -59,9 +63,7 @@ export function useFocusReturn(containerRef: RefObject<HTMLElement | null>, fall
     const active = document.activeElement;
     if (active !== document.body && !containerRef.current?.contains(active)) return;
     refocus();
-    if (document.activeElement === document.body && !restoreRememberedFrame()) {
-      fallbackRef?.current?.focus({ preventScroll: true });
-    }
+    if (document.activeElement === document.body) fallbackRef?.current?.focus({ preventScroll: true });
   };
 
   return {
@@ -74,12 +76,16 @@ export function useFocusReturn(containerRef: RefObject<HTMLElement | null>, fall
         const viaPointer = pointerEntry.current;
         pointerEntry.current = false;
         if (event.relatedTarget) remember(event.relatedTarget, viaPointer);
+        else if (!viaPointer) forgetRememberedFrame();
       },
     },
     activate: (item) => {
+      // A file frame gets focus back before the row runs: a dialog the row opens then returns there on close.
       if (item.refocusEditor) refocus();
+      else restoreRememberedFrame();
       item.run();
       requestAnimationFrame(restoreAfterRun);
     },
+    escapeBack: restoreRememberedFrame,
   };
 }

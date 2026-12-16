@@ -24,6 +24,7 @@ import { MarketplaceDetailModal } from "@/features/marketplace/ui/MarketplaceDet
 import { MarketplaceAppEditor } from "@/features/marketplace/ui/MarketplaceAppEditor";
 import { AddAppSheet } from "@/features/marketplace/ui/AddAppSheet";
 import { customAppLink } from "@/features/marketplace/model/customApp";
+import { connectAppHealth, hasAppHealth } from "@/features/marketplace/model/appHealth";
 import { PanelSectionLabel } from "@/shared/ui";
 
 /** Extensions panel: Drafts / Installed / Recommended, search, "+ Add app", detail overlay + editor. */
@@ -35,6 +36,8 @@ export const MarketplacePanel: React.FC = () => {
   const [editing, setEditing] = useState<PageEntry | null>(null);
   const [adding, setAdding] = useState(false);
   useEffect(() => useInstalledApps.getState().load(), []);
+  useEffect(() => void connectAppHealth(), []);
+  const canCheck = hasAppHealth();
 
   const buildDraft = async () => {
     setAdding(false);
@@ -80,6 +83,7 @@ export const MarketplacePanel: React.FC = () => {
               isDraft={!meta.published}
               isBuiltIn={isBuiltIn}
               isCustom={meta.custom}
+              canCheck={canCheck}
               link={meta.custom ? customAppLink(app) : undefined}
               onOpen={() => open(app)}
               onInstall={meta.published ? () => install.install(app) : undefined}

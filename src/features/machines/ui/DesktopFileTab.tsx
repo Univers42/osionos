@@ -8,14 +8,12 @@ import React from "react";
 
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 import { frameAllow } from "@/shared/lib/dom/frameAllow";
-import { FOCUS_RETURNED } from "@/shared/lib/dom/returnFocus";
 import { openPreviewTab } from "@/widgets/workspace-grid";
 
 import { DESKTOP_FILE_FRAME_PERMISSIONS, desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
 import {
   EDITOR_DIAGNOSTICS,
-  EDITOR_FOCUS,
   EDITOR_OPEN,
   EDITOR_OPEN_PAGE,
   EDITOR_OPEN_PREVIEW,
@@ -57,13 +55,6 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   }, [starts, fileKey, post, why]);
   // After the open above, so a menu request queued before the page listened finds its file shown.
   useFrameMailbox(fileTabFrames, fileKey, starts, post);
-  React.useEffect(() => {
-    const iframe = frameRef.current;
-    if (!iframe) return;
-    const focusEditor = () => post({ type: EDITOR_FOCUS });
-    iframe.addEventListener(FOCUS_RETURNED, focusEditor);
-    return () => iframe.removeEventListener(FOCUS_RETURNED, focusEditor);
-  }, [frameRef, post]);
   React.useEffect(() => () => dropFileDiagnostics(frame), [frame]);
   React.useEffect(() => {
     if (starts === 0 || reveal?.pageId !== fileTabPageId(fileKey)) return;

@@ -14,7 +14,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
 import { FOCUS_RETURNED, returnFocus } from "../../src/shared/lib/dom/returnFocus.ts";
-import { rememberedEditable, rememberEditableFocus, restoreRememberedFrame } from "../../src/widgets/top-bar/model/menus/editableFocus.ts";
+import { forgetRememberedFrame, rememberedEditable, rememberEditableFocus, restoreRememberedFrame } from "../../src/widgets/top-bar/model/menus/editableFocus.ts";
 
 class FakeElement extends EventTarget {
   tagName: string;
@@ -91,6 +91,15 @@ test("remembering an input clears the previously focused frame", (t) => {
   rememberEditableFocus(frame);
   rememberEditableFocus(input);
   assert.equal(rememberedEditable()?.element, input);
+  assert.equal(restoreRememberedFrame(), false);
+  assert.deepEqual(frame.calls, []);
+});
+
+test("focus entering the menu from nowhere forgets the frame, so Escape goes to the trigger", (t) => {
+  stubMenuElements(t);
+  const frame = new FakeElement("IFRAME");
+  rememberEditableFocus(frame);
+  forgetRememberedFrame();
   assert.equal(restoreRememberedFrame(), false);
   assert.deepEqual(frame.calls, []);
 });

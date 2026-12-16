@@ -73,8 +73,8 @@ function useMenuBarFocusKeys(barRef: RefObject<HTMLElement | null>): void {
 export const TopBarMenu: React.FC<TopBarMenuProps> = ({ groups }) => {
   const barRef = useRef<HTMLElement>(null);
   const ids = groups.map((group) => group.id);
-  const nav = useMenuNavigation(barRef, ids);
   const focusReturn = useFocusReturn(barRef);
+  const nav = useMenuNavigation(barRef, ids, focusReturn.escapeBack);
   useMenuBarFocusKeys(barRef);
   const rovingId = nav.openId ?? ids[0];
 
