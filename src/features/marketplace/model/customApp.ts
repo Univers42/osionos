@@ -17,11 +17,19 @@ export type CustomAppDraft =
   | { ok: true; body: CustomAppBody; displayHost: string; isPrivate: boolean }
   | { ok: false; field: "name" | "address"; message: string };
 
+/**
+ * The address rule for what an owner types, in the Add app sheet and in the app's editor alike.
+ * ASAP Local keeps apps that run on this computer; the web build stores no such address (RL3).
+ */
+export function checkAppAddress(address: string, keepsOwnDevice: boolean = IS_LOCAL_FILES_EDITION): ReturnType<typeof normalizeAppAddress> {
+  return normalizeAppAddress(address, keepsOwnDevice ? { allowLocal: true } : undefined);
+}
+
 /** The Add app sheet's check before it posts: the bridge runs the same address rule again (RL3). */
 export function customAppDraft(name: string, address: string): CustomAppDraft {
   const title = name.trim();
   if (!title) return { ok: false, field: "name", message: "Give the app a name." };
-  const checked = normalizeAppAddress(address, IS_LOCAL_FILES_EDITION ? { allowLocal: true } : undefined);
+  const checked = checkAppAddress(address);
   if (!checked.ok) return { ok: false, field: "address", message: checked.message };
   return { ok: true, body: { title, custom: true, launchUrl: checked.url }, displayHost: checked.displayHost, isPrivate: checked.isPrivate };
 }
