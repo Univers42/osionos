@@ -11,7 +11,7 @@ export const PERSISTED_IDS = [
   { id: "graph_view block type (engine contract)", file: "packages/markdown-engine/blockContract.ts", pattern: /^\s*\| 'graph_view'$/m },
   { id: "osigraph fence → graph_view (import)", file: "packages/markdown-engine/markdown/shortcuts.ts", pattern: /^\s*osigraph: "graph_view",$/m },
   { id: "graph_view → osigraph fence (export)", file: "src/services/page-actions/pageMarkdownSerialize.ts", pattern: /case "graph_view":\s*\n\s*return appFence\("osigraph", \{\}\);/ },
-  { id: 'home variant value "graph"', file: "src/widgets/home-variants/model/homeVariantStore.ts", pattern: /^export type HomeVariant = "dashboard" \| "graph" \| "database" \| "workspace";$/m },
+  { id: 'home variant value "graph"', file: "src/widgets/home-variants/model/homeVariantStore.ts", pattern: /^export type HomeVariant = "dashboard" \| "graph" \| "database" \| "workspace" \| "apps";$/m },
   { id: "localStorage osionos.home.variant", file: "src/widgets/home-variants/model/homeVariantStore.ts", pattern: /^const STORAGE_KEY = "osionos\.home\.variant";$/m },
   { id: "deep link ?home=", file: "src/widgets/home-variants/model/homeVariantStore.ts", pattern: /new URLSearchParams\(globalThis\.location\.search\)\.get\("home"\)/ },
   { id: "localStorage osionos:graph-scope", file: "src/widgets/legacy-graph-explorer/useLegacyGraphModel.ts", pattern: /^const GRAPH_SCOPE_KEY = "osionos:graph-scope";$/m },

@@ -18,12 +18,14 @@ import {
   fetchBridgeGraph,
   filterEdges,
   loadGraphScope,
+  graphSignature,
   loadStudio,
   pageIdOf,
   recordRefOf,
   saveGraphScope,
   takeGraphFocus,
   toIngestDoc,
+  watchPagesQuiet,
 } from "@/features/graph-studio";
 // The toggles are components: the feature's barrel carries the model, not the
 // view (the node tests read the barrel, and node strips no JSX).
@@ -63,6 +65,10 @@ interface LoadBook {
   refused: string | null;
   /** A `graph-error` seen while our load was in flight. */
   seen: string | null;
+  /** The document the element is drawing, by signature, and what the element said of it. */
+  loaded: { element: StudioElement; signature: string; result: LoadResult } | null;
+  /** The pages-went-quiet count the last load ran for: a run for a newer one is a refresh. */
+  pagesSeen: number;
 }
 
 const EMPTY_DOC: IngestDoc = { version: 1, nodes: [], edges: [] };
@@ -136,12 +142,15 @@ interface GraphStudioViewProps {
 export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedScope }) => {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const book = useRef<LoadBook>({ token: 0, inFlight: 0, refused: null, seen: null });
+  const book = useRef<LoadBook>({ token: 0, inFlight: 0, refused: null, seen: null, loaded: null, pagesSeen: 0 });
   const [element, setElement] = useState<StudioElement | null>(null);
   const [view, setView] = useState<ViewState>({ phase: "loading" });
   const [chosenScope, setChosenScope] = useState<GraphScope>(loadGraphScope);
   const [chosenKinds, pickKind] = useEdgeKinds();
   const [attempt, setAttempt] = useState(0);
+  // The open graph follows the pages: it asks again once edits have stopped (the legacy graph's rule).
+  const [pagesQuiet, setPagesQuiet] = useState(0);
+  useEffect(() => watchPagesQuiet(usePageStore.subscribe, () => setPagesQuiet((count) => count + 1)), []);
   const workspaceId = useUserStore((s) => s.activeWorkspace()?._id ?? "");
   const scope = fixedScope ?? chosenScope;
 
@@ -212,12 +221,16 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
     const ledger = book.current;
     const token = ++ledger.token;
     const live = () => token === ledger.token;
+    // A refresh keeps what is on screen when the bridge does not answer; the next edit asks again.
+    const refresh = ledger.pagesSeen !== pagesQuiet && ledger.loaded?.element === element;
+    ledger.pagesSeen = pagesQuiet;
     void (async () => {
       let graph: Awaited<ReturnType<typeof fetchBridgeGraph>>;
       try {
         graph = await fetchBridgeGraph(scope, workspaceId);
       } catch (error) {
-        if (live()) setView({ phase: "error", message: `the bridge did not answer (${messageOf(error)})` });
+        if (refresh) console.warn("[graph-studio] the refresh after a page edit got no answer", messageOf(error));
+        else if (live()) setView({ phase: "error", message: `the bridge did not answer (${messageOf(error)})` });
         return;
       }
       if (!live()) return;
@@ -227,13 +240,17 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
       }
       // The kinds the user chose: a VIEW choice, the store keeps every edge.
       const chosen = filterEdges(doc, chosenKinds);
+      // The same graph as the one on screen is not loaded again: a load restarts the layout.
+      const signature = graphSignature(chosen);
+      const drawn = ledger.loaded?.element === element && ledger.loaded.signature === signature ? ledger.loaded.result : null;
       // A refusal's twin graph-error from an earlier load is no longer expected.
       ledger.refused = null;
       ledger.inFlight += 1;
       let refusal: string | null = null;
       try {
-        const result = await element.loadGraph(chosen);
-        if (import.meta.env.DEV && result.notes.length > 0) {
+        const result = drawn ?? (await element.loadGraph(chosen));
+        ledger.loaded = { element, signature, result };
+        if (import.meta.env.DEV && drawn === null && result.notes.length > 0) {
           console.error("[graph-studio] the element filled in our document", result.notes);
         }
         if (!live()) return;
@@ -245,6 +262,7 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
         }
       } catch (error) {
         refusal = messageOf(error);
+        ledger.loaded = null;
         if (live()) setView({ phase: "error", message: refusal });
       } finally {
         ledger.inFlight -= 1;
@@ -260,7 +278,7 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
     return () => {
       ledger.token += 1;
     };
-  }, [element, scope, workspaceId, attempt, fixedScope, chosenKinds]);
+  }, [element, scope, workspaceId, attempt, fixedScope, chosenKinds, pagesQuiet]);
 
   const pickScope = useCallback((next: GraphScope) => {
     saveGraphScope(next);
@@ -269,6 +287,7 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
   }, []);
 
   const retry = useCallback(() => {
+    book.current.loaded = null;
     setView({ phase: "loading" });
     setAttempt((n) => n + 1);
   }, []);
