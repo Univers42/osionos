@@ -11,6 +11,7 @@ import { PAUSED_LABEL, appTabsAvailable, chooseBrowserBackend, createSnapshotSto
 import type { PageEntry } from "@/entities/page";
 import { AppTile } from "@/widgets/apps-desktop/ui/AppTile";
 import { openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
+import { wantsBackground } from "@/widgets/apps-desktop/model/openPrivateApp";
 import { DiscardedApp } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { NativePageSlot } from "@/widgets/browser-pane/ui/NativePageSlot";
@@ -187,4 +188,31 @@ test("an app whose address moved says so, in words of its own", () => {
   assert.equal(problemMessage({ kind: "blocked", detail: "private-address" }), plain);
   assert.equal(problemMessage({ kind: "blocked", detail: "toString" }), plain, "a detail is never read as a property of the table itself");
   assert.equal(problemMessage({ kind: "failed", detail: "address-changed" }), problemMessage({ kind: "failed", detail: "" }));
+});
+
+test("an app opened in the background joins the strip, starts loading, and takes neither the pane nor a second load", () => {
+  const opened: string[] = [];
+  const backend = { openApp: async (tabId: string, appId: string) => { opened.push(`${tabId} ${appId}`); return { ok: true as const, url: "http://192.168.1.5:3000/" }; } };
+  const other = "00000000-0000-4000-8000-0000000000b2";
+  const app = { appId: other, title: "Wiki", url: "http://192.168.1.5:3000/" };
+  const panes = () => collectPanes(useWorkspaceLayout.getState().root);
+  const pane = () => panes().find((candidate) => candidate.tabs.some((tab) => tab.appId === other));
+  const activeBefore = panes().map((candidate) => candidate.activeTabId);
+  openAppTab(app, { background: true, backend });
+  assert.equal(pane()?.tabs.filter((tab) => tab.appId === other).length, 1);
+  assert.deepEqual(panes().map((candidate) => candidate.activeTabId), activeBefore, "no pane changed its tab");
+  assert.deepEqual(opened, [`${appTabId(other)} ${other}`], "the desktop is asked once, by id");
+  assert.equal(webTabIntent(appTabId(other)), null, "its pane will not load it a second time when it is first drawn");
+  openAppTab(app, { background: true, backend });
+  assert.equal(opened.length, 1, "an app already in the strip is left alone");
+  openAppTab(app, { backend });
+  assert.equal(pane()?.activeTabId, appTabId(other), "a plain click brings it forward");
+  assert.equal(opened.length, 1);
+});
+
+test("a middle click or a click with Ctrl or Cmd asks for the background; a plain click does not", () => {
+  const click = { preventDefault: () => undefined };
+  assert.equal(wantsBackground(click), false);
+  assert.equal(wantsBackground({ ...click, button: 0, ctrlKey: false, metaKey: false }), false);
+  for (const held of [{ button: 1 }, { ctrlKey: true }, { metaKey: true }]) assert.equal(wantsBackground({ ...click, ...held }), true, JSON.stringify(held));
 });

@@ -17,6 +17,7 @@ import { Button } from "@osionos/ui/atoms/Button";
 import { ModerationWarningNotice } from "@/shared/moderation/ModerationWarningNotice";
 import type { ModerationWarning } from "@/shared/moderation/moderationWarning";
 import type { PageEntry, PagePropertyEntry } from "@/entities/page";
+import { appTabsAvailable } from "@/shared/lib/webTab";
 
 import { APP_KEYS, readAppMeta } from "../model/appMeta";
 import { updateApp, publishApp, removeApp } from "../model/useMarketplaceApps";
@@ -24,6 +25,8 @@ import { normalizeAppAddress } from "../model/customApp";
 import { RemoveAppButton } from "./RemoveAppButton";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]";
+// Where an app has a view of its own, removing it clears that view's storage (ruling apps-os AO39).
+const REMOVE_ALSO = "This also deletes what the app stored on this device, its sign-in included.";
 const LABEL = "flex flex-col gap-1 text-xs font-medium text-[var(--osio-fg-subtle)]";
 
 interface Props {
@@ -128,7 +131,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
         <div className="mt-1 flex items-center justify-between gap-3">
           <span className="text-xs text-[var(--osio-fg-subtle)]">{meta.custom ? "Private — only you see it. Custom apps cannot be published." : meta.published ? "Published — visible to everyone." : "Draft — only you see it until you publish."}</span>
           <div className="flex gap-2">
-            {meta.custom ? <RemoveAppButton onRemove={() => void remove()} disabled={busy} /> : null}
+            {meta.custom ? <RemoveAppButton onRemove={() => void remove()} disabled={busy} note={appTabsAvailable() ? REMOVE_ALSO : undefined} /> : null}
             <Button tone="ghost" onClick={onClose} disabled={busy}>Cancel</Button>
             <Button tone="default" onClick={save} disabled={busy}>Save</Button>
             {!meta.published && !meta.custom ? <Button tone="primary" onClick={() => void publish()} disabled={busy}>Publish</Button> : null}

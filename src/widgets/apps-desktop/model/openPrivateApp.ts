@@ -23,10 +23,15 @@ import { openAppTab, openWebTab } from "@/widgets/workspace-grid/model/webTabAct
 /** In a plain browser the link opens a new browser tab by itself and this only records the act.
  *  On the desktop the app opens in its own view (its own storage, its recorded address only)
  *  where the desktop has one, in a web tab otherwise. */
-export function openPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: string, event: Pick<React.MouseEvent, "preventDefault">): void {
+type LaunchClick = Pick<React.MouseEvent, "preventDefault"> & Partial<Pick<React.MouseEvent, "ctrlKey" | "metaKey" | "button">>;
+
+/** A middle click, or a click with Ctrl or Cmd held: the app starts without taking the pane. */
+export const wantsBackground = (event: LaunchClick): boolean => event.button === 1 || event.ctrlKey === true || event.metaKey === true;
+
+export function openPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: string, event: LaunchClick): void {
   checkAppHealth(app._id);
   if (webTabMode() !== "desktop") return;
   event.preventDefault();
-  if (appTabsAvailable()) openAppTab({ appId: app._id, title: app.title, url: href });
+  if (appTabsAvailable()) openAppTab({ appId: app._id, title: app.title, url: href }, { background: wantsBackground(event) });
   else openWebTab(href);
 }

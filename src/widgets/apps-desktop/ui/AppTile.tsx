@@ -78,7 +78,7 @@ export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
   return (
     <div className="group relative w-24" title={note && shelf !== "public" ? `${app.title}: ${note}` : app.title}>
       {link ? (
-        <a href={link.href} target="_blank" rel="noopener noreferrer" onClick={openPrivate} className={FACE}>{face}</a>
+        <a href={link.href} target="_blank" rel="noopener noreferrer" onClick={openPrivate} onAuxClick={(event) => { if (event.button === 1) openPrivate(event); }} className={FACE}>{face}</a>
       ) : (
         <button type="button" onClick={shelf === "installed" ? () => launchApp(app) : onDetails} className={FACE}>{face}</button>
       )}

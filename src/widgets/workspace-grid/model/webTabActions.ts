@@ -50,13 +50,23 @@ export function openWebTab(input: string | null): void {
 export const appTabId = (appId: string) => `app-${appId}`;
 
 /** Opens one of the owner's apps in its own view (ruling apps-os AO35), or focuses its open tab.
- *  `url` is what the tab names while nothing is loaded; the desktop opens by `appId` alone. */
-export function openAppTab(app: { appId: string; title: string; url: string }): void {
+ *  `url` is what the tab names while nothing is loaded; the desktop opens by `appId` alone.
+ *  In the background the tab joins the strip without taking the pane: its pane is not drawn, so
+ *  the load starts here, and the desktop holds the page once it has loaded (AO12). */
+export function openAppTab(app: { appId: string; title: string; url: string }, { background = false, backend }: { background?: boolean; backend?: Pick<BrowserBackend, "openApp"> } = {}): void {
   ensureClosedWebTabWatch();
   const tabId = appTabId(app.appId);
   const layout = useWorkspaceLayout.getState();
-  if (!findOpenTab(layout.root, webTabPageId(tabId))) markWebTabIntent(tabId, "load");
-  layout.openTab({ tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId }, layout.activePaneId);
+  const tab: WorkspaceTab = { tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId };
+  const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
+  if (background) {
+    if (isOpen) return;
+    layout.openBackgroundTab(tab, layout.activePaneId);
+    void (backend ?? browserBackend()).openApp(tabId, app.appId);
+    return;
+  }
+  if (!isOpen) markWebTabIntent(tabId, "load");
+  layout.openTab(tab, layout.activePaneId);
 }
 
 /** An empty web tab in a new pane beside the focused one. */
