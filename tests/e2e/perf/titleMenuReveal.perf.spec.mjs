@@ -26,6 +26,11 @@ const TITLES = ["File", "View"];
 // the budgets are those targets x 1.5.
 const MAX_FIRST_ROW_MEDIAN_MS = 225;
 const MAX_LAST_ROW_MEDIAN_MS = 375;
+// The session's first menu, after the app is idle (owner report 2026-12-16: "the writing appears
+// before the glass"). It pays the glass's first-use work, which the medians below leave out.
+// Software GL: 209 ms with the loaded pair rendered directly, 478 ms through the lazy boundary
+// (two runs each, 2026-12-16).
+const MAX_FIRST_OPEN_FIRST_ROW_MS = 300;
 
 /** In page: from the first `click`, the ms to the first frame where the first, and then the
  *  last, enabled row of the open menu is at 90 % of full opacity. */
@@ -66,6 +71,23 @@ function armReadable() {
   });
   globalThis.__menuProbe = probe;
 }
+
+test("the session's first title menu is readable at once, in the glass", async ({ page }) => {
+  test.setTimeout(120_000);
+  await bootApp(page);
+  await page.evaluate(() => {
+    document.documentElement.dataset.material = "liquid-glass";
+    document.documentElement.dataset.glassControls = "refracting";
+  });
+  // The popup's chunk is fetched when the app is idle (requestIdleCallback, 2 s at most).
+  await page.waitForTimeout(2500);
+  await page.evaluate(armReadable);
+  await page.locator("[data-menu-trigger]", { hasText: /^File$/ }).click();
+  const sample = await page.evaluate(() => globalThis.__menuProbe.done);
+  writeReport(SPEC, "firstOpen", { firstRow: sample.first, lastRow: sample.last });
+  console.log(`\n=== ${SPEC} / firstOpen, ms after the click: first row ${sample.first.toFixed(0)}, last row ${sample.last.toFixed(0)}`);
+  expect(sample.first, "the session's first menu: first row readable").toBeLessThanOrEqual(MAX_FIRST_OPEN_FIRST_ROW_MS);
+});
 
 test("a title menu's rows are readable at once, in the glass", async ({ page }) => {
   test.setTimeout(300_000);
