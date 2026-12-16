@@ -15,12 +15,26 @@ export function requestReveal(at: RevealAt): void {
   notifyListeners();
 }
 
+// A focus ask no editor took waits for the file still loading (asap #292: a file opened from the
+// tree took no typing), but only while this frame holds the focus: a blur drops it (dropFocusAsk),
+// and an editor mounting later takes it only if nothing in the frame was focused since. Otherwise it
+// would pull focus from wherever the person went (the 0.6.81 give-back bug, asap #284).
 export function requestFocus(): void {
   pending ??= "focus";
   notifyListeners();
-  // A focus ask no editor took is dropped: taken when an editor mounts later, it would pull focus
-  // from wherever the person went since (the 0.6.81 give-back bug, asap #284).
+}
+
+/** The frame lost the focus: a focus ask still waiting for an editor is dropped. */
+export function dropFocusAsk(): void {
   if (pending === "focus") pending = null;
+}
+
+type FocusScope = Pick<Document, "hasFocus" | "activeElement" | "body">;
+
+/** Whether a waiting focus ask may be taken now: `mounting` is an editor that came up after the ask. */
+export function mayTakeFocus(mounting: boolean, scope: FocusScope = document): boolean {
+  if (pending !== "focus") return true;
+  return scope.hasFocus() && (!mounting || !scope.activeElement || scope.activeElement === scope.body);
 }
 
 function notifyListeners(): void {
@@ -41,9 +55,10 @@ export function onReveal(listener: () => void): () => void {
 /** The app can hand focus back without moving the caret or scrolling to a line. */
 export function useFileReveal(editorRef: React.RefObject<editor.IStandaloneCodeEditor | null>): void {
   React.useEffect(() => {
-    const show = () => {
+    const show = (mounting: boolean) => {
       const instance = editorRef.current;
       if (!instance || !pending) return;
+      if (!mayTakeFocus(mounting)) return dropFocusAsk();
       const at = takeReveal();
       if (at) {
         instance.setPosition({ lineNumber: at.line, column: at.col });
@@ -51,7 +66,7 @@ export function useFileReveal(editorRef: React.RefObject<editor.IStandaloneCodeE
       }
       instance.focus();
     };
-    show();
-    return onReveal(show);
+    show(true);
+    return onReveal(() => show(false));
   }, [editorRef]);
 }

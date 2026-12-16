@@ -16,6 +16,7 @@ import { ExternalLink } from "lucide-react";
 import type { PageEntry } from "@/entities/page";
 import { WIDGET_HOLD_NOTE, type WidgetPlan } from "@/features/marketplace/model/appWidget";
 import { useHasBeenNearViewport } from "@/shared/lib/dom/useHasBeenNearViewport";
+import { FOREIGN_FRAME_NAME } from "@/shared/lib/embed";
 import { createLoadGate } from "@/shared/lib/load-gate/loadGate";
 
 import { openPrivateApp } from "../model/openPrivateApp";
@@ -24,9 +25,6 @@ import { openPrivateApp } from "../model/openPrivateApp";
 // No `allow=` is ever set, so the frame gets no camera, microphone, location or clipboard.
 export const WIDGET_SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups";
 export const WIDGET_REFERRER_POLICY = "strict-origin-when-cross-origin";
-// How the desktop app tells a widget's frame from any other when it is created (AO60). It says
-// nothing about which app it is: the framed page can read its own frame's name.
-export const WIDGET_FRAME_NAME = "osio-widget";
 
 /** AO61: how many widget frames may be loading at the same moment, on the whole page. */
 export const WIDGET_LOADS_AT_ONCE = 4;
@@ -106,7 +104,7 @@ export const WidgetTile: React.FC<Props> = ({ app, plan, href, width, height }) 
       </header>
       <div className="relative min-h-0 flex-1">
         {framed && stage !== "waiting" ? (
-          <iframe name={WIDGET_FRAME_NAME} src={plan.src} title={`${app.title} widget`} sandbox={WIDGET_SANDBOX} referrerPolicy={WIDGET_REFERRER_POLICY} onLoad={onLoad} className="h-full w-full border-0 bg-[var(--osio-bg-page)]" />
+          <iframe name={FOREIGN_FRAME_NAME} src={plan.src} title={`${app.title} widget`} sandbox={WIDGET_SANDBOX} referrerPolicy={WIDGET_REFERRER_POLICY} onLoad={onLoad} className="h-full w-full border-0 bg-[var(--osio-bg-page)]" />
         ) : null}
         {stage === "shown" && framed ? null : (
           <div role="status" className={`absolute inset-0 bg-[var(--osio-bg-surface)] ${NOTE}`}>

@@ -12,6 +12,8 @@
 
 import { useMemo } from "react";
 import type { HostAdapters } from "@notion-db/object-database";
+
+import { foreignUrlRules } from "@/shared/lib/embed/foreignFrame";
 import { MermaidDiagram } from "@/shared/ui";
 import { ProfilePhoto } from "@/shared/ui/atoms/ProfilePhoto";
 import { useUserStore } from "@/features/auth";
@@ -26,6 +28,8 @@ import { runAppAction } from "@/features/app-actions/model/runAppAction";
 function applyTemplate(pageId: string): void {
   void runAppAction("template.apply", { templateId: pageId }, { mode: "live", trusted: true });
 }
+
+const FOREIGN_URLS = foreignUrlRules();
 
 export function useDatabaseHostAdapters(): HostAdapters {
   const personas = useUserStore((s) => s.personas);
@@ -47,6 +51,8 @@ export function useDatabaseHostAdapters(): HostAdapters {
       onAskAI: dashboardAskAI(isAiConfigured()),
       // Module-level function: the useMemo deps do not change.
       onUseTemplate: applyTemplate,
+      // Module-level value: where this page runs does not change while it is open.
+      foreignUrls: FOREIGN_URLS,
     }),
     [personas],
   );

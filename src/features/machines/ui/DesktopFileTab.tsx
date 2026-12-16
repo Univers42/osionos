@@ -28,7 +28,7 @@ import {
 import { fileTabFrames, revealFileInExplorer, useFrameMailbox } from "../model/frameMailboxes";
 import { useLocalMachinesStore } from "../model/localMachinesStore";
 import { dropFileDiagnostics, reportFileDiagnostics } from "../model/fileDiagnostics";
-import { fileFrameTitle, fileTabPageId, markMachineFile, takeFileReveal, takeFileWhy } from "../model/machineFileTab";
+import { fileFrameTitle, fileTabPageId, handFocusTo, markMachineFile, takeFileReveal, takeFileWhy, takeOpenFocus, useOpenFocusAsk } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 
 // The page's "Reveal in Explorer View" and "Open Preview" name only the key; this tab knows which
@@ -54,6 +54,7 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   });
   const machines = useLocalMachinesStore((state) => state.machines);
   const reveal = useIdeRevealBus((state) => state.pending);
+  const focusAsk = useOpenFocusAsk((state) => (state.ask?.key === fileKey ? state.ask : null));
   const shown = useTabShown();
 
   React.useEffect(() => {
@@ -61,6 +62,12 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
   }, [starts, fileKey, post, why, ts]);
   // After the open above, so a menu request queued before the page listened finds its file shown.
   useFrameMailbox(fileTabFrames, fileKey, starts, post);
+  // Opened by a person: once the page is up, the focus goes to it the way #284 hands it back, and the
+  // editor takes it when the file has loaded (asap #292).
+  React.useEffect(() => {
+    const target = frameRef.current;
+    if (starts > 0 && focusAsk && target && takeOpenFocus(focusAsk)) handFocusTo(target);
+  }, [starts, focusAsk, frameRef]);
   // A hidden TS/JS page parks its checker after 30 s (amendment 1, WB47); a restarted page hears it again.
   React.useEffect(() => {
     if (starts > 0) post({ type: EDITOR_SHOWN, shown });

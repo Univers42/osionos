@@ -21,7 +21,7 @@ import { appTabsAvailable } from "@/shared/lib/webTab";
 
 import { APP_KEYS, readAppMeta } from "../model/appMeta";
 import { saveApp, updateApp, publishApp, removeApp } from "../model/useMarketplaceApps";
-import { normalizeAppAddress } from "../model/customApp";
+import { checkAppAddress } from "../model/customApp";
 import { hostsOf, surfacesProperty, widgetDraft, widgetFromDraft, type WidgetDraft } from "../model/appWidget";
 import { appForbiddenOrigins } from "@/shared/lib/embed";
 import { hasAppHealth } from "../model/appHealth";
@@ -70,7 +70,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
   ];
 
   const save = async () => {
-    const address = meta.custom ? normalizeAppAddress(f.launchUrl) : null;
+    const address = meta.custom ? checkAppAddress(f.launchUrl) : null;
     if (address && !address.ok) {
       setFailed(address.message);
       return;

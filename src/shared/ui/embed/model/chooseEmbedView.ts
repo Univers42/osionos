@@ -15,6 +15,9 @@
  * the components only draw the answer. Both inputs are untrusted (block JSON can be
  * written by any collaborator), so every URL that can become a `src` is validated
  * here, and the provider table, which we own, decides the player over any snapshot.
+ * Where the page runs decides last (`heldBack`): in the desktop app nothing on this machine
+ * or the owner's network is framed or loaded for a page of someone else's, and an edition
+ * that cannot filter a frame frames none (ruling apps-os AO87, AO88, AO93).
  *
  * Caveat: an unknown frameability (no bridge answer) is a card, so a site that would
  * have framed fine needs one click, or the bridge, to show; the opposite default is a
@@ -30,10 +33,11 @@ import { embedInfoFromProvider, parseEmbedInfo, type EmbedInfo, type EmbedSnapsh
 import { safeAspect, type FramePolicy } from "@/shared/lib/embed/embedPolicy";
 import { resolveProviderEmbed, type ProviderEmbed } from "@/shared/lib/embed/embedProviders";
 import { frameableEmbedUrl, safeHttpUrl } from "@/shared/lib/embed/embedUrlGuard";
+import { foreignPageHost, heldUrl, isPrivateUrl, type ForeignPageHost } from "@/shared/lib/embed/foreignFrame";
 
 export type MediaKind = "video" | "audio" | "image";
 export type { FramePolicy };
-export type CardReason = "refused" | "unsafe-frame" | "pdf" | "unknown";
+export type CardReason = "refused" | "unsafe-frame" | "pdf" | "unknown" | "private" | "unframed";
 
 export type EmbedView =
   | { kind: "facade"; embed: ProviderEmbed; title: string; thumb: string; aspect: string; height?: number }
@@ -48,6 +52,8 @@ export interface EmbedViewInput {
   forbiddenOrigins: readonly string[];
   /** The viewer chose to frame a page nobody has confirmed frameable. Never overrides a refusal. */
   embedAnyway?: boolean;
+  /** Where this page runs; read from the page's own scope when left out. */
+  host?: ForeignPageHost;
 }
 
 const EXTENSION_KINDS: Record<string, MediaKind> = {
@@ -97,11 +103,38 @@ function snapshotView(info: EmbedInfo, input: EmbedViewInput): EmbedView | null 
   return { kind: "frame", src, policy: "generic", aspect: safeAspect(info.player.aspect) };
 }
 
+/** The URL a view makes the page load, beside the block's own. */
+function loadedUrl(view: Exclude<EmbedView, { kind: "text" } | { kind: "card" }>): string {
+  return view.kind === "facade" ? view.embed.src : view.src;
+}
+
+/**
+ * What `view` becomes where this page runs. A view that would load a private URL, or whose own
+ * URL is private, is a card that says so and offers no "embed anyway"; a frame where none is
+ * framed is a card; a card or a play button keeps no private picture.
+ *
+ * Caveat: private is read from the host as written (`isPrivateUrl`).
+ */
+function heldBack(view: EmbedView, href: string, info: EmbedInfo, host: ForeignPageHost): EmbedView {
+  if (view.kind === "text") return view;
+  const shown = (seen: EmbedInfo): EmbedInfo => ({ ...seen, image: heldUrl(seen.image, host), favicon: heldUrl(seen.favicon, host) });
+  const card = (reason: CardReason): EmbedView => ({ kind: "card", info: shown(view.kind === "card" ? view.info : info), reason });
+  if (host.holdsPrivateUrls && (isPrivateUrl(href) || (view.kind !== "card" && isPrivateUrl(loadedUrl(view))))) return card("private");
+  if (!host.framesForeignPages && (view.kind === "frame" || view.kind === "facade")) return card("unframed");
+  if (view.kind === "facade") return { ...view, thumb: heldUrl(view.thumb, host) };
+  return view.kind === "card" ? { ...view, info: shown(view.info) } : view;
+}
+
 export function chooseEmbedView(input: EmbedViewInput): EmbedView {
   const href = safeHttpUrl(input.url);
   if (href === "") return { kind: "text", url: input.url };
   const parsed = parseEmbedInfo(input.snapshot);
   const info = parsed === null ? bareInfo(href) : { ...parsed, url: href };
+  return heldBack(viewAnywhere(href, parsed, info, input), href, info, input.host ?? foreignPageHost());
+}
+
+/** The view where nothing is held back: what a browser shows. */
+function viewAnywhere(href: string, parsed: EmbedInfo | null, info: EmbedInfo, input: EmbedViewInput): EmbedView {
 
   const provider = resolveProviderEmbed(href);
   if (provider !== null) {

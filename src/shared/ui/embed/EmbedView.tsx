@@ -38,6 +38,8 @@ const REASON_NOTE = {
   "unsafe-frame": "This link can't be embedded here",
   pdf: "PDFs open in their own tab",
   unknown: "Not checked for embedding",
+  private: "On a private network: not shown inside the page",
+  unframed: "This desktop app does not show other sites inside the page",
 };
 
 const MEDIA = "block max-w-full rounded-md";
