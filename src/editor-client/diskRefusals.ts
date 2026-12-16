@@ -45,8 +45,14 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "paste:Unsupported": "A folder cannot be pasted into itself, and this cannot be pasted here.",
   "paste:PermissionDenied": "This is protected (.git, or a folder that is open on its own), so it was not pasted.",
   "paste:Interrupted": "Another question is still open. Answer it, then paste again.",
-  // A drop main could not redeem: the drag ended, ran past 30 s, was revoked or was already taken (MW69).
-  "drop:NotFound": "This drag ended or timed out before it landed, so nothing moved. Drag it again.",
+  // groot #233: main names the end it lost. drag-ended: the token ended, ran past 30 s, was revoked or
+  // was already taken (MW69). A bare NotFound names neither end.
+  "drop:drag-ended": "This drag ended or timed out before it landed, so nothing moved. Drag it again.",
+  "drop:source-gone": "What was dragged is no longer there, so nothing moved.",
+  "drop:target-gone": "The folder it was dropped in is no longer there, so nothing moved.",
+  "paste:source-gone": "What was copied is no longer there, so nothing was pasted.",
+  "paste:target-gone": "The folder to paste into is no longer there, so nothing was pasted.",
+  "drop:NotFound": "What was dragged, or the folder it was dropped in, is no longer there, so nothing moved.",
   "drop:Conflict": "What was dragged changed on the way, so nothing moved. Drag it again.",
   "drop:Unsupported": "A folder cannot be dropped into itself, and this cannot be dropped here.",
   "drop:Interrupted": "Another question is still open. Answer it, then drop again.",

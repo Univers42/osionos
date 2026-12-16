@@ -69,3 +69,15 @@ test("every op of the tree says a refusal as its line, and keeps the error as th
     await assert.rejects(run(), (error: Error) => /other accounts on that machine/.test(error.message) && error.cause === refused);
   }
 });
+
+test("groot #233: a refused drop or paste says which end it lost", () => {
+  for (const why of ["drag-ended", "source-gone", "target-gone"]) assert.equal(detailOf(wireError("NotFound", why)), why);
+  const said = (op: "drop" | "paste", why?: string) => refusalLine(op, fsError("NotFound", undefined, why));
+  assert.equal(said("drop", "drag-ended"), "This drag ended or timed out before it landed, so nothing moved. Drag it again.");
+  assert.equal(said("drop", "source-gone"), "What was dragged is no longer there, so nothing moved.");
+  assert.equal(said("drop", "target-gone"), "The folder it was dropped in is no longer there, so nothing moved.");
+  assert.equal(said("paste", "source-gone"), "What was copied is no longer there, so nothing was pasted.");
+  assert.equal(said("paste", "target-gone"), "The folder to paste into is no longer there, so nothing was pasted.");
+  assert.equal(said("drop"), "What was dragged, or the folder it was dropped in, is no longer there, so nothing moved.");
+  assert.equal(said("paste"), "Nothing to paste: copy or cut something first, or what was copied is gone.");
+});

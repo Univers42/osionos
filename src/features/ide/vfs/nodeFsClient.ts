@@ -28,6 +28,8 @@ const WIRE_WHYS = new Set<unknown>([
   "git-filter", "restore-failed",
   // Live Server (groot ADR 0122 HL28 HL30).
   "broad", "limit",
+  // Which end a refused drop or paste lost (groot #233).
+  "drag-ended", "source-gone", "target-gone",
 ]);
 
 // groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".
