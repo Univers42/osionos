@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { usePageStore } from "@/store/usePageStore";
 import { useDragSession } from "@/store/dragSession";
 import { useWorkspaceLayout } from "../model/workspaceLayout";
@@ -39,24 +39,55 @@ function readDrop(event: React.DragEvent<HTMLElement>): DroppedItem | null {
   return { tab: pageEntryToTab(page) };
 }
 
-/** Drop behavior for a pane body: center → tab, edge → split. */
+/** Drop behavior for a pane body: center → tab, edge → split. `zoneRef` is the box that previews
+ *  the drop (PaneDropOverlay): the light under the pointer is written straight onto it, once a
+ *  frame, so a pointer moving inside one zone renders nothing. */
 export function usePaneDnd(paneId: string) {
   const [zone, setZone] = useState<DropZone | null>(null);
+  const shownZone = useRef<DropZone | null>(null);
+  const showZone = (next: DropZone | null) => {
+    shownZone.current = next;
+    setZone(next);
+  };
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const glow = useRef({ frame: 0, x: 0, y: 0 });
   const dragActive = useDragSession((s) => s.dragKind !== null);
   const { openTab, moveTab, splitWith, splitMoveTab } = useWorkspaceLayout.getState();
+  useEffect(() => {
+    const pending = glow.current;
+    return () => cancelAnimationFrame(pending.frame);
+  }, []);
+
+  function moveGlow(clientX: number, clientY: number) {
+    const pending = glow.current;
+    pending.x = clientX;
+    pending.y = clientY;
+    if (pending.frame) return;
+    pending.frame = requestAnimationFrame(() => {
+      pending.frame = 0;
+      const box = zoneRef.current;
+      if (!box) return;
+      const rect = box.getBoundingClientRect();
+      box.style.setProperty("--osio-drop-x", `${pending.x - rect.left}px`);
+      box.style.setProperty("--osio-drop-y", `${pending.y - rect.top}px`);
+    });
+  }
 
   function onDragOver(event: React.DragEvent<HTMLElement>) {
     if (!dragActive) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
-    setZone(computeDropZone(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect()));
+    const next = computeDropZone(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+    // Compared here, not in a setZone updater: an update that returns the same zone still renders
+    // the pane once after each real change (React bails out only when the fiber is idle).
+    if (next !== shownZone.current) showZone(next);
+    moveGlow(event.clientX, event.clientY);
   }
-
   function onDrop(event: React.DragEvent<HTMLElement>) {
     if (!dragActive) return;
     event.preventDefault();
     const resolvedZone = computeDropZone(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
-    setZone(null);
+    showZone(null);
     const dropped = readDrop(event);
     if (!dropped) return;
     const split = zoneToSplit(resolvedZone);
@@ -68,10 +99,10 @@ export function usePaneDnd(paneId: string) {
     if (dropped.move) splitMoveTab(dropped.move.fromPaneId, dropped.move.tabId, paneId, split.direction, split.side);
     else splitWith(paneId, split.direction, dropped.tab, split.side);
   }
-
   return {
     dragActive,
     dropZone: dragActive ? zone : null,
-    dropHandlers: { onDragOver, onDragLeave: () => setZone(null), onDrop },
+    zoneRef,
+    dropHandlers: { onDragOver, onDragLeave: () => showZone(null), onDrop },
   };
 }

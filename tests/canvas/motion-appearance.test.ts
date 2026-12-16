@@ -69,12 +69,12 @@ const ATTRIBUTES = [
 
 test("every non-default value is in the pre-paint map and has a CSS selector", () => {
   const html = readFileSync("index.html", "utf8");
-  const css = readFileSync("src/app/styles/motion.css", "utf8");
+  const css = readFileSync("src/app/styles/motion.css", "utf8") + readFileSync("src/app/styles/tab-drag.css", "utf8");
   for (const [axis, attribute, values, fallback] of ATTRIBUTES) {
     const mirrored = new RegExp(`${axis}: \\[([^\\]]*)\\]`).exec(html)?.[1] ?? "";
     for (const value of values.filter((candidate) => candidate !== fallback)) {
       assert.ok(mirrored.includes(`'${value}'`), `${axis}=${value} missing from index.html`);
-      assert.ok(css.includes(`[${attribute}="${value}"]`), `${attribute}="${value}" missing from motion.css`);
+      assert.ok(css.includes(`[${attribute}="${value}"]`), `${attribute}="${value}" missing from motion.css and tab-drag.css`);
     }
   }
 });

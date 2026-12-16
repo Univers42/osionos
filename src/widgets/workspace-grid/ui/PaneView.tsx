@@ -123,7 +123,7 @@ function TreeOverlay({ pageId, zoom }: { pageId: string; zoom: number }) {
 /** A single tab-group leaf: tab bar + the active tab's content + drop zones. */
 const PaneViewImpl: React.FC<{ pane: PaneNode }> = ({ pane }) => {
   const isActive = useWorkspaceLayout((s) => s.activePaneId === pane.id);
-  const { dragActive, dropZone, dropHandlers } = usePaneDnd(pane.id);
+  const { dragActive, dropZone, zoneRef, dropHandlers } = usePaneDnd(pane.id);
   const activeTab = pane.tabs.find((t) => t.tabId === pane.activeTabId) ?? pane.tabs[0] ?? null;
   const mounted = useDeferredMount(isActive);
   const keptTabIds = useKeptTabs(activeTab?.tabId ?? null, pane.tabs.map((t) => t.tabId));
@@ -189,7 +189,7 @@ const PaneViewImpl: React.FC<{ pane: PaneNode }> = ({ pane }) => {
             the editor so every region (incl. the bottom) drops onto the pane — the
             editor's own block drag-drop can't steal it. Absent when not dragging. */}
         {dragActive ? <div className="absolute inset-0 z-10" {...dropHandlers} /> : null}
-        <PaneDropOverlay zone={dropZone} />
+        <PaneDropOverlay zone={dropZone} zoneRef={zoneRef} />
         {activeTab?.kind === "page" && IS_LOCAL_FILES_EDITION && treeDropEnabled(navigator.userAgent)
           ? <TreeOverlay key={activeTab.tabId} pageId={activeTab.pageId} zoom={zoom} /> : null}
       </div>

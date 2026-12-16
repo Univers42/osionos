@@ -17,6 +17,7 @@ import { PAUSED_LABEL, useBrowserPaused } from "@/shared/lib/webTab";
 import { useDragSession } from "@/store/dragSession";
 import type { WorkspaceTab } from "../model/layoutTree";
 import { TAB_DND_MIME } from "../model/paneDropZone";
+import { SETTLE_ANIMATION } from "../model/tabDropHint";
 
 interface Props {
   tab: WorkspaceTab;
@@ -37,6 +38,13 @@ interface Props {
   onSettled?: () => void;
 }
 
+/** Marks the tab for the frame in which the browser takes its drag image, so the picture carried
+ *  is the tab as glass (tab-drag.css), then takes the mark off. */
+function liftForDragImage(tabElement: HTMLElement): void {
+  tabElement.dataset.dragLift = "";
+  requestAnimationFrame(() => { delete tabElement.dataset.dragLift; });
+}
+
 /** One onglet: draggable between panes, click to focus, × to close. The Home tab
  *  is a normal tab now — its variant picker (Dashboard / Second Brain / Database /
  *  Gallery) moved to the activity rail's Home button (RailHomeButton). */
@@ -53,9 +61,10 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData(TAB_DND_MIME, JSON.stringify({ paneId, tabId: tab.tabId, tab }));
         beginTabDrag(tab.tabId, e.currentTarget.offsetWidth);
+        liftForDragImage(e.currentTarget);
       }}
-      onDragEnd={endDrag}
-      onAnimationEnd={settling ? (e) => { if (e.target === e.currentTarget) onSettled?.(); } : undefined}
+      onDragEnd={(e) => { delete e.currentTarget.dataset.dragLift; endDrag(); }}
+      onAnimationEnd={settling ? (e) => { if (e.target === e.currentTarget && e.animationName === SETTLE_ANIMATION) onSettled?.(); } : undefined}
       onClick={onSelect}
       onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }); } : undefined}
       title={paused ? `${title}: ${PAUSED_LABEL}` : title}

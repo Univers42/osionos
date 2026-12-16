@@ -10,6 +10,10 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+/** The keyframes that land a tab (tab-drag.css). A settle ends on this animation and on no other
+ *  that finishes on the tab: its light sweep is one, and ends on the tab as well. */
+export const SETTLE_ANIMATION = "osio-tab-settle";
+
 export interface TabDropHint {
   index: number;
   replaceTabId?: string;

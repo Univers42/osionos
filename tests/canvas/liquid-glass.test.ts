@@ -260,7 +260,7 @@ test("a stored library with an entry the rename cannot read comes back as stored
 });
 
 test("every class and hook the material's selectors name still exists in the app or the kit", () => {
-  const code = [...appSources("src"), ...appSources("packages/osionos-ui/src")].map((file) => readFileSync(file, "utf8")).join("\n") + readAppFile("src/app/styles/recipes.css") + readAppFile("src/app/styles/menu-recipes.css") + readAppFile("src/app/styles/motion.css");
+  const code = [...appSources("src"), ...appSources("packages/osionos-ui/src")].map((file) => readFileSync(file, "utf8")).join("\n") + readAppFile("src/app/styles/recipes.css") + readAppFile("src/app/styles/menu-recipes.css") + readAppFile("src/app/styles/motion.css") + readAppFile("src/app/styles/tab-drag.css");
   const css = sheets.join("\n");
   const literals = new Set([...css.matchAll(/\[class\*="([^"]+)"\]/g)].map((match) => match[1]));
   const hooks = new Set([...css.matchAll(/\[(data-(?:osio-button|osio-popover|modal-overlay|drop-list|drag-source|drop-shift|settling|active|testid)|aria-label)(?:="([^"]+)")?\]/g)].map((match) => match[2] ?? match[1]));

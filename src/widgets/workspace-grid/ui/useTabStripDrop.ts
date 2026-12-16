@@ -40,7 +40,7 @@ const sameDrop =(a: StripDrop | null, b: StripDrop) =>
  * The drop side of one pane's tab strip: where a dragged tab or sidebar page would land, which
  * tab is the one being dragged (folded away while it is carried), and which tab just landed (it
  * settles in). `snap` is on for the two frames where the layout and the slide swap places — the
- * drag start and the drop — so motion.css turns the transitions off and nothing visibly jumps.
+ * drag start and the drop — so tab-drag.css turns the transitions off and nothing visibly jumps.
  */
 export function useTabStripDrop(pane: PaneNode) {
   const listRef = useRef<HTMLDivElement>(null);

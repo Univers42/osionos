@@ -17,13 +17,15 @@ import { closePaneAsking, closeTabsAsking } from "../model/closeTabsAsking";
 import { useWorkspaceLayout } from "../model/workspaceLayout";
 import type { PaneNode } from "../model/layoutTree";
 import { TabButton } from "./TabButton";
+import { TabDropSlot } from "./TabDropSlot";
 import { TabMenu, type TabMenuAt } from "./TabMenu";
 import { useTabStripDrop } from "./useTabStripDrop";
 import { useInlineScrollCue } from "@/shared/lib/dom/useInlineScrollCue";
 
 /** Header bar of one pane: its onglets + split/close actions. Accepts tabs dragged from any
  *  pane and pages dragged from the sidebar. While a drag is over it the tabs part to open a gap
- *  where the drop lands (or, with Tab dragging set to Line, a bar marks it); dropping onto the
+ *  where the drop lands, marked by a drop that flows from gap to gap (or, with Tab dragging set
+ *  to Line, by a bar); dropping onto the
  *  middle of a tab replaces it with the page, VSCode-style. `actions` (the active page's
  *  share/comments/⋯) sits between the tabs and the pane controls, Safari-style. */
 export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.ReactNode }> = ({ pane, zoom, actions }) => {
@@ -50,6 +52,8 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.
         // range is whole pixels, so the last tab stayed 0.16px clipped at full scroll.
         className="relative flex items-stretch min-w-0 flex-1 pe-1 overflow-x-auto osio-scrollbar-hidden osio-scroll-fade-x"
       >
+        {/* Before the tabs, so a tab still sliding over the mark keeps its label on top. */}
+        {gapIndex >= 0 ? <TabDropSlot edge={hint?.edge ?? 0} /> : null}
         {pane.tabs.map((tab, index) => (
           <TabButton
             key={tab.tabId}
@@ -66,9 +70,6 @@ export const TabStrip: React.FC<{ pane: PaneNode; zoom: number; actions?: React.
             onMenu={(at) => setMenu({ ...at, tab })}
           />
         ))}
-        {gapIndex >= 0 ? (
-          <div className="osio-tab-slot" aria-hidden="true" style={{ transform: `translateX(${hint?.edge ?? 0}px)` }} />
-        ) : null}
       </div>
       {menu ? <TabMenu pane={pane} at={menu} onClose={() => setMenu(null)} /> : null}
       {actions}

@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
-import { moveTargetIndex, readTabSlots, slotEdge } from '@/widgets/workspace-grid/model/tabDropHint';
+import { SETTLE_ANIMATION, moveTargetIndex, readTabSlots, slotEdge } from '@/widgets/workspace-grid/model/tabDropHint';
+import { TabDropSlot } from '@/widgets/workspace-grid/ui/TabDropSlot';
 
 const SAMPLE_TABS = ['Notes', 'Plan', 'Ideas', 'Tasks'];
 const STEP_MS = 520;
@@ -16,8 +17,8 @@ const RESTING = (order: string[]): DragStage => ({ order, source: null, gap: nul
 
 /**
  * A four-tab strip that drags its second tab to the end when Play is pressed, wearing the same
- * attributes as a real tab strip (TabStrip) so motion.css animates both the same way: Slide parts
- * the tabs and folds the carried one, Line marks the drop with a bar.
+ * attributes and the same landing mark as a real tab strip (TabStrip) so tab-drag.css animates
+ * both the same way: Slide parts the tabs and folds the carried one, Line marks the drop with a bar.
  */
 export const TabDragPreview: React.FC = () => {
   const list = useRef<HTMLDivElement>(null);
@@ -83,6 +84,7 @@ export const TabDragPreview: React.FC = () => {
         style={{ '--osio-drag-gap': `${gapPx}px` } as React.CSSProperties}
         className="relative flex h-9 max-w-full items-stretch overflow-hidden rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-1"
       >
+        {stage.gap === null ? null : <TabDropSlot edge={edge} />}
         {stage.order.map((name, index) => (
           <span
             key={name}
@@ -90,13 +92,12 @@ export const TabDragPreview: React.FC = () => {
             data-drag-source={index === stage.source ? '' : undefined}
             data-drop-shift={stage.gap !== null && index >= stage.gap && index !== stage.source ? '' : undefined}
             data-settling={name === stage.settling ? '' : undefined}
-            onAnimationEnd={name === stage.settling ? () => setStage((s) => ({ ...s, settling: null })) : undefined}
-            className="osio-tab my-1 flex h-7 max-w-[200px] shrink-0 items-center rounded-[var(--osio-radius-chip)] px-3 text-xs text-[var(--osio-fg-muted)] data-[settling]:bg-[var(--osio-bg-hover)] data-[settling]:text-[var(--osio-fg-default)]"
+            onAnimationEnd={name === stage.settling ? (event) => { if (event.animationName === SETTLE_ANIMATION) setStage((s) => ({ ...s, settling: null })); } : undefined}
+            className="osio-tab relative my-1 flex h-7 max-w-[200px] shrink-0 items-center rounded-[var(--osio-radius-chip)] px-3 text-xs text-[var(--osio-fg-muted)] data-[settling]:bg-[var(--osio-bg-hover)] data-[settling]:text-[var(--osio-fg-default)]"
           >
             {name}
           </span>
         ))}
-        {stage.gap === null ? null : <span className="osio-tab-slot" style={{ transform: `translateX(${edge}px)` }} />}
       </div>
     </div>
   );
