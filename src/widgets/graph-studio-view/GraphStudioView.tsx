@@ -29,6 +29,8 @@ import {
 // view (the node tests read the barrel, and node strips no JSX).
 import { EdgeKindToggles, useEdgeKinds } from "@/features/graph-studio/ui/EdgeKindToggles";
 import { ScopeToggles } from "@/features/graph-studio/ui/ScopeToggles";
+// Deep path for the same reason: it watches the document, which the barrel's node tests have none of.
+import { type ThemedStudio, followAppTheme } from "@/features/graph-studio/lib/followAppTheme";
 import { api, getActivePageJwt } from "@/shared/api/client";
 import { usePageStore } from "@/store/usePageStore";
 // Deep path, not the barrel: the database view's barrel has side effects this view does not need.
@@ -41,7 +43,7 @@ interface LoadResult {
 }
 
 /** The part of the element's host API (version 2) this view uses. */
-interface StudioElement extends HTMLElement {
+interface StudioElement extends ThemedStudio {
   readonly hostApi: unknown;
   loadGraph(doc: object): Promise<LoadResult>;
   focusNode(id: string): Promise<boolean>;
@@ -154,6 +156,8 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
         const el = document.createElement(GRAPH_STUDIO_TAG) as StudioElement;
         el.setAttribute("wasm", `${pack.base}graph_wasm.wasm`);
         el.setAttribute("fixtures", `${pack.base}fixtures/`);
+        // The controls start shut under three named choices; a pack older than the attribute ignores it.
+        el.setAttribute("chrome", "minimal");
         // Pinned to the host, not sized by percentages: a graph_view block's host has only
         // a min-height, so height:100% would resolve to 0 there.
         el.style.cssText = "display:block;position:absolute;inset:0";
@@ -175,6 +179,8 @@ export const GraphStudioView: React.FC<GraphStudioViewProps> = ({ scope: fixedSc
       connected?.remove();
     };
   }, []);
+
+  useEffect(() => (element ? followAppTheme(element) : undefined), [element]);
 
   useEffect(() => {
     if (!element) return;

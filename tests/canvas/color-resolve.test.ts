@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createCssColorResolver } from "../../src/shared/lib/color/resolveCssColor.ts";
+import { createCssColorResolver, createCssRgbaResolver } from "../../src/shared/lib/color/resolveCssColor.ts";
 import { normalizeColor } from "../../src/features/ide/ui/editorPalette.ts";
 
 const PIXELS: Record<string, [number, number, number, number]> = {
@@ -56,6 +56,15 @@ test("an invalid value, an unresolved var() and a transparent or translucent col
   assert.equal(resolve("transparent"), null);
   assert.equal(resolve("oklch(0.7 0.1 30 / 0.5)"), null, "alpha is not flattened: the caller's own default applies");
   assert.equal(resolve("#000000"), "#000000", "a black that is really black is not mistaken for invalid");
+});
+
+test("the rgba resolver keeps a translucent colour's alpha, and has no colour for a transparent one", () => {
+  const { context } = fakeContext();
+  const resolve = createCssRgbaResolver(() => context);
+  assert.equal(resolve("oklch(0.497 0.14 140)"), "rgba(32, 120, 40, 1)");
+  assert.equal(resolve("oklch(0.7 0.1 30 / 0.5)"), "rgba(200, 120, 100, 0.502)");
+  assert.equal(resolve("transparent"), null);
+  assert.equal(resolve("var(--osio-accent)"), null);
 });
 
 test("each distinct value is probed once, and a miss is remembered too", () => {
