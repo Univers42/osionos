@@ -18,6 +18,9 @@ import { clusterApps, desktopRows, tileColumns } from "@/features/marketplace/mo
 import { connectAppHealth } from "@/features/marketplace/model/appHealth";
 import { useInstalledApps } from "@/features/marketplace/model/useInstalledApps";
 import { useMarketplaceApps } from "@/features/marketplace/model/useMarketplaceApps";
+import { approvedApps } from "@/features/marketplace/model/workspaceApps";
+import { useWorkspaceApps } from "@/features/marketplace/model/workspaceAppsApi";
+import { useUserStore } from "@/features/auth";
 import { DROP_TARGET, useAppDrop } from "@/features/marketplace/ui/useAppDrop";
 import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
 import { PanelSectionLabel } from "@/shared/ui";
@@ -63,11 +66,16 @@ export const AppsDesktop: React.FC = () => {
   useEffect(() => useInstalledApps.getState().load(), []);
   useEffect(() => void connectAppHealth(), []);
 
+  const workspace = useUserStore((s) => s.activeWorkspace());
+  const shared = useWorkspaceApps(workspace?._id, true).apps;
+
   const rows = useMemo(() => {
     const clusters = clusterApps(apps, query, install.isInstalled);
-    const shelves = SHELVES.map(({ shelf, label, from }) => ({ label, items: clusters[from].map((app: PageEntry) => ({ app, shelf })) }));
-    return desktopRows(shelves, columns);
-  }, [apps, query, install, columns]);
+    const [mine, ...rest] = SHELVES.map(({ shelf, label, from }) => ({ label, items: clusters[from].map((app: PageEntry) => ({ app, shelf })) }));
+    // What the workspace approved sits right after the owner's own apps; an empty shelf draws nothing.
+    const approved = { label: workspace?.name ?? "Workspace", items: approvedApps(shared, query).map((app) => ({ app, shelf: "workspace" as AppShelf })) };
+    return desktopRows([mine, approved, ...rest], columns);
+  }, [apps, query, install, columns, shared, workspace?.name]);
   const empty = !loading && rows.length === 0;
 
   return (
@@ -110,7 +118,7 @@ export const AppsDesktop: React.FC = () => {
                       </PanelSectionLabel>
                     ) : (
                       <div className="flex gap-2">
-                        {row.items.map(({ app, shelf }) => <AppTile key={app._id} app={app} shelf={shelf} onDetails={() => open(app)} />)}
+                        {row.items.map(({ app, shelf }) => <AppTile key={`${shelf}:${app._id}`} app={app} shelf={shelf} onDetails={() => open(app)} />)}
                       </div>
                     )}
                   </div>

@@ -15,8 +15,9 @@
 // bridge record whose app-session token carries the role claim. Affordance only: the server's
 // refusal is covered by the bridge suites.
 
-const USER_ID = "user-bridge-spec";
-const WORKSPACE = { _id: "ws-bridge", name: "Home", slug: "home", ownerId: USER_ID, memberIds: [USER_ID], settings: {} };
+/** Who seedSession signs in, and the one workspace they own. */
+export const USER_ID = "user-bridge-spec";
+export const WORKSPACE = { _id: "ws-bridge", name: "Home", slug: "home", ownerId: USER_ID, memberIds: [USER_ID], settings: {} };
 
 /** Point the app's API client at `origin` by rewriting the one define it is built with. */
 export async function giveTheAppABridgeOrigin(page, origin) {
