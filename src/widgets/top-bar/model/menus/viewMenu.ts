@@ -10,8 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { isWhiteboardEnabled } from "@/shared/config/featureFlags";
-import { whiteboardAppUrl } from "@/shared/config/appUrls";
+import { isWhiteboardReady } from "@/features/whiteboard/model/whiteboardAvailability";
 import { isThemeBasePinned, toggleThemeMode } from "@/shared/config/theme";
 import { consoleTab, homeTab, trashTab, whiteboardTab } from "@/widgets/workspace-grid/model/layoutPersist";
 import { toggleAndFocusPanel } from "@/widgets/activity-rail/model/panelFocus";
@@ -37,12 +36,12 @@ function toggleThemeFromMenu(): void {
 }
 
 /**
- * The Whiteboard row. Two gates, not one: the flag is the kill-switch, the URL
- * is the capability. A build with VITE_WHITEBOARD_APP_URL blanked cannot load
- * the embed at all, so the row is withheld rather than offered and then failing.
+ * The Whiteboard row. Two gates, not one: the flag is the kill-switch, and the
+ * capability is a service to frame or a board the app draws itself. A build with
+ * neither cannot show a board, so the row is withheld rather than offered and then failing.
  */
 function whiteboardRows(): MenuAction[] {
-  return whiteboardViewItems(isWhiteboardEnabled() && whiteboardAppUrl() !== "", () => layout().openTab(whiteboardTab()));
+  return whiteboardViewItems(isWhiteboardReady(), () => layout().openTab(whiteboardTab()));
 }
 
 /** View › Explorer, Search, Source Control: each opens its panel, or hides the side bar when it is the one showing. */

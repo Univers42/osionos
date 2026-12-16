@@ -7,12 +7,14 @@ const themeOf = (): BoardTheme => (document.documentElement.dataset.theme === "d
 interface Props {
   slug: string;
   title: string;
+  /** The workspace that keeps the board (ASAP Local); absent where boards belong to the account. */
+  workspaceId?: string;
 }
 
 /** The board drawn in this page (`osio.whiteboard.inprocess`), in place of the frame: an open
  *  shadow root keeps hydrawn's stylesheet and osionos' apart, and the library loads on first
  *  mount, so a page with no whiteboard never fetches it. It follows `<html data-theme>`. */
-export const InProcessBoard: React.FC<Props> = ({ slug, title }) => {
+export const InProcessBoard: React.FC<Props> = ({ slug, title, workspaceId }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   // Read at the first save, which creates the board: a rename while it is open does not remount.
   const titleRef = useRef(title);
@@ -30,7 +32,7 @@ export const InProcessBoard: React.FC<Props> = ({ slug, title }) => {
     void import("../model/inProcessBoard")
       .then(async ({ mountInProcessBoard }) => {
         if (gone) return;
-        const mounted = await mountInProcessBoard(shadow, { slug, title: () => titleRef.current, theme: themeOf() });
+        const mounted = await mountInProcessBoard(shadow, { slug, title: () => titleRef.current, theme: themeOf(), workspaceId });
         if (gone) {
           void mounted.destroy();
           return;
@@ -46,7 +48,7 @@ export const InProcessBoard: React.FC<Props> = ({ slug, title }) => {
       observer.disconnect();
       void board?.destroy();
     };
-  }, [slug]);
+  }, [slug, workspaceId]);
 
   if (failed) {
     return (

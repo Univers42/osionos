@@ -12,6 +12,7 @@
 
 import { noticingWriter } from '@/shared/lib/storage-full/noticingWrite';
 import { calendarAppUrl, mailAppUrl, whiteboardAppUrl } from "@/shared/config/appUrls";
+import { isWhiteboardDrawnInApp } from "@/features/whiteboard/model/inProcessFlag";
 import { boardUrl } from "@/features/whiteboard/model/whiteboardClient";
 import { pruneUnrestorableTabs } from "./layoutSanitize";
 import { genId, type LayoutNode, type PaneNode, type WorkspaceTab } from "./layoutTree";
@@ -83,17 +84,21 @@ export function consoleTab(): WorkspaceTab {
   return { tabId: genId("tab"), pageId: CONSOLE_TAB_ID, workspaceId: "", kind: "console", title: "BaaS Console", icon: "icon:database" };
 }
 
-/** The Whiteboard tab: hydrawn embedded, opening its board gallery. Stable id, so
- *  re-opening focuses the tab instead of duplicating it. */
-export function whiteboardTab(): WorkspaceTab {
-  return { tabId: genId("tab"), pageId: WHITEBOARD_TAB_ID, workspaceId: "", kind: "embed", title: "Whiteboard", icon: "icon:pen-tool", url: whiteboardAppUrl() };
+/** The Whiteboard tab, opening the board gallery: hydrawn framed (`embed`), or the app's own
+ *  gallery where it draws boards itself (`whiteboard`, ASAP Local). Stable id, so re-opening
+ *  focuses the tab instead of duplicating it. */
+export function whiteboardTab(drawnInApp = isWhiteboardDrawnInApp()): WorkspaceTab {
+  const tab = { tabId: genId("tab"), pageId: WHITEBOARD_TAB_ID, workspaceId: "", title: "Whiteboard", icon: "icon:pen-tool" };
+  return drawnInApp ? { ...tab, kind: "whiteboard" } : { ...tab, kind: "embed", url: whiteboardAppUrl() };
 }
 
-/** One board, opened full-size from an inline whiteboard block. Keyed by slug, so opening
- *  the same board again focuses its tab. The slug never changes when the board is renamed, so a
- *  stored tab does not go stale. */
-export function whiteboardBoardTab(slug: string, title: string): WorkspaceTab {
-  return { tabId: genId("tab"), pageId: `${WHITEBOARD_TAB_ID}:${slug}`, workspaceId: "", kind: "embed", title: title || "Whiteboard", icon: "icon:pen-tool", url: boardUrl(slug, title || undefined) };
+/** One board, opened full-size from an inline whiteboard block or the gallery. Keyed by slug, so
+ *  opening the same board again focuses its tab. The slug never changes when the board is
+ *  renamed, so a stored tab does not go stale. `workspaceId` names the workspace that keeps the
+ *  board where each keeps its own (ASAP Local); the framed service keeps them per account. */
+export function whiteboardBoardTab(slug: string, title: string, workspaceId = "", drawnInApp = isWhiteboardDrawnInApp()): WorkspaceTab {
+  const tab = { tabId: genId("tab"), pageId: `${WHITEBOARD_TAB_ID}:${slug}`, title: title || "Whiteboard", icon: "icon:pen-tool" };
+  return drawnInApp ? { ...tab, workspaceId, kind: "whiteboard" } : { ...tab, workspaceId: "", kind: "embed", url: boardUrl(slug, title || undefined) };
 }
 
 /** A live external-database table tab (`baas:<dbId>:<table>` id). pageId == the
@@ -189,8 +194,15 @@ export function freshLayout(): { root: PaneNode; activePaneId: string } {
 /** A tab whose kind was retired. The native Draw canvas is gone; its persisted tab
  *  becomes the Whiteboard tab (same `tabId`, so the active-tab pointer still resolves).
  *  Pure and idempotent: a migrated tree is returned unchanged (same reference). */
-function migrateLegacyTab(tab: WorkspaceTab): WorkspaceTab {
-  return (tab.kind as string) === "draw" ? { ...whiteboardTab(), tabId: tab.tabId } : tab;
+function migrateLegacyTab(tab: WorkspaceTab, boardsInApp: boolean): WorkspaceTab {
+  if ((tab.kind as string) === "draw") return { ...whiteboardTab(boardsInApp), tabId: tab.tabId };
+  // A Whiteboard tab saved as a frame onto a service reopens as the app's own, where the app
+  // draws boards itself: the frame's address answers nothing there.
+  const framedBoard = tab.kind === "embed" && (tab.pageId === WHITEBOARD_TAB_ID || tab.pageId.startsWith(`${WHITEBOARD_TAB_ID}:`));
+  if (!framedBoard || !boardsInApp) return tab;
+  const own: WorkspaceTab = { ...tab, kind: "whiteboard" };
+  delete own.url;
+  return own;
 }
 
 // The AI Hub tab became Settings sections. Its saved tab reopens as THE Settings tab
@@ -202,9 +214,16 @@ const RETIRED_AI_HUB_KIND = "ai-hub";
 const hasSettingsTab = (node: LayoutNode): boolean =>
   node.type === "split" ? node.children.some(hasSettingsTab) : node.tabs.some((tab) => tab.kind === "settings");
 
-function migratePane(pane: PaneNode, settings: { present: boolean }): PaneNode {
+/** What a migration pass carries down the tree: whether a Settings tab was seen, and whether
+ *  this app draws whiteboards itself. */
+interface Migration {
+  present: boolean;
+  boardsInApp: boolean;
+}
+
+function migratePane(pane: PaneNode, settings: Migration): PaneNode {
   const tabs = pane.tabs.flatMap((tab): WorkspaceTab[] => {
-    if ((tab.kind as string) !== RETIRED_AI_HUB_KIND) return [migrateLegacyTab(tab)];
+    if ((tab.kind as string) !== RETIRED_AI_HUB_KIND) return [migrateLegacyTab(tab, settings.boardsInApp)];
     if (settings.present) return [];
     settings.present = true;
     return [{ ...settingsTab(), tabId: tab.tabId }];
@@ -217,14 +236,14 @@ function migratePane(pane: PaneNode, settings: { present: boolean }): PaneNode {
   return { ...pane, tabs, activeTabId };
 }
 
-function migrateNode(node: LayoutNode, settings: { present: boolean }): LayoutNode {
+function migrateNode(node: LayoutNode, settings: Migration): LayoutNode {
   if (node.type === "pane") return migratePane(node, settings);
   const children = node.children.map((child) => migrateNode(child, settings));
   return children.every((child, index) => child === node.children[index]) ? node : { ...node, children };
 }
 
-export function migrateLegacyTabs(root: LayoutNode): LayoutNode {
-  return migrateNode(root, { present: hasSettingsTab(root) });
+export function migrateLegacyTabs(root: LayoutNode, boardsInApp = isWhiteboardDrawnInApp()): LayoutNode {
+  return migrateNode(root, { present: hasSettingsTab(root), boardsInApp });
 }
 
 export function loadLayout(scope: string): { root: LayoutNode; activePaneId: string } {

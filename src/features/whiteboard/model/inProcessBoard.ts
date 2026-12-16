@@ -1,4 +1,4 @@
-import { BoardStoreError, boardCss, createHostedStore, mountBoard, type BoardHandle, type BoardTheme } from "@hydrawn/board";
+import { BoardStoreError, boardCss, createHostedStore, mountBoard, type BoardHandle, type BoardTheme, type HostedBoardApi } from "@hydrawn/board";
 
 import { API_BASE } from "@/shared/api/client";
 
@@ -23,23 +23,38 @@ function boardSheet(): CSSStyleSheet {
   return sheet;
 }
 
-const deps: BridgeBoardApiDeps = {
+export const boardDeps = (workspaceId: string): BridgeBoardApiDeps => ({
   baseUrl: API_BASE,
   token: async () => (await whiteboardToken())?.token ?? null,
   refusal: (status, code, message) => new BoardStoreError(status, code, message),
-};
+  ...(workspaceId ? { workspaceId } : {}),
+});
 
-const bridge = readNewBoardsLocally(createBridgeBoardApi(deps), { hasBoard: createBoardLookup(deps), refusal: deps.refusal });
+// One client per workspace ("" where boards belong to the account), each with its own memory
+// of which boards exist: a slug drawn in two workspaces is two boards.
+const clients = new Map<string, HostedBoardApi>();
+
+function clientOf(workspaceId: string): HostedBoardApi {
+  let client = clients.get(workspaceId);
+  if (!client) {
+    const deps = boardDeps(workspaceId);
+    client = readNewBoardsLocally(createBridgeBoardApi(deps), { hasBoard: createBoardLookup(deps), refusal: deps.refusal });
+    clients.set(workspaceId, client);
+  }
+  return client;
+}
 
 export interface InProcessBoardOptions {
   slug: string;
   /** The block's title, read when the first save creates the board. */
   title: () => string;
   theme: BoardTheme;
+  /** The workspace that keeps the board (ASAP Local); "" where boards belong to the account. */
+  workspaceId?: string;
 }
 
-export async function mountInProcessBoard(shadow: ShadowRoot, { slug, title, theme }: InProcessBoardOptions): Promise<BoardHandle> {
+export async function mountInProcessBoard(shadow: ShadowRoot, { slug, title, theme, workspaceId = "" }: InProcessBoardOptions): Promise<BoardHandle> {
   shadow.adoptedStyleSheets = [boardSheet()];
-  const store = createHostedStore(bridge, title);
+  const store = createHostedStore(clientOf(workspaceId), title);
   return mountBoard(shadow, { store, slug, title: title(), theme });
 }
