@@ -17,16 +17,9 @@ import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import { Button } from "@osionos/ui/atoms/Button";
 import type { PageEntry } from "@/entities/page";
 
-import { APP_HEALTH_LABEL, checkAppHealth, useAppHealth, type AppHealthState } from "../model/appHealth";
+import { APP_HEALTH_LABEL, checkAppHealth, useAppHealth } from "../model/appHealth";
 import { readAppMeta } from "../model/appMeta";
-
-const HEALTH_DOT: Readonly<Record<AppHealthState, string>> = {
-  checking: "animate-pulse bg-[var(--osio-fg-subtle)]",
-  up: "bg-[var(--osio-success)]",
-  down: "bg-[var(--osio-danger)]",
-  address_changed: "bg-[var(--osio-warning)]",
-  refused_address: "bg-[var(--osio-warning)]",
-};
+import { AppHealthDot } from "./AppHealthDot";
 
 interface Props {
   app: PageEntry;
@@ -64,7 +57,7 @@ export const MarketplaceAppRow: React.FC<Props> = ({ app, installed, isDraft, is
         <span className="mt-0.5 flex items-center gap-1 text-xs text-[var(--osio-fg-subtle)]">
           {health ? (
             <span className="flex min-w-0 items-center gap-1">
-              <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${HEALTH_DOT[health]}`} />
+              <AppHealthDot state={health} />
               <span className="truncate">{APP_HEALTH_LABEL[health]}</span>
             </span>
           ) : null}

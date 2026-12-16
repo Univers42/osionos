@@ -13,16 +13,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Store, Plus } from "lucide-react";
 
-import type { PageEntry } from "@/entities/page";
-import { useMarketplaceApps, createApp } from "@/features/marketplace/model/useMarketplaceApps";
+import { useMarketplaceApps } from "@/features/marketplace/model/useMarketplaceApps";
 import { useInstalledApps } from "@/features/marketplace/model/useInstalledApps";
 import { readAppMeta } from "@/features/marketplace/model/appMeta";
+import { clusterApps } from "@/features/marketplace/model/appClusters";
 import { BUILT_IN_APP_IDENTIFIERS } from "@/features/marketplace/model/installedAppLauncher";
-import { isListableApp } from "@/features/marketplace/model/launchPolicy";
 import { MarketplaceAppRow } from "@/features/marketplace/ui/MarketplaceAppRow";
-import { MarketplaceDetailModal } from "@/features/marketplace/ui/MarketplaceDetailModal";
-import { MarketplaceAppEditor } from "@/features/marketplace/ui/MarketplaceAppEditor";
-import { AddAppSheet } from "@/features/marketplace/ui/AddAppSheet";
+import { useMarketplaceSheets } from "@/features/marketplace/ui/useMarketplaceSheets";
 import { customAppLink } from "@/features/marketplace/model/customApp";
 import { connectAppHealth, hasAppHealth } from "@/features/marketplace/model/appHealth";
 import { PanelSectionLabel } from "@/shared/ui";
@@ -32,41 +29,12 @@ export const MarketplacePanel: React.FC = () => {
   const { apps, loading, error, reload } = useMarketplaceApps();
   const install = useInstalledApps();
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
-  const [editing, setEditing] = useState<PageEntry | null>(null);
-  const [adding, setAdding] = useState(false);
+  const { open, add, sheets } = useMarketplaceSheets(reload);
   useEffect(() => useInstalledApps.getState().load(), []);
   useEffect(() => void connectAppHealth(), []);
   const canCheck = hasAppHealth();
 
-  const buildDraft = async () => {
-    setAdding(false);
-    const created = await createApp("New app");
-    if (created) {
-      reload();
-      setEditing(created);
-    }
-  };
-
-  const { mine, drafts, installed, recommended } = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    const own: typeof apps = [];
-    const dft: typeof apps = [];
-    const inApp: typeof apps = [];
-    const rec: typeof apps = [];
-    for (const a of apps) {
-      const m = readAppMeta(a);
-      if (m.published && !isListableApp(m.identifier, m.launchUrl)) continue;
-      if (q && ![a.title, m.company, m.description].some((s) => s.toLowerCase().includes(q))) continue;
-      if (m.custom) own.push(a);
-      else if (!m.published) dft.push(a);
-      else if (BUILT_IN_APP_IDENTIFIERS.has(m.identifier) || install.isInstalled(m.identifier)) inApp.push(a);
-      else rec.push(a);
-    }
-    return { mine: own, drafts: dft, installed: inApp, recommended: rec };
-  }, [apps, query, install]);
-
-  const open = (app: PageEntry) => (readAppMeta(app).published ? setSelected(app._id) : setEditing(app));
+  const { mine, drafts, installed, recommended } = useMemo(() => clusterApps(apps, query, install.isInstalled), [apps, query, install]);
 
   const section = (label: string, list: typeof apps) =>
     list.length ? (
@@ -104,7 +72,7 @@ export const MarketplacePanel: React.FC = () => {
           aria-label="Search apps in Marketplace"
           className="min-w-0 flex-1 rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]"
         />
-        <button type="button" onClick={() => setAdding(true)} aria-label="Add app" title="Add an app" className="shrink-0 rounded-md border border-[var(--osio-border-default)] p-1.5 text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
+        <button type="button" onClick={add} aria-label="Add app" title="Add an app" className="shrink-0 rounded-md border border-[var(--osio-border-default)] p-1.5 text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
           <Plus size={16} />
         </button>
       </div>
@@ -123,18 +91,7 @@ export const MarketplacePanel: React.FC = () => {
           </>
         )}
       </nav>
-      <MarketplaceDetailModal appId={selected} onClose={() => setSelected(null)} />
-      {adding ? (
-        <AddAppSheet
-          onClose={() => setAdding(false)}
-          onAdded={() => {
-            setAdding(false);
-            reload();
-          }}
-          onBuildDraft={() => void buildDraft()}
-        />
-      ) : null}
-      {editing ? <MarketplaceAppEditor app={editing} onClose={() => setEditing(null)} onSaved={reload} /> : null}
+      {sheets}
     </div>
   );
 };
