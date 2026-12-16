@@ -20,6 +20,7 @@ import { useMotionConfigMode } from "@/shared/config/useAppearance";
 import App from "./App.tsx";
 import { installPreloadRecovery, readSessionStorage } from "./preloadRecovery.ts";
 import { installLinkFaviconFallback } from "@/shared/lib/embed/linkFaviconFallback";
+import { nameOpenings } from "@/shared/lib/desktop-open/nameOpenings";
 import { isWorkerReloadSafe, keepAppWorkerCurrent } from "@/shared/lib/service-worker/appWorker";
 
 // Public published-page view (/p/:token) — a standalone read-only render mounted
@@ -60,6 +61,7 @@ function AppearanceMotion({ children }: { children: ReactNode }) {
   return <MotionConfig reducedMotion={reducedMotion}>{children}</MotionConfig>;
 }
 installLinkFaviconFallback();
+nameOpenings();
 
 // The offline app shell (#176): a reload without a connection opens the app. Not in dev,
 // where a cached shell would fight Vite's module server.
