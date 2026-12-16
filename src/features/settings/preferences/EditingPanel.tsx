@@ -27,6 +27,14 @@ const WebLinksSetting: React.FC = () => {
   return <SettingRow title={title} description="A plain click on an http or https link opens it next to the page. Ctrl, Cmd or middle-click still opens a browser tab." action={<Toggle checked={on} onChange={setOn} label={title} />} />;
 };
 
+// Device-local like the web-links switch: a file tab reads it when it opens (WB73, off by default).
+const TsProblemsSetting: React.FC = () => {
+  const on = useUIStore((state) => state.tsProblems);
+  const setOn = useUIStore((state) => state.setTsProblems);
+  const title = 'Check TypeScript and JavaScript files';
+  return <SettingRow title={title} description="File tabs opened afterwards report TypeScript and JavaScript problems. Each such tab uses more memory." action={<Toggle checked={on} onChange={setOn} label={title} />} />;
+};
+
 export const EditingPanel: React.FC<{ activeUserId: string }> = ({ activeUserId }) => {
   const { preferences, update, hydration } = usePreferences(activeUserId);
   const desktop = preferences?.desktop as { openOnStart?: string } | undefined;
@@ -51,6 +59,7 @@ export const EditingPanel: React.FC<{ activeUserId: string }> = ({ activeUserId 
         <SettingRow title="Time zone" description="Choose your time zone" action={<Dropdown label="Time zone" value={preferences?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone} options={timezones} onChange={(value) => setTimezone(value, update)} align="end" width="auto" />} />
       </Section>
       <Section title="Desktop app">
+        <TsProblemsSetting />
         <SettingRow title="Open on start" description={`Choose what page opens when you start ${BRAND.name} and when you switch workspaces`} action={<Dropdown label="Open on start" value={desktop?.openOnStart ?? 'last-visited-page'} options={OPEN_ON_START_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} onChange={(value) => update({ desktop: { ...preferences?.desktop, openOnStart: value } })} align="end" width="auto" />} />
       </Section>
     </PanelStatus>

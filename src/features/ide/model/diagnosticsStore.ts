@@ -24,6 +24,8 @@ export interface IdeDiagnostic {
   endLine?: number;
   endCharacter?: number;
   source?: string;
+  /** Kept from a check that is no longer running (a parked file frame): shown, not re-checked. */
+  stale?: boolean;
 }
 
 interface DiagnosticsState {

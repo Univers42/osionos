@@ -253,16 +253,16 @@
   --osio-graph-edge-hier: rgba(87, 87, 87, 0.62);
   --osio-graph-overlay-bg: rgba(255, 255, 255, 0.82);
   --osio-overlay: rgba(10, 10, 10, 0.42);
-  --osio-syntax-keyword: #1A1A1A;
-  --osio-syntax-string: #3D3D3D;
-  --osio-syntax-number: #555555;
-  --osio-syntax-comment: #737373;
-  --osio-syntax-function: #2B2B2B;
-  --osio-syntax-type: #474747;
-  --osio-syntax-property: #5F5F5F;
-  --osio-syntax-tag: #333333;
-  --osio-syntax-attr: #4F4F4F;
-  --osio-syntax-literal: #6A6A6A;
+  --osio-syntax-keyword: #7A3F5C;
+  --osio-syntax-string: #3A643B;
+  --osio-syntax-number: #2D5B88;
+  --osio-syntax-comment: #5B6F5E;
+  --osio-syntax-function: #594A82;
+  --osio-syntax-type: #7D4F1B;
+  --osio-syntax-property: #056374;
+  --osio-syntax-tag: #146655;
+  --osio-syntax-attr: #6C4974;
+  --osio-syntax-literal: #834339;
   --osio-graph-note: #6E6E6E;
 }
 
@@ -332,16 +332,16 @@
   --osio-graph-edge-hier: rgba(191, 191, 191, 0.78);
   --osio-graph-overlay-bg: rgba(5, 5, 5, 0.74);
   --osio-overlay: rgba(0, 0, 0, 0.6);
-  --osio-syntax-keyword: #F0F0F0;
-  --osio-syntax-string: #C8C8C8;
-  --osio-syntax-number: #ABABAB;
-  --osio-syntax-comment: #858585;
-  --osio-syntax-function: #E0E0E0;
-  --osio-syntax-type: #B8B8B8;
-  --osio-syntax-property: #9E9E9E;
-  --osio-syntax-tag: #D2D2D2;
-  --osio-syntax-attr: #BEBEBE;
-  --osio-syntax-literal: #949494;
+  --osio-syntax-keyword: #D99CB8;
+  --osio-syntax-string: #96BD96;
+  --osio-syntax-number: #8DB9E6;
+  --osio-syntax-comment: #92A495;
+  --osio-syntax-function: #B4A7DF;
+  --osio-syntax-type: #DBAD81;
+  --osio-syntax-property: #7CBDCD;
+  --osio-syntax-tag: #81C0AE;
+  --osio-syntax-attr: #C5A3CD;
+  --osio-syntax-literal: #DF9E93;
   --osio-graph-note: #A0A0A0;
   --osio-fg-inverse: #0A0A0A;
 }
@@ -1981,4 +1981,396 @@
   --osio-graph-edge-hier: rgba(192, 185, 223, 0.78);
   --osio-graph-overlay-bg: rgba(25, 16, 27, 0.74);
   --osio-overlay: rgba(0, 0, 0, 0.6);
+}
+
+[data-code-colours="colourful"][data-theme="light"],
+[data-code-colours="colourful"] [data-theme="light"] {
+  --osio-syntax-keyword: #990064;
+  --osio-syntax-string: #006B19;
+  --osio-syntax-number: #005A9D;
+  --osio-syntax-comment: #4A6D51;
+  --osio-syntax-function: #6130B1;
+  --osio-syntax-type: #824C00;
+  --osio-syntax-property: #006374;
+  --osio-syntax-tag: #006755;
+  --osio-syntax-attr: #7F2C91;
+  --osio-syntax-literal: #A21C10;
+}
+
+[data-code-colours="colourful"][data-theme="dark"],
+[data-code-colours="colourful"] [data-theme="dark"] {
+  --osio-syntax-keyword: #FF98CA;
+  --osio-syntax-string: #86D489;
+  --osio-syntax-number: #95C9FF;
+  --osio-syntax-comment: #97B69C;
+  --osio-syntax-function: #C3AFFF;
+  --osio-syntax-type: #FFB66C;
+  --osio-syntax-property: #4CD1EE;
+  --osio-syntax-tag: #59D7B9;
+  --osio-syntax-attr: #E3A2F2;
+  --osio-syntax-literal: #FFA191;
+}
+
+[data-code-colours="monochrome"][data-theme="light"],
+[data-code-colours="monochrome"] [data-theme="light"] {
+  --osio-syntax-keyword: #222220;
+  --osio-syntax-string: #3A3937;
+  --osio-syntax-number: #545351;
+  --osio-syntax-comment: #6F6E6C;
+  --osio-syntax-function: #2A2927;
+  --osio-syntax-type: #434240;
+  --osio-syntax-property: #5D5C5A;
+  --osio-syntax-tag: #32312F;
+  --osio-syntax-attr: #4B4A48;
+  --osio-syntax-literal: #666563;
+}
+
+[data-code-colours="monochrome"][data-theme="dark"],
+[data-code-colours="monochrome"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F1F0ED;
+  --osio-syntax-string: #D7D6D4;
+  --osio-syntax-number: #BEBDBB;
+  --osio-syntax-comment: #A6A5A2;
+  --osio-syntax-function: #E8E7E5;
+  --osio-syntax-type: #CFCECB;
+  --osio-syntax-property: #B6B5B3;
+  --osio-syntax-tag: #E0DFDC;
+  --osio-syntax-attr: #C6C5C3;
+  --osio-syntax-literal: #AEADAA;
+}
+
+[data-code-colours="monochrome"][data-palette="mono"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="mono"] [data-theme="light"] {
+  --osio-syntax-keyword: #1A1A1A;
+  --osio-syntax-string: #3D3D3D;
+  --osio-syntax-number: #555555;
+  --osio-syntax-comment: #737373;
+  --osio-syntax-function: #2B2B2B;
+  --osio-syntax-type: #474747;
+  --osio-syntax-property: #5F5F5F;
+  --osio-syntax-tag: #333333;
+  --osio-syntax-attr: #4F4F4F;
+  --osio-syntax-literal: #6A6A6A;
+}
+
+[data-code-colours="monochrome"][data-palette="mono"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="mono"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F0F0F0;
+  --osio-syntax-string: #C8C8C8;
+  --osio-syntax-number: #ABABAB;
+  --osio-syntax-comment: #858585;
+  --osio-syntax-function: #E0E0E0;
+  --osio-syntax-type: #B8B8B8;
+  --osio-syntax-property: #9E9E9E;
+  --osio-syntax-tag: #D2D2D2;
+  --osio-syntax-attr: #BEBEBE;
+  --osio-syntax-literal: #949494;
+}
+
+[data-code-colours="monochrome"][data-palette="contrast"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="contrast"] [data-theme="light"] {
+  --osio-syntax-keyword: #222222;
+  --osio-syntax-string: #393939;
+  --osio-syntax-number: #535353;
+  --osio-syntax-comment: #6E6E6E;
+  --osio-syntax-function: #292929;
+  --osio-syntax-type: #424242;
+  --osio-syntax-property: #5C5C5C;
+  --osio-syntax-tag: #313131;
+  --osio-syntax-attr: #4A4A4A;
+  --osio-syntax-literal: #656565;
+}
+
+[data-code-colours="monochrome"][data-palette="contrast"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="contrast"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F0F0F0;
+  --osio-syntax-string: #D6D6D6;
+  --osio-syntax-number: #BDBDBD;
+  --osio-syntax-comment: #A5A5A5;
+  --osio-syntax-function: #E7E7E7;
+  --osio-syntax-type: #CECECE;
+  --osio-syntax-property: #B5B5B5;
+  --osio-syntax-tag: #DFDFDF;
+  --osio-syntax-attr: #C5C5C5;
+  --osio-syntax-literal: #ADADAD;
+}
+
+[data-code-colours="monochrome"][data-palette="maximal"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="maximal"] [data-theme="light"] {
+  --osio-syntax-keyword: #222125;
+  --osio-syntax-string: #3A383D;
+  --osio-syntax-number: #545257;
+  --osio-syntax-comment: #6F6D72;
+  --osio-syntax-function: #2A282D;
+  --osio-syntax-type: #434146;
+  --osio-syntax-property: #5D5B60;
+  --osio-syntax-tag: #323035;
+  --osio-syntax-attr: #4B494E;
+  --osio-syntax-literal: #666469;
+}
+
+[data-code-colours="monochrome"][data-palette="maximal"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="maximal"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F1EFF5;
+  --osio-syntax-string: #D7D5DB;
+  --osio-syntax-number: #BEBCC2;
+  --osio-syntax-comment: #A6A4A9;
+  --osio-syntax-function: #E9E6EC;
+  --osio-syntax-type: #CFCDD3;
+  --osio-syntax-property: #B6B4BA;
+  --osio-syntax-tag: #E0DEE4;
+  --osio-syntax-attr: #C7C4CA;
+  --osio-syntax-literal: #AEACB1;
+}
+
+[data-code-colours="monochrome"][data-palette="nord"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="nord"] [data-theme="light"] {
+  --osio-syntax-keyword: #202225;
+  --osio-syntax-string: #38393D;
+  --osio-syntax-number: #515357;
+  --osio-syntax-comment: #66686D;
+  --osio-syntax-function: #27292D;
+  --osio-syntax-type: #404246;
+  --osio-syntax-property: #5A5C60;
+  --osio-syntax-tag: #2F3135;
+  --osio-syntax-attr: #484A4E;
+  --osio-syntax-literal: #636569;
+}
+
+[data-code-colours="monochrome"][data-palette="nord"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="nord"] [data-theme="dark"] {
+  --osio-syntax-keyword: #EEF0F5;
+  --osio-syntax-string: #D4D6DB;
+  --osio-syntax-number: #BBBDC2;
+  --osio-syntax-comment: #ACAEB3;
+  --osio-syntax-function: #E5E8EC;
+  --osio-syntax-type: #CCCED3;
+  --osio-syntax-property: #B3B5BA;
+  --osio-syntax-tag: #DCDFE4;
+  --osio-syntax-attr: #C3C6CA;
+  --osio-syntax-literal: #ACAFB3;
+}
+
+[data-code-colours="monochrome"][data-palette="solarized"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="solarized"] [data-theme="light"] {
+  --osio-syntax-keyword: #23221D;
+  --osio-syntax-string: #3B3935;
+  --osio-syntax-number: #54534E;
+  --osio-syntax-comment: #6A6863;
+  --osio-syntax-function: #2B2925;
+  --osio-syntax-type: #43423D;
+  --osio-syntax-property: #5D5C57;
+  --osio-syntax-tag: #33312D;
+  --osio-syntax-attr: #4C4A46;
+  --osio-syntax-literal: #666560;
+}
+
+[data-code-colours="monochrome"][data-palette="solarized"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="solarized"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F2F0EA;
+  --osio-syntax-string: #D8D6D1;
+  --osio-syntax-number: #BFBDB8;
+  --osio-syntax-comment: #A6A59F;
+  --osio-syntax-function: #E9E7E2;
+  --osio-syntax-type: #D0CEC8;
+  --osio-syntax-property: #B7B5B0;
+  --osio-syntax-tag: #E1DFD9;
+  --osio-syntax-attr: #C7C6C0;
+  --osio-syntax-literal: #AFADA8;
+}
+
+[data-code-colours="monochrome"][data-palette="midnight"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="midnight"] [data-theme="light"] {
+  --osio-syntax-keyword: #202127;
+  --osio-syntax-string: #383940;
+  --osio-syntax-number: #51525A;
+  --osio-syntax-comment: #686971;
+  --osio-syntax-function: #28292F;
+  --osio-syntax-type: #404148;
+  --osio-syntax-property: #5A5B63;
+  --osio-syntax-tag: #303137;
+  --osio-syntax-attr: #494A51;
+  --osio-syntax-literal: #63646C;
+}
+
+[data-code-colours="monochrome"][data-palette="midnight"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="midnight"] [data-theme="dark"] {
+  --osio-syntax-keyword: #EEEFF8;
+  --osio-syntax-string: #D5D6DE;
+  --osio-syntax-number: #BCBDC5;
+  --osio-syntax-comment: #A3A4AD;
+  --osio-syntax-function: #E6E7F0;
+  --osio-syntax-type: #CCCDD6;
+  --osio-syntax-property: #B3B4BD;
+  --osio-syntax-tag: #DDDEE7;
+  --osio-syntax-attr: #C4C5CE;
+  --osio-syntax-literal: #ABACB5;
+}
+
+[data-code-colours="monochrome"][data-palette="rose"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="rose"] [data-theme="light"] {
+  --osio-syntax-keyword: #232120;
+  --osio-syntax-string: #3B3937;
+  --osio-syntax-number: #545351;
+  --osio-syntax-comment: #6E6C6A;
+  --osio-syntax-function: #2A2927;
+  --osio-syntax-type: #434140;
+  --osio-syntax-property: #5D5C5A;
+  --osio-syntax-tag: #32312F;
+  --osio-syntax-attr: #4C4A48;
+  --osio-syntax-literal: #666563;
+}
+
+[data-code-colours="monochrome"][data-palette="rose"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="rose"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F2F0ED;
+  --osio-syntax-string: #D8D6D4;
+  --osio-syntax-number: #BFBDBB;
+  --osio-syntax-comment: #A6A4A2;
+  --osio-syntax-function: #E9E7E5;
+  --osio-syntax-type: #CFCECB;
+  --osio-syntax-property: #B7B5B3;
+  --osio-syntax-tag: #E0DFDC;
+  --osio-syntax-attr: #C7C5C3;
+  --osio-syntax-literal: #AEADAA;
+}
+
+[data-code-colours="monochrome"][data-palette="ember"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="ember"] [data-theme="light"] {
+  --osio-syntax-keyword: #222220;
+  --osio-syntax-string: #3A3937;
+  --osio-syntax-number: #545351;
+  --osio-syntax-comment: #6F6E6C;
+  --osio-syntax-function: #2A2927;
+  --osio-syntax-type: #434240;
+  --osio-syntax-property: #5D5C5A;
+  --osio-syntax-tag: #32312F;
+  --osio-syntax-attr: #4B4A48;
+  --osio-syntax-literal: #666563;
+}
+
+[data-code-colours="monochrome"][data-palette="ember"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="ember"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F1F0ED;
+  --osio-syntax-string: #D7D6D4;
+  --osio-syntax-number: #BEBDBB;
+  --osio-syntax-comment: #A6A5A2;
+  --osio-syntax-function: #E8E7E5;
+  --osio-syntax-type: #CFCECB;
+  --osio-syntax-property: #B6B5B3;
+  --osio-syntax-tag: #E0DFDC;
+  --osio-syntax-attr: #C6C5C3;
+  --osio-syntax-literal: #AEADAA;
+}
+
+[data-code-colours="monochrome"][data-palette="fjord"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="fjord"] [data-theme="light"] {
+  --osio-syntax-keyword: #1F2224;
+  --osio-syntax-string: #363A3C;
+  --osio-syntax-number: #505456;
+  --osio-syntax-comment: #6B6F71;
+  --osio-syntax-function: #262A2C;
+  --osio-syntax-type: #3F4245;
+  --osio-syntax-property: #585D5F;
+  --osio-syntax-tag: #2E3234;
+  --osio-syntax-attr: #474B4D;
+  --osio-syntax-literal: #616668;
+}
+
+[data-code-colours="monochrome"][data-palette="fjord"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="fjord"] [data-theme="dark"] {
+  --osio-syntax-keyword: #ECF1F4;
+  --osio-syntax-string: #D2D7DA;
+  --osio-syntax-number: #B9BEC1;
+  --osio-syntax-comment: #A1A6A8;
+  --osio-syntax-function: #E3E8EB;
+  --osio-syntax-type: #CACFD2;
+  --osio-syntax-property: #B1B6B9;
+  --osio-syntax-tag: #DBE0E3;
+  --osio-syntax-attr: #C2C6C9;
+  --osio-syntax-literal: #A9AEB1;
+}
+
+[data-code-colours="monochrome"][data-palette="orchid"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="orchid"] [data-theme="light"] {
+  --osio-syntax-keyword: #222123;
+  --osio-syntax-string: #3A393B;
+  --osio-syntax-number: #545255;
+  --osio-syntax-comment: #6F6D70;
+  --osio-syntax-function: #2A292B;
+  --osio-syntax-type: #434144;
+  --osio-syntax-property: #5D5B5E;
+  --osio-syntax-tag: #323133;
+  --osio-syntax-attr: #4B4A4C;
+  --osio-syntax-literal: #666467;
+}
+
+[data-code-colours="monochrome"][data-palette="orchid"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="orchid"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F1EFF3;
+  --osio-syntax-string: #D7D6D9;
+  --osio-syntax-number: #BEBCC0;
+  --osio-syntax-comment: #A6A4A7;
+  --osio-syntax-function: #E8E7EA;
+  --osio-syntax-type: #CFCDD0;
+  --osio-syntax-property: #B6B4B7;
+  --osio-syntax-tag: #E0DEE1;
+  --osio-syntax-attr: #C6C5C8;
+  --osio-syntax-literal: #AEACAF;
+}
+
+[data-code-colours="monochrome"][data-palette="sage"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="sage"] [data-theme="light"] {
+  --osio-syntax-keyword: #202221;
+  --osio-syntax-string: #383A38;
+  --osio-syntax-number: #515452;
+  --osio-syntax-comment: #6C6F6D;
+  --osio-syntax-function: #282A28;
+  --osio-syntax-type: #404241;
+  --osio-syntax-property: #5A5D5B;
+  --osio-syntax-tag: #303230;
+  --osio-syntax-attr: #494B49;
+  --osio-syntax-literal: #636664;
+}
+
+[data-code-colours="monochrome"][data-palette="sage"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="sage"] [data-theme="dark"] {
+  --osio-syntax-keyword: #EEF1EF;
+  --osio-syntax-string: #D5D7D5;
+  --osio-syntax-number: #BBBEBC;
+  --osio-syntax-comment: #A3A6A3;
+  --osio-syntax-function: #E6E8E6;
+  --osio-syntax-type: #CCCFCC;
+  --osio-syntax-property: #B3B6B4;
+  --osio-syntax-tag: #DDE0DD;
+  --osio-syntax-attr: #C4C6C4;
+  --osio-syntax-literal: #ABAEAB;
+}
+
+[data-code-colours="monochrome"][data-palette="dusk"][data-theme="light"],
+[data-code-colours="monochrome"][data-palette="dusk"] [data-theme="light"] {
+  --osio-syntax-keyword: #242024;
+  --osio-syntax-string: #3C383C;
+  --osio-syntax-number: #555156;
+  --osio-syntax-comment: #706C71;
+  --osio-syntax-function: #2B282C;
+  --osio-syntax-type: #444045;
+  --osio-syntax-property: #5E5A5F;
+  --osio-syntax-tag: #333034;
+  --osio-syntax-attr: #4D494D;
+  --osio-syntax-literal: #676368;
+}
+
+[data-code-colours="monochrome"][data-palette="dusk"][data-theme="dark"],
+[data-code-colours="monochrome"][data-palette="dusk"] [data-theme="dark"] {
+  --osio-syntax-keyword: #F3EEF4;
+  --osio-syntax-string: #D9D5DA;
+  --osio-syntax-number: #C0BCC1;
+  --osio-syntax-comment: #A7A3A8;
+  --osio-syntax-function: #EAE6EB;
+  --osio-syntax-type: #D1CCD2;
+  --osio-syntax-property: #B8B3B9;
+  --osio-syntax-tag: #E2DDE3;
+  --osio-syntax-attr: #C8C4C9;
+  --osio-syntax-literal: #B0ABB1;
 }

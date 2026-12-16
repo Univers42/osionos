@@ -13,12 +13,14 @@
 // Opening a web tab, and closing its view when the tab leaves the layout. The watch hangs on
 // the layout store rather than on each close button, so the strip, the desktop's close chord,
 // a pane closed whole or an identity switch all release the view the same way (ADR 0111 WM4).
+import { onAppRemoved } from "@/features/marketplace/model/appRemoved";
 import { displayHost } from "@/shared/lib/embed";
 import {
-  browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, webTabMode,
+  browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onPreviewFile, webTabMode,
   type BrowserBackend, type WebTabIntent,
 } from "@/shared/lib/webTab";
-import { collectPanes, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
+import { collectPanes, findOpenTab, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
+import { forgetPreviewFile, previewFileOf, rememberPreviewFile, routePreviewFile } from "./previewSource";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
 export const WEB_TAB_TITLE = "Web tab";
@@ -45,28 +47,52 @@ export function openWebTab(input: string | null): void {
   layout.openTab(addressTab(input), layout.activePaneId);
 }
 
+// One tab per app: the id is the app's, so opening an app that is already open focuses its tab.
+export const appTabId = (appId: string) => `app-${appId}`;
+
+/** Opens one of the owner's apps in its own view (ruling apps-os AO35), or focuses its open tab.
+ *  `url` is what the tab names while nothing is loaded; the desktop opens by `appId` alone.
+ *  In the background the tab joins the strip without taking the pane: its pane is not drawn, so
+ *  the load starts here, and the desktop holds the page once it has loaded (AO12). */
+export function openAppTab(app: { appId: string; title: string; url: string }, { background = false, backend }: { background?: boolean; backend?: Pick<BrowserBackend, "openApp"> } = {}): void {
+  ensureClosedWebTabWatch();
+  const tabId = appTabId(app.appId);
+  const layout = useWorkspaceLayout.getState();
+  const tab: WorkspaceTab = { tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId };
+  const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
+  if (background) {
+    if (isOpen) return;
+    layout.openBackgroundTab(tab, layout.activePaneId);
+    void (backend ?? browserBackend()).openApp(tabId, app.appId);
+    return;
+  }
+  if (!isOpen) markWebTabIntent(tabId, "load");
+  layout.openTab(tab, layout.activePaneId);
+}
+
 /** An empty web tab in a new pane beside the focused one. */
 export function openWebTabBeside(): void {
   const layout = useWorkspaceLayout.getState();
   layout.splitWith(layout.activePaneId, "row", addressTab(null), "after");
 }
 
-// Which file each preview tab shows, by the frame's opaque key: the URL names a token, not the
-// file, so it cannot tell two opens of one file apart. In memory like the intents: a restored preview
-// is ended (LP10), and focusing it would hide the fresh token behind the ended line.
-const previewFiles = new Map<string, string>();
+const previewIn = (root: LayoutNode, paneId: string, key: string, live: boolean): string | undefined =>
+  findPane(root, paneId)?.tabs.find((tab) => {
+    const shown = previewFileOf(tab.tabId);
+    return shown?.key === key && shown.live === live;
+  })?.tabId;
 
-const previewIn = (root: LayoutNode, paneId: string, file: string): string | undefined =>
-  findPane(root, paneId)?.tabs.find((tab) => previewFiles.get(tab.tabId) === file)?.tabId;
+export interface PreviewTabOptions { live?: boolean; machine?: string }
 
 /** A preview main granted (ADR 0112 LP13), in the focused pane or a new pane beside it, named by the file;
- *  a preview of the same file already in the focused pane is focused instead. */
-export function openPreviewTab(url: string, title: string, placement: "beside" | "here", file?: string): void {
+ *  a preview of the same file, as live or not as this one (HL4), already in the focused pane is focused instead. */
+export function openPreviewTab(url: string, title: string, placement: "beside" | "here", file?: string, options: PreviewTabOptions = {}): void {
   const layout = useWorkspaceLayout.getState();
-  const open = file !== undefined && placement === "here" ? previewIn(layout.root, layout.activePaneId, file) : undefined;
+  const live = options.live === true;
+  const open = file !== undefined && placement === "here" ? previewIn(layout.root, layout.activePaneId, file, live) : undefined;
   if (open !== undefined) return layout.setActiveTab(layout.activePaneId, open);
-  const tab = { ...newWebTab(url, "preview"), title };
-  if (file !== undefined) previewFiles.set(tab.tabId, file);
+  const tab = { ...newWebTab(url, live ? "live-preview" : "preview"), title };
+  if (file !== undefined) rememberPreviewFile(tab.tabId, { key: file, machine: options.machine, live });
   if (placement === "here") layout.openTab(tab, layout.activePaneId);
   else layout.splitWith(layout.activePaneId, "row", tab, "after");
 }
@@ -110,7 +136,7 @@ export function watchClosedWebTabs(backend: BrowserBackend): () => void {
   return useWorkspaceLayout.subscribe((state, prev) => {
     for (const tabId of removedWebTabIds(prev.root, state.root)) {
       forgetWebTabIntent(tabId);
-      previewFiles.delete(tabId);
+      forgetPreviewFile(tabId);
       backend.close(tabId);
     }
   });
@@ -118,7 +144,12 @@ export function watchClosedWebTabs(backend: BrowserBackend): () => void {
 
 let closedWebTabWatch: (() => void) | null = null;
 
-/** Started by the first web tab opened or mounted; it lives as long as the page. */
+/** Started by the first web tab opened or mounted, with main's preview-page menu; both live as long as the page. */
 export function ensureClosedWebTabWatch(): void {
-  closedWebTabWatch ??= watchClosedWebTabs(browserBackend());
+  if (closedWebTabWatch) return;
+  const stopClosed = watchClosedWebTabs(browserBackend());
+  const stopPreviewFile = onPreviewFile(routePreviewFile);
+  // A removed app has no address to load and nothing stored to show: its tab goes with it.
+  const stopRemoved = onAppRemoved((appId) => useWorkspaceLayout.getState().closeTabsForPages(new Set([webTabPageId(appTabId(appId))])));
+  closedWebTabWatch = () => { stopClosed(); stopPreviewFile(); stopRemoved(); };
 }

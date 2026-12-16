@@ -191,3 +191,10 @@ declare module 'vscode' {
     appRoot: string;
   };
 }
+// Monaco internals the files edition's parker reaches (src/editor-client/fileTsService.ts); 0.56 ships no types for them.
+declare module 'monaco-editor/editor/common/services/editorWorker' {
+  export const IEditorWorkerService: unknown;
+}
+declare module 'monaco-editor/editor/standalone/browser/standaloneServices' {
+  export const StandaloneServices: { get(serviceId: unknown): unknown };
+}

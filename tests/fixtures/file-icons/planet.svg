@@ -1,0 +1,17 @@
+<?xml-stylesheet href="https://invalid.example/bad"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" onload="bad()" width="999999999">
+  <style>@import "bad";</style><script><![CDATA[bad()]]></script>
+  <foreignObject><p>bad</p></foreignObject>
+  <use href="bad.svg#x"/><image href="data:text/html,bad"/>
+  <animate attributeName="href" to="javascript:bad()"/>
+  <set attributeName="href" to="bad"/>
+  <animateTransform attributeName="transform" type="scale" values="1;99"/>
+  <svg onmouseover="bad()"><g style="bad"/></svg>
+  <use href="javascript:bad()"/><use href="data:bad"/><use href="https://invalid.example/bad"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="bad.svg#x"/>
+  <rect width="999999999" height="999999999" onfocus="bad()" fill="url(//bad)"/>
+  <path stroke="url(data:bad)" mask="url(bad)" clip-path="url(bad)"/>
+  <iframe src="bad"/><audio src="bad"/><video src="bad"/>
+  <circle cx="12" cy="12" r="8" fill="royalblue" style="fill:url(bad)"/>
+  <ellipse cx="12" cy="12" rx="11" ry="3" fill="none" stroke="gold" stroke-width="2" transform="rotate(-25 12 12)"/>
+</svg>

@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import React from "react";
+import { positionMenu } from "./menuViewportFit";
 import { Check, ChevronRight } from "lucide-react";
 import { cx } from "@osionos/ui/shared/classNames";
 import { useGlassPresence } from "@osionos/ui/hooks/useGlassPresence";
@@ -57,13 +58,16 @@ const ACCELERATOR = "pl-6 font-mono text-xs text-[var(--osio-fg-subtle)]";
 /** A runnable row: `aria-disabled` rows stay focusable and never run; `checked` rows are checkboxes. */
 const ActionRow: React.FC<RowProps> = ({ item, withCheckSlot, onSelect, onHover, index }) => {
   const disabled = item.disabled?.() ?? false;
+  // The glass reveal counts menuitem and explicit glass items. Uncounted checkboxes stayed transparent.
   const checked = item.checked?.();
   return (
     <button
       type="button"
       role={checked === undefined ? "menuitem" : "menuitemcheckbox"}
+      data-glass-item={checked === undefined ? undefined : ""}
       aria-checked={checked}
       aria-disabled={disabled || undefined}
+      title={disabled ? item.disabledReason : undefined}
       tabIndex={-1}
       data-menu-id={item.id}
       data-menu-label={item.label}
@@ -113,18 +117,47 @@ const SubmenuRow: React.FC<SubmenuRowProps> = ({ item, open, onSelect, onSub, in
   </div>
 );
 
+function useMenuPlacement(shown: boolean, level: 0 | 1, align: "left" | "right") {
+  const ref = React.useRef<HTMLDivElement | null>(null);
+  React.useLayoutEffect(() => {
+    const panel = ref.current;
+    const parent = panel?.parentElement;
+    if (!shown || !panel || !parent) return;
+    // The top layer lets a submenu escape a scrolling parent without breaking DOM key navigation.
+    if (level === 1 && !panel.matches(":popover-open")) panel.showPopover();
+    const update = () => positionMenu(panel, parent, level, align);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(parent);
+    observer.observe(panel);
+    window.addEventListener("resize", update);
+    if (level === 1) window.addEventListener("scroll", update, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [shown, level, align]);
+  return ref;
+}
+
 /** One menu panel (popover tier, token-styled); a submenu renders only while open. While a glass
  *  menu closes it is hidden from the keyboard and from assistive tech, and is not a menu: the
  *  menubar finds the one that is open (menuDom's level query) and never the one leaving. */
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({ items, onSelect, level = 0, subId = null, onSub, align = "left", scroll, open = true, glass = false }) => {
   const presence = useGlassPresence(open, glass && level === 0);
+  const panelRef = useMenuPlacement(presence.shown, level, align);
   const withCheckSlot = items.some((item) => !isSubmenu(item) && item.checked !== undefined);
   const closeSub = (): void => onSub?.(null);
   if (!presence.shown) return null;
   const { closing, glassy } = presence;
   return (
     <div
-      ref={(node) => presence.bind(node, node?.parentElement?.querySelector<HTMLElement>("[data-menu-trigger]") ?? null)}
+      ref={(node) => {
+        panelRef.current = node;
+        presence.bind(node, node?.parentElement?.querySelector<HTMLElement>("[data-menu-trigger]") ?? null);
+      }}
+      popover={level === 1 ? "manual" : undefined}
       role={closing ? undefined : "menu"}
       aria-hidden={closing || undefined}
       inert={closing || undefined}
@@ -133,22 +166,29 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({ items, onSelect, lev
       data-open={glassy && open ? "" : undefined}
       data-ending-style={glassy && closing ? "" : undefined}
       className={cx(
-        "osio-surface-overlay absolute z-[var(--osio-z-popover)] w-max min-w-[210px]",
-        level === 0 ? "top-full mt-1" : "left-full top-0 ml-1",
-        level === 0 && (align === "right" ? "right-0" : "left-0"),
-        scroll && "max-h-72 overflow-y-auto",
+        "osio-surface-overlay z-[var(--osio-z-popover)] w-max min-w-[210px] max-w-[calc(100vw-16px)] flex-col",
+        level === 0 ? "absolute flex" : "fixed inset-auto m-0 open:flex",
+        scroll && "max-h-72",
         closing && "pointer-events-none",
       )}
     >
       {presence.glass}
-      {items.map((item, index) => (
-        <React.Fragment key={item.id}>
-          {isSubmenu(item)
-            ? <SubmenuRow item={item} open={subId === item.id} onSelect={onSelect} onSub={(id) => onSub?.(id)} index={index} />
-            : <ActionRow item={item} withCheckSlot={withCheckSlot} onSelect={onSelect} onHover={closeSub} index={index} />}
-          {item.separatorAfter && <div className="osio-menu-separator" aria-hidden />}
-        </React.Fragment>
-      ))}
+      <div
+        data-menu-rows=""
+        className="overflow-y-auto overscroll-contain"
+        onFocus={({ currentTarget, target }) => {
+          if (currentTarget.scrollHeight > currentTarget.clientHeight) target.scrollIntoView({ block: "nearest" });
+        }}
+      >
+        {items.map((item, index) => (
+          <React.Fragment key={item.id}>
+            {isSubmenu(item)
+              ? <SubmenuRow item={item} open={subId === item.id} onSelect={onSelect} onSub={(id) => onSub?.(id)} index={index} />
+              : <ActionRow item={item} withCheckSlot={withCheckSlot} onSelect={onSelect} onHover={closeSub} index={index} />}
+            {item.separatorAfter && <div className="osio-menu-separator" aria-hidden />}
+          </React.Fragment>
+        ))}
+      </div>
     </div>
   );
 };

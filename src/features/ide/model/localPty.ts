@@ -8,6 +8,9 @@
 /** Why main refused a shell: the window holds eight already, or its cwd ticket was not one it minted. */
 export type PtyRefusal = { why: string };
 
+/** What a person reads when main refused a shell because the window already holds eight. */
+export const TERMINAL_FULL_MESSAGE = "8 terminals are already open in this window. Close one to open another.";
+
 export interface LocalPtyApi {
   /** A pty id, or null / a refusal when main started none. A ticket (groot ADR 0109) starts the
    *  shell in the folder main resolved for it; the page never sees that folder. */
@@ -18,6 +21,8 @@ export interface LocalPtyApi {
   onOpen?(cb: (ticket: string) => void): void;
   /** The files edition's view only: the clipboard as main read it, "" when main refused. */
   readClipboard?(): Promise<string>;
+  /** The files edition's view only: main draws the right-click menu; its answer is unread until checked. */
+  popMenu?(fields: unknown): Promise<unknown>;
   /** The files edition's view only: the app's code theme, as main relayed it; unread until checked. */
   onTheme?(cb: (theme: unknown) => void): void;
 }

@@ -37,6 +37,7 @@ import { realtimeSocketPublisher } from './bridge-realtime-socket.mjs';
 import { publishViaLane } from './bridge-realtime-ws-lane.mjs';
 import { CHUNK_SIZE, idChunks, inFilter, runChunks } from './bridge-paging.mjs';
 import { writeJsonResponse } from './bridge-json-response.mjs';
+import { safeText } from './bridge-safe-text.mjs';
 // bridge-avatar.mjs imports this module back (for the error shape and the JSON
 // body), so the two modules form a cycle. It is safe: publicAvatar is a hoisted
 // function declaration and every call into it happens at request time.
@@ -58,13 +59,7 @@ export function httpError(message, status) {
 	return Object.assign(new Error(message), { status });
 }
 
-export function safeText(value, limit) {
-	return String(value ?? '')
-		.normalize('NFKC')
-		.replaceAll(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
-		.trim()
-		.slice(0, limit);
-}
+export { safeText };
 
 export function requireUuid(value, fieldName) {
 	const normalized = safeText(value, 80);

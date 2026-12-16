@@ -8,10 +8,12 @@
 // whose preload alone holds the shell API (`window.osionosTerminal`). Framed anywhere else, or
 // never handed a port or a token, it draws nothing and takes no focus.
 import { updateUserConfiguration } from "@codingame/monaco-vscode-configuration-service-override";
+import { initUserKeybindings } from "@codingame/monaco-vscode-keybindings-service-override";
 import { readCodeTheme, type CodeTheme } from "../features/ide/model/codeTheme";
 import { codeThemeSettings, legacyTerminalSettings } from "../features/ide/model/codeThemeSettings";
 import { EDITOR_CHANNEL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { cdCommand } from "./cdCommand";
+import { DESKTOP_TERMINAL_KEYBINDINGS } from "./desktopKeys";
 import { ITerminalGroupService, ITerminalService, IWorkbenchLayoutService, getService, initialize } from "@codingame/monaco-vscode-api";
 import "@codingame/monaco-vscode-theme-defaults-default-extension";
 import { SimpleTerminalBackend, SimpleTerminalProcess } from "@codingame/monaco-vscode-terminal-service-override";
@@ -19,11 +21,10 @@ import { Parts, attachPart, onPartVisibilityChange } from "@codingame/monaco-vsc
 import { Emitter } from "@codingame/monaco-vscode-api/vscode/vs/base/common/event";
 import { ProcessPropertyType } from "@codingame/monaco-vscode-api/vscode/vs/platform/terminal/common/terminal";
 import { createLocalPtyProcess } from "../features/ide/model/localPtyProcess";
-import { ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
+import { TERMINAL_FULL_MESSAGE, ticketedPtyApi, type LocalPtyApi } from "../features/ide/model/localPty";
 import { PTY_PORT_WAIT_MS, servePtyToFrame } from "../features/ide/model/ptyPortRouter";
 import { APP_ORIGIN, TERMINAL_ORIGIN, acceptTerminalPort, ptyApiOverPort, terminalColorsFrom, type TerminalColors, type TerminalPtyApi } from "../features/ide/model/terminalPort";
-import { terminalModeServices, terminalWorkbenchOptions } from "./services";
-import type { ClipboardRead } from "./mainClipboard";
+import { terminalModeServices, terminalWorkbenchOptions, type FromMain } from "./services";
 import { offerCreateInPanelMenu } from "./panelMenu";
 import { themeHolder } from "./themeHolder";
 import { THEME_MESSAGE, startOnTheWeb } from "./web";
@@ -79,7 +80,7 @@ class LocalShellProcess extends SimpleTerminalProcess {
 
   async start() {
     const started = await this.core.start(this.size.cols, this.size.rows);
-    if (started === "refused") return { message: "8 terminals are already open in this window. Close one to open another." };
+    if (started === "refused") return { message: TERMINAL_FULL_MESSAGE };
     if (started === "failed") return { message: "The shell on this computer could not start." };
     newestShell = this.typing;
     if (waitingLine) this.input(waitingLine);
@@ -134,10 +135,11 @@ function terminalSettings(colors: TerminalColors) {
   };
 }
 
-async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, readClipboard?: ClipboardRead) {
+async function start(api: TerminalPtyApi, colors: TerminalColors, takeFocus = true, fromMain: FromMain = {}) {
   if (colors.background && !theme.current()) document.body.style.background = colors.background;
   offerCreateInPanelMenu();
-  await initialize(terminalModeServices(new LocalShellBackend(api) as never, readClipboard), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
+  if (location.protocol === "app:") await initUserKeybindings(DESKTOP_TERMINAL_KEYBINDINGS);
+  await initialize(terminalModeServices(new LocalShellBackend(api) as never, fromMain), undefined, terminalWorkbenchOptions(terminalSettings(colors)) as never);
   theme.started();
   const layout = await getService(IWorkbenchLayoutService);
   // VS Code's panel is the whole page: hiding it would leave the dock blank.
@@ -192,7 +194,7 @@ function startInView(api: LocalPtyApi) {
   const channel = new MessageChannel();
   const router = servePtyToFrame(channel.port1, view.api, window, PTY_PORT_WAIT_MS, TERMINAL_ORIGIN);
   window.addEventListener("message", (event) => router.offer(event));
-  void start(ptyApiOverPort(channel.port2), {}, false, api.readClipboard).then(() => { panelUp = true; }, showFailure);
+  void start(ptyApiOverPort(channel.port2), {}, false, { readClipboard: api.readClipboard, popMenu: api.popMenu }).then(() => { panelUp = true; }, showFailure);
 }
 async function openHeldTerminal() {
   const terminals = await getService(ITerminalService);

@@ -27,6 +27,7 @@ const Row: React.FC<{ item: MenuAction; onRun: (item: MenuAction) => void }> = (
     <button
       type="button"
       aria-disabled={disabled || undefined}
+      title={disabled ? item.disabledReason : undefined}
       aria-pressed={checked}
       onClick={() => { if (!disabled) onRun(item); }}
       className={cx(ROW, "justify-between", disabled && "opacity-50")}

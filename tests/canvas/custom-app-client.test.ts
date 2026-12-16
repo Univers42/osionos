@@ -8,7 +8,7 @@ import test from "node:test";
 import type { PageEntry } from "../../src/entities/page/index.ts";
 
 const { readAppMeta } = await import("../../src/features/marketplace/model/appMeta.ts");
-const { customAppDraft, customAppLink } = await import("../../src/features/marketplace/model/customApp.ts");
+const { customAppDraft, customAppLink, customAppOpensNote } = await import("../../src/features/marketplace/model/customApp.ts");
 
 const prop = (key: string, value: unknown) => ({ key, label: key, type: "text", value });
 const app = (properties: ReturnType<typeof prop>[]) => ({ _id: "a", title: "Router", properties }) as unknown as PageEntry;
@@ -22,7 +22,7 @@ test("readAppMeta reads the stored custom flag", () => {
 test("customAppDraft builds the create body or names the refused field", () => {
   assert.deepEqual(customAppDraft("  Router ", "192.168.1.1:8443"), {
     ok: true,
-    body: { title: "Router", custom: true, launchUrl: "https://192.168.1.1:8443/" },
+    body: { title: "Router", custom: true, launchUrl: "http://192.168.1.1:8443/" },
     displayHost: "192.168.1.1:8443",
     isPrivate: true,
   });
@@ -33,6 +33,14 @@ test("customAppDraft builds the create body or names the refused field", () => {
     const refused = customAppDraft("x", address);
     assert.equal(refused.ok === false && refused.field, "address", address);
   }
+});
+
+test("the sheet names http and how to change it before an unencrypted address is saved (SC2)", () => {
+  const note = (address: string) => { const draft = customAppDraft("x", address); return draft.ok ? customAppOpensNote(draft) : draft.message; };
+  assert.equal(note("192.168.1.20:8123"), "Opens http://192.168.1.20:8123 — a private address, reachable only from your own network. Not encrypted: type https:// in front to use https.");
+  assert.equal(note("http://example.com"), "Opens http://example.com. Not encrypted: type https:// in front to use https.");
+  assert.equal(note("example.com"), "Opens example.com");
+  assert.equal(note("https://192.168.1.20:8123"), "Opens 192.168.1.20:8123 — a private address, reachable only from your own network");
 });
 
 test("customAppLink draws only a custom app whose address still passes the rule", () => {

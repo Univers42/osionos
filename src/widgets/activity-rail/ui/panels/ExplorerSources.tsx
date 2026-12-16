@@ -21,6 +21,7 @@ import { MachineExplorerSection } from "@/features/machines/ui/MachineExplorerSe
 import { AddLocalMachineRow, localMachineSection } from "@/features/machines/ui/localMachineSections";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
 import { openMachineFolder } from "../../model/panelFocus";
+import { ThisComputerMenu, type HeaderMenuAt } from "./ThisComputerMenu";
 
 const NO_MACHINES: readonly LocalMachine[] = [];
 
@@ -36,6 +37,7 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
   const machinesServed = useLocalMachinesStore((state) => state.served) && desktopFolders;
   const machines = useLocalMachinesStore((state) => state.machines);
   useIdleConnects(machinesServed ? machines : NO_MACHINES, collapsed);
+  const [menu, setMenu] = React.useState<HeaderMenuAt | null>(null);
   if (hasLocalTerminal() || (IS_LOCAL_FILES_EDITION && !desktopFolders)) return <>{children}</>;
 
   const sections: ExplorerStackSection[] = [
@@ -52,6 +54,7 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
       id: MACHINE_SECTION,
       title: "This computer",
       icon: <Laptop size={14} />,
+      onMenu: desktopFolders ? (at, returnTo) => setMenu({ ...at, returnTo }) : undefined,
       actions: (
         <IconButton label="Open folder" title="Open Folder… (⌘K ⌘O)" onClick={openMachineFolder}>
           <FolderOpen size={14} aria-hidden="true" />
@@ -67,6 +70,7 @@ export const ExplorerSources: React.FC<Props> = ({ cloudName, children }) => {
   return (
     <ExplorerColumn machinesServed={machinesServed}>
       <ExplorerStack sections={sections} onToggle={toggle} onResize={resize} />
+      {menu && <ThisComputerMenu at={menu} onClose={() => setMenu(null)} />}
     </ExplorerColumn>
   );
 };

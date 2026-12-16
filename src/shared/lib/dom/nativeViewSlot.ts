@@ -6,7 +6,7 @@
 /*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
 /*                                                +#+#+#+#+#+   +#+           */
 /*   Created: 2026/12/14 00:00:00 by dlesieur          #+#    #+#             */
-/*   Updated: 2026/12/14 00:00:00 by dlesieur         ###   ########.fr       */
+/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
 /*                                                                            */
 /* ************************************************************************** */
 // A native view the desktop's main process lays over a DOM placeholder (the terminal, groot ADR
@@ -24,17 +24,43 @@ export function slotOwnsHit(slot: HitNode, top: HitNode | null): boolean {
   return top !== null && (slot.contains(top) || top.contains(slot));
 }
 
-// `ownsPoint` says whether the slot is the topmost element at a viewport point.
-// Caveat: nine samples (corners inset 4 px, edge midpoints, centre). An overlay smaller than the
-// gaps between them, or one with pointer-events: none (a tooltip), is not seen and stays under
-// the view.
+// A real mouse click lands on the native view wherever its rect is, not only at a sample point:
+// on the owner's Mac (0.6.81) a panel overlapping the slot between samples kept every click for
+// the terminal while keys still reached the page. So an open floating layer hides the view on
+// any overlap of at least a pixel on both axes, judged by its rect alone.
+function layerOverlaps(rect: ViewRect, layer: ViewRect): boolean {
+  return Math.min(rect.x + rect.width, layer.x + layer.width) - Math.max(rect.x, layer.x) >= 1
+    && Math.min(rect.y + rect.height, layer.y + layer.height) - Math.max(rect.y, layer.y) >= 1;
+}
+
+// `ownsPoint` says whether the slot is the topmost element at a viewport point; `layers` are the
+// open floating layers' rects.
+// Caveat: nine samples (corners inset 4 px, edge midpoints, centre) still decide for anything the
+// layer selector misses: a small overlay between them stays under the view. A matched layer is
+// judged by its rect alone, so one painted under the slot or fully transparent still hides it.
 const INSET = 4;
-export function slotPlacement(rect: ViewRect, ownsPoint: (x: number, y: number) => boolean): ViewRect | null {
+export function slotPlacement(rect: ViewRect, ownsPoint: (x: number, y: number) => boolean, layers: readonly ViewRect[] = []): ViewRect | null {
   if (rect.width <= 2 * INSET || rect.height <= 2 * INSET) return null;
+  if (layers.some((layer) => layerOverlaps(rect, layer))) return null;
   const xs = [rect.x + INSET, rect.x + rect.width / 2, rect.x + rect.width - INSET];
   const ys = [rect.y + INSET, rect.y + rect.height / 2, rect.y + rect.height - INSET];
   for (const x of xs) for (const y of ys) if (!ownsPoint(x, y)) return null;
   return rect;
+}
+
+// The floating layers the page draws over the slot: menus, listboxes, dialogs, tooltips, toasts
+// (a status that announces itself with aria-live), the glass popup and the one-bar launcher panel.
+const FLOATING_LAYERS = '[role="menu"],[role="listbox"],[role="dialog"],[role="tooltip"],[role="status"][aria-live],[data-glass-popup],.osio-launcher-panel';
+
+function openLayerRects(slot: HTMLElement): ViewRect[] {
+  const rects: ViewRect[] = [];
+  for (const layer of document.querySelectorAll<HTMLElement>(FLOATING_LAYERS)) {
+    // A layer inside the slot is its own content; one around it is its frame, not an overlay.
+    if (slot.contains(layer) || layer.contains(slot)) continue;
+    const { x, y, width, height } = layer.getBoundingClientRect();
+    if (width > 0 && height > 0) rects.push({ x, y, width, height });
+  }
+  return rects;
 }
 
 const EVENTS = ["resize", "transitionend", "animationend", "pointerup", "keyup"] as const;
@@ -57,7 +83,7 @@ export function watchNativeViewSlot(
     frame = 0;
     const { x, y, width, height } = slot.getBoundingClientRect();
     const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
-    send(slotPlacement({ x, y, width, height }, ownsPoint));
+    send(slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot)));
   };
   const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
   const resizes = new ResizeObserver(schedule);

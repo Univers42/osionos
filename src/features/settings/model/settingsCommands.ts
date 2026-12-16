@@ -22,7 +22,7 @@
 
 import type { PaletteCommand } from "@/widgets/top-bar/model/commands";
 
-import { refreshH6Attach } from "./databaseAttachFlag";
+import { refreshSectionFlags } from "./sectionFlags";
 import { SETTINGS_SECTIONS } from "./sections";
 import { openSettings } from "./settingsNav";
 
@@ -58,6 +58,6 @@ export function settingsPaletteCommands(): PaletteCommand[] {
 /** The launcher's settings source: a flagged section's rows (H6 "Attach database")
  *  exist only once the bridge has said whether it serves them. */
 export async function loadSettingsPaletteCommands(): Promise<PaletteCommand[]> {
-  await refreshH6Attach();
+  await refreshSectionFlags();
   return settingsPaletteCommands();
 }

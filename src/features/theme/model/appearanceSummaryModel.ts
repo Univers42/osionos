@@ -6,6 +6,7 @@
 
 import { ACCENT_PRESETS, CUSTOM_ACCENT, type MotionPreference } from '../../../shared/config/appearance';
 import { APPEARANCE_CHOICES, choiceLabel, type ChoiceAxis } from '../../../shared/config/appearanceChoices';
+import { FILE_ICON_PACK_LABELS, FILE_ICON_VARIANT_LABELS, parseFileIcons } from '../../../shared/file-kinds/settings';
 
 /** The section anchor of the Settings block that renders `axis`; "appearance" when none does. */
 export function sectionFor(axis: string): string {
@@ -39,6 +40,10 @@ export function sectionFor(axis: string): string {
     case 'hovercards':
     case 'urlPaste':
       return 'accessibility';
+    // Rendered by the Appearance section itself (its Code colours row and File icons block), not a sub-section.
+    case 'codeColours':
+    case 'fileIcons':
+      return 'appearance';
     default:
       return 'appearance';
   }
@@ -59,6 +64,10 @@ export function rowAnchorFor(axis: string): string | null {
       return 'motion-press';
     case 'dragMotion':
       return 'motion-drag';
+    case 'codeColours':
+      return 'code-colours';
+    case 'fileIcons':
+      return 'file-icons';
     default:
       return null;
   }
@@ -84,6 +93,10 @@ export function axisLabel(axis: string): string {
 export function valueLabel(axis: string, value: unknown): string {
   if (isChoiceAxis(axis)) return choiceLabel(axis, value as never);
   if (axis === 'hue') return `${String(value)}°`;
+  if (axis === 'fileIcons') {
+    const setting = parseFileIcons(value);
+    return `${FILE_ICON_PACK_LABELS[setting.pack]} · ${FILE_ICON_VARIANT_LABELS[setting.variant]}`;
+  }
   if (axis === 'accent') {
     return value === CUSTOM_ACCENT ? 'Custom' : (ACCENT_PRESETS.find((preset) => preset.id === value)?.label ?? String(value));
   }

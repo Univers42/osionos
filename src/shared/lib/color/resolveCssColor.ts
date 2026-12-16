@@ -17,9 +17,11 @@ interface ProbeContext {
   getImageData(x: number, y: number, width: number, height: number): { data: ArrayLike<number> };
 }
 
+type Pixel = readonly [red: number, green: number, blue: number, alpha: number];
+
 const byte = (value: number) => value.toString(16).padStart(2, "0").toUpperCase();
 
-function probe(context: ProbeContext, css: string): string | null {
+function probe(context: ProbeContext, css: string): Pixel | null {
   // An invalid colour leaves fillStyle unchanged, so a valid one reads back the
   // same after either sentinel and an invalid one reads back as the sentinel.
   context.fillStyle = "#000000";
@@ -31,20 +33,38 @@ function probe(context: ProbeContext, css: string): string | null {
   context.clearRect(0, 0, 1, 1);
   context.fillRect(0, 0, 1, 1);
   const pixel = context.getImageData(0, 0, 1, 1).data;
-  return pixel[3] === 255 ? `#${byte(pixel[0])}${byte(pixel[1])}${byte(pixel[2])}` : null;
+  return [pixel[0], pixel[1], pixel[2], pixel[3]];
 }
 
-/** A resolver over `getContext`'s canvas, with its own cache; null when no canvas exists. */
-export function createCssColorResolver(getContext: () => ProbeContext | null): (css: string) => string | null {
+const hexOf = (pixel: Pixel) => (pixel[3] === 255 ? `#${byte(pixel[0])}${byte(pixel[1])}${byte(pixel[2])}` : null);
+
+// Caveat: a canvas keeps a translucent pixel premultiplied in 8 bits, so the three channels of a
+// translucent colour read back up to 255 / (2 x alpha byte) steps off (2 steps at alpha 0.25),
+// and a fully transparent one has no channels left to read: it is null, as an invalid one is.
+const rgbaOf = (pixel: Pixel) =>
+  pixel[3] === 0 ? null : `rgba(${pixel[0]}, ${pixel[1]}, ${pixel[2]}, ${Number((pixel[3] / 255).toFixed(3))})`;
+
+function createResolver(getContext: () => ProbeContext | null, format: (pixel: Pixel) => string | null): (css: string) => string | null {
   const cache = new Map<string, string | null>();
   return (css) => {
     if (cache.has(css)) return cache.get(css) ?? null;
     const context = getContext();
     if (!context) return null;
-    const resolved = probe(context, css);
+    const pixel = probe(context, css);
+    const resolved = pixel ? format(pixel) : null;
     cache.set(css, resolved);
     return resolved;
   };
+}
+
+/** A resolver over `getContext`'s canvas, with its own cache; null when no canvas exists. */
+export function createCssColorResolver(getContext: () => ProbeContext | null): (css: string) => string | null {
+  return createResolver(getContext, hexOf);
+}
+
+/** The same probe, keeping alpha: "rgba(r, g, b, a)" for any colour the browser parses and paints. */
+export function createCssRgbaResolver(getContext: () => ProbeContext | null): (css: string) => string | null {
+  return createResolver(getContext, rgbaOf);
 }
 
 let shared: ProbeContext | null = null;
@@ -62,3 +82,6 @@ function documentContext(): ProbeContext | null {
 
 /** Any CSS colour the browser parses to opaque "#RRGGBB"; null for invalid, unresolved or translucent values. */
 export const resolveCssColor = createCssColorResolver(documentContext);
+
+/** Any CSS colour the browser parses to "rgba(r, g, b, a)", translucent ones included; null for invalid, unresolved or fully transparent values. */
+export const resolveCssRgba = createCssRgbaResolver(documentContext);

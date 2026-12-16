@@ -62,6 +62,7 @@
 			"status": 200,
 			"body": {
 				"capabilities": {
+					"appApprovals": "boolean",
 					"h6Attach": "boolean",
 					"mediaSign": "boolean",
 					"publish": "boolean",

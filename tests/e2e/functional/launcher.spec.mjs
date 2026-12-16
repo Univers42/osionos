@@ -87,7 +87,9 @@ test.describe("launcher overlay", () => {
     await expect(launcherTrigger(page)).toHaveAttribute("aria-haspopup", "dialog");
     await expect(launcherTrigger(page)).toHaveAttribute("aria-keyshortcuts", /Control\+K/);
     await openLauncher(page);
+    await page.keyboard.type("p");
     await expect(dialog(page)).toHaveAttribute("aria-modal", "true");
+    await expect(launcherInput(page)).toHaveAttribute("aria-label", "Search");
     await expect(page.getByRole("combobox", { name: "Search pages or run a command" })).toHaveCount(1);
     await expect(dialog(page).getByRole("combobox")).toHaveCount(1);
   });
@@ -95,7 +97,8 @@ test.describe("launcher overlay", () => {
   test("LC5: section headers are not options and option ids are keyed by result id", async ({ page, baseURL }) => {
     await openFreshPage(page, baseURL);
     await openLauncher(page);
-    // The fresh page is a recent, so the empty query shows the Recent section.
+    // Whitespace expands the bar and still ranks the fresh page as Recent.
+    await page.keyboard.press("Space");
     await expect(page.getByRole("listbox", { name: "Results" }).getByText("Recent", { exact: true })).toBeVisible();
     await expect(options(page).filter({ hasText: /^Recent$/ })).toHaveCount(0);
     await expect(options(page).first()).toHaveAttribute("id", /^osio-topbar-option-/);
@@ -117,12 +120,14 @@ test.describe("launcher overlay", () => {
     await page.keyboard.press("Escape");
     await expect(dialog(page)).toBeHidden();
     await openLauncher(page);
+    await page.keyboard.type("p");
+    await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
     const { height } = page.viewportSize();
     await page.mouse.click(8, height - 8);
     await expect(dialog(page)).toBeHidden();
   });
 
-  test("LC10: the field grows in place and shrinks back; reduced motion makes it a crossfade", async ({ page, baseURL }) => {
+  test("LC10: the field grows in place and shrinks back instantly under reduced motion", async ({ page, baseURL }) => {
     const props = (selector) => page.evaluate((sel) => document.querySelector(sel)?.getAnimations()
       .flatMap((a) => a.effect.getKeyframes().flatMap((frame) => Object.keys(frame))) ?? [], selector);
     const shell = page.locator(".osio-launcher-shell");
@@ -136,6 +141,7 @@ test.describe("launcher overlay", () => {
     await cdp.send("Animation.enable");
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
     await openLauncher(page);
+    await page.keyboard.type(">");
     expect(await props(".osio-launcher-panel")).toContain("clipPath");
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
     await untilAnimationsSettle(page);
@@ -144,17 +150,20 @@ test.describe("launcher overlay", () => {
     await expect(shell).toHaveAttribute("aria-hidden", "true");
     expect(await shell.evaluate((node) => node.inert)).toBe(true);
     await openLauncher(page);
+    await page.keyboard.type(">");
     await expect(shell).toHaveCount(0);
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
     await page.keyboard.press("Escape");
     await expect(shell).toHaveCount(0);
     await page.emulateMedia({ reducedMotion: "reduce" });
-    // Slowed for the same reason as the grow: the 120 ms crossfade ends before a busy
-    // runner reaches the read, and a finished animation is no longer in getAnimations().
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 0.05 });
     await openLauncher(page);
-    expect(await props(".osio-launcher-panel")).not.toContain("clipPath");
-    expect(await props("[data-launcher-list]")).toContain("opacity");
+    await page.keyboard.type(">");
+    await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
+    expect(await props(".osio-launcher-panel")).toEqual([]);
+    expect(await props("[data-launcher-list]")).not.toContain("opacity");
+    await page.keyboard.press("Escape");
+    await expect(shell).toHaveCount(0);
   });
 });
 

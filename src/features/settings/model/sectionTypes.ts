@@ -44,6 +44,7 @@ export type SettingsSectionId =
   | "public_pages"
   | "library"
   | "teamspaces"
+  | "workspace_apps"
   | "permissions"
   | "billing"
   | "plans";

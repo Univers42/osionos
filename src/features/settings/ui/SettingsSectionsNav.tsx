@@ -25,7 +25,7 @@ import { Sparkles } from "lucide-react";
 import { recordSettingsAction } from "@/store/settings";
 import { SETTINGS_GROUPS, availableSections, sectionsMatching, type SettingsSection, type SettingsSectionId } from "@/features/settings/model/sections";
 import { useSettingsNav } from "@/features/settings/model/settingsNav";
-import { useH6AttachServed } from "@/features/settings/model/databaseAttachFlag";
+import { useSectionFlags } from "@/features/settings/model/sectionFlags";
 import type { StaticPersona } from "@/features/auth";
 import { Button } from "@/shared/ui";
 import { Avatar } from "@/features/settings/ui/settingsKit";
@@ -40,8 +40,8 @@ interface SettingsSectionsNavProps {
 export const SettingsSectionsNav: React.FC<SettingsSectionsNavProps> = ({ section: active, onSelect, persona }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const query = useSettingsNav((s) => s.query);
-  // availableSections() reads the h6Attach flag; subscribing re-renders the list when it flips.
-  useH6AttachServed();
+  // availableSections() reads the server flags; subscribing re-renders the list when one flips.
+  useSectionFlags();
   const matching = query.trim() ? sectionsMatching(query) : null;
   const shown = availableSections().filter((entry) => !matching || matching.has(entry.id));
 

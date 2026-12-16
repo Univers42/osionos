@@ -1,6 +1,6 @@
 // The desktop tree's right-click menu and its write gate (ruling disk-file-tabs LF60): create is
-// never held; rename and delete wait for the arm gate and for edits, shown disabled with the
-// reason, and an unarmed rename or delete never reaches main. The web tree keeps its old menu.
+// never held; rename and delete wait only for edits, shown disabled with the reason, and a rename
+// or delete with edits off never reaches main. The web tree keeps its old menu.
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
@@ -10,12 +10,9 @@ import { DesktopRowMenu, menuRunners } from "@/editor-client/DesktopRowMenu";
 import { HELD, desktopMenuItems, heldReason } from "@/editor-client/desktopMenu";
 import type { ClipActions } from "@/editor-client/diskClip";
 import { clampedMenuPlace, menuKeyStep } from "@/shared/ui/molecules/contextMenuPlace";
-import { createDragLedger } from "@/editor-client/diskDrags";
-import { heldUnlessArmed } from "@/editor-client/diskOps";
-import { RowMenu } from "@/editor-client/WebRowMenu";
+import { RowMenu } from "@/editor-client/RowMenu";
 import { explorerKeyAction, treeKeyOf } from "@/features/ide/model/explorerKeys";
 import type { VisibleItem } from "@/features/ide/model/explorerRows";
-import type { WorkspaceFileOps } from "@/features/ide/model/workspaceFileOps";
 import type { ExplorerPending } from "@/features/ide/ui/explorerContext";
 import { pendingStarter } from "@/features/ide/ui/explorerPending";
 import type { ExplorerMenuRequest } from "@/features/ide/ui/useExplorerController";
@@ -25,22 +22,30 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const WRITES = new Set(["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits", "makeReadOnly"]);
 const writeIds = (items: { id: string }[]) => ids(items).filter((id) => WRITES.has(id));
 
-test("a row offers New file, New folder, the clip items, Rename, Delete and Make read-only, all enabled while armed with edits on (MW40)", () => {
-  const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: true }), edits: true });
-  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "makeReadOnly"]);
-  assert.equal(items.at(-1)?.label, "Make read-only");
+test("a row offers New file, New folder, the clip items, Rename and Delete, all enabled with edits on (MW40)", () => {
+  const items = desktopMenuItems({ row: true, held: heldReason({ edits: true }), edits: true });
+  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
 });
 
-test("unarmed: rename and delete show disabled with the reason, and create stays enabled", () => {
-  const items = desktopMenuItems({ row: true, held: heldReason({ armed: false, edits: true }), edits: true });
-  const byId = Object.fromEntries(items.map((item) => [item.id, item]));
-  assert.deepEqual([byId.rename?.disabled, byId.rename?.reason, byId.delete?.disabled, byId.delete?.reason], [true, HELD.unarmed, true, HELD.unarmed]);
-  assert.deepEqual([byId.newFile?.disabled, byId.newFolder?.disabled], [false, false]);
+test("Make read-only switches the whole folder, so a row never offers it; the area and header do (asap #238)", () => {
+  const on = { held: heldReason({ edits: true }), edits: true };
+  assert.equal(desktopMenuItems({ row: true, file: true, ...on }).some((item) => item.id === "makeReadOnly"), false);
+  assert.equal(desktopMenuItems({ row: true, file: false, ...on }).some((item) => item.id === "makeReadOnly"), false);
+  assert.equal(desktopMenuItems({ row: false, ...on }).at(-1)?.label, "Make read-only");
+});
+
+test("Rename and Delete are enabled with edits on and held with edits off; create stays enabled", () => {
+  const byId = (edits: boolean) => Object.fromEntries(desktopMenuItems({ row: true, held: heldReason({ edits }), edits }).map((item) => [item.id, item]));
+  const on = byId(true);
+  assert.deepEqual([on.rename?.disabled, on.delete?.disabled], [false, false]);
+  const off = byId(false);
+  assert.deepEqual([off.rename?.disabled, off.rename?.reason, off.delete?.disabled, off.delete?.reason], [true, HELD.readOnly, true, HELD.readOnly]);
+  assert.deepEqual([off.newFile?.disabled, off.newFolder?.disabled], [false, false]);
 });
 
 test("edits off: rename and delete say so, and Allow edits reaches main's box", () => {
-  const items = desktopMenuItems({ row: true, held: heldReason({ armed: true, edits: false }), edits: false });
+  const items = desktopMenuItems({ row: true, held: heldReason({ edits: false }), edits: false });
   const byId = Object.fromEntries(items.map((item) => [item.id, item]));
   assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits"]);
   assert.deepEqual([byId.rename?.reason, byId.allowEdits?.disabled, byId.allowEdits?.label], [HELD.readOnly, false, "Allow edits…"]);
@@ -50,24 +55,30 @@ test("MW40: a read-only folder's reason names the way back", () => {
   assert.equal(HELD.readOnly, "This folder is read-only. Choose Allow edits… to turn edits back on.");
 });
 
-test("the gate's reason comes first: an unarmed frame says click before it says read-only", () => {
-  assert.equal(heldReason({ armed: false, edits: false }), HELD.unarmed);
-  assert.equal(heldReason({ armed: true, edits: true }), null);
+test("the edits switch alone decides the reason: edits on holds nothing", () => {
+  assert.equal(heldReason({ edits: true }), null);
+  assert.equal(heldReason({ edits: false }), HELD.readOnly);
+});
+
+test("no menu reason asks for a click: the arm gate is gone", () => {
+  for (const edits of [true, false]) for (const row of [true, false]) {
+    for (const item of desktopMenuItems({ row, held: heldReason({ edits }), edits })) assert.doesNotMatch(item.reason ?? "", /Click in/);
+  }
 });
 
 test("the empty area and the folder header offer create, Paste and the edits switch but never Rename or Delete", () => {
   assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: null, edits: true })), ["newFile", "newFolder", "paste", "makeReadOnly"]);
-  assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: HELD.unarmed, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
+  assert.deepEqual(writeIds(desktopMenuItems({ row: false, held: HELD.readOnly, edits: false })), ["newFile", "newFolder", "paste", "allowEdits"]);
 });
 
 test("a machine's folder gets Cut, Copy, Paste and Duplicate held exactly as this computer's folder does (MW21)", () => {
-  const clipOf = (kind: "local" | "machine", at: { row: boolean; armed: boolean; edits: boolean }) =>
+  const clipOf = (kind: "local" | "machine", at: { row: boolean; edits: boolean }) =>
     desktopMenuItems({ row: at.row, held: heldReason(at), edits: at.edits, root: { kind, readOnly: false } })
       .filter((item) => ["cut", "copy", "paste", "duplicate"].includes(item.id));
-  for (const row of [true, false]) for (const edits of [true, false]) for (const armed of [true, false]) {
-    assert.deepEqual(clipOf("machine", { row, armed, edits }), clipOf("local", { row, armed, edits }));
+  for (const row of [true, false]) for (const edits of [true, false]) {
+    assert.deepEqual(clipOf("machine", { row, edits }), clipOf("local", { row, edits }));
   }
-  assert.equal(clipOf("machine", { row: true, armed: true, edits: true }).length, 4);
+  assert.equal(clipOf("machine", { row: true, edits: true }).length, 4);
 });
 
 test("the menu's arrow keys cycle, Home and End jump, Escape and Tab close", () => {
@@ -75,50 +86,15 @@ test("the menu's arrow keys cycle, Home and End jump, Escape and Tab close", () 
   assert.deepEqual([menuKeyStep("Escape", 1, 4), menuKeyStep("Tab", 1, 4), menuKeyStep("a", 1, 4)], ["close", "close", null]);
 });
 
-function recordingOps() {
-  const sent: string[] = [];
-  const op = (name: string) => async () => { sent.push(name); };
-  const ops = { createFile: op("createFile"), createDir: op("createDir"), move: op("move"), rename: op("rename"), remove: op("remove") } as unknown as WorkspaceFileOps;
-  return { sent, ops };
-}
-
-test("an unarmed rename or delete sends nothing and fails with the reason; create and move pass", async () => {
-  const { sent, ops } = recordingOps();
-  const held = heldUnlessArmed(ops, () => false);
-  await assert.rejects(held.rename("a.md", "b.md"), { message: HELD.unarmed });
-  await assert.rejects(held.remove("a.md"), { message: HELD.unarmed });
-  await held.createFile("n.md");
-  await held.createDir("d");
-  await held.move("a.md", "d");
-  assert.deepEqual(sent, ["createFile", "createDir", "move"]);
-});
-
-test("an armed rename or delete is sent", async () => {
-  const { sent, ops } = recordingOps();
-  const held = heldUnlessArmed(ops, () => true);
-  await held.rename("a.md", "b.md");
-  await held.remove("a.md");
-  assert.deepEqual(sent, ["rename", "remove"]);
-});
-
-test("the ledger says whether the frame is armed now", () => {
-  const ledger = createDragLedger(() => "n");
-  assert.equal(ledger.isArmed(), false);
-  ledger.setArmed(true);
-  assert.equal(ledger.isArmed(), true);
-  ledger.setArmed(false);
-  assert.equal(ledger.isArmed(), false);
-});
-
 test("a held rename or delete from a key is told, not started; create still starts", () => {
   const pending: Array<ExplorerPending | null> = [];
   const deleted: string[] = [];
   const told: string[] = [];
-  const start = pendingStarter({ confirmsDelete: false, held: HELD.unarmed }, { setPending: (next) => { pending.push(next); }, confirmDelete: (rel) => { deleted.push(rel); }, tell: (line) => { told.push(line); } });
+  const start = pendingStarter({ confirmsDelete: false, held: HELD.readOnly }, { setPending: (next) => { pending.push(next); }, confirmDelete: (rel) => { deleted.push(rel); }, tell: (line) => { told.push(line); } });
   assert.equal(start({ type: "rename", rel: "a" }), false);
   assert.equal(start({ type: "delete", rel: "a" }), false);
   assert.equal(start({ type: "create", parent: "", kind: "file" }), true);
-  assert.deepEqual([pending, deleted, told], [[{ type: "create", parent: "", kind: "file" }], [], [HELD.unarmed, HELD.unarmed]]);
+  assert.deepEqual([pending, deleted, told], [[{ type: "create", parent: "", kind: "file" }], [], [HELD.readOnly, HELD.readOnly]]);
 });
 
 const item = (rel: string): VisibleItem => ({ rel, row: { name: rel, kind: "page", label: rel }, parentRel: "", level: 1, setSize: 1, posInSet: 1 });
@@ -142,21 +118,21 @@ const clip: ClipActions = { copy: async () => undefined, cut: async () => undefi
 const menuItems = (html: string) => [...html.matchAll(/role="menuitem"[^>]*>(?:<span[^>]*>)?([^<]*)/g)].map((match) => match[1]);
 
 test("the desktop menu names each item, and a held item is aria-disabled and points at its reason", () => {
-  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.unarmed, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onMakeFileReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
+  const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("page"), held: HELD.readOnly, edits: false, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onMakeFileReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
   assert.match(html, /role="menu"/);
   assert.match(html, /aria-label="Close menu"/);
-  assert.deepEqual(menuItems(html), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Make file read-only", "Make read-only"]);
+  assert.deepEqual(menuItems(html), ["Open", "Open to the Side", "New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Cut", "Copy", "Paste", "Duplicate", "Copy Path", "Copy Relative Path", "Rename", "Delete", "Allow edits…"]);
   // Five lines part six groups: open/create, reveal/terminal, clip, paths, rename/delete, the edits switch.
   assert.equal(html.match(/role="separator"/g)?.length, 5);
-  assert.equal(html.match(/aria-disabled="true"/g)?.length, 7);
+  assert.equal(html.match(/aria-disabled="true"/g)?.length, 5);
   const described = html.match(/aria-describedby="([^"]+)"/);
   assert.ok(described);
-  assert.match(html, new RegExp(`id="${described[1]}"[^>]*>${HELD.unarmed}`));
+  assert.match(html, new RegExp(`id="${described[1]}"[^>]*>${HELD.readOnly}`));
 });
 
-test("the desktop menu of an open, armed folder has nothing disabled", () => {
+test("the desktop menu of an open folder with edits on has nothing disabled", () => {
   const html = renderToStaticMarkup(React.createElement(DesktopRowMenu, { request: request("dir", ""), held: null, edits: true, ...LINUX, clip, onClipFailed: () => undefined, onHost: () => undefined, onAllowEdits: () => undefined, onMakeReadOnly: () => undefined, onOpenToSide: () => undefined, onClose: () => undefined }));
-  assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Make read-only"]);
+  assert.deepEqual(menuItems(html), ["New file", "New folder", "Open Containing Folder", "Open in Integrated Terminal", "Start Live Server", "Paste", "Copy Path", "Copy Relative Path", "Collapse Folders in Explorer", "Hide Dot Files", "Make read-only"]);
   assert.doesNotMatch(html, /aria-disabled/);
 });
 

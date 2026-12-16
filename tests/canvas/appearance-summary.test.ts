@@ -15,13 +15,19 @@ import {
   valueLabel,
 } from "../../src/features/theme/model/appearanceSummaryModel.ts";
 
-const SECTIONS = ["style", "color", "layout", "motion", "accessibility"];
+// "appearance" is the Theme section, which renders the Code colours row beside the palette grid.
+const SECTIONS = ["style", "color", "layout", "motion", "accessibility", "appearance"];
+
+// Axes the Appearance section renders itself (its own blocks, not a sub-section).
+const IN_APPEARANCE = ["fileIcons"];
 const NO_ROW: Record<string, string> = {};
 
 test("every axis a section renders maps to that section", () => {
   for (const axis of Object.keys(DEFAULT_APPEARANCE)) {
     if (axis in NO_ROW) continue;
-    assert.ok(SECTIONS.includes(sectionFor(axis)), `axis "${axis}" falls through to ${sectionFor(axis)}`);
+    const section = sectionFor(axis);
+    const known = SECTIONS.includes(section) || (IN_APPEARANCE.includes(axis) && section === "appearance");
+    assert.ok(known, `axis "${axis}" falls through to ${section}`);
   }
 });
 
@@ -31,11 +37,15 @@ test("known axes land in the section that renders them", () => {
   assert.equal(sectionFor("surface"), "style");
   assert.equal(sectionFor("motion"), "accessibility");
   assert.equal(sectionFor("motionSpeed"), "motion");
+  assert.equal(sectionFor("codeColours"), "appearance");
+  assert.equal(sectionFor("fileIcons"), "appearance");
+  assert.equal(rowAnchorFor("fileIcons"), "file-icons");
   assert.equal(sectionFor("somethingNew"), "appearance");
 });
 
 test("motion axes with a row anchor use it, the rest do not", () => {
   assert.equal(rowAnchorFor("motionSpeed"), "motion-speed");
+  assert.equal(rowAnchorFor("codeColours"), "code-colours");
   assert.equal(rowAnchorFor("radius"), null);
 });
 
@@ -57,6 +67,9 @@ test("labels follow the rows, with a readable fallback", () => {
   assert.equal(axisLabel("hue"), "Accent hue");
   assert.equal(valueLabel("hue", 200), "200°");
   assert.equal(axisLabel("pressFeedbackStyle"), "Press feedback style");
+  assert.equal(axisLabel("fileIcons"), "File icons");
+  assert.equal(valueLabel("fileIcons", { pack: "emoji", variant: "mono" }), "Emoji · Monochrome");
+  assert.equal(valueLabel("fileIcons", null), "Modern · Colour");
 });
 
 test("the count line is singular, plural or the all-default line", () => {

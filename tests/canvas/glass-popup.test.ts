@@ -74,3 +74,41 @@ test("P11: typed text reaches the screen before the glass's frame, recorded in V
   assert.ok(engine.includes("if (typed && !yielded) {"));
   assert.match(record, /\*\*P11, typing comes first\*\*/);
 });
+
+// G4-7a-3: the files edition gets the popup glass with motion on; reduced motion keeps the CSS panel.
+test("G4-7a: popups glass in the files edition, never under reduced motion; a Button's lens stays small there", async () => {
+  const { glassMotionReduced, glassSmallLens } = await import("../../packages/osionos-ui/src/glass/glassMaterial.ts");
+  const provider = readFileSync("packages/osionos-ui/src/glass/GlassPopupProvider.tsx", "utf8");
+  assert.match(provider, /const still = useGlassMotionReduced\(\);/);
+  assert.doesNotMatch(provider, /useGlassSmallLens/);
+  const host = globalThis as unknown as { window?: unknown; document?: unknown };
+  const saved = { window: host.window, document: host.document };
+  const look = (dataset: Record<string, string>, osReduces: boolean) => {
+    host.window = { matchMedia: () => ({ matches: osReduces }) };
+    host.document = { documentElement: { dataset } };
+    return { reduced: glassMotionReduced(), small: glassSmallLens() };
+  };
+  try {
+    assert.deepEqual(look({ osioFilesFrames: "" }, false), { reduced: false, small: true }, "files edition: popups glass, Buttons small");
+    assert.deepEqual(look({ osioFilesFrames: "", motion: "reduce" }, false), { reduced: true, small: true });
+    assert.deepEqual(look({}, true), { reduced: true, small: true }, "the OS's reduced motion");
+    assert.deepEqual(look({ motion: "full" }, true), { reduced: false, small: false }, "the app's full motion wins");
+  } finally {
+    host.window = saved.window;
+    host.document = saved.document;
+  }
+});
+
+// P15 (owner report 2026-12-16): before the engine's first frame an item waited at opacity 1.
+test("P15: a popup's rows wait at 0 until the glass writes its queue; a lost chunk falls back to the CSS overlay", () => {
+  const rule = css.split("\n").find((line) => line.includes("--glass-in:clamp("));
+  assert.ok(rule, "the item reveal rule is there");
+  for (const name of ["--glass-gap", "--glass-fade"]) {
+    for (const use of rule.match(new RegExp(`var\\(${name}[^)]*\\)`, "g")) ?? []) assert.match(use, /,/, `${use} has a fallback`);
+  }
+  assert.match(record, /\*\*P15,/);
+  const provider = readFileSync("packages/osionos-ui/src/glass/GlassPopupProvider.tsx", "utf8");
+  assert.match(provider, /\.catch\(\(\) => \(\{ default: GlassOff \}\)\)/);
+  assert.match(provider, /content\.setAttribute\("data-glass-off", ""\)/);
+  assert.match(provider, /requestIdleCallback\(\(\) => void loadPair\(\)/);
+});

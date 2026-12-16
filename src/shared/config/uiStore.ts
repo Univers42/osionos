@@ -78,6 +78,9 @@ interface UIStore {
   /** Persisted, off by default: a plain click on a web link in a page opens it in a web tab beside the page (ADR 0111). */
   webLinksBeside: boolean;
   setWebLinksBeside: (on: boolean) => void;
+  /** Persisted, off by default (workbench amendment 4, WB73): file tabs opened afterwards report TS/JS Problems. */
+  tsProblems: boolean;
+  setTsProblems: (on: boolean) => void;
   activePanel: ActivePanel;
   setSidebarMode: (mode: SidebarMode) => void;
   setActivePanel: (panel: ActivePanel) => void;
@@ -157,6 +160,8 @@ export const useUIStore = create<UIStore>()(
         toggleTopBarAutoHide: () => set({ topBarAutoHide: !get().topBarAutoHide }),
         webLinksBeside: false,
         setWebLinksBeside: (on) => set({ webLinksBeside: on }),
+        tsProblems: false,
+        setTsProblems: (on) => set({ tsProblems: on }),
         lastDockedMode: 'panel',
         activePanel: 'files',
         isSidebarOpen: true,

@@ -10,6 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import type { MakePrivateOutcome } from "../../../editor-client/useMakePrivate";
 import { PAGE_FILE_SUFFIX } from "../model/pageFileNames";
 import React from "react";
 
@@ -83,6 +84,8 @@ export type ExplorerControllerProps = {
   onAreaMenu?: (request: ExplorerMenuRequest) => void;
   /** ⌫ deletes like Delete (the desktop). */
   backspaceDeletes?: boolean;
+  /** Offered on a `PermissionDenied:shared-path` refusal for a machine folder (MC15-MC23). */
+  makePrivate?: (rel: string) => Promise<MakePrivateOutcome>;
 };
 
 /** Wires tree state, focus, mutations and keys into the context value the rows
@@ -90,7 +93,7 @@ export type ExplorerControllerProps = {
 export function useExplorerController(props: ExplorerControllerProps) {
   const { ops, onOpen, pageIdOf, onRowMenu, onAreaMenu, defaultExpanded, emptyHints, host = PLAIN_EXPLORER_HOST, plainFiles = false, ownScroll = true, confirmsDelete = true } = props;
   const tree = useExplorerTree(ops, defaultExpanded, plainFiles);
-  const actions = useExplorerActions({ ops, tree, onOpen, plainFiles });
+  const actions = useExplorerActions({ ops, tree, onOpen, plainFiles, makePrivate: props.makePrivate });
   const { pending } = actions;
   // Rename and delete (key or menu) start through this setter, so a host that confirms deletes itself gets them at once.
   const setPending = pendingStarter({ confirmsDelete, held: props.writesHeld }, actions);

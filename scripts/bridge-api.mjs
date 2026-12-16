@@ -26,6 +26,8 @@ import { readLinkEdges } from './bridge-graph-edges.mjs';
 import { overviewRequest, mergeGraphs } from './bridge-graph-data.mjs';
 import { pkColumnForEngine, recordNoteId, recordNotePageBody, recordNoteRefresh, recordSubitemNoteBody } from './bridge-records.mjs';
 import { customAppProperties, customAppWrite, isCustomAppProperties } from './bridge-custom-app-rules.mjs';
+import { hostsOf } from './bridge-app-widget-rules.mjs';
+import { resetApprovalsOnAddressChange } from './bridge-app-approvals.mjs';
 import { MARKETPLACE_WORKSPACE_ID, canChangePageSharing, canReadAsNonMember, canReadPageRow, canReadPageRowAsMember, ownerHoldsPage, pageVisibility, sameId, withoutForeignSharingChanges } from './bridge-page-read.mjs';
 import { pageContentText, pagePublishText } from './bridge-page-text.mjs';
 import { liveReadableWorkspaces, privateWorkspaceOf } from './bridge-live-workspaces.mjs';
@@ -218,6 +220,12 @@ export function configFromEnv(env = process.env) {
 		appUrl,
 		callbackPath: env.OSIONOS_BRIDGE_CALLBACK_PATH ?? '/',
 		allowedOrigin: env.OSIONOS_ALLOWED_ORIGIN ?? appUrl,
+		// The hosts this deployment is served from, the bridge's own included: an app's widget is
+		// never framed from one of their sites (apps-os AO58). OSIONOS_OWN_SITES names any other.
+		ownHosts: hostsOf([
+			appUrl, env.OSIONOS_ALLOWED_ORIGIN, env.PUBLIC_OSIONOS_APP_URL, env.OSIONOS_BAAS_URL, env.PUBLIC_BAAS_URL,
+			env.OSIONOS_OAUTH_REDIRECT_URI, ...String(env.OSIONOS_OWN_SITES ?? '').split(','),
+		]),
 		sharedSecret: env.OSIONOS_BRIDGE_SHARED_SECRET ?? '',
 		appSessionSecret: env.OSIONOS_APP_SESSION_SECRET ?? '',
 		// Google OAuth for the Connections catalog `live` apps. Reuses the same
@@ -3451,7 +3459,7 @@ async function handleMarketplaceCreate(request, response, config, fetchImpl) {
  * Owner-only edit of a draft app's title / icon / properties. An app the caller cannot
  * read answers like a missing one; a readable one they do not own is a 403.
  */
-async function handleMarketplaceUpdate(appId, request, response, config, fetchImpl) {
+async function handleMarketplaceUpdate(appId, request, response, config, fetchImpl, approvals) {
 	const authContext = verifyAppSessionToken(bearerToken(request), config);
 	const id = requireUuid(appId, 'appId');
 	const row = await fetchPageRow(id, config, fetchImpl);
@@ -3462,7 +3470,7 @@ async function handleMarketplaceUpdate(appId, request, response, config, fetchIm
 	if (hasOwn(payload, 'title')) patch.title = safeText(payload.title, 200) || 'New app';
 	if (hasOwn(payload, 'icon')) patch.icon = safeText(payload.icon, 80) || null;
 	if (hasOwn(payload, 'properties')) patch.properties = safeJsonArray(payload.properties);
-	const body = customAppPatch(row, patch);
+	const body = await appRowPatch(row, patch, { ...approvals, config, request, session: authContext });
 	// A custom app whose address changes is made private again (RL23): that write narrows access.
 	const workspaceScope = touchesPageAccess(body) ? { workspaceId: MARKETPLACE_WORKSPACE_ID } : null;
 	const updated = await bumpAccessAfter(baasRest(config, fetchImpl, `osionos_pages?id=eq.${id}`, { method: 'PATCH', body, prefer: 'return=representation' }), workspaceScope);
@@ -3471,8 +3479,8 @@ async function handleMarketplaceUpdate(appId, request, response, config, fetchIm
 }
 
 /** customAppWrite (ADR 0087 RL22/RL23) as a thrown status, for the two paths that write an app row. */
-function customAppPatch(storedRow, patch) {
-	const result = customAppWrite(storedRow, patch);
+function customAppPatch(storedRow, patch, config) {
+	const result = customAppWrite(storedRow, patch, { ownHosts: config.ownHosts });
 	if (!result.ok) throw Object.assign(new Error(result.message), { status: result.status });
 	return result.patch;
 }
@@ -3481,16 +3489,26 @@ function customAppPatch(storedRow, patch) {
  * The generic page update reaches marketplace rows too: when it carries a field the custom
  * app policy rules on, the full row is read (the write context holds auth columns only).
  */
-async function marketplacePagePayload(existing, payload, config, fetchImpl) {
+async function marketplacePagePayload(existing, payload, config, fetchImpl, change) {
 	if (!sameId(existing.workspace_id, MARKETPLACE_WORKSPACE_ID)) return payload;
 	if (!['visibility', 'properties', 'collaborators'].some((key) => hasOwn(payload, key))) return payload;
-	return customAppPatch(await fetchPageRow(existing.id, config, fetchImpl), payload);
+	return appRowPatch(await fetchPageRow(existing.id, config, fetchImpl), payload, { ...change, config });
 }
 
-async function handleMarketplacePatch(url, request, response, config, fetchImpl) {
+/**
+ * What the two app write paths write: the custom app policy, then the workspace approvals an
+ * address change voids (apps-os AO52), reset and audited before the row itself is written.
+ */
+async function appRowPatch(storedRow, patch, { pg, env, config, request, session }) {
+	const body = customAppPatch(storedRow, patch, config);
+	await resetApprovalsOnAddressChange({ pg, config, env }, { session, request, app: storedRow, nextProperties: body.properties });
+	return body;
+}
+
+async function handleMarketplacePatch(url, request, response, config, fetchImpl, approvals) {
 	const m = /^\/api\/marketplace\/apps\/([^/]+)$/.exec(url.pathname);
 	if (!m) return false;
-	return handleMarketplaceUpdate(decodeURIComponent(m[1]), request, response, config, fetchImpl);
+	return handleMarketplaceUpdate(decodeURIComponent(m[1]), request, response, config, fetchImpl, approvals);
 }
 
 /**
@@ -4750,7 +4768,7 @@ async function fetchPageVersionRow(pageId, config, fetchImpl) {
 	return Array.isArray(rows) ? rows[0] ?? null : null;
 }
 
-async function handlePageUpdate(url, request, response, config, fetchImpl) {
+async function handlePageUpdate(url, request, response, config, fetchImpl, approvals) {
 	const pageId = pageIdFromPath(url.pathname);
 	if (!pageId) return false;
 	// A request without a valid session is a 401 before its body is read.
@@ -4783,7 +4801,7 @@ async function handlePageUpdate(url, request, response, config, fetchImpl) {
 	// (listed in `ignored` when they differed) while the rest of the edit is still written.
 	const sharingChecked = withoutForeignSharingChanges(pagePayload, existing, context.token.userId);
 	const { payload: reachable, ignored } = await withoutUnreachableParent(withoutInvalidCoverSize(sharingChecked), existing, context.token, config, fetchImpl);
-	const payload = await marketplacePagePayload(existing, reachable, config, fetchImpl);
+	const payload = await marketplacePagePayload(existing, reachable, config, fetchImpl, { ...approvals, request, session: context.token });
 	if (Object.keys(payload).length === 0 && Object.keys(pagePayload).length > 0) {
 		// Nothing left to write — not even updated_at, so the version did not move and
 		// the caller's baseVersion stays valid (that is why no version is answered here).
@@ -5733,9 +5751,9 @@ async function handleBridgeRequest(request, response, context) {
 		context.env,
 	)) return;
 	if (request.method === 'PUT' && await handleDatabasesPut(url, request, response, context.config, context.fetchImpl)) return;
-	if (request.method === 'PATCH' && await handleMarketplacePatch(url, request, response, context.config, context.fetchImpl)) return;
+	if (request.method === 'PATCH' && await handleMarketplacePatch(url, request, response, context.config, context.fetchImpl, { pg: context.pg, env: context.env })) return;
 	if (request.method === 'PATCH' && await handlePageConfigPatch(url, request, response, context.config, context.fetchImpl)) return;
-	if (request.method === 'PATCH' && await handlePageUpdate(url, request, response, context.config, context.fetchImpl)) return;
+	if (request.method === 'PATCH' && await handlePageUpdate(url, request, response, context.config, context.fetchImpl, { pg: context.pg, env: context.env })) return;
 	if (request.method === 'DELETE' && await handleFavoriteDelete(url, request, response, context.config, context.fetchImpl)) return;
 	if (request.method === 'DELETE' && await handleObjectDatabasesDelete(url, request, response, context.config, context.fetchImpl)) return;
 	if (request.method === 'DELETE' && await handleAppConnectionsDelete(url, request, response, context.config, context.fetchImpl)) return;

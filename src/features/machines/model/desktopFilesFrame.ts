@@ -8,6 +8,10 @@
 // hears only that frame, at the exact origin. Import-free so the editor page can read its scope here.
 export const DESKTOP_FILES_ORIGIN = "app://files";
 export const DESKTOP_FILES_PAGE = `${DESKTOP_FILES_ORIGIN}/index.html`;
+// A file pane's editor pastes and copies through the async Clipboard API, which a frame may call only
+// when its parent's `allow` grants it. The folder tree and Source Control frames are not granted it:
+// their inputs paste natively and their copies go through main.
+export const DESKTOP_FILE_FRAME_PERMISSIONS = "clipboard-read; clipboard-write";
 
 const MACHINE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

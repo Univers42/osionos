@@ -10,8 +10,9 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
+import { useHasBeenNearViewport } from "@/shared/lib/dom/useHasBeenNearViewport";
 import { isPreviewAddress, previewName, type BrowserProblem } from "@/shared/lib/webTab";
 
 import { PREVIEW_ENDED, problemMessage } from "../model/browserPaneView";
@@ -23,13 +24,34 @@ const StatusBox: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div role="status" className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-[var(--osio-fg-muted)]">{children}</div>
 );
 
-/** A web tab restored from storage, or one whose view the desktop closed to save memory
- *  (ADR 0111 BD14, WM2, WM3): nothing loads until this is pressed. */
+/** A web tab restored from storage, or one whose view the desktop closed while it was on screen
+ *  (ADR 0111 BD14, WM2): nothing loads until this is pressed. */
 export const LoadPrompt: React.FC<{ host: string; onLoad: () => void }> = ({ host, onLoad }) => (
   <StatusBox>
     <p>This web tab is not loaded.</p>
     <button type="button" onClick={onLoad} className={ACTION}>{host ? `Load ${host}` : "Load the page"}</button>
   </StatusBox>
+);
+
+/** An app the desktop discarded while it was hidden (ruling apps-os AO28, AO30): it loads again the
+ *  moment its tab is looked at, never while the tab is in the background, under its last picture
+ *  when the desktop sent one. */
+export const DiscardedApp: React.FC<{ title: string; picture: string | null; onSeen: () => void }> = ({ title, picture, onSeen }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useHasBeenNearViewport(ref);
+  useEffect(() => { if (seen) onSeen(); }, [seen, onSeen]);
+  return (
+    <div ref={ref} role="status" aria-label={`Opening ${title}`} className="relative h-full w-full overflow-hidden bg-[var(--osio-bg-page)]">
+      {picture
+        ? <img src={picture} alt="" draggable={false} className="h-full w-full object-cover object-left-top" />
+        : <p className="flex h-full items-center justify-center p-6 text-sm text-[var(--osio-fg-muted)]">Opening {title}…</p>}
+    </div>
+  );
+};
+
+/** A tab whose closed view is loading again because its owner came back to it (WR-5). */
+export const ReturningNotice: React.FC<{ host: string }> = ({ host }) => (
+  <StatusBox><p>{host ? `Loading ${host}…` : "Loading the page…"}</p></StatusBox>
 );
 
 /** A preview restored from storage or whose token main dropped (ADR 0112 LP10): no Load, since the

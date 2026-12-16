@@ -4,11 +4,6 @@
 import type * as Json from "monaco-editor/languages/features/json/register";
 import type * as Ts from "monaco-editor/languages/features/typescript/register";
 
-// The one gate for TS/JS Problems (amendment 1, WB53): Monaco's TS worker has no idle stop, so ten
-// TS tabs measured 1162–1214 MiB package PSS (files smoke, 2026-12-14) until hidden tabs park it
-// (WB46–WB51). Off: .ts/.js report no Problems.
-export const TS_PROBLEMS_ON = false;
-
 // Caveat: 2307 (cannot find module) and 2792 (did you mean moduleResolution) are dropped because
 // the worker cannot see the disk, so every import of a package or a sibling file would be one. That
 // also hides a real typo in an import path, and a module that is truly missing; the Problems panel
@@ -17,7 +12,12 @@ export const IGNORED_TS_CODES: readonly number[] = Object.freeze([2307, 2792]);
 
 // Semantic checks stay on: lib.d.ts ships inside the worker, so they need nothing fetched. No
 // extraLibs are ever set and Monaco has no type acquisition, so the TS worker asks for nothing.
+// onlyVisible: a model is checked only while an editor shows it, so a parked frame (fileTsPark.ts)
+// detaches its model and the worker restarts without re-checking it (WB56).
+// Caveat: a detached model's markers are no longer re-checked; the park keeps them as they were
+// and the app marks them stale ("not re-checked") until the tab is shown and checked again.
 export const TS_DIAGNOSTICS_OPTIONS: Ts.DiagnosticsOptions = {
+  onlyVisible: true,
   noSemanticValidation: false,
   noSyntaxValidation: false,
   diagnosticCodesToIgnore: [...IGNORED_TS_CODES],

@@ -15,9 +15,9 @@ import { createCapabilityReader } from "./capabilityReader";
  * that a bridge failing every one sees one per 10 s, not one per media sign.
  */
 
-export type BridgeCapability = "recs" | "publish" | "mediaSign" | "h6Attach" | "h6Machines";
+export type BridgeCapability = "recs" | "publish" | "mediaSign" | "h6Attach" | "h6Machines" | "appApprovals";
 
-const NAMES: readonly BridgeCapability[] = ["recs", "publish", "mediaSign", "h6Attach", "h6Machines"];
+const NAMES: readonly BridgeCapability[] = ["recs", "publish", "mediaSign", "h6Attach", "h6Machines", "appApprovals"];
 
 const RETRY_FAILED_READ_MS = 10_000;
 

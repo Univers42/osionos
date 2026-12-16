@@ -12,10 +12,10 @@
 
 // The web tab (ADR 0111): a toolbar over the page, which is the desktop's native view placed
 // over a slot, or a sandboxed iframe in a plain browser.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import { displayHost } from "@/shared/lib/embed";
-import { browserBackend, isPreviewAddress, onBrowserChord, previewName, webTabMode, type BrowserAction } from "@/shared/lib/webTab";
+import { browserBackend, isPreviewAddress, onBrowserChord, previewName, useAppSnapshot, webTabMode, type BrowserAction } from "@/shared/lib/webTab";
 import { usePalette } from "@/widgets/top-bar/model/usePalette";
 import { useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 import { findOpenTab, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
@@ -24,9 +24,10 @@ import { ensurePageFocusWatch, neighbourPageTab, recentPageTabIds } from "@/widg
 import { chordAction } from "../model/browserPaneView";
 import { saveDisabledReason, saveToPage } from "../model/saveToPage";
 import { pageStoreSaveDeps } from "../model/saveToPageDeps";
+import { useAutoReload } from "../model/useAutoReload";
 import { useWebTab, type WebTab } from "../model/useWebTab";
 import { BrowserToolbar } from "./BrowserToolbar";
-import { EndedNotice, LoadPrompt, IsolationNotice, ProblemNotice } from "./BrowserStatus";
+import { DiscardedApp, EndedNotice, LoadPrompt, IsolationNotice, ProblemNotice, ReturningNotice } from "./BrowserStatus";
 import { NativePageSlot } from "./NativePageSlot";
 import { WebPageFrame } from "./WebPageFrame";
 
@@ -64,25 +65,36 @@ function useSaveTarget(tabId: string): WorkspaceTab | null {
   return paneId ? neighbourPageTab(root, paneId, recentPageTabIds()) : null;
 }
 
-interface PageAreaProps { web: WebTab; tab: WorkspaceTab; mode: "desktop" | "web"; reloads: number; act: (action: BrowserAction) => void }
+interface PageAreaProps { web: WebTab; tab: WorkspaceTab; mode: "desktop" | "web"; reloads: number; returning: boolean; act: (action: BrowserAction) => void }
 
-const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, act }) => {
+const PageArea: React.FC<PageAreaProps> = ({ web, tab, mode, reloads, returning, act }) => {
   const url = web.state?.url ?? tab.url ?? "";
   const external = () => act("external");
+  // Only an app's tab is ever pictured, so every other tab reads null here.
+  const picture = useAppSnapshot(tab.tabId);
+  const { open } = web;
+  const reopen = useCallback(() => { void open(url); }, [open, url]);
   if (web.view === "blank") return null;
   if (web.view === "ended") return <EndedNotice />;
-  if (web.view === "load") return <LoadPrompt host={displayHost(url)} onLoad={() => void web.open(url)} />;
+  // An app that ran in this session and was discarded comes back by being looked at; a tab
+  // restored from storage waits for a click, so nothing is asked of any address at launch (AO24).
+  if (web.view === "load" && tab.appId && web.state && !web.refusal) return <DiscardedApp title={tab.title ?? "the app"} picture={picture} onSeen={reopen} />;
+  // WR-5: a return that main refused (web.refusal) falls back to the button.
+  if (web.view === "load" && returning && !web.refusal) return <ReturningNotice host={displayHost(url)} />;
+  if (web.view === "load") return <LoadPrompt host={displayHost(url)} onLoad={reopen} />;
   if (web.view === "problem" && web.state?.problem) {
     const outside = isPreviewAddress(url) ? {} : { externalLabel: mode === "desktop" ? "Open in system browser" : "Open in a new tab", onExternal: external };
     return <ProblemNotice problem={web.state.problem} {...outside} onReload={() => act("reload")} />;
   }
-  if (mode === "desktop") return <NativePageSlot tabId={tab.tabId} title={web.state?.title ?? tab.title ?? ""} backend={browserBackend()} />;
+  if (mode === "desktop") return <NativePageSlot tabId={tab.tabId} title={web.state?.title ?? tab.title ?? ""} backend={browserBackend()} picture={picture} />;
   return <WebPageFrame key={`${url}#${reloads}`} url={url} title={web.state?.title ?? tab.title ?? "Web tab"} onExternal={external} />;
 };
 
 export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   const [mode] = useState(() => webTabMode());
   const web = useWebTab(tab);
+  // An app's tab has its own return (DiscardedApp, ruling apps-os AO28): only a web tab is fed here.
+  const returning = useAutoReload({ tabId: tab.tabId, state: tab.appId ? null : web.state, open: web.open, backend: browserBackend() });
   const [reloads, setReloads] = useState(0);
   const addressRef = useRef<HTMLInputElement>(null);
   useChords(tab.tabId, addressRef);
@@ -97,11 +109,11 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   };
   return (
     <div className="flex h-full flex-col bg-[var(--osio-bg-page)]">
-      <BrowserToolbar mode={mode} state={web.state} address={preview ? previewName(address) : address} addressRef={addressRef} onSubmit={web.open} onAct={act} saveBlocked={saveDisabledReason(target, address)} onSave={save} preview={preview} />
+      <BrowserToolbar mode={mode} state={web.state} address={preview ? previewName(address) : address} addressRef={addressRef} onSubmit={web.open} onAct={act} fixed={Boolean(tab.appId)} saveBlocked={saveDisabledReason(target, address)} onSave={save} preview={preview} />
       {web.refusal ? <p role="alert" className="px-3 py-1 text-xs text-[var(--osio-danger)]">{web.refusal}</p> : null}
       <IsolationNotice url={address} />
       {mode === "web" ? <p className="px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">Sites that refuse to be embedded open in a new tab.</p> : null}
-      <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} act={act} /></div>
+      <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} returning={returning} act={act} /></div>
     </div>
   );
 };

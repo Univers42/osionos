@@ -12,6 +12,10 @@
    - Every code surface (--osio-code-bg), the terminal under the bottom panel's header
      included: a framed file page is transparent and shows that ground (groot ADR 0099).
    - Everything under compact density, zen and a phone: no frame gap, so no canvas to show.
+     Floating layers are the exception to compact: a menu floats over the page, so there is
+     always something under it to blur (owner, 2026-12-15: every panel in the same glass).
+     :root:is(*, [data-density]) weighs what :not([data-density="compact"]) did, so the two
+     sheets' floating-layer rules still tie and the later one wins whole.
    Reduced transparency, forced colours and more contrast put every ground back solid (the last
    block). A browser that does not know one of those features keeps the glass: it cannot signal
    the preference.
@@ -40,14 +44,20 @@
      ends of the tab strips), and no two overlap (the test checks their boxes): the strongest
      colour anywhere on the canvas is one light at its own strength, which is what the chrome
      tint is sized against. Static: no animation, no fixed attachment. The grain is 7% noise,
-     so gradients this wide do not band in 8 bits. */
+     so gradients this wide do not band in 8 bits.
+     The lights sit behind --osio-glass-lights: a theme's canvas-backdrop replaces them with its
+     own image (themeCompile.mjs writes the property inline on <html>, which beats this sheet),
+     so a backdrop wins in this material too instead of losing to hue-turned corner lights. The
+     fallback is exactly today's four lights, so a theme without a backdrop renders unchanged.
+     The grain and the window base stay either way. */
   :root[data-material="liquid-glass"] [data-osio-shell] {
     background:
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-      radial-gradient(48% 56% at 12% 8%, color-mix(in srgb, var(--lg-light) 64%, transparent), transparent 72%),
-      radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
-      radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
-      radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%),
+      var(--osio-glass-lights,
+        radial-gradient(48% 56% at 12% 8%, color-mix(in srgb, var(--lg-light) 64%, transparent), transparent 72%),
+        radial-gradient(46% 52% at 88% 6%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 70)) 54%, transparent), transparent 72%),
+        radial-gradient(50% 50% at 86% 98%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h - 55)) 48%, transparent), transparent 72%),
+        radial-gradient(44% 48% at 12% 96%, color-mix(in srgb, oklch(from var(--lg-light) l c calc(h + 160)) 29%, transparent), transparent 72%)),
       var(--osio-window-base, var(--osio-bg-canvas));
   }
 }
@@ -123,7 +133,7 @@
    other way stays opaque. */
 @media (width > 767.98px) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root:not([data-density="compact"])[data-material="liquid-glass"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    :root:is(*, [data-density])[data-material="liquid-glass"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
       background-color: color-mix(in srgb, var(--osio-overlay-bg) 75%, transparent);
       background-image: linear-gradient(to bottom, rgb(255 255 255 / var(--lg-float-lit)), transparent 3.5rem);
       -webkit-backdrop-filter: blur(28px) saturate(1.8) contrast(0.3) brightness(1.6);
@@ -132,7 +142,7 @@
       --osio-fg-subtle: var(--lg-fg-subtle);
     }
 
-    :root:not([data-density="compact"])[data-material="liquid-glass"][data-theme="dark"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    :root:is(*, [data-density])[data-material="liquid-glass"][data-theme="dark"] :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
       background-color: color-mix(in srgb, var(--osio-overlay-bg) 70%, transparent);
       -webkit-backdrop-filter: blur(28px) saturate(1.8) brightness(0.35);
       backdrop-filter: blur(28px) saturate(1.8) brightness(0.35);
@@ -148,7 +158,7 @@
    :is(*, [data-theme]) lifts the rule over the dark one above. */
 @media (width > 767.98px) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme]) [class*="sticky"][class*="bg-[var(--osio-overlay-bg)]"] {
+    :root:is(*, [data-density])[data-material="liquid-glass"]:is(*, [data-theme]) [class*="sticky"][class*="bg-[var(--osio-overlay-bg)]"] {
       position: static;
       background-color: transparent;
       background-image: none;
@@ -183,12 +193,12 @@
   :root:not([data-density="compact"])[data-material="liquid-glass"] aside:not([data-sidebar-mode="peek"]) [data-osio-sidebar-card],
   :root:not([data-density="compact"])[data-material="liquid-glass"] [data-osio-shell]:not([data-zen="1"]) [data-osio-tabstrip],
   :root:not([data-density="compact"])[data-material="liquid-glass"] [data-testid="launcher-trigger"],
-  :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+  :root:is(*, [data-density])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
     --osio-fg-muted: inherit;
     --osio-fg-subtle: inherit;
   }
 
-  :root:not([data-density="compact"])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+  :root:is(*, [data-density])[data-material="liquid-glass"]:is(*, [data-theme="dark"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
     background-color: var(--osio-overlay-bg);
     background-image: none;
     -webkit-backdrop-filter: none;

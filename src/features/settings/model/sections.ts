@@ -18,20 +18,16 @@
 import {
   Bell,
   Bot,
-  CalendarDays,
-  CreditCard,
   Database,
   FileText,
   Globe,
   Import,
   Keyboard,
-  KeyRound,
   Laptop,
   LayoutGrid,
   Mail,
   Images,
   Settings,
-  Shield,
   
   Terminal,
   User,
@@ -43,6 +39,7 @@ import {
 
 import { isAccountDeleteEnabled } from "@/shared/config/featureFlags";
 
+import { ACCESS_SETTINGS_SECTIONS } from "./accessSections";
 import { AI_SETTINGS_SECTIONS } from "./aiSections";
 import { isH6AttachServed } from "./databaseAttachFlag";
 import { PREFERENCE_SETTINGS_SECTIONS } from "./preferenceSections";
@@ -204,33 +201,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
     subtitle: "Images and files you uploaded", icon: Images,
     anchors: [{ id: "library", label: "Uploads", keywords: ["emoji", "assets", "photos", "uploads", "library"] }],
   },
-  {
-    id: "teamspaces", group: "access", label: "Teamspaces", title: "Teamspaces",
-    subtitle: "Manage teamspaces in this workspace", icon: Shield,
-    anchors: [
-      { id: "teams", label: "Teams", keywords: ["team", "teams", "group", "members"] },
-      { id: "teamspaces", label: "Teamspaces", keywords: ["teamspace", "owner", "access", "security"] },
-    ],
-  },
-  {
-    id: "permissions", group: "access", label: "Permissions", title: "Permissions",
-    subtitle: "Role × resource access matrix, field masks, and live decision testing", icon: KeyRound,
-    anchors: [
-      { id: "access-matrix", label: "Access matrix", keywords: ["permissions", "abac", "roles", "policies", "chmod", "matrix"], description: "Role × resource permission matrix." },
-      { id: "policy-conditions", label: "Conditions and field masks", keywords: ["mask", "redact", "hide", "clearance", "department", "conditions"] },
-      { id: "view-as", label: "View as", keywords: ["view as", "simulate", "decide", "allow", "deny"] },
-    ],
-  },
-  {
-    id: "billing", group: "access", label: "Billing", title: "Billing",
-    subtitle: "Manage billing information and view your upcoming invoice", icon: CreditCard,
-    anchors: [{ id: "billing", label: "Billing", keywords: ["plan", "payment", "invoice", "vat", "gst"] }],
-  },
-  {
-    id: "plans", group: "access", label: "Explore plans", title: "Explore plans",
-    subtitle: `Compare all ${BRAND.name} plans`, icon: CalendarDays,
-    anchors: [{ id: "plans", label: "Explore plans", keywords: ["free", "plus", "business", "enterprise", "upgrade"] }],
-  },
+  ...ACCESS_SETTINGS_SECTIONS,
 ];
 
 // ASAP Local answers only the routes in shared/api/localFilesRoutes.json; each of these sections
@@ -238,7 +209,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = [
 // Connections is not one: in ASAP Local it lists the desktop's own apps (/api/integrations/*).
 export const SERVER_ONLY_SECTIONS: ReadonlySet<string> = new Set([
   "notifications", "contacts", "moderation", "mail_calendar", "people", "ai_agents", "ai_skills",
-  "ai_memory", "developer", "machines", "public_pages", "permissions", "billing", "plans",
+  "ai_memory", "developer", "machines", "public_pages", "permissions", "billing", "plans", "workspace_apps",
 ]);
 
 /** Unknown ids find nothing — callers may render a first-registry fallback. */

@@ -13,7 +13,7 @@
 // Whether the OS lets this file be changed, asked of the provider's stat and kept current, so the
 // editor shows read-only before a save is refused (os-permissions ruling P2, FP11/FP12). The stat is
 // display only: main still refuses the save itself, and a stat gone stale meets that refusal with the
-// buffer kept. The arm gate (armGate.ts) decides on top; editorLock combines the two, the OS winning.
+// buffer kept. The OS answer is the editor's only lock (ruling 2026-12-15: the arm gate is gone).
 // Caveat: the answer is only as fresh as the last stat. A chmod between re-stats (load, watch, focus,
 // refusal) shows the old lock until the next one, and a failed stat keeps the last answer instead of
 // guessing. Main's refusal at save is the backstop, so a stale "writable" still cannot overwrite.
@@ -22,20 +22,15 @@ import React from "react";
 import { isFsError } from "../features/ide/vfs/errors";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import { pathOf } from "./fileLoad";
-import type { EditorArm } from "./editorArm";
 import type { DiskFile } from "./fileKeys";
 
 export const OS_READ_ONLY_MESSAGE = "Your system does not let you change this file.";
-const ARM_MESSAGE = "Click in the file to edit it.";
-const COVER_MESSAGE = "Something is covering this file.";
 
 export type EditorLock = { readOnly: boolean; message: string };
 
-/** The editor's lock from the OS answer and the arm gate: the OS wins and keeps its own message. */
-export function editorLock({ osReadOnly, phase }: { osReadOnly: boolean } & Pick<EditorArm, "phase">): EditorLock {
-  if (osReadOnly) return { readOnly: true, message: OS_READ_ONLY_MESSAGE };
-  if (phase === "cover") return { readOnly: true, message: COVER_MESSAGE };
-  return { readOnly: phase !== "ARMED", message: ARM_MESSAGE };
+/** The editor's lock: read-only only when the OS says so, with the OS's own message. */
+export function editorLock({ osReadOnly }: { osReadOnly: boolean }): EditorLock {
+  return osReadOnly ? { readOnly: true, message: OS_READ_ONLY_MESSAGE } : { readOnly: false, message: "" };
 }
 
 /** The read-only answer after a stat; a stat that failed (null) keeps the last answer. */

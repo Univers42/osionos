@@ -39,8 +39,12 @@ export interface MonacoEditorConfig {
   onStatus(status: EditorStatus): void;
   onRun(): void;
   onFormat(): void;
-  /** Every change's full text, undebounced (a live preview debounces it itself). */
+  /** Every change's full text, undebounced (a live preview debounces it itself). Also fires once at
+   *  mount with the loaded text, so it cannot tell a person's edit from the frame's own text. */
   onText?: (text: string) => void;
+  /** Fires only inside the model's own change event, never at mount: the caller can tell a change
+   *  to the live model from the initial text. A programmatic replace fires it too. */
+  onEdit?: () => void;
   /** Extra gutters for this editor; the answer detaches them. The debugger's lives in the app. */
   attachGutter?: (instance: editor.IStandaloneCodeEditor, uri: string) => () => void;
 }
@@ -165,6 +169,7 @@ export function useMonacoEditor(
     const subscriptions = [
       model.onDidChangeContent(() => {
         pending = model.getValue();
+        configRef.current.onEdit?.();
         configRef.current.onText?.(pending);
         if (saveTimer) clearTimeout(saveTimer);
         saveTimer = setTimeout(flush, SAVE_DEBOUNCE_MS);

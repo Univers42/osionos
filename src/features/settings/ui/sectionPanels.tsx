@@ -84,6 +84,11 @@ export const SETTINGS_PANELS: Record<SettingsSectionId, LazyExoticComponent<Comp
   public_pages: lazy(() => import("@/features/settings/public-pages/PublicPagesPanel").then((m) => ({ default: m.PublicPagesPanel }))),
   library: lazy(() => import("@/features/settings/library/LibraryPanel").then((m) => ({ default: m.LibraryPanel }))),
   teamspaces: lazy(() => import("@/features/settings/teamspaces/TeamspacesPanel").then((m) => ({ default: m.TeamspacesPanel }))),
+  workspace_apps: lazy(() => import("@/features/settings/apps/WorkspaceAppsPanel").then((m) => ({
+    default: (props: SettingsPanelProps) => (
+      <m.WorkspaceAppsPanel workspaceId={props.workspaceId} workspaceName={props.workspaceName} activeUserId={props.activeUserId} personas={props.members} />
+    ),
+  }))),
   permissions: lazy(() => import("@/features/settings/permissions/PermissionsPanel").then((m) => ({ default: m.PermissionsPanel }))),
   billing: lazy(() => import("@/features/settings/billing/BillingPanel").then((m) => ({ default: m.BillingPanel }))),
   plans: lazy(() => import("@/features/settings/plans/PlansPanel").then((m) => ({ default: m.PlansPanel }))),

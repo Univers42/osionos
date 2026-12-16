@@ -103,9 +103,11 @@ test("with no page editor in the active tab every block row is disabled and a st
   useEditorCommandBus.setState({ active: stale.handle });
   for (const id of ["edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.paste-plain", "edit.duplicate", "edit.delete"]) {
     assert.equal(disabled(edit(id)), true, `${id} is disabled`);
+    assert.ok(edit(id).disabledReason, `${id} says why it is disabled`);
     edit(id).run();
   }
   assert.equal(disabled(selection("sel.select-all")), true);
+  assert.ok(selection("sel.select-all").disabledReason);
   selection("sel.select-all").run();
   assert.deepEqual(stale.calls, [], "run never reaches the stale handle");
   assert.deepEqual(stale.commits, []);
@@ -134,9 +136,14 @@ test("Undo uses the structural history, and falls back to the native undo when t
   assert.deepEqual([fake.calls, native], [["undo"], ["undo", "redo"]]);
 });
 
-test("only Undo and Redo ask for the editor back before they run", () => {
+test("every editor row asks the editable back before it runs; the palette rows do not", () => {
   activate(fakeHandle([paragraph("a")]), ["a"]);
-  assert.deepEqual(actions(editMenu().items).filter((row) => row.refocusEditor).map((row) => row.id), ["edit.undo", "edit.redo"]);
+  assert.deepEqual(actions(editMenu().items).filter((row) => row.refocusEditor).map((row) => row.id), [
+    "edit.undo", "edit.redo", "edit.cut", "edit.copy", "edit.paste", "edit.paste-plain", "edit.duplicate", "edit.delete",
+  ]);
+  assert.deepEqual(actions(selectionMenu().items).filter((row) => row.refocusEditor).map((row) => row.id), [
+    "sel.select-all", "sel.move-up", "sel.move-down",
+  ]);
 });
 
 test("Delete removes the selected block in one commit and clears the selection", () => {

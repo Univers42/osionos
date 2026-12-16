@@ -54,8 +54,8 @@ export function fileMenu(ctx: MenuContext): MenuGroup {
       ...quickCaptureRows(),
       ...openFolderRows(),
       { id: "file.search", label: "Search…", accelerator: "⌘K", run: () => palette().openSearch(), separatorAfter: true },
-      { id: "file.close-tab", label: "Close tab", run: closeActiveTab, disabled: () => !canCloseActiveTab() },
-      { id: "file.close-pane", label: "Close pane", run: closeActivePane, disabled: () => !canCloseActivePane(), separatorAfter: true },
+      { id: "file.close-tab", label: "Close tab", run: closeActiveTab, disabled: () => !canCloseActiveTab(), disabledReason: "The last tab of the last pane stays open" },
+      { id: "file.close-pane", label: "Close pane", run: closeActivePane, disabled: () => !canCloseActivePane(), disabledReason: "The only pane stays open", separatorAfter: true },
       preferencesSubmenu(ctx),
     ],
   };

@@ -76,6 +76,12 @@ const GRAMMAR: Record<ThemeTokenKind, { test: RegExp[]; property: string; expect
   duration: { test: [/^(?:\d+\.?\d*|\.\d+)(?:ms|s)$/], property: "transition-duration", expects: "a duration such as 120ms or .2s" },
   // The property is the custom property itself: CSS.supports accepts any value for one, so the list above it is the whole check.
   material: { test: [new RegExp(`^(?:${MATERIALS.join("|")})$`)], property: "--osio-material", expects: MATERIALS.join(" or ") },
+  // A static backdrop: gradients only, no url() or var() (isSafeTokenValue), so a theme cannot load a resource or reach another token.
+  image: {
+    test: [/^none$/, new RegExp(`^(?:radial|linear|conic)-gradient${FUNCTION_ARGS}(?:\\s*,\\s*(?:radial|linear|conic)-gradient${FUNCTION_ARGS})*$`, "i")],
+    property: "background-image",
+    expects: "none or a gradient such as radial-gradient(60% 50% at 50% 0%, oklch(0.75 0.14 85 / 14%), transparent 70%)",
+  },
   easing: {
     test: [
       /^(?:linear|ease|ease-in|ease-out|ease-in-out|step-start|step-end)$/,

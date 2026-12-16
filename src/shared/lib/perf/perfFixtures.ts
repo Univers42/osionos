@@ -25,6 +25,10 @@ import { derivePageState } from "@/store/pageStore.helpers";
 import { getPerfDurations, isPerfEnabled, resetPerfMetrics } from "@osionos/perf-probe";
 import { Button, Toggle } from "@/shared/ui";
 import { GlassBodyProvider } from "@osionos/ui/glass/GlassBodyProvider";
+import { GlassPopupProvider } from "@osionos/ui/glass/GlassPopupProvider";
+import { Dropdown } from "@osionos/ui/primitives/Dropdown";
+import { Popover, type PopoverProps } from "@osionos/ui/primitives/Popover";
+import { TopBarMenu } from "@/widgets/top-bar/ui/TopBarMenu";
 import { createPerfPage, resolvePerfWorkspace } from "./loadTest";
 
 // Not "perf-page-": loadTest's __perfSeed prunes that prefix on every call.
@@ -47,6 +51,7 @@ declare global {
   var __perfReset: (() => void) | undefined;
   var __perfMountToggles: ((count: number) => () => void) | undefined;
   var __perfMountButtons: ((onScreen: number, near: number) => () => void) | undefined;
+  var __perfMountPanels: (() => () => void) | undefined;
 }
 
 function makeFixturePage(id: string, overrides: Partial<PageEntry>): PageEntry {
@@ -145,6 +150,72 @@ export function perfMountButtons(onScreen: number, near: number): () => void {
   };
 }
 
+const PERF_SPEEDS = [
+  { value: "standard", label: "Standard" },
+  { value: "express", label: "Express" },
+  { value: "same-day", label: "Same day" },
+];
+
+function PerfPanels() {
+  const [speed, setSpeed] = useState("standard");
+  const [popOpen, setPopOpen] = useState(false);
+  const popAnchorRef = { current: null as HTMLButtonElement | null };
+  const popAnchor = createElement("button", {
+    ref: (node: HTMLButtonElement | null) => { popAnchorRef.current = node; },
+    type: "button",
+    "data-panel-trigger": "popover",
+    "aria-haspopup": "menu",
+    "aria-expanded": popOpen,
+    onClick: () => setPopOpen((was) => !was),
+    className: "h-10 w-44 rounded-full bg-[var(--osio-bg-surface)] px-4 text-sm font-medium text-[var(--osio-fg-default)]",
+  }, "Panel popover");
+  const popProps: PopoverProps = {
+    anchorRef: popAnchorRef,
+    open: popOpen,
+    onClose: () => setPopOpen(false),
+    glass: true,
+    className: "w-56 rounded-3xl",
+    children: createElement("button", {
+      type: "button",
+      "data-glass-pick": "",
+      "data-pop-action": "",
+      onClick: () => setPopOpen(false),
+      className: "w-full rounded-xl px-3 py-2 text-left text-sm text-[var(--osio-fg-default)]",
+    }, "Run popover action"),
+  };
+  return createElement("div", { className: "flex items-start gap-16" },
+    createElement("div", { "data-panel-trigger": "menu" },
+      createElement(TopBarMenu, {
+        groups: [{ id: "perf-menu", label: "Panel menu", items: [{ id: "menu-run", label: "Run menu action", run: () => undefined }] }],
+      }),
+    ),
+    createElement("div", null,
+      createElement(Dropdown, { label: "Panel dropdown", value: speed, options: PERF_SPEEDS, onChange: setSpeed }),
+    ),
+    createElement("div", { className: "relative" },
+      popAnchor,
+      createElement(Popover, popProps),
+    ),
+  );
+}
+
+/**
+ * Mounts a menu, a dropdown and a popover asking for the popup glass (glassPanels.perf.spec.mjs);
+ * returns the unmount.
+ */
+export function perfMountPanels(): () => void {
+  const host = document.createElement("div");
+  host.dataset.panelsBoard = "";
+  host.style.cssText = "position:fixed;left:40px;top:120px;z-index:60;padding:24px";
+  document.body.append(host);
+  const root = createRoot(host);
+  root.render(createElement(GlassPopupProvider, null, createElement(PerfPanels)));
+  return () => {
+    root.unmount();
+    host.remove();
+  };
+}
+
 if (isPerfEnabled()) {
   globalThis.__perfSeedPages = perfSeedPages;
   globalThis.__perfSeedFolder = perfSeedFolder;
@@ -156,4 +227,5 @@ if (isPerfEnabled()) {
   globalThis.__perfReset = resetPerfMetrics;
   globalThis.__perfMountToggles = perfMountToggles;
   globalThis.__perfMountButtons = perfMountButtons;
+  globalThis.__perfMountPanels = perfMountPanels;
 }

@@ -6,6 +6,22 @@
 
 :root {
   --osio-menu-shadow: var(--osio-shadow-menu);
+  --osio-canvas-backdrop: none;
+}
+
+/* The canvas backdrop: a theme may paint a static image on the ground the cards float on. It rides
+   over the canvas colour as background-image, so the colour stays underneath. The material and the
+   Frosted/Glass surfaces paint their own canvas after this sheet with a higher specificity and win
+   whole. Reduced transparency, more contrast and forced colours put the plain canvas back.
+   The default is none, so a theme that sets no backdrop costs nothing (background-image stays none). */
+[data-osio-shell] {
+  background-image: var(--osio-canvas-backdrop);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+  [data-osio-shell] {
+    background-image: none;
+  }
 }
 
 /* Presets beat a theme: a theme writes its tokens inline on <html> (themeApply.ts, index.html), which
@@ -65,14 +81,14 @@
    who picks Frosted or Glass on top of it, the material's wins whole. */
 @media (width > 767.98px) {
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+    :root:is(*, [data-density]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
       background-color: color-mix(in srgb, var(--osio-overlay-bg) 80%, transparent);
       -webkit-backdrop-filter: blur(20px) saturate(1.6);
       backdrop-filter: blur(20px) saturate(1.6);
     }
 
     @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-      :root:not([data-density="compact"]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
+      :root:is(*, [data-density]):is([data-surface="frosted"], [data-surface="glass"]) :where(.osio-surface-overlay, [class*="bg-[var(--osio-overlay-bg)]"]) {
         background-color: var(--osio-overlay-bg);
         -webkit-backdrop-filter: none;
         backdrop-filter: none;

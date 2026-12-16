@@ -20,8 +20,8 @@ test("a sash conserves the shared weight and never closes a section", () => {
   assert.equal(shareWeight(1, 1, -5)[0], 0.1);
 });
 
-// A section's body can be a files frame, which takes edits only while nothing is drawn over it
-// (armGate.ts); the sash may overlap the header below it, never the body above.
+// A section's body can be a files frame, and a sash drawn over its editor would cover the text
+// being edited; the sash may overlap the header below it, never the body above.
 test("a sash reaches into the header below it and never over the section above", () => {
   const classes = SASH_CLASS.split(" ");
   assert.ok(!classes.some((c) => /^-(my|mt|inset-y|top)-/.test(c)), SASH_CLASS);

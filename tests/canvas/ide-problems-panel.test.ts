@@ -32,7 +32,7 @@ test("on the desktop the empty state says only open files are checked, with no p
   assert.match(html, /tsconfig/);
   assert.match(html, /ESLint/);
   assert.match(html, /imports/);
-  assert.match(html, /TypeScript and JavaScript files are not checked yet/, "WB53: TS/JS report no Problems");
+  assert.doesNotMatch(html, /not checked yet/, "WB53: TS/JS report Problems once parking is green");
 });
 
 test("each group is labelled by the resolver it is given, in detail order", () => {
@@ -72,4 +72,10 @@ test("opening a page problem asks the reveal bus for the 1-based line, then open
   const reveal = useIdeRevealBus.getState().consume("p9");
   assert.deepEqual([reveal?.line, reveal?.col], [5, 2]);
   usePageStore.setState({ openPage: realOpen });
+});
+
+test("WB48: a file whose problems were kept while its tab was parked is grouped as not re-checked", () => {
+  const at = { line: 0, character: 0, severity: 1, message: "x" };
+  const groups = problemGroups({ "x://any/parked.ts": [{ ...at, stale: true }], "x://any/shown.ts": [at] }, () => null);
+  assert.deepEqual(groups.map((group) => [group.target.label, group.stale]), [["parked.ts", true], ["shown.ts", false]]);
 });

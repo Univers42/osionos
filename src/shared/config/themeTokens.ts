@@ -18,7 +18,7 @@
 
 import { COLOR_TOKEN_ROWS } from "./themeTokens.colors";
 
-export type ThemeTokenKind = "color" | "length" | "number" | "font" | "shadow" | "duration" | "easing" | "line-style" | "letter-case" | "font-style" | "text-line" | "material";
+export type ThemeTokenKind = "color" | "length" | "number" | "font" | "shadow" | "duration" | "easing" | "line-style" | "letter-case" | "font-style" | "text-line" | "material" | "image";
 
 /** Every value the `material` token takes: a material <html data-material> can wear, or "none", a theme's refusal of the one the Liquid Glass surface would put on it (material.ts). */
 export const MATERIALS: readonly string[] = ["liquid-glass", "none"];
@@ -94,6 +94,7 @@ const LAYOUT_ROWS: Row[] = [
   ["statusbar-end", "length", "Space kept free at the status bar's right end"],
   ["topbar-h", "length", "Top bar height"],
   ["material", "material", "Surface material: liquid-glass gives lit rims, glossy controls and see-through menus"],
+  ["canvas-backdrop", "image", "Backdrop image on the shell canvas behind the cards; none keeps the plain ground"],
   ["shadow", "shadow", "Default shadow of floating surfaces"],
   ["shadow-sm", "shadow", "Small shadow of raised controls"],
   ["shadow-menu", "shadow", "Menu shadow"],
@@ -161,6 +162,7 @@ export const EXCLUDED_TOKENS: readonly { pattern: RegExp; reason: string }[] = [
   { pattern: /^wide-/, reason: "local layout utility: measured from the page scroller, not a theme setting" },
   { pattern: /^(menu|dialog)-shadow$/, reason: "internal: the elevation style (data-elevation) remaps the shadow a menu or dialog reads; set overlay-shadow" },
   { pattern: /^aurora-[ab]$/, reason: "internal: the glass surface's canvas tints, derived from accent" },
+  { pattern: /^glass-lights$/, reason: "internal: the glass canvas's corner lights; a theme's canvas-backdrop replaces them (themeCompile.mjs)" },
   { pattern: /^(glass|frost)-edge$/, reason: "internal: the glass or frosted surface's lit pane edge, folded into pane-shadow" },
   { pattern: /^safe-(top|right|bottom|left)$/, reason: "device constant: the platform's safe-area inset, not an appearance setting" },
   { pattern: /^touch-target$/, reason: "accessibility floor: the minimum coarse-pointer hit area, not an appearance setting" },

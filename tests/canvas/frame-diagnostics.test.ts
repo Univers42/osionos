@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { EDITOR_DIAGNOSTICS, EDITOR_REVEAL_LINE, readAppToEditor, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
+import { EDITOR_DIAGNOSTICS, EDITOR_REVEAL_LINE, EDITOR_SHOWN, readAppToEditor, readEditorToApp } from "../../src/features/machines/model/editorFrameProtocol.ts";
 import { MAX_DIAGNOSTICS, MAX_MESSAGE } from "../../src/features/machines/model/frameDiagnostics.ts";
 
 const KEY = "a1b2c3d4e5f6a7b8";
@@ -48,4 +48,16 @@ test("the app may ask a file frame to show a 1-based line and column, nothing el
   assert.deepEqual(readAppToEditor({ type: EDITOR_REVEAL_LINE, line: 3, col: 5 }), { type: EDITOR_REVEAL_LINE, line: 3, col: 5 });
   const bad = [{ line: 0, col: 1 }, { line: 1, col: 0 }, { line: 1.5, col: 1 }, { line: "1", col: 1 }, { line: 1 }];
   assert.deepEqual(bad.filter((at) => readAppToEditor({ type: EDITOR_REVEAL_LINE, ...at }) !== null), []);
+});
+
+test("WB48: a parked frame's kept items arrive marked stale; anything but true means fresh", () => {
+  assert.deepEqual(readEditorToApp(message({ stale: true })), { type: EDITOR_DIAGNOSTICS, key: KEY, uri: URI, items: [item], stale: true });
+  assert.deepEqual(readEditorToApp(message({ stale: "yes" })), { type: EDITOR_DIAGNOSTICS, key: KEY, uri: URI, items: [item] });
+});
+
+test("WB47: the app tells a file frame whether its tab is the shown one, as a boolean only", () => {
+  assert.deepEqual(readAppToEditor({ type: EDITOR_SHOWN, shown: false }), { type: EDITOR_SHOWN, shown: false });
+  assert.deepEqual(readAppToEditor({ type: EDITOR_SHOWN, shown: true }), { type: EDITOR_SHOWN, shown: true });
+  assert.equal(readAppToEditor({ type: EDITOR_SHOWN, shown: "false" }), null);
+  assert.equal(readAppToEditor({ type: EDITOR_SHOWN }), null);
 });

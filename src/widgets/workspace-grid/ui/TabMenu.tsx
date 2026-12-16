@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { agentOs } from "@/shared/lib/hostOs";
 import { ContextMenu } from "@/shared/ui/molecules/ContextMenu";
 import type { PaneNode, WorkspaceTab } from "../model/layoutTree";
+import { previewFileOf } from "../model/previewSource";
 import { runTabMenuItem } from "../model/runTabMenu";
 import { tabMenuItems, type TabMenuItemId } from "../model/tabMenu";
 
@@ -15,7 +16,7 @@ export const TabMenu: React.FC<{ pane: PaneNode; at: TabMenuAt; onClose(): void 
     <ContextMenu<TabMenuItemId>
       at={at}
       label="Tab actions"
-      items={tabMenuItems({ tab: at.tab, pane, os: agentOs() })}
+      items={tabMenuItems({ tab: at.tab, pane, os: agentOs(), sourced: previewFileOf(at.tab.tabId) !== undefined })}
       onRun={(id) => void runTabMenuItem(id, pane.id, at.tab)}
       onClose={onClose}
     />,

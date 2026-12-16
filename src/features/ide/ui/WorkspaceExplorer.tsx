@@ -73,13 +73,20 @@ export const WorkspaceExplorer: React.FC<WorkspaceExplorerProps> = ({ copy = WOR
           onImportFolder={props.onImportFolder}
           onExportZip={props.onExportZip}
         />}
-        {actions.notice && <ExplorerNotice message={actions.notice} onDismiss={actions.dismissNotice} />}
+        {actions.notice && (
+          <ExplorerNotice
+            message={actions.notice}
+            onDismiss={actions.dismissNotice}
+            action={actions.onMakePrivate ? { label: "Make private…", onClick: actions.onMakePrivate } : undefined}
+          />
+        )}
         {tree.watchNotice && <ExplorerNotice message={tree.watchNotice} />}
         <div ref={scrollRef} data-workspace-explorer-scroll onContextMenu={props.onAreaMenu ? onAreaContextMenu : undefined} className={props.ownScroll === false ? "flex-none overflow-visible" : "min-h-0 flex-1 overflow-auto"}>
           {(!root || root.status === "loading") && <ExplorerLoading text={copy.loading} />}
           {root?.status === "error" && <ExplorerError title={copy.errorTitle} message={root.message} onRetry={() => void tree.load("")} />}
           {isEmpty && <ExplorerEmpty title={copy.emptyTitle} onNewFile={newIn("file")} onNewFolder={newIn("dir")} />}
           {root?.status === "ready" && !isEmpty && <ExplorerVirtualList rows={rows} virtualizer={virtualizer} />}
+          {props.onAreaMenu && <div data-explorer-area-strip aria-hidden className="h-8 shrink-0" />}
         </div>
         {deleting !== null && (
           <ExplorerDeleteConfirm copy={copy} name={baseName(deleting)} onCancel={cancelEdit} onConfirm={() => actions.confirmDelete(deleting)} />

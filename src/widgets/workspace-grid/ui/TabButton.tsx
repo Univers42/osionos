@@ -11,8 +11,9 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { Folder, X } from "lucide-react";
+import { Folder, Pause, X } from "lucide-react";
 import { IconValueView } from "@osionos/ui/atoms/IconValueView";
+import { PAUSED_LABEL, useBrowserPaused } from "@/shared/lib/webTab";
 import { useDragSession } from "@/store/dragSession";
 import type { WorkspaceTab } from "../model/layoutTree";
 import { TAB_DND_MIME } from "../model/paneDropZone";
@@ -43,6 +44,7 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
   const beginTabDrag = useDragSession((s) => s.beginTabDrag);
   const endDrag = useDragSession((s) => s.endDrag);
   const title = tab.title || (tab.kind === "home" ? "Home" : "Untitled");
+  const paused = useBrowserPaused(tab.tabId);
 
   return (
     <div
@@ -56,7 +58,7 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
       onAnimationEnd={settling ? (e) => { if (e.target === e.currentTarget) onSettled?.(); } : undefined}
       onClick={onSelect}
       onContextMenu={onMenu ? (e) => { e.preventDefault(); onMenu({ x: e.clientX, y: e.clientY }); } : undefined}
-      title={title}
+      title={paused ? `${title}: ${PAUSED_LABEL}` : title}
       data-tab-id={tab.tabId}
       data-active={active ? "" : undefined}
       data-drop-item
@@ -75,6 +77,7 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
         ? <Folder size={14} className="shrink-0 text-[var(--osio-fg-muted)]" />
         : <IconValueView value={tab.icon ?? "icon:page"} size={14} className="shrink-0" />}
       <span className="truncate flex-1">{title}</span>
+      {paused ? <><Pause size={10} aria-hidden="true" className="shrink-0 text-[var(--osio-fg-subtle)]" /><span className="sr-only">{PAUSED_LABEL}</span></> : null}
       <button
         type="button"
         aria-label={`Close ${title}`}

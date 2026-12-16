@@ -24,6 +24,7 @@ import { EmptyWorkspace } from "./EmptyWorkspace";
 import { PaneDropOverlay } from "./PaneDropOverlay";
 import { usePaneDnd } from "./usePaneDnd";
 import { PaneTabActions } from "@/widgets/workbench/ui/PaneTabActions";
+import { TabShownContext } from "@/shared/ui/tab-shown/tabShown";
 
 /**
  * A shared, SERIAL idle queue: it mounts one deferred pane per idle tick instead
@@ -85,7 +86,7 @@ const TabSlot: React.FC<{ tab: WorkspaceTab; hidden: boolean; children: React.Re
   useReplayPageTransition(ref, tab.pageId);
   return (
     <div ref={ref} className="absolute inset-0" inert={hidden} data-tab-visible={hidden ? undefined : ""} style={hidden ? HIDDEN_TAB_STYLE : undefined}>
-      {children}
+      <TabShownContext value={!hidden}>{children}</TabShownContext>
     </div>
   );
 };

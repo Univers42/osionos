@@ -1,6 +1,7 @@
-// A row dragged from one desktop frame onto another (groot machines-writes amendment 3, MW69-MW76):
-// the row carries a nonce main redeems once, the source tells main what it names only while armed,
-// and a target hands the nonce back only on a drop a person made, while drawn and editable.
+// A row dragged from one desktop frame onto another (groot machines-writes amendment 3, MW69-MW76,
+// restated without the arm gate as amendment 7, MW104-MW107): the row carries a nonce main redeems
+// once, the source tells main what it names on a dragstart a person made, and a target hands the
+// nonce back only on a drop a person made, onto an editable folder.
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -22,8 +23,6 @@ function fakeClient(answer: (op: string) => Promise<Record<string, unknown>> = a
 
 function frame(client = fakeClient(), edits = true) {
   const ledger = createDragLedger(undefined, client);
-  ledger.setArmed(true);
-  ledger.setVisible(true);
   const told: Array<string | null> = [];
   return { client, ledger, told, forRoot: (root: string) => ledger.forRoot(root, { edits: () => edits, told: (line) => told.push(line) }) };
 }
@@ -50,33 +49,21 @@ test("MW69: copy and move both allowed for a frame that shares drags with main, 
   assert.equal(effectsOf(createDragLedger().forRoot(ROOT_A)), "move");
 });
 
-test("MW72: an unarmed or scripted dragstart tells main nothing", () => {
+test("MW104: a scripted dragstart tells main nothing", () => {
   const source = frame();
-  source.ledger.setArmed(false);
-  rowDragData(source.forRoot(ROOT_A), "a.txt", undefined, true);
-  source.ledger.setArmed(true);
   rowDragData(source.forRoot(ROOT_A), "a.txt", undefined, false);
   assert.deepEqual(source.client.sent, []);
 });
 
-test("MW81: a disarm mid-drag keeps the nonce; dragend none still revokes it", () => {
+test("MW105: the next drag revokes a token whose dragend never came", () => {
   const source = frame();
   const drags = source.forRoot(ROOT_A);
-  const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
-  source.ledger.setArmed(false);
-  assert.ok(!source.client.sent.some(({ op }) => op === "dragRevoke"), "a blur during the drag leaves the token alive");
+  const [[, first]] = rowDragData(drags, "a.txt", undefined, true);
+  const [[, second]] = rowDragData(drags, "b.txt", undefined, true);
+  assert.deepEqual(source.client.sent.map(({ op }) => op), ["dragBegin", "dragRevoke", "dragBegin"]);
+  assert.deepEqual(source.client.sent[1], { op: "dragRevoke", fields: { token: first } });
   drags.end("none");
-  assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
-});
-
-test("MW80/MW87: the next arming revokes a token whose dragend never came and forgets the drag", () => {
-  const source = frame();
-  const drags = source.forRoot(ROOT_A);
-  const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
-  source.ledger.setArmed(false);
-  source.ledger.setArmed(true);
-  assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
-  assert.equal(drags.accepts(), false, "the stale drag is no longer held");
+  assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token: second } });
   const sent = source.client.sent.length;
   drags.end("none");
   assert.equal(source.client.sent.length, sent, "the token is revoked once");
@@ -119,18 +106,18 @@ test("MW70/MW73: another frame takes the token on a person's drop; Alt copies, t
   assert.deepEqual(target.told, [null, null]);
 });
 
-test("MW72: the target needs a drop a person made, a drawn frame and an editable folder, not the arm", () => {
+test("MW107: the target needs a drop a person made onto an editable folder, and no drag of its own there", () => {
   const target = frame();
-  target.ledger.setArmed(false);
   const drags = target.forRoot(ROOT_A);
   assert.equal(dropForeign(drags, dropEvent({ [DRAG_TOKEN_MIME]: "f00d" }, { trusted: false }), ""), false);
-  target.ledger.setVisible(false);
-  assert.equal(takesForeign(drags, [DRAG_TOKEN_MIME]), false);
-  assert.equal(dropForeign(drags, dropEvent({ [DRAG_TOKEN_MIME]: "f00d" }), ""), false);
   const readOnly = frame(fakeClient(), false).forRoot(ROOT_A);
   assert.equal(takesForeign(readOnly, [DRAG_TOKEN_MIME]), false);
+  assert.equal(dropForeign(readOnly, dropEvent({ [DRAG_TOKEN_MIME]: "f00d" }), ""), false);
   assert.ok(!target.client.sent.some(({ op }) => op === "dropTransfer"));
-  target.ledger.setVisible(true);
+  rowDragData(drags, "own.txt", undefined, true);
+  assert.equal(takesForeign(drags, [DRAG_TOKEN_MIME]), false, "its own drag of that folder is the same-frame path");
+  drags.end("move");
+  assert.equal(takesForeign(drags, [DRAG_TOKEN_MIME]), true);
   assert.equal(dropForeign(drags, dropEvent({ [DRAG_TOKEN_MIME]: "f00d" }), ""), true);
 });
 

@@ -12,15 +12,22 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { api, getActivePageJwt } from "@/shared/api/client";
+import { api, getActivePageJwt, getActivePageUserId } from "@/shared/api/client";
 import { warningFrom, type ModerationWarning } from "@/shared/moderation/moderationWarning";
 import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 
+import { tellAppRemoved } from "./appRemoved";
+import { createOwnedApps } from "./ownedApps";
 import { registerMarketplaceTemplates } from "./registerMarketplace";
 import type { CustomAppBody } from "./customApp";
 
 // Register the marketplace templates the moment the feature is loaded (idempotent).
 registerMarketplaceTemplates();
+
+const listApps = () => api.get<PageEntry[]>("/api/marketplace/apps", getActivePageJwt() ?? undefined).then((rows) => (Array.isArray(rows) ? rows : []));
+
+/** The owner's own apps for the launcher: read without a wait once they were listed. */
+export const ownedApps = createOwnedApps({ list: listApps, owner: getActivePageUserId });
 
 interface AppDetail {
   app: PageEntry | null;
@@ -37,11 +44,11 @@ export function useMarketplaceApps(): { apps: PageEntry[]; loading: boolean; err
     let alive = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: reset loading before (re)fetching the catalogue on reload (tick change) (osionos#341)
     setLoading(true);
-    api
-      .get<PageEntry[]>("/api/marketplace/apps", getActivePageJwt() ?? undefined)
+    listApps()
       .then((rows) => {
+        ownedApps.remember(rows);
         if (!alive) return;
-        setApps(Array.isArray(rows) ? rows : []);
+        setApps(rows);
         setError(null);
       })
       .catch((e: unknown) => {
@@ -77,9 +84,22 @@ export async function createCustomApp(body: CustomAppBody): Promise<{ ok: true; 
   }
 }
 
-/** Owner-only update of a draft app's title / icon / properties. */
-export async function updateApp(id: string, patch: { title?: string; icon?: string; properties?: PagePropertyEntry[] }): Promise<PageEntry | null> {
-  return api.patch<PageEntry>(`/api/marketplace/apps/${id}`, patch, getActivePageJwt() ?? undefined).catch(() => null);
+interface AppPatch { title?: string; icon?: string; properties?: PagePropertyEntry[] }
+
+/** Owner-only update of an app's title / icon / properties. A refusal carries the bridge's own
+ *  words (an address or a widget it will not store), which the editor shows as they are. */
+export async function saveApp(id: string, patch: AppPatch): Promise<{ ok: true; app: PageEntry } | { ok: false; message: string }> {
+  try {
+    return { ok: true, app: await api.patch<PageEntry>(`/api/marketplace/apps/${id}`, patch, getActivePageJwt() ?? undefined) };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "The app could not be saved." };
+  }
+}
+
+/** `saveApp` for a caller that only needs to know whether it worked. */
+export async function updateApp(id: string, patch: AppPatch): Promise<PageEntry | null> {
+  const saved = await saveApp(id, patch);
+  return saved.ok ? saved.app : null;
 }
 
 /**
@@ -120,10 +140,11 @@ export async function publishApp(
 export async function removeApp(id: string): Promise<boolean> {
   try {
     await api.delete(`/api/marketplace/apps/${encodeURIComponent(id)}`, getActivePageJwt() ?? undefined);
-    return true;
   } catch {
     return false;
   }
+  tellAppRemoved(id);
+  return true;
 }
 
 /** Fetch one app record + its child sub-pages (Details/Features/Changelog/…). */

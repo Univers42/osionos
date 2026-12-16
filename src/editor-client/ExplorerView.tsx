@@ -1,36 +1,36 @@
 // The machine half of the Explorer: the folders opened on this computer, one stack section each,
 // using the same tree as the cloud workspace. It runs on the node's own page, so the app sees a
 // frame and a file's base name when it opens a tab, never a listing or a path (F1).
-import { TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { Folder, NotebookText, SquareTerminal, X } from "lucide-react";
 import React from "react";
 
-import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL } from "../features/machines/model/editorFrameProtocol";
+import { EDITOR_OPEN_TAB, EDITOR_SHOW_TERMINAL, TERMINAL_REQUEST } from "../features/machines/model/editorFrameProtocol";
 import { ExplorerStack, FRAME_TREE_SECTION_MIN_PX, type ExplorerStackSection } from "../features/ide/ui/ExplorerStack";
 import { ExplorerNotice, StateBlock } from "../features/ide/ui/ExplorerStates";
 import { isMacPlatform } from "../features/ide/model/previewKeys";
 import { WorkspaceExplorer, type ExplorerAreaHandle } from "../features/ide/ui/WorkspaceExplorer";
-import type { ExplorerCopy, ExplorerHost } from "../features/ide/ui/explorerContext";
-import { PLAIN_EXPLORER_HOST } from "../features/ide/ui/explorerContext";
+import { PLAIN_EXPLORER_HOST, type ExplorerCopy, type ExplorerHost } from "../features/ide/ui/explorerContext";
 import type { ExplorerMenuRequest } from "../features/ide/ui/useExplorerController";
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
-import { useArmGate } from "./armGate";
 import { heldReason } from "./desktopMenu";
 import { DesktopRowMenu } from "./DesktopRowMenu";
-import { RowMenu } from "./WebRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively, showsFolderBrowser } from "./desktopSession";
-import { clipKeyOf, createClipActions, pasteDirOf } from "./diskClip";
+import { clipKeyHandler, createClipActions } from "./diskClip";
 import { createDragLedger, type DragLedger } from "./diskDrags";
-import { askingToEdit, createDiskOps, heldUnlessArmed, tellingMoves, tellingRenames } from "./diskOps";
+import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
+import { dotListing } from "./dotFiles";
 import { wordingRefusals } from "./diskRefusals";
 import { FILES_MOVED, FILES_REMOVED, keyForFile, moveFiles } from "./fileKeys";
 import { clickOpenerOf, openerOf } from "./filePreview";
 import { FolderPicker } from "./FolderPicker";
 import { openKnownPage, workspaceRefusal } from "./pageOfFile";
 import type { EditorSession } from "./session";
+import { RowMenu } from "./RowMenu";
 import { TreeActions } from "./TreeActions";
+import { useTreesRequest, type TreesRequest } from "./treesRequest";
+import { useExplorerMakePrivate } from "./useMakePrivate";
 import { useRevealRequest, type RevealRequest } from "./useRevealRequest";
 import { useRootModeActions } from "./useRootModeActions";
 
@@ -90,10 +90,10 @@ const IS_MAC = typeof navigator !== "undefined" && isMacPlatform(navigator.userA
 
 type RootTreeProps = {
   session: EditorSession; root: Root; ledger: DragLedger; useIsActive: ExplorerHost["useIsActive"];
-  armed: boolean; handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
+  handle(tree: ExplorerAreaHandle | null): void; tell(line: string): void;
 };
 
-const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, armed, handle, tell }) => {
+const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive, handle, tell }) => {
   // What main answered here counts until the next roots answer changes main's record (MW38, MW39).
   const [heard, setHeard] = React.useState<boolean | null>(null);
   React.useEffect(() => setHeard(null), [root.allowEdits]);
@@ -101,36 +101,30 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     (answer) => { const yes = answer.allowEdits === true; if (yes) setHeard(true); return yes; },
     () => false,
   ), [session.client, root.id]);
+  // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
+  const onMoved = React.useCallback((from: string, to: string) => {
+    moveFiles(root.id, from, to);
+    session.peers.postMessage({ type: FILES_MOVED });
+  }, [root.id, session.peers]);
   const ops = React.useMemo(() => {
-    const { ops: plain } = createDiskOps(session.client, root.id);
-    // Open tabs follow a moved file: their keys are rewritten, then every file frame is told (LF68).
-    const onMoved = (from: string, to: string) => { moveFiles(root.id, from, to); session.peers.postMessage({ type: FILES_MOVED }); };
+    // asap #247: the dot-file switch is the desktop menu's, so only a desktop tree reads it.
+    const { ops: plain } = createDiskOps(session.client, root.id, session.desktop ? dotListing : {});
     if (!session.desktop) return tellingMoves(plain, onMoved);
     const move = async (rel: string, toDir: string) => { await session.client.request("move", { root: root.id, rel, toDir }); };
     // A rename main answered moves the tabs too, and a delete makes them look again (MW19).
     const onRemoved = () => session.peers.postMessage({ type: FILES_REMOVED });
     const told = tellingRenames(tellingMoves(plain, onMoved, move), { onMoved, onRemoved });
-    // A folder its owner made read-only asks main's own box before a write leaves (MW39),
-    // and rename and delete leave only while LF31's gate is armed, read at send time (LF60).
-    return heldUnlessArmed(wordingRefusals(askingToEdit(told, askEdits)), ledger.isArmed);
-  }, [session.client, session.desktop, session.peers, root.id, askEdits, ledger]);
+    // A folder its owner made read-only asks main's own box before a write leaves (MW39).
+    return wordingRefusals(askingToEdit(told, askEdits));
+  }, [session.client, session.desktop, session.peers, root.id, askEdits, onMoved]);
   const edits = heard ?? root.allowEdits === true;
-  const held = session.desktop ? heldReason({ armed, edits }) : null;
+  const held = session.desktop ? heldReason({ edits }) : null;
   const [menu, setMenu] = React.useState<ExplorerMenuRequest | null>(null);
-  const clip = React.useMemo(() => createClipActions(session.client, root.id, { isArmed: ledger.isArmed, edits: () => edits }), [session.client, root.id, ledger, edits]);
+  const clip = React.useMemo(() => createClipActions(session.client, root.id, { edits: () => edits }, onMoved), [session.client, root.id, edits, onMoved]);
   const [clipNotice, setClipNotice] = React.useState<string | null>(null);
   const host = React.useMemo<ExplorerHost>(() => ({ ...PLAIN_EXPLORER_HOST, useIsActive, drags: ledger.forRoot(root.id, { edits: () => edits, told: setClipNotice }) }), [useIsActive, ledger, root.id, edits]);
   const { makeReadOnly, makeFileReadOnly } = useRootModeActions({ client: session.client, rootId: root.id, setHeard, tell: setClipNotice });
-  const onClipKey = (event: React.KeyboardEvent) => {
-    const action = session.desktop ? clipKeyOf(event, IS_MAC) : null;
-    if (!action || event.target instanceof HTMLInputElement) return;
-    const row = event.target instanceof Element ? event.target.closest("[data-rel]") : null;
-    const rel = row?.getAttribute("data-rel") ?? "";
-    if (action !== "paste" && rel === "") return;
-    event.preventDefault();
-    const to = action === "paste" ? pasteDirOf(row?.hasAttribute("aria-expanded") ? "dir" : "page", rel) : rel;
-    clip[action](to).then(() => setClipNotice(null), (error: unknown) => setClipNotice(error instanceof Error ? error.message : String(error)));
-  };
+  const onClipKey = session.desktop ? clipKeyHandler(clip, IS_MAC, setClipNotice) : undefined;
   const runHost = React.useMemo(() => hostItemsOf(session, root.id, tell), [session, root.id, tell]);
   const previews = React.useMemo(() => openerOf(session, root.id, setClipNotice), [session, root.id]);
   const clickOpens = React.useMemo(() => clickOpenerOf(session, root.id, setClipNotice), [session, root.id]);
@@ -154,31 +148,29 @@ const RootTree: React.FC<RootTreeProps> = ({ session, root, ledger, useIsActive,
     session.link.tell({ type: EDITOR_SHOW_TERMINAL });
   }, [session, root.path]);
 
+  const makePrivate = useExplorerMakePrivate(session.client, session.machine !== undefined, root.id);
   const pageIdOf = React.useCallback((rel: string, kind: string) => (kind === "dir" ? undefined : `${root.id}:${rel}`), [root.id]);
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overflow-x-hidden px-2" onKeyDown={onClipKey}>
       {clipNotice && <ExplorerNotice message={clipNotice} onDismiss={() => setClipNotice(null)} />}
-      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
+      <WorkspaceExplorer ops={ops} plainFiles copy={DISK_COPY} host={host} onOpen={openFile} pageIdOf={pageIdOf} onRowMenu={setMenu} confirmsDelete={confirmsDeleteInFrame(session)} toolbar={false} handle={handle} makePrivate={makePrivate} {...(session.desktop ? { onAreaMenu: setMenu, writesHeld: held, backspaceDeletes: true } : {})} />
       {menu && !session.desktop && <RowMenu request={menu} onTerminal={() => openTerminal(menu.rel)} onClose={() => setMenu(null)} />}
-      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onMakeFileReadOnly={makeFileReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement) => void previews(menu.rel, placement)} onClose={() => setMenu(null)} />}
+      {menu && session.desktop && <DesktopRowMenu request={menu} held={held} edits={edits} root={menuRoot} clip={clip} onClipFailed={setClipNotice} onHost={(id) => void runHost(id, menu.rel)} onAllowEdits={() => void askEdits()} onMakeReadOnly={makeReadOnly} onMakeFileReadOnly={makeFileReadOnly} onOpenToSide={() => openToSide(menu.rel)} onPreview={(placement, live) => void previews(menu.rel, placement, undefined, live)} onClose={() => setMenu(null)} host={session.client} />}
     </div>
   );
 };
 
-type ViewProps = { session: EditorSession; pickRequests: number; epoch: number; reveal: RevealRequest | null };
+type ViewProps = { session: EditorSession; pickRequests: number; trees: TreesRequest | null; epoch: number; reveal: RevealRequest | null };
 
-/** The folders, inside the element the tree's arm gate watches: LF31's own gate, not a copy, so a
- *  dragged row moves only when armed at its start, with no arming since, and still visible (MW86). */
+/** The folders, with one drag ledger per document: a dragged row moves only within the folder whose
+ *  tree saw the person start that drag (LF63), and reaches another frame only through main (MW104). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
-  const viewRef = React.useRef<HTMLDivElement>(null);
   const [ledger] = React.useState(() => createDragLedger(undefined, props.session.desktop ? props.session.client : undefined));
-  const armed = useArmGate(props.session.desktop === true, viewRef, ledger);
-  React.useEffect(() => ledger.setArmed(armed), [ledger, armed]);
-  return <div ref={viewRef} data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} armed={armed} /></div>;
+  return <div data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} /></div>;
 };
 
-const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({ session, pickRequests, epoch, reveal, ledger, armed }) => {
+const Folders: React.FC<ViewProps & { ledger: DragLedger }> = ({ session, pickRequests, trees: treesRequest, epoch, reveal, ledger }) => {
   const [roots, setRoots] = React.useState<Root[] | null>(null);
   const [picking, setPicking] = React.useState(false);
   const [layout, setLayout] = React.useState<Layout>(readLayout);
@@ -216,6 +208,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
     requestAnimationFrame(() => { const tree = trees.current.get(id); if (tree) act(tree); });
   };
   useRevealRequest(reveal, (root, rel) => withSection(root, (tree) => tree.reveal(rel)));
+  useTreesRequest(treesRequest, trees, loadRoots);
 
   // This computer's frame in the files edition asks main for its native picker and never browses the
   // disk itself; a machine's frame browses that machine in FolderPicker, which main's box cannot show (MS26).
@@ -270,7 +263,7 @@ const Folders: React.FC<ViewProps & { ledger: DragLedger; armed: boolean }> = ({
         <IconButton size="xs" label="Close folder" onClick={() => close(root)}><X size={14} /></IconButton>
       </>
     ),
-    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} armed={armed} tell={setNotice} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
+    children: root.missing ? <MissingRoot onRemove={() => close(root)} /> : <RootTree key={`${root.id}:${epoch}`} session={session} root={root} ledger={ledger} useIsActive={useIsActive} tell={setNotice} handle={(tree) => { if (tree) trees.current.set(root.id, tree); else trees.current.delete(root.id); }} />,
   }));
 
   return (
