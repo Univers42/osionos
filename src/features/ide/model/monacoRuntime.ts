@@ -56,6 +56,12 @@ import "monaco-editor/features/multicursor/register";
 import "monaco-editor/features/parameterHints/register";
 import "monaco-editor/features/quickCommand/register";
 import "monaco-editor/features/readOnlyMessage/register";
+// gotoSymbol already registers Go to Definition, Peek Definition and Go to References (through
+// its link contribution); Peek References needs referenceSearch's controller, and Rename Symbol
+// needs rename. Each menu item shows only where the model's language registers that provider,
+// so a file with no language service gets none of them (asap #237).
+import "monaco-editor/features/referenceSearch/register";
+import "monaco-editor/features/rename/register";
 import "monaco-editor/features/smartSelect/register";
 import "monaco-editor/features/snippet/register";
 import "monaco-editor/features/suggest/register";
