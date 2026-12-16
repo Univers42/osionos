@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createParker } from "../../src/editor-client/fileTsPark.ts";
 import { RECYCLE_AFTER_MS, recycleKeepingMarkers, watchWorkerQuiet, type Schedule, type WorkerPort } from "../../src/editor-client/fileTsRecycle.ts";
 
 function manualClock() {
@@ -156,4 +157,63 @@ test("WB74/WB76: the recycle restarts the TS service with the model unattached a
   assert.deepEqual(calls, ["restart typescript", "restart javascript", "write a.ts typescript"]);
   assert.deepEqual(markers.get("a.ts typescript"), [{ message: "x" }]);
   assert.equal(shown.attached, true);
+});
+
+function recyclingFrame() {
+  const model = { getLanguageId: () => "typescript" };
+  const clock = manualClock();
+  const fake = fakeWorker();
+  const starts = new Set<() => void>();
+  let alive = true;
+  const start = () => {
+    starts.forEach((notify) => notify());
+    alive = true;
+  };
+  const markers = { read: () => [], write: () => undefined };
+  const recycle = () => recycleKeepingMarkers({
+    models: () => [model], markers,
+    unattached: (_, run) => run(),
+    defaults: [{ getDiagnosticsOptions: () => ({}), setDiagnosticsOptions: () => queueMicrotask(start) }],
+  });
+  const quiet = watchWorkerQuiet(fake.worker, recycle, clock.schedule);
+  fake.request(1);
+  fake.reply(1);
+  const parker = createParker({
+    editor: {
+      getModel: () => model, setModel: () => undefined, saveViewState: () => null,
+      restoreViewState: () => undefined, onDidDispose: () => undefined,
+    },
+    markers, defaults: [],
+    cancelRecycle: quiet.dispose,
+    watchEditorStarts: (notify) => {
+      starts.add(notify);
+      return () => starts.delete(notify);
+    },
+    stopEditorWorker: () => { alive = false; },
+  });
+  return { parker, clock, start, alive: () => alive, watching: () => starts.size };
+}
+
+test("WB63/WB74: editor work queued by recycle cannot keep a worker alive after park", async () => {
+  const frame = recyclingFrame();
+  frame.clock.fire();
+  assert.equal(frame.parker.park(), true);
+  assert.equal(frame.alive(), false);
+  await Promise.resolve();
+  assert.equal(frame.alive(), true);
+  await Promise.resolve();
+  assert.equal(frame.alive(), false);
+  frame.parker.unpark();
+  assert.equal(frame.watching(), 0);
+  frame.start();
+  await Promise.resolve();
+  assert.equal(frame.alive(), true);
+});
+
+test("WB63/WB74: parking before the quiet deadline cancels the pending recycle", () => {
+  const frame = recyclingFrame();
+  assert.equal(frame.clock.timers.size, 1);
+  assert.equal(frame.parker.park(), true);
+  assert.equal(frame.clock.timers.size, 0);
+  assert.equal(frame.alive(), false);
 });

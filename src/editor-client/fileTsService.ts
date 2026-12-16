@@ -2,6 +2,7 @@
 // tab asks (fileTsSwitch.ts, WB73): Monaco's TS worker never idles out, so a hidden tab parks it
 // (fileTsPark.ts, WB46–WB53) and a shown one recycles it once quiet (fileTsRecycle.ts, WB74).
 import { editor, watchNewWorkers } from "@/features/ide/model/monacoRuntime";
+import { workerKindFor } from "@/features/ide/model/monacoWorkerRoute";
 import { IEditorWorkerService } from "monaco-editor/editor/common/services/editorWorker";
 import { StandaloneServices } from "monaco-editor/editor/standalone/browser/standaloneServices";
 import { javascriptDefaults, typescriptDefaults } from "monaco-editor/languages/features/typescript/register";
@@ -54,6 +55,13 @@ export function tsParkerFor(codeEditor: editor.IStandaloneCodeEditor): Parker {
     editor: codeEditor,
     markers: MARKERS,
     defaults: TS_DEFAULTS,
+    cancelRecycle: () => {
+      quiet?.dispose();
+      quiet = null;
+    },
+    watchEditorStarts: (started) => watchNewWorkers((_worker, label) => {
+      if (workerKindFor(label) === "editor") started();
+    }),
     stopEditorWorker: () => {
       if (!stopIdleEditorWorker(StandaloneServices.get(IEditorWorkerService))) console.warn("[editor] this Monaco has no idle stop for the editor worker; a parked tab keeps it");
     },

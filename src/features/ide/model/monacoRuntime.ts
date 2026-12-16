@@ -79,7 +79,7 @@ const WORKERS: Record<MonacoWorkerKind, new () => Worker> = {
   editor: EditorWorker, json: JsonWorker, typescript: TsWorker, css: CssWorker, html: HtmlWorker,
 };
 const runtime = globalThis as { MonacoEnvironment?: Environment };
-const workerWatchers: ((worker: Worker, label: string) => void)[] = [];
+const workerWatchers = new Set<(worker: Worker, label: string) => void>();
 runtime.MonacoEnvironment ??= {
   getWorker: (_id, label) => {
     const worker = new WORKERS[workerKindFor(label)]();
@@ -89,8 +89,9 @@ runtime.MonacoEnvironment ??= {
 };
 
 /** Hears every worker this runtime starts, with its label, before Monaco first posts to it. */
-export function watchNewWorkers(watch: (worker: Worker, label: string) => void): void {
-  workerWatchers.push(watch);
+export function watchNewWorkers(watch: (worker: Worker, label: string) => void): () => void {
+  workerWatchers.add(watch);
+  return () => workerWatchers.delete(watch);
 }
 
 // Re-exported as `export … from` (not a destructure) so the `editor` / `languages`

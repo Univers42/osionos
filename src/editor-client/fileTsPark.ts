@@ -32,6 +32,8 @@ export type ParkTarget<M extends Model, V> = {
     setDiagnosticsOptions(options: object): void;
   }[];
   stopEditorWorker(): void;
+  watchEditorStarts?(started: () => void): () => void;
+  cancelRecycle?(): void;
 };
 
 export type Parker = {
@@ -42,37 +44,63 @@ export type Parker = {
   readonly stale: boolean;
 };
 
+function detachForPark<M extends Model, V>(target: ParkTarget<M, V>, model: M) {
+  const kept = TS_OWNERS.map((owner) => [owner, target.markers.read(model, owner)] as const);
+  const view = target.editor.saveViewState();
+  target.cancelRecycle?.();
+  target.editor.setModel(null);
+  for (const defaults of target.defaults) {
+    defaults.setDiagnosticsOptions({ ...defaults.getDiagnosticsOptions(), onlyVisible: true });
+  }
+  // The adapter clears its owner's markers on detach and on restart; the last checked set
+  // goes back so the report keeps it (marked stale) instead of an empty list.
+  for (const [owner, markers] of kept) if (markers.length > 0) target.markers.write(model, owner, markers);
+  target.stopEditorWorker();
+  return { model, view, hasMarkers: kept.some(([, markers]) => markers.length > 0) };
+}
+
+function watchParkedWorker<M extends Model, V>(target: ParkTarget<M, V>) {
+  let active = true;
+  const unsubscribe = target.watchEditorStarts?.(() => {
+    // Caveat: Monaco reports construction before its manager finishes acquiring the client.
+    // Wait for that stack to unwind. A manager that registers it in a later task could escape.
+    queueMicrotask(() => {
+      if (active) target.stopEditorWorker();
+    });
+  });
+  return () => {
+    active = false;
+    unsubscribe?.();
+  };
+}
+
 export function createParker<M extends Model, V>(target: ParkTarget<M, V>): Parker {
-  let parked: { model: M; view: V | null } | null = null;
+  let parked: { model: M; view: V | null; hasMarkers: boolean } | null = null;
   let stale = false;
+  let stopWatching: (() => void) | undefined;
+  function leavePark() {
+    stopWatching?.();
+    stopWatching = undefined;
+    parked = null;
+  }
+
   // A tab closed while parked: the editor is disposed before the problems hook's cleanup unparks,
   // and setModel on a disposed editor would rebuild a view nobody frees.
-  target.editor.onDidDispose(() => {
-    parked = null;
-  });
+  target.editor.onDidDispose(leavePark);
 
   function park(): boolean {
     const model = target.editor.getModel();
     if (parked || !model || !PARKED_LANGUAGES.has(model.getLanguageId())) return false;
-    const kept = TS_OWNERS.map((owner) => [owner, target.markers.read(model, owner)] as const);
-    const view = target.editor.saveViewState();
-    target.editor.setModel(null);
-    for (const defaults of target.defaults) {
-      defaults.setDiagnosticsOptions({ ...defaults.getDiagnosticsOptions(), onlyVisible: true });
-    }
-    // The adapter clears its owner's markers on detach and on restart; the last checked set
-    // goes back so the report keeps it (marked stale) instead of an empty list.
-    for (const [owner, markers] of kept) if (markers.length > 0) target.markers.write(model, owner, markers);
-    target.stopEditorWorker();
-    parked = { model, view };
-    stale = kept.some(([, markers]) => markers.length > 0);
+    parked = detachForPark(target, model);
+    stopWatching = watchParkedWorker(target);
+    stale = parked.hasMarkers;
     return true;
   }
 
   function unpark(): void {
     if (!parked) return;
     const { model, view } = parked;
-    parked = null;
+    leavePark();
     target.editor.setModel(model);
     target.editor.restoreViewState(view);
   }
