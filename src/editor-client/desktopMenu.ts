@@ -57,7 +57,8 @@ const ROWS: Row[] = [
   { id: "collapse", group: 5, label: () => "Collapse Folders in Explorer", shows: (at) => !at.row },
   { id: "allowEdits", group: 5, label: () => "Allow edits…", shows: (at) => !at.edits && writable(at) },
   { id: "makeFileReadOnly", group: 5, label: () => "Make file read-only", shows: (at) => at.row && at.file && at.edits && local(at) && writable(at), held: true },
-  { id: "makeReadOnly", group: 5, label: () => "Make read-only", shows: (at) => at.edits && writable(at) },
+  // The whole folder's switch, so only where the menu is about the folder: never on a row (asap #238).
+  { id: "makeReadOnly", group: 5, label: () => "Make read-only", shows: (at) => !at.row && at.edits && writable(at) },
 ];
 
 /** Why the folder's writes are held: its edits are off, or nothing holds them. */
@@ -68,8 +69,8 @@ export function heldReason(state: { edits: boolean }): string | null {
 /** A row gets its own items; the empty area and a folder header get create, the host items, Paste
  *  and Collapse. Create and the host items are never held (LF60); Copy writes nothing, so it is
  *  never held either. A writable folder's menu ends with the edits switch (MW40): Make read-only
- *  while edits are on, which main does with no box, or Allow edits…,
- *  which main asks its owner about. */
+ *  while edits are on, which main does with no box, on the area and header only, or Allow edits…,
+ *  which main asks its owner about, on rows too. */
 export function desktopMenuItems(at: MenuAt): DesktopMenuItem[] {
   const full: Required<MenuAt> = { ...at, file: at.file ?? false, name: at.name ?? "", root: at.root ?? { kind: "local", readOnly: false }, os: at.os ?? agentOs() };
   return ROWS.filter((row) => row.shows(full)).map((row) => {

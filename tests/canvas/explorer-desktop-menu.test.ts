@@ -22,11 +22,17 @@ const ids = (items: { id: string }[]) => items.map((item) => item.id);
 const WRITES = new Set(["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "allowEdits", "makeReadOnly"]);
 const writeIds = (items: { id: string }[]) => ids(items).filter((id) => WRITES.has(id));
 
-test("a row offers New file, New folder, the clip items, Rename, Delete and Make read-only, all enabled with edits on (MW40)", () => {
+test("a row offers New file, New folder, the clip items, Rename and Delete, all enabled with edits on (MW40)", () => {
   const items = desktopMenuItems({ row: true, held: heldReason({ edits: true }), edits: true });
-  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete", "makeReadOnly"]);
-  assert.equal(items.at(-1)?.label, "Make read-only");
+  assert.deepEqual(writeIds(items), ["newFile", "newFolder", "cut", "copy", "paste", "duplicate", "rename", "delete"]);
   assert.deepEqual(items.filter((item) => item.disabled), []);
+});
+
+test("Make read-only switches the whole folder, so a row never offers it; the area and header do (asap #238)", () => {
+  const on = { held: heldReason({ edits: true }), edits: true };
+  assert.equal(desktopMenuItems({ row: true, file: true, ...on }).some((item) => item.id === "makeReadOnly"), false);
+  assert.equal(desktopMenuItems({ row: true, file: false, ...on }).some((item) => item.id === "makeReadOnly"), false);
+  assert.equal(desktopMenuItems({ row: false, ...on }).at(-1)?.label, "Make read-only");
 });
 
 test("Rename and Delete are enabled with edits on and held with edits off; create stays enabled", () => {

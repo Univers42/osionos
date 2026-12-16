@@ -16,12 +16,12 @@ const HELD_READ_ONLY = HELD.readOnly;
 
 test("a file on this computer: Open, Open to the Side, reveal, terminal, both paths, then Rename and Delete", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: true, ...open, root: LOCAL })),
-    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeFileReadOnly", "makeReadOnly"]);
+    ["open", "openToSide", "newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeFileReadOnly"]);
 });
 
 test("a folder on this computer has no Open: a click already expands it", () => {
   assert.deepEqual(ids(desktopMenuItems({ row: true, file: false, ...open, root: LOCAL })),
-    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+    ["newFile", "newFolder", "reveal", "openTerminal", "cut", "copy", "paste", "duplicate", "copyPath", "copyRelPath", "rename", "delete"]);
 });
 
 test("the empty area and a folder header add Collapse Folders, and no Rename or Delete", () => {
@@ -31,7 +31,7 @@ test("the empty area and a folder header add Collapse Folders, and no Rename or 
 
 test("a machine's folder keeps Copy Relative Path and the clip items: no local item to reveal, no shell grant", () => {
   const items = ids(desktopMenuItems({ row: true, file: true, ...open, root: MACHINE }));
-  assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete", "makeReadOnly"]);
+  assert.deepEqual(items, ["open", "openToSide", "newFile", "newFolder", "cut", "copy", "paste", "duplicate", "copyRelPath", "rename", "delete"]);
   assert.deepEqual(ids(desktopMenuItems({ row: false, file: false, ...open, root: MACHINE })), ["newFile", "newFolder", "paste", "copyRelPath", "collapse", "makeReadOnly"]);
 });
 
