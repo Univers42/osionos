@@ -1,0 +1,70 @@
+/* Where pane dividers cross, one drag moves them all (dividerDrag.ts). junctionMark.ts marks the
+   dividers of the crossing under the pointer data-junction (PaneSplitter lights their seams and
+   shows a four-way cursor) and names, on the divider that ends there, which end holds the bead:
+   data-junction-bead="start" or "end". The bead is that divider's child, placed half a frame gap
+   past its end, so it sits on the crossing and follows the layout through a drag with no script.
+   It is drawn in the accent with one highlight, a drop on the seams; it never takes the pointer.
+   A marked divider is raised one step (PaneSplitter) so the divider it meets cannot paint its
+   seam over the bead. */
+@keyframes osio-junction-bead-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+.osio-junction-bead {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.55), transparent 55%), var(--osio-accent);
+  box-shadow: var(--osio-e1);
+  transition: scale var(--osio-dur-base) var(--osio-ease-spring);
+  animation: osio-junction-bead-in var(--osio-dur-base) var(--osio-ease-spring) backwards;
+}
+
+[data-junction-bead] > .osio-junction-bead {
+  display: block;
+}
+
+[data-pane-splitter="column"] > .osio-junction-bead {
+  top: 50%;
+}
+
+[data-pane-splitter="column"][data-junction-bead="end"] > .osio-junction-bead {
+  left: calc(100% + var(--osio-frame-gap) / 2);
+}
+
+[data-pane-splitter="column"][data-junction-bead="start"] > .osio-junction-bead {
+  left: calc(var(--osio-frame-gap) / -2);
+}
+
+[data-pane-splitter="row"] > .osio-junction-bead {
+  left: 50%;
+}
+
+[data-pane-splitter="row"][data-junction-bead="end"] > .osio-junction-bead {
+  top: calc(100% + var(--osio-frame-gap) / 2);
+}
+
+[data-pane-splitter="row"][data-junction-bead="start"] > .osio-junction-bead {
+  top: calc(var(--osio-frame-gap) / -2);
+}
+
+/* Held: the drop swells under the hand. */
+body[data-pane-resizing] .osio-junction-bead {
+  scale: 1.3;
+}
+
+/* More contrast and forced colours: a plain disc in the system's own ink. */
+@media (prefers-contrast: more), (forced-colors: active) {
+  .osio-junction-bead {
+    background: CanvasText;
+    box-shadow: none;
+  }
+}

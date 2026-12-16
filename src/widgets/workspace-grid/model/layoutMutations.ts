@@ -98,9 +98,10 @@ export function pruneTabsForPages(
   return { root: next, activePaneId: nextActive };
 }
 
-/** Immutably set the sizes of one split node. */
-export function setSizes(node: LayoutNode, splitId: string, sizes: number[]): LayoutNode {
+/** Immutably set the sizes of one split node. Sizes that do not count one per child are refused:
+ *  a pane closed while its divider was held leaves the drag with a list of the old length. */
+export function setSizes(node: LayoutNode, splitId: string, sizes: readonly number[]): LayoutNode {
   if (node.type === "pane") return node;
-  if (node.id === splitId) return { ...node, sizes: normalizeSizes(sizes) };
+  if (node.id === splitId) return sizes.length === node.children.length ? { ...node, sizes: normalizeSizes([...sizes]) } : node;
   return { ...node, children: node.children.map((child) => setSizes(child, splitId, sizes)) };
 }

@@ -73,6 +73,17 @@ export function findPane(node: LayoutNode, paneId: string): PaneNode | null {
   return null;
 }
 
+/** Depth-first lookup of a split by id. */
+export function findSplit(node: LayoutNode, splitId: string): SplitNode | null {
+  if (node.type === "pane") return null;
+  if (node.id === splitId) return node;
+  for (const child of node.children) {
+    const hit = findSplit(child, splitId);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** All panes left-to-right (used for "focus if already open" + fallbacks). */
 export function collectPanes(node: LayoutNode): PaneNode[] {
   return node.type === "pane" ? [node] : node.children.flatMap(collectPanes);

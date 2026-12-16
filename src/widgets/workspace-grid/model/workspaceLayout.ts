@@ -17,6 +17,7 @@ import {
   type LayoutNode, type PaneNode, type WorkspaceTab,
 } from "./layoutTree";
 import { pruneTabsForPages, removePane, setSizes, splitPane } from "./layoutMutations";
+import type { SplitSizes } from "./dividerSizes";
 import { emptyLayout, freshLayout, layoutScope, loadLayout, saveLayout } from "./layoutPersist";
 import { activePageToTab } from "./pageToTab";
 import { mirrorActiveTab } from "./layoutSync";
@@ -50,7 +51,8 @@ interface LayoutState {
   splitMoveTab: (fromPaneId: string, tabId: string, targetPaneId: string, direction: "row" | "column", side: "before" | "after") => void;
   splitActivePane: (paneId: string, direction: "row" | "column") => void;
   closePane: (paneId: string) => void;
-  resize: (splitId: string, sizes: number[]) => void;
+  /** Set the sizes of every split one divider drag moved, saved once. */
+  resize: (entries: readonly SplitSizes[]) => void;
   /** Drop all open tabs/splits back to a single fresh home pane (used on account switch). */
   reset: () => void;
   /** Load the persisted layout OWNED by (user, workspace) — called on auth resolve and
@@ -287,9 +289,9 @@ export const useWorkspaceLayout = create<LayoutState>((set, get) => {
       commit(removed, activePaneId, activeTabOf(removed, activePaneId));
     },
 
-    resize: (splitId, sizes) => {
-      const root = setSizes(get().root, splitId, sizes);
-      commit(root, get().activePaneId, false);
+    resize: (entries) => {
+      if (entries.length === 0) return;
+      commit(entries.reduce<LayoutNode>((root, entry) => setSizes(root, entry.splitId, entry.sizes), get().root), get().activePaneId, false);
     },
   };
 });
