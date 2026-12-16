@@ -11,13 +11,14 @@
 /* ************************************************************************** */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutGrid, Plus } from "lucide-react";
+import { LayoutGrid, Monitor, Plus } from "lucide-react";
 
 import type { PageEntry } from "@/entities/page";
 import { clusterApps, desktopRows, tileColumns, widgetRows, type DesktopRow, type WidgetCell, type WidgetRow } from "@/features/marketplace/model/appClusters";
 import { connectAppHealth } from "@/features/marketplace/model/appHealth";
 import { useInstalledApps } from "@/features/marketplace/model/useInstalledApps";
 import { useMarketplaceApps } from "@/features/marketplace/model/useMarketplaceApps";
+import { connectSystemApps, hasSystemApps, shownSystemApps, useSystemAppsStore, type SystemApp } from "@/features/marketplace/model/systemApps";
 import { approvedApps } from "@/features/marketplace/model/workspaceApps";
 import { useWorkspaceApps } from "@/features/marketplace/model/workspaceAppsApi";
 import { useUserStore } from "@/features/auth";
@@ -29,6 +30,8 @@ import { VirtualWindow } from "@/shared/ui/virtual-window/VirtualWindow";
 
 import { TILE_WIDTH, ownWidgets, type OwnWidget } from "../model/ownWidgets";
 import { AppTile, type AppShelf } from "./AppTile";
+import { SystemAppTile } from "./SystemAppTile";
+import { SystemPathSheet } from "./SystemPathSheet";
 import { WidgetTile } from "./WidgetTile";
 
 // The two row heights, in px. The grid draws only the rows on screen, so a catalogue of
@@ -37,7 +40,8 @@ const ROW_HEIGHT = { label: 40, tiles: 112 } as const;
 // A widget spans whole tile columns, and as many of the same step down; the gap is the tiles' own.
 const TILE_GAP = 8;
 
-interface Tile { app: PageEntry; shelf: AppShelf }
+// A web app of the account's, or a program of this computer (ruling apps-os AO109).
+type Tile = { app: PageEntry; shelf: AppShelf } | { system: SystemApp };
 type Row = DesktopRow<Tile> | WidgetRow<OwnWidget>;
 
 const rowHeight = (row: Row | undefined): number => (row?.kind === "widgets" ? row.h * TILE_WIDTH : ROW_HEIGHT[row?.kind ?? "tiles"]);
@@ -80,6 +84,10 @@ export const AppsDesktop: React.FC = () => {
   const columns = useColumns(grid);
   useEffect(() => useInstalledApps.getState().load(), []);
   useEffect(() => void connectAppHealth(), []);
+  useEffect(() => void connectSystemApps(), []);
+  const systemApps = useSystemAppsStore((s) => s.view?.apps);
+  const systemRefusal = useSystemAppsStore((s) => s.refusal);
+  const [pathOpen, setPathOpen] = useState(false);
 
   const workspace = useUserStore((s) => s.activeWorkspace());
   const shared = useWorkspaceApps(workspace?._id, true).apps;
@@ -88,11 +96,12 @@ export const AppsDesktop: React.FC = () => {
   const rows = useMemo<Row[]>(() => {
     const clusters = clusterApps(apps, query, install.isInstalled);
     const shown = clusters.widgets.flatMap((app) => widgets.get(app) ?? []);
-    const [mine, ...rest] = SHELVES.map(({ shelf, label, from }) => ({ label, items: clusters[from].map((app: PageEntry) => ({ app, shelf })) }));
+    const [mine, ...rest] = SHELVES.map(({ shelf, label, from }) => ({ label, items: clusters[from].map((app: PageEntry): Tile => ({ app, shelf })) }));
+    const computer = { label: "On this computer", items: shownSystemApps(systemApps ?? [], query).map((system): Tile => ({ system })) };
     // What the workspace approved sits right after the owner's own apps; an empty shelf draws nothing.
-    const approved = { label: workspace?.name ?? "Workspace", items: approvedApps(shared, query).map((app) => ({ app, shelf: "workspace" as AppShelf })) };
-    return [...widgetRows("Widgets", shown, columns), ...desktopRows([mine, approved, ...rest], columns)];
-  }, [apps, query, install, columns, shared, workspace?.name, widgets]);
+    const approved = { label: workspace?.name ?? "Workspace", items: approvedApps(shared, query).map((app): Tile => ({ app, shelf: "workspace" })) };
+    return [...widgetRows("Widgets", shown, columns), ...desktopRows([mine, approved, computer, ...rest], columns)];
+  }, [apps, query, install, columns, shared, workspace?.name, widgets, systemApps]);
   // A new function whenever the rows change: the window measures again only then, which is
   // what makes a row that kept its place but changed its height take the new one.
   const rowKey = useCallback((index: number) => (rows.length > index ? index : -1), [rows]);
@@ -111,12 +120,18 @@ export const AppsDesktop: React.FC = () => {
           aria-label="Search apps"
           className="w-56 max-w-[40vw] rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]"
         />
+        {hasSystemApps() ? (
+          <button type="button" onClick={() => setPathOpen(true)} className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--osio-border-default)] px-2 py-1.5 text-sm text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
+            <Monitor size={16} aria-hidden="true" />
+            This computer
+          </button>
+        ) : null}
         <button type="button" onClick={add} className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--osio-border-default)] px-2 py-1.5 text-sm text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
           <Plus size={16} aria-hidden="true" />
           Add app
         </button>
       </header>
-      {refusal ? <p role="status" className="px-6 pb-1 text-xs text-[var(--osio-danger)]">{refusal}</p> : null}
+      {refusal || systemRefusal ? <p role="status" className="px-6 pb-1 text-xs text-[var(--osio-danger)]">{refusal ?? systemRefusal}</p> : null}
       <div ref={grid} className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
         <VirtualWindow count={rows.length} getScrollElement={() => grid.current} estimateSize={(index) => rowHeight(rows[index])} getItemKey={rowKey} overscan={4}>
           {({ items, totalSize }) => empty ? (
@@ -142,7 +157,7 @@ export const AppsDesktop: React.FC = () => {
                       </div>
                     ) : (
                       <div className="flex gap-2">
-                        {row.items.map(({ app, shelf }) => <AppTile key={`${shelf}:${app._id}`} app={app} shelf={shelf} onDetails={() => open(app)} />)}
+                        {row.items.map((tile) => ("system" in tile ? <SystemAppTile key={`system:${tile.system.id}`} app={tile.system} /> : <AppTile key={`${tile.shelf}:${tile.app._id}`} app={tile.app} shelf={tile.shelf} onDetails={() => open(tile.app)} />))}
                       </div>
                     )}
                   </div>
@@ -153,6 +168,7 @@ export const AppsDesktop: React.FC = () => {
         </VirtualWindow>
       </div>
       {sheets}
+      {pathOpen ? <SystemPathSheet onClose={() => setPathOpen(false)} /> : null}
     </section>
   );
 };

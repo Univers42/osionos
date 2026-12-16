@@ -74,6 +74,8 @@ const MEDIA_CENSUS: Row[] = [
     files: ["src/features/backgrounds/ui/PhotoTab.tsx"] },
   { site: "File icons", status: "not-upload", why: "hashed static SVGs of the built-in icon pack, or a sanitised SVG the user imported and this browser keeps, drawn as <img> or a CSS mask; never a bridge upload",
     files: ["src/features/ide/ui/ExplorerRowIcon.tsx", "src/features/settings/preferences/UserIconSettings.tsx"] },
+  { site: "Program icons on the Apps desktop", status: "not-upload", why: "a data URL the desktop read from this computer's own icon files (ruling apps-os AO115), drawn as <img>; never a bridge upload",
+    files: ["src/widgets/apps-desktop/ui/SystemAppTile.tsx"] },
   { site: "Brand mark", status: "not-upload", why: "/favicon.svg: a static file of the app shell, never a bridge upload",
     files: ["src/shared/ui/brand/BrandMark.tsx"] },
   { site: "Bot portraits", status: "not-upload", why: "/bots/*.webp: static files of the app shell, never a bridge upload",
