@@ -17,36 +17,11 @@
 //
 // The registry reads it synchronously (sections.ts), the nav and view subscribe.
 
-import { useEffect, useSyncExternalStore } from "react";
+import { createServedCapability } from "@/shared/lib/servedCapability";
 
-import { bridgeServes } from "@/shared/api/bridgeCapabilities";
+const flag = createServedCapability("h6Attach");
 
-let served = false;
-const listeners = new Set<() => void>();
-
-export const isH6AttachServed = (): boolean => served;
-
-export function setH6AttachServed(value: boolean): void {
-  if (served === value) return;
-  served = value;
-  for (const listener of listeners) listener();
-}
-
-export function subscribeH6Attach(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** Ask the bridge; the reader caches per session, so calling this on each open is cheap. */
-export async function refreshH6Attach(): Promise<boolean> {
-  setH6AttachServed((await bridgeServes("h6Attach")) === true);
-  return served;
-}
-
-/** Re-render when the answer changes; asks the bridge once on mount. */
-export function useH6AttachServed(): boolean {
-  useEffect(() => {
-    void refreshH6Attach();
-  }, []);
-  return useSyncExternalStore(subscribeH6Attach, isH6AttachServed, () => false);
-}
+export const isH6AttachServed = flag.isServed;
+export const setH6AttachServed = flag.set;
+export const refreshH6Attach = flag.refresh;
+export const useH6AttachServed = flag.useServed;
