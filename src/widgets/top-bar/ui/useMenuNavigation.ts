@@ -55,7 +55,12 @@ export interface MenuNavigation {
  * the menu's own handler, and the automations dispatcher (a capture listener on
  * document) yields to it through `keyshortcuts`.
  */
-export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, ids: readonly string[]): MenuNavigation {
+export function useMenuNavigation(
+  containerRef: RefObject<HTMLElement | null>,
+  ids: readonly string[],
+  /** Escape gives focus here first (the file the menu was opened from); false falls back to the trigger. */
+  escapeBack?: () => boolean,
+): MenuNavigation {
   const [openId, setOpenId] = useState<string | null>(null);
   const [subId, setSub] = useState<string | null>(null);
   const [tick, bump] = useReducer((count: number) => count + 1, 0);
@@ -181,13 +186,13 @@ export function useMenuNavigation(containerRef: RefObject<HTMLElement | null>, i
         setSub(null);
         break;
       case "close":
-        if (action.focus === "trigger") triggers[ids.indexOf(openId ?? "")]?.focus();
+        if (action.focus === "trigger" && !escapeBack?.()) triggers[ids.indexOf(openId ?? "")]?.focus();
         open(null);
         break;
       case "activate": (event.target as Element).closest<HTMLElement>(ROW_SELECTOR)?.click(); break;
       case "none": break;
     }
-  }, [containerRef, ids, open, openId]);
+  }, [containerRef, ids, open, openId, escapeBack]);
 
   const onKeyDown = useCallback((event: KeyboardEvent<HTMLElement>): void => {
     const box = containerRef.current;

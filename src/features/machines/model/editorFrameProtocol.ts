@@ -7,7 +7,7 @@
 // (groot ADR 0100, LF45): an id is not a path, and the app opens it only if its own store knows it.
 // A file frame also reports its open file's problems under the file's disk: model uri, a root id and
 // a path inside it (ruling 2026-12-14 workbench, WB23), and the app may ask it to show a line
-// (EDITOR_REVEAL_LINE) or take focus (EDITOR_FOCUS). EDITOR_REVEAL is the folders frame's reveal of a key.
+// (EDITOR_REVEAL_LINE), and any frame to take focus back (EDITOR_FOCUS). EDITOR_REVEAL is the folders frame's reveal of a key.
 // This computer's frame may hand over a preview URL main minted (groot ADR 0112 LP12): a token, not a
 // path, admitted only in main's exact shape.
 // Each reader takes unknown input and answers null for anything else, so a new message
@@ -15,7 +15,7 @@
 
 export const EDITOR_OPEN = "osionos-editor/open";
 export const EDITOR_PICK = "osionos-editor/pick";
-/** The app handed focus back to this frame. Its editor takes focus with the caret where it was. */
+/** The app handed focus back to this frame: it focuses what it shows, an editor (caret kept) or a tree's row. */
 export const EDITOR_FOCUS = "osionos-editor/focus";
 /** A frame shows Source Control for this computer's folders instead of the folder tree (groot ADR 0109 U3). */
 export const EDITOR_SCM = "osionos-editor/scm";

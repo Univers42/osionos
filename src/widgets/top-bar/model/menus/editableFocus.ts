@@ -79,6 +79,12 @@ export function rememberEditableFocus(from: EventTarget | null, keepSelection = 
   remembered = { element, ...selection };
 }
 
+/** Focus entered the menu from nowhere (Tab from the page, F10): there is no frame to go back to. */
+export function forgetRememberedFrame(): void {
+  rememberedFrame = null;
+}
+
+/** Hands focus back to the file frame the menu was opened from, once; false when there is none. */
 export function restoreRememberedFrame(): boolean {
   const frame = rememberedFrame;
   rememberedFrame = null;

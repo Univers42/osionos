@@ -16,7 +16,8 @@ import { ExplorerView } from "./ExplorerView";
 import { FileView } from "./FileView";
 import { ScmView } from "./ScmView";
 import { TasksView } from "./TasksView";
-import { requestFocus, requestReveal } from "./fileReveal";
+import { requestReveal } from "./fileReveal";
+import { focusShownView } from "./frameFocus";
 import { runPreviewAct } from "./previewActs";
 import { editorViewOf, isDesktopFilesPage, startDesktopSession } from "./desktopSession";
 import { startEditorSession, type EditorSession } from "./session";
@@ -61,7 +62,7 @@ const App: React.FC = () => {
       else if (message.type === EDITOR_SCM) setScm(true);
       else if (message.type === EDITOR_RUN) setRun(true);
       else if (message.type === EDITOR_PICK) setPickRequests((count) => count + 1);
-      else if (message.type === EDITOR_FOCUS) requestFocus();
+      else if (message.type === EDITOR_FOCUS) focusShownView();
       else if (message.type === EDITOR_REVEAL_LINE) requestReveal({ line: message.line, col: message.col });
       else if (message.type === EDITOR_REVEAL) showKey(message.key);
       else if (message.type === EDITOR_HOST && sessionRef.current) void runKeyedHostItem(sessionRef.current, message.key, message.item, setNotice);
