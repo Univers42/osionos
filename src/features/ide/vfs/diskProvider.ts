@@ -32,9 +32,14 @@ export type DiskProvider = FsProvider & {
   follow(rel: string, onChange: () => void): Promise<() => void>;
 };
 
-export function createDiskProvider(client: NodeFsClient, rootId: string): DiskProvider {
+/** `hides(name)`: a name the tree's own switch hides beside the fixed rule (asap #247); `onHidesChanged`
+ *  tells the provider that switch flipped, and it answers with one change event so the tree lists again. */
+export type DiskListing = { hides?: (name: string) => boolean; onHidesChanged?: (changed: () => void) => () => void };
+
+export function createDiskProvider(client: NodeFsClient, rootId: string, listing: DiskListing = {}): DiskProvider {
   const relOf = baseFromVPath;
   const listeners = new Set<(event: WatchEvent) => void>();
+  let rootPath: VPath | null = null;
   const watched = new Map<string, { id: number; stop(): void }>();
 
   async function follow(rel: string, onChange: () => void): Promise<() => void> {
@@ -95,13 +100,15 @@ export function createDiskProvider(client: NodeFsClient, rootId: string): DiskPr
     scheme: DISK_SCHEME,
     capabilities: () => CAPABILITIES,
     async stat(path) {
-      const info = await client.request("stat", { root: rootId, rel: relOf(path) }) as unknown as { kind: FsEntryKind; size: number; mtimeMs: number };
-      return { kind: info.kind, sizeBytes: info.size, mtimeMs: info.mtimeMs, readOnly: false } satisfies FsStat;
+      const info = await client.request("stat", { root: rootId, rel: relOf(path) }) as unknown as { kind: FsEntryKind; size: number; mtimeMs: number; readOnly?: boolean };
+      // FP15: the OS's answer passes through, so the editor shows read-only before a save is refused.
+      return { kind: info.kind, sizeBytes: info.size, mtimeMs: info.mtimeMs, readOnly: info.readOnly === true } satisfies FsStat;
     },
     async list(path) {
       const { entries } = await client.request("list", { root: rootId, rel: relOf(path) }) as unknown as { entries: ListedEntry[] };
+      if (relOf(path) === "") rootPath = path;
       void watchListed(path);
-      return entries.filter((entry) => isShown(entry.name));
+      return entries.filter((entry) => isShown(entry.name) && !listing.hides?.(entry.name));
     },
     async read(path, opts?: ReadOptions) {
       if (opts?.offset !== undefined || opts?.length !== undefined) throw fsError("Unsupported", path.uri, "ranged reads are not needed by the tree");
@@ -117,8 +124,10 @@ export function createDiskProvider(client: NodeFsClient, rootId: string): DiskPr
     async rename(from, to, opts) { await client.request("rename", { root: rootId, rel: relOf(from), to: relOf(to), overwrite: opts?.overwrite ?? false }); },
     watch(_path, onEvent, signal) {
       listeners.add(onEvent);
+      // Held as long as the tree watches, so a provider the tree drops leaves no listener behind.
+      const stopHides = listing.onHidesChanged?.(() => { if (rootPath) onEvent({ type: "write", path: rootPath, coalesced: 1 }); });
       return new Promise((resolve) => {
-        signal.addEventListener("abort", () => { listeners.delete(onEvent); resolve(); }, { once: true });
+        signal.addEventListener("abort", () => { listeners.delete(onEvent); stopHides?.(); resolve(); }, { once: true });
       });
     },
     async close() {

@@ -103,6 +103,7 @@ for (const viewport of DESKTOP) {
 
     test("launcher section headers and rows share one text column", async ({ page }) => {
       await openLauncher(page);
+      await page.keyboard.type(">");
       const listbox = page.getByRole("listbox", { name: "Results" });
       // The glass brings the rows in on their own (K4-1b): read the column once they have landed.
       const columns = () => listbox.evaluate((list) => {
@@ -115,24 +116,27 @@ for (const viewport of DESKTOP) {
       await expect.poll(async () => { const [head, row] = await columns(); return head - row; }).toBe(0);
     });
 
-    // ADR 0012: the field grows in place, so the dropdown hangs from the field, not the screen centre.
-    test("the launcher dropdown grows out of the top-bar field and stays in the viewport", async ({ page }) => {
+    // ADR 0013: with the library's glass (the default, Refracting) the field itself expands into the
+    // launcher: the panel starts at the field's top, its input stays on the field, never centred.
+    test("the launcher expands out of the top-bar field, its input on the field, in the viewport", async ({ page }) => {
       const field = await page.getByTestId("launcher-trigger").boundingBox();
       await openLauncher(page);
+      await page.keyboard.type("p");
+      await expect(page.getByRole("listbox", { name: "Results" })).toBeVisible();
       const box = await page.locator(".osio-launcher-panel").evaluate((el) => {
         el.getAnimations().forEach((a) => a.finish());
         const r = el.getBoundingClientRect();
-        const menubar = document.querySelector('[aria-label="Application menu"]')?.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, menubarRight: menubar?.right ?? 0 };
+        const row = el.querySelector("[data-launcher-input]").getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, row: { x: row.x, y: row.y, width: row.width, height: row.height } };
       });
+      for (const key of ["x", "y", "width", "height"]) expect(Math.abs(box.row[key] - field[key]), `the input row's ${key} is the field's`).toBeLessThanOrEqual(1);
+      expect(Math.abs(box.top - field.y), "the panel's top is the field's").toBeLessThanOrEqual(1);
+      expect(box.bottom).toBeGreaterThan(field.y + field.height);
       expect(box.left).toBeLessThanOrEqual(field.x + 1);
       expect(box.right).toBeGreaterThanOrEqual(field.x + field.width - 1);
-      expect(box.top).toBeLessThanOrEqual(field.y + 1);
-      expect(box.left).toBeGreaterThanOrEqual(box.menubarRight);
+      expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(viewport.width);
       expect(box.bottom).toBeLessThanOrEqual(viewport.height);
-      const clamped = Math.abs(box.left - box.menubarRight - 8) < 1 || Math.abs(box.right - (viewport.width - 8)) < 1;
-      if (!clamped) expect((box.left + box.right) / 2).toBeCloseTo(field.x + field.width / 2, 0);
     });
   });
 }

@@ -16,6 +16,7 @@ export const PREFERENCE_SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { id: "style", label: "Style", keywords: ["preset", "classic", "paper", "soft", "frost", "frosted", "aurora", "glass", "liquid", "surface", "depth", "shadow", "borders"] },
       { id: "color", label: "Color", keywords: ["accent", "caret", "cursor", "color", "colour", "hue", "palette"] },
       { id: "layout", label: "Layout and text", keywords: ["density", "compact", "corners", "radius", "round", "text size", "font size", "zoom"] },
+      { id: "file-icons", label: "File icons", keywords: ["file icons", "icon pack", "modern", "classic", "emoji", "monochrome", "mono", "colour", "explorer", "file type", "svg"] },
       { id: "backgrounds", label: "Background", keywords: ["background", "wallpaper", "pattern", "photo", "unsplash", "gradient", "messenger", "sidebar"] },
       { id: "theme-tokens", label: "Theme tokens", keywords: ["tokens", "json", "reference", "variables", "css variables", "keys", "custom theme", "theme format"], description: "Every key a theme JSON accepts, with its current value." },
       { id: "theme-json", label: "Advanced theme (JSON)", keywords: ["json", "custom theme", "tokens", "css variables", "colors", "spacing", "fonts"] },

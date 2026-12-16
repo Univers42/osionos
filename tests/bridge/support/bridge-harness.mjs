@@ -162,6 +162,7 @@ function newestFirst(left, right) {
 const UNIQUE_KEYS = {
 	osionos_object_databases: 'owner_id,db_key',
 	osionos_page_access_requests: 'page_id,requester_id',
+	osionos_app_approvals: 'scope_kind,scope_id,app_id',
 };
 const UNIQUE_WHEN = {
 	osionos_page_access_requests: (row) => row.status === 'pending',

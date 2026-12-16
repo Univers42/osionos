@@ -10,6 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { returnFocus } from "@/shared/lib/dom/returnFocus";
+
 // Where focus goes back to when the launcher is dismissed: the element that had
 // it before the open, with its caret. The kit Modal's own restore cannot do this —
 // it records document.activeElement after its first commit, which is already the
@@ -80,7 +82,7 @@ export function capturedSelection(): { text: string; pageId: string | null } | n
 
 function refocus(target: SavedFocus): void {
   if (!target.element.isConnected) return;
-  target.element.focus({ preventScroll: true });
+  returnFocus(target.element);
   const { element, selection, range } = target;
   if (selection && (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
     try {

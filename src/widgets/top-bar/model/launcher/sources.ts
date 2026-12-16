@@ -77,6 +77,11 @@ registerCommands({
   lazy: true,
   load: () => import("./aiCommandRows").then((module) => module.aiCommandRows()),
 });
+registerCommands({
+  id: "apps",
+  lazy: true,
+  load: () => import("./appSources").then((module) => module.loadAppRows()),
+});
 // Last, and yielding by label: the menus already show "Undo", so Run adds only what they lack.
 registerCommands({
   id: "automations",

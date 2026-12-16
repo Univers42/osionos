@@ -10,17 +10,23 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { fileBaseName, fileExtension } from "@/shared/file-kinds/nameParser";
+
+// FI-2 (file-icons ruling): the name parser lives in shared/file-kinds so the icon
+// registry and the language registry parse a name with the same primitive.
+export { fileExtension };
+
 /**
  * The IDE language registry — one record per language. It drives four things:
  * syntax highlighting (`monacoId`, resolved to a lazily loaded grammar by
  * monacoLanguages.ts), the tab icon accent, whether the runner can execute it
  * (`runnable` + `runCmd`, read by P3), and which formatter to use (`formatterId`,
  * read by P4). Adding a language = one record here (+ its toolchain in the
- * runner image if runnable). This file stays dependency-free ON PURPOSE: the
- * sidebar reads languageForFileName() for the file-dot color, and a module-scope
- * editor import here once rode that call into the entry chunk and dragged the
- * whole editor core into first paint. The grammar loaders live in
- * monacoLanguages.ts behind a dynamic import.
+ * runner image if runnable). This file stays dependency-free ON PURPOSE (its only
+ * import is the pure name parser above): the sidebar reads languageForFileName()
+ * for the file-dot color, and a module-scope editor import here once rode that call
+ * into the entry chunk and dragged the whole editor core into first paint. The
+ * grammar loaders live in monacoLanguages.ts behind a dynamic import.
  *
  * `runCmd` uses `{file}` as the source-path placeholder; it is DATA consumed by
  * the sandboxed runner (P3), never executed client-side.
@@ -186,14 +192,6 @@ export function languageById(id: string | undefined | null): IdeLanguage {
   return (id && BY_ID.get(id)) || PLAINTEXT_LANGUAGE;
 }
 
-/** The extension of a file name, lowercased, no dot (`main.py` → `py`). Files
- *  with no dot use the whole name lowercased (`Dockerfile` → `dockerfile`). */
-export function fileExtension(fileName: string): string {
-  const base = fileName.trim().split("/").pop() ?? fileName;
-  const dot = base.lastIndexOf(".");
-  return (dot > 0 ? base.slice(dot + 1) : base).toLowerCase();
-}
-
 // A copy kept beside the real file: `.env.example`, `default.conf.template`, `unit.service.in`.
 const COPY_SUFFIXES = new Set(["example", "sample", "template", "tmpl", "dist", "bak", "orig", "in"]);
 // Names that keep their language under any suffix: `Dockerfile.dev`, `Makefile.am`, `.env.local`.
@@ -230,18 +228,16 @@ function languageOfShebang(firstLine: string): IdeLanguage | undefined {
   return BY_ID.get(INTERPRETERS[program(named).toLowerCase().replace(/[\d.]+$/, "")] ?? "");
 }
 
-const baseName = (fileName: string): string => (fileName.trim().split("/").pop() ?? fileName).toLowerCase();
-
 /** True when the name is one of a language we know. Plain-text extensions count: `notes.txt`
  *  stays a text file, only names that say nothing ("My notes", "Meeting 10.18") are not code files. */
 export function isCodeFileName(name: string): boolean {
-  return languageOfName(baseName(name)) !== undefined || PLAINTEXT_LANGUAGE.extensions.includes(fileExtension(name));
+  return languageOfName(fileBaseName(name)) !== undefined || PLAINTEXT_LANGUAGE.extensions.includes(fileExtension(name));
 }
 
 /** Resolve a file to its language: by its name, else by the `#!` line it starts with when the
  *  caller has the text, else plaintext. */
 export function languageForFileName(fileName: string, firstLine = ""): IdeLanguage {
-  return languageOfName(baseName(fileName)) ?? languageOfShebang(firstLine) ?? PLAINTEXT_LANGUAGE;
+  return languageOfName(fileBaseName(fileName)) ?? languageOfShebang(firstLine) ?? PLAINTEXT_LANGUAGE;
 }
 
 const TAB_LANGUAGES = new Set(["c", "go", "gomod", "makefile"]);

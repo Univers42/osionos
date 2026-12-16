@@ -184,6 +184,10 @@ export default defineConfig(({ mode, isPreview }) => {
     },
     build: {
       outDir: path.resolve(root, 'build'),
+      // FI-5 (file-icons ruling): the Modern pack's SVGs are hashed static files drawn as
+      // <img src> from 'self' — never data: URIs inside a JS chunk. Every other asset keeps
+      // the 4 KiB inline default (returning undefined defers to it).
+      assetsInlineLimit: (filePath) => (filePath.includes('/file-kinds/packs/modern/icons/') ? false : undefined),
       // TD22: emit the chunk manifest used to detect catalogue leaks into static entries.
       manifest: true,
       // No sourceMappingURL comments in the served prod bundle: Dockerfile.prod

@@ -22,6 +22,7 @@ import test from "node:test";
 
 const CLIENT_STUB = `
 export const API_BASE = "";
+export const IS_LOCAL_FILES_EDITION = false;
 export class ApiError extends Error {}
 export function getActivePageJwt() { return "jwt"; }
 export const api = { patch: (...args) => globalThis.__appRemovalsApi(...args), delete: (...args) => globalThis.__appRemovalsApi(...args) };

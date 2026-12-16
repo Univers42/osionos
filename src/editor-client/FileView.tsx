@@ -3,8 +3,8 @@
 // (F2); in the desktop edition only the in-frame services' problems leave it. A save carries
 // the hash of what was loaded, so a file changed by the terminal beside it is a choice for the
 // person, never a silent overwrite (F13); a file changed while nothing is unsaved simply reloads.
-// In the desktop files edition the editor takes keys only once armed (armGate.ts, ADR 0099 LF31),
-// and only text the person typed while armed is ever sent to the disk.
+// In the desktop files edition the editor is read-only only when the OS says so (ruling 2026-12-15),
+// and only text the person changed is ever sent to the disk.
 import { FileWarning } from "lucide-react";
 import React from "react";
 
@@ -18,7 +18,7 @@ import { detectContent } from "../features/ide/vfs/detectContent";
 import type { DiskProvider } from "../features/ide/vfs/diskProvider";
 import { EDITOR_TITLE } from "../features/machines/model/editorFrameProtocol";
 import { StateBlock } from "../features/ide/ui/ExplorerStates";
-import { useArmGate } from "./armGate";
+import { editorLock, useOsReadOnly } from "./fileWritable";
 import { FILE_INTERRUPTED, fileGoneCopy } from "./desktopSession";
 import { createDiskOps } from "./diskOps";
 import { useFileEditorActions } from "./fileEditorActions";
@@ -34,13 +34,18 @@ import { openAsPage } from "./pageOfFile";
 import { rememberPreviewMode, rememberedPreviewMode } from "./previewMode";
 import { FileStatusBar } from "./FileStatusBar";
 import { diskNews, isDirty, ledgerOf, type SaveLedger } from "./saveLedger";
-import { useFileWrite } from "./useFileWrite";
-import { SaveNotice, afterAllowEdits, isRootGone, lockedLine, shownSaveState, type SaveState } from "./SaveNotice";
+import { isEditorDirty, useFileWrite } from "./useFileWrite";
+import { useMakePrivate } from "./useMakePrivate";
+import { useMakeWritable } from "./useMakeWritable";
+import { SaveNotice, afterAllowEdits, isRootGone, shownSaveState, type SaveState } from "./SaveNotice";
+import { SharedChainNotice } from "./SharedChainNotice";
 import type { EditorSession } from "./session";
 
 const baseOf = (rel: string): string => rel.split("/").at(-1) ?? rel;
-// What the editor says when a key arrives before the gate is open, instead of a bare "read-only".
-const lockOf = (armed: boolean) => ({ readOnly: !armed, readOnlyMessage: { value: "Click in the file to edit it." } });
+const lockOf = (osReadOnly: boolean) => {
+  const { readOnly, message } = editorLock({ osReadOnly });
+  return { readOnly, readOnlyMessage: { value: message } };
+};
 const parentOf = (rel: string): string => rel.split("/").slice(0, -1).join("/");
 
 // The notice line is the App's, so a tab menu's host item can answer in it as well as this editor can.
@@ -48,18 +53,20 @@ type Notice = { notice: string | null; onNotice(line: string | null): void };
 
 const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider; file: DiskFile; fileKey: string; loaded: Loaded; gone: boolean; onHex: (bytes: Uint8Array) => void }> = ({ session, provider, file, fileKey, loaded, gone, notice, onNotice, onHex }) => {
   const hostRef = React.useRef<HTMLDivElement>(null);
-  const rootRef = React.useRef<HTMLDivElement>(null);
   const ledger = React.useRef<SaveLedger>(ledgerOf(loaded.hash, 0));
   const gated = session.desktop === true;
-  const armed = useArmGate(gated, rootRef);
-  const armedRef = React.useRef(armed);
-  // True once the buffer holds a change made while armed; text that never passed the gate is never saved.
+  const { osReadOnly, refresh, refused } = useOsReadOnly(provider, file);
+  // True once the buffer holds a change the person made; the frame's own text (load, reload) is never saved.
   const personEdited = React.useRef(false);
+  // True only while the frame itself replaces the text, so its own edit is not counted as the person's.
+  const ownText = React.useRef(false);
   const [status, setStatus] = React.useState<EditorStatus>({ line: 1, col: 1, lines: 1 });
   const [saveState, setSaveState] = React.useState<SaveState>("saved");
   // The place a read or a save found missing; the tab says its file is gone while it still means it.
   const [missingAt, setMissingAt] = React.useState<string | null>(null);
-  const shown = shownSaveState({ gone, missingAt, rel: file.rel, saveState });
+  // The OS answer leads; a refusal's stale osReadOnly word lifts once the stat says writable again.
+  const saveShown: SaveState = osReadOnly ? "osReadOnly" : saveState === "osReadOnly" ? "saved" : saveState;
+  const shown = shownSaveState({ gone, missingAt, rel: file.rel, saveState: saveShown });
   const language = languageForFileName(baseOf(file.rel), /^.*/.exec(loaded.text)?.[0]);
   // The editor's model keeps the name it opened under: a file moved while open keeps its text and its undo.
   const [uri] = React.useState(() => pathOf(file).uri);
@@ -75,18 +82,17 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   }, [provider, file, onHex, onNotice]);
   const editAsPage = React.useCallback(() => { void openAsPage(session, file).then(onNotice); }, [session, file, onNotice]);
   const previewText = preview.onText;
-  const onText = React.useCallback((text: string) => {
-    if (armedRef.current) personEdited.current = true;
-    previewText?.(text);
-  }, [previewText]);
+  const onEdit = React.useCallback(() => {
+    if (!ownText.current) personEdited.current = true;
+  }, []);
 
   const announce = React.useCallback((dirty: boolean) => {
     session.link.tell({ type: EDITOR_TITLE, key: fileKey, title: baseOf(file.rel), dirty });
   }, [session.link, fileKey, file.rel]);
 
   const editorHandle = React.useRef<ReturnType<typeof useMonacoEditor> | null>(null);
-  const { write, save, lockedBy, setLockedBy } = useFileWrite({
-    gated, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
+  const { write, save, lockedBy, setLockedBy, lockWith, sharedPath, setSharedPath } = useFileWrite({
+    gated, osReadOnly, refused, provider, rel: file.rel, ledgerRef: ledger, personEdited, editorHandle, announce, setSaveState, setMissingAt,
   });
 
   const editorRef = useMonacoEditor(hostRef, {
@@ -95,7 +101,8 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     monacoId: language.monacoId,
     uri,
     readInitialText,
-    onText,
+    onText: previewText,
+    onEdit,
     onSave: () => { void save(); },
     onStatus: (next) => {
       setStatus(next);
@@ -111,24 +118,24 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
   useFileReveal(editorRef);
   useFileEditorActions(editorRef, { session, file, fileKey, tell: onNotice });
   React.useEffect(() => {
-    armedRef.current = armed;
-    editorRef.current?.updateOptions(lockOf(armed));
-  }, [armed, editorRef]);
+    editorRef.current?.updateOptions(lockOf(osReadOnly));
+  }, [osReadOnly, editorRef]);
   const focusEditor = React.useCallback(() => editorHandle.current?.current?.focus(), []);
-
   const takeDisk = React.useCallback(async () => {
     const fresh = await readFile(provider, file).catch(() => null);
     const instance = editorHandle.current?.current;
     if (!fresh || "bytes" in fresh || !instance) return;
-    // A read-only editor refuses even this edit, so the gate is lifted for the disk's own text.
+    // A read-only editor refuses even this edit, so the lock is lifted for the disk's own text.
     instance.updateOptions({ readOnly: false });
+    ownText.current = true;
     replaceEditorText(instance, fresh.text);
-    instance.updateOptions(lockOf(armedRef.current));
+    ownText.current = false;
+    instance.updateOptions(lockOf(osReadOnly));
     personEdited.current = false;
     ledger.current = ledgerOf(fresh.hash, instance.getModel()?.getAlternativeVersionId() ?? 0);
     setSaveState("saved");
     announce(false);
-  }, [provider, file, announce]);
+  }, [provider, file, announce, osReadOnly]);
 
   // A terminal beside this editor changes the file: follow it while nothing here is unsaved. A
   // delete the tree sent is said on the frames' channel, so the tab looks again then too.
@@ -136,6 +143,7 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     let stop: (() => void) | null = null;
     let gone = false;
     const onChange = () => {
+      refresh();
       void readFile(provider, file).then((fresh) => {
         setMissingAt((at) => (at === file.rel ? null : at));
         if ("bytes" in fresh) return;
@@ -146,9 +154,10 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     };
     const onPeers = (event: MessageEvent) => { if (event.data?.type === FILES_REMOVED) onChange(); };
     session.peers.addEventListener("message", onPeers);
-    void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else stop = answer; }).catch(() => undefined);
+    // A chmod between the first stat and the watch going live sends no change: ask once more then.
+    void provider.follow(parentOf(file.rel), onChange).then((answer) => { if (gone) answer(); else { stop = answer; refresh(); } }).catch(() => undefined);
     return () => { gone = true; stop?.(); session.peers.removeEventListener("message", onPeers); };
-  }, [gated, session.peers, provider, file, editorRef, takeDisk]);
+  }, [gated, session.peers, provider, file, editorRef, takeDisk, refresh]);
 
   // A rename keeps the tab and its text; its title follows the new name, as dirty as it was.
   const named = React.useRef(file.rel);
@@ -174,14 +183,18 @@ const Editor: React.FC<Notice & { session: EditorSession; provider: DiskProvider
     const next = afterAllowEdits(answer);
     if (next === "save") await save();
     if (next === "locked") {
-      setLockedBy(lockedLine(answer));
+      lockWith(answer);
       setSaveState("locked");
     }
-  }, [session.client, file.root, save, setLockedBy]);
+  }, [session.client, file.root, save, lockWith]);
+  const checkDirty = React.useCallback(() => isEditorDirty(editorHandle, ledger), []);
+  const onMakeWritable = useMakeWritable({ client: session.client, root: file.root, rel: file.rel, osReadOnly, refresh, allowEdits, save, isDirty: checkDirty, tell: onNotice });
+  const onMakePrivate = useMakePrivate({ client: session.client, machine: session.machine !== undefined, root: file.root, rel: file.rel, sharedPath, setSharedPath, setLockedBy, save });
 
   return (
-    <div ref={rootRef} className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
-      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} />
+    <div className="flex h-full min-h-0 flex-col bg-[var(--osio-code-bg)] text-[var(--osio-code-fg)]">
+      <SaveNotice state={shown} refusal={lockedBy ?? undefined} onKeepMine={() => void keepMine()} onTakeDisk={() => void takeDisk()} onAllowEdits={() => void allowEdits()} onMakeWritable={onMakeWritable} onMakePrivate={onMakePrivate} />
+      <SharedChainNotice client={session.client} local={gated && session.machine === undefined} root={file.root} rel={file.rel} />
       {notice !== null && <button type="button" role="status" title="Dismiss" onClick={() => onNotice(null)} className="shrink-0 border-b border-[var(--osio-code-border)] px-3 py-1.5 text-left text-xs">{notice}</button>}
       <MarkdownPreviewSplit
         flavor={flavor}

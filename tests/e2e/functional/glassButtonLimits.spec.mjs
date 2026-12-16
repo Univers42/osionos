@@ -80,6 +80,16 @@ const counts = (page) => page.evaluate(() => ({ listeners: { ...globalThis.__cou
 /** What the engine installed and never takes away: its listeners by type, and its observers on <html>. */
 const installed = (page) => page.evaluate(() => ({ listeners: { ...globalThis.__counts.engine.listeners }, htmlObservers: globalThis.__counts.engine.htmlObservers }));
 const canvases = (page) => page.locator("[data-glass-board] [data-glass-host] > canvas");
+/** Glass the app already draws outside the board (the header's own Buttons): it shares the 24. */
+const outsideBoard = (page) => page.locator("[data-glass-host][data-glass-ready]:not([data-glass-board] *)");
+/** Refracting is a new profile's default (8a482c08e): a profile that stored Painted asks for no glass. */
+async function choosePainted(page, baseURL) {
+  await page.goto(baseURL, { waitUntil: "domcontentloaded" });
+  await page.evaluate(async () => {
+    const { DEFAULT_APPEARANCE } = await import("/src/shared/config/appearance.ts");
+    localStorage.setItem("osionos:appearance", JSON.stringify({ ...DEFAULT_APPEARANCE, glassControls: "plain" }));
+  });
+}
 const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
 test("at most 24 Buttons are glass, one observer watches them all, and 100 scrolls out and back leave nothing behind (G2-10)", async ({ page, baseURL }) => {
@@ -87,12 +97,14 @@ test("at most 24 Buttons are glass, one observer watches them all, and 100 scrol
   await page.addInitScript(COUNT_GLOBALS);
   await openLiquidGlass(page, baseURL);
   await askForGlass(page);
+  await page.waitForTimeout(800);
+  const room = 24 - (await outsideBoard(page).count());
   await mountBoard(page, { count: 30, style: "left:300px;top:120px;width:760px;height:420px;padding:16px;overflow:auto", spacer: 3000 });
   await expect(boardHosts(page)).toHaveCount(30);
-  await expect(canvases(page)).toHaveCount(24);
-  await expect(readyHosts(page)).toHaveCount(24);
+  await expect(canvases(page)).toHaveCount(room);
+  await expect(readyHosts(page)).toHaveCount(room);
   const refused = page.locator("[data-glass-board] [data-glass-host]:not([data-glass-ready])");
-  await expect(refused).toHaveCount(6);
+  await expect(refused).toHaveCount(30 - room);
   expect(await refused.first().evaluate((el) => getComputedStyle(el).backgroundImage), "a refused Button keeps the material's CSS body").toContain("linear-gradient");
   const before = await counts(page);
   expect(before.nearObservers, "one IntersectionObserver for every host").toBe(1);
@@ -111,12 +123,13 @@ test("at most 24 Buttons are glass, one observer watches them all, and 100 scrol
   await page.evaluate(() => { document.querySelector("[data-glass-board]").scrollTop = 2400; });
   await expect(canvases(page), "out of sight: every layer is taken away").toHaveCount(0);
   await page.evaluate(() => { document.querySelector("[data-glass-board]").scrollTop = 0; });
-  await expect(readyHosts(page)).toHaveCount(24);
+  await expect(readyHosts(page)).toHaveCount(room);
   expect(await counts(page)).toEqual(before);
 });
 
 test("after three lost contexts there is still one engine's worth of window listeners, and the Buttons are CSS ones (G2-4)", async ({ page, baseURL }) => {
   await page.addInitScript(COUNT_GLOBALS);
+  await choosePainted(page, baseURL);
   await openLiquidGlass(page, baseURL);
   expect(await installed(page), "no glass asked for: no engine").toEqual({ listeners: {}, htmlObservers: 0 });
   const bare = await counts(page);

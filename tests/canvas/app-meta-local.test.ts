@@ -1,0 +1,50 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   app-meta-local.test.ts                             :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026-12-15 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026-12-15 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
+// The api client decides the edition from Vite's env, which node does not have, so this file
+// re-exports the real client with IS_LOCAL_FILES_EDITION forced on (a local export shadows `export *`).
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+
+import type { PageEntry } from "../../src/entities/page/index.ts";
+
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    const resolved = nextResolve(specifier, context);
+    if (!resolved.url.endsWith("/src/shared/api/client.ts")) return resolved;
+    const code = `export * from ${JSON.stringify(`${resolved.url}?real`)}; export const IS_LOCAL_FILES_EDITION = true;`;
+    return { url: `data:text/javascript,${encodeURIComponent(code)}`, shortCircuit: true };
+  },
+});
+
+const { readAppMeta } = await import("../../src/features/marketplace/model/appMeta.ts");
+const { customAppDraft, customAppLink } = await import("../../src/features/marketplace/model/customApp.ts");
+
+const prop = (key: string, value: unknown) => ({ key, label: key, type: "text", value });
+const app = (properties: ReturnType<typeof prop>[]) => ({ _id: "a", title: "Router", properties }) as unknown as PageEntry;
+
+test("the files edition honours localOnly: loopback reads with its class and the link opens (AO15)", () => {
+  const record = app([prop("custom", true), prop("launchUrl", "http://localhost:3000"), prop("localOnly", true)]);
+  const meta = readAppMeta(record);
+  assert.equal(meta.localOnly, true);
+  assert.equal(meta.endpoints.length, 1);
+  assert.equal(meta.endpoints[0].network, "loopback");
+  assert.equal(customAppLink(record)?.href, "http://localhost:3000/");
+  assert.equal(customAppDraft("x", "http://127.0.0.1:8080").ok, true);
+});
+
+test("the edition alone is not enough: without localOnly the loopback record stays refused (AO15)", () => {
+  const record = app([prop("custom", true), prop("launchUrl", "http://localhost:3000")]);
+  assert.deepEqual(readAppMeta(record).endpoints, []);
+  assert.equal(customAppLink(record), null);
+});

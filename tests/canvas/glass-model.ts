@@ -88,7 +88,7 @@ export const canvasLights: CanvasLight[] = [...surfaces.matchAll(LIGHT)].map(([,
     box: [Number(cx) - halfW, Number(cy) - halfH, Number(cx) + halfW, Number(cy) + halfH],
   };
 });
-const grain = numbers(surfaces, /0 0 0 (\.\d+) 0'\/%3E/, "grain strength")[0];
+export const grain = numbers(surfaces, /0 0 0 (\.\d+) 0'\/%3E/, "grain strength")[0];
 
 const TINT = String.raw`:where\(\.osio-surface-overlay, \[class\*="bg-\[var\(--osio-overlay-bg\)\]"\]\) \{\s*background-color: color-mix\(in srgb, var\(--osio-overlay-bg\) (\d+)%, transparent\);`;
 const floatRule = {
@@ -131,12 +131,17 @@ export function canvasColours(tokens: Tokens, mode: Mode): string[] {
   return [plain, ...under].flatMap((colour) => [colour, blend("#808080", grain, colour)]);
 }
 
-/** The grounds of glass chrome (the sidebar card, a tab strip, the search field): its tint over the canvas, with and without the sheen. */
-export function chromeGrounds(tokens: Tokens, mode: Mode, own = tokens["--osio-bg-surface"], tint = chrome[mode].tint): string[] {
-  return canvasColours(tokens, mode).flatMap((canvas) => {
+/** The chrome's tint over each canvas colour it can sit on, with and without the sheen. */
+export function chromeOver(canvases: string[], own: string, mode: Mode, tint = chrome[mode].tint): string[] {
+  return canvases.flatMap((canvas) => {
     const ground = blend(own, tint, canvas);
     return [ground, blend("#ffffff", sheen[mode][0], ground)];
   });
+}
+
+/** The grounds of glass chrome (the sidebar card, a tab strip, the search field): its tint over the canvas, with and without the sheen. */
+export function chromeGrounds(tokens: Tokens, mode: Mode, own = tokens["--osio-bg-surface"], tint = chrome[mode].tint): string[] {
+  return chromeOver(canvasColours(tokens, mode), own, mode, tint);
 }
 
 /** The bottom panel's header and its text: the theme's code colours, or the app's when it sets none (global.css :root). */

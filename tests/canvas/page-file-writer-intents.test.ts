@@ -56,6 +56,7 @@ export const jsx = () => null, jsxs = () => null, jsxDEV = () => null;
 `;
 const CLIENT_STUB = `
 export const API_BASE = "";
+export const IS_LOCAL_FILES_EDITION = false;
 export class ApiError extends Error {}
 export function getActivePageJwt() { return "jwt"; }
 export function getActiveJwt() { return "jwt"; }

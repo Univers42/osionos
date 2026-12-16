@@ -1113,7 +1113,7 @@ const BlockEditorImpl: React.FC<BlockEditorProps> = ({
           style={{ height: Math.max(WHITEBOARD_MIN_HEIGHT, block.whiteboardHeight ?? WHITEBOARD_BLOCK_DEFAULT_HEIGHT) }}
         >
           <Suspense fallback={null}>
-            <WhiteboardBlock block={block} onUpdateBlock={(updates) => commitBlockUpdate(block.id, updates)} />
+            <WhiteboardBlock block={block} pageId={pageId} onUpdateBlock={(updates) => commitBlockUpdate(block.id, updates)} />
           </Suspense>
         </BlockResizeFrame>
       );

@@ -24,6 +24,7 @@ import { LoadingPane } from "@/shared/ui";
 import { LazyLegacyGraphEngineExplorer } from "@/widgets/legacy-graph-explorer/lazy";
 import { LazyGraphStudioView } from "@/widgets/graph-studio-view/lazy";
 import {
+  LazyAppsDesktop,
   LazyHomeWorkspaceMode,
   LazyWorkspaceDatabaseBlock,
   LazyOsionosPage,
@@ -81,6 +82,7 @@ function renderHomeVariantContent(
     );
   }
   if (variant === "workspace") return <LazyHomeWorkspaceMode />;
+  if (variant === "apps") return <LazyAppsDesktop />;
   if (homeDashboardPage) {
     // The dashboard is a column: the "For you" strip above the page, and the
     // page itself with the height and the scroll it always had (flex-1 min-h-0

@@ -9,9 +9,13 @@ import type { useMonacoEditor } from "../features/ide/ui/useMonacoEditor";
 import { isMissing } from "./fileLoad";
 import { askSave, endSave, isDirty, startSave, takeQueued, type SaveLedger } from "./saveLedger";
 import { lockedLine, saveStateOf, type SaveState } from "./SaveNotice";
+import { isSharedPathRefusal } from "./useMakePrivate";
 
 type FileWriteOptions = {
   gated: boolean;
+  /** The OS refuses the file: no save is asked, so none can hold the disk. */
+  osReadOnly: boolean;
+  refused(error: unknown): void;
   provider: DiskProvider;
   rel: string;
   ledgerRef: { current: SaveLedger };
@@ -23,10 +27,16 @@ type FileWriteOptions = {
 };
 
 export function useFileWrite(options: FileWriteOptions) {
-  const { gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt } = options;
+  const { gated, osReadOnly, refused, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt } = options;
   const [lockedBy, setLockedBy] = React.useState<string | null>(null);
+  // Set with the refusal line, so "Make private…" is offered for exactly the refusal shown.
+  const [sharedPath, setSharedPath] = React.useState(false);
+  const lockWith = React.useCallback((error: unknown) => {
+    setLockedBy(lockedLine(error));
+    setSharedPath(isSharedPathRefusal(error));
+  }, []);
   const write = React.useCallback(async (text: string, expect: string) => {
-    if (gated && !personEdited.current) return;
+    if (!personEdited.current) return;
     const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? 0;
     const bytes = textToBytes(text);
     setSaveState("saving");
@@ -38,22 +48,29 @@ export function useFileWrite(options: FileWriteOptions) {
       announce(isDirty(ledgerRef.current, editorHandle.current?.current?.getModel()?.getAlternativeVersionId() ?? version));
     } catch (error) {
       ledgerRef.current = endSave(ledgerRef.current, false);
-      setLockedBy(lockedLine(error));
+      lockWith(error);
       setSaveState(saveStateOf(error));
+      refused(error);
       if (gated && isMissing(error)) setMissingAt(rel);
     }
-  }, [gated, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt]);
+  }, [gated, refused, provider, rel, ledgerRef, personEdited, editorHandle, announce, setSaveState, setMissingAt, lockWith]);
   // The autosave and the save after "allow edits": one asked during a slow save waits for it, then
   // writes the text as it is by then over what that save put on the disk.
-  // The gate is read before asking: an ask holds the disk, and a write that turns back at the gate
-  // would never give it back.
+  // personEdited is read before asking: an ask holds the disk, and a write that turns back for lack
+  // of a person's change would never give it back.
   const save = React.useCallback(async () => {
-    if (gated && !personEdited.current) return;
+    if (!personEdited.current || osReadOnly) return;
     for (let ask = askSave(ledgerRef.current); ; ask = takeQueued(ledgerRef.current)) {
       ledgerRef.current = ask.ledger;
       if (ask.expect === null) return;
       await write(editorHandle.current?.current?.getValue() ?? "", ask.expect);
     }
-  }, [gated, personEdited, ledgerRef, editorHandle, write]);
-  return { write, save, lockedBy, setLockedBy };
+  }, [osReadOnly, personEdited, ledgerRef, editorHandle, write]);
+  return { write, save, lockedBy, setLockedBy, lockWith, sharedPath, setSharedPath };
+}
+
+/** The editor's text differs from what the last load or save recorded. */
+export function isEditorDirty(editorHandle: FileWriteOptions["editorHandle"], ledger: { current: SaveLedger }): boolean {
+  const version = editorHandle.current?.current?.getModel()?.getAlternativeVersionId();
+  return version !== undefined && isDirty(ledger.current, version);
 }

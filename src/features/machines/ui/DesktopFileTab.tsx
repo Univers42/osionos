@@ -9,13 +9,16 @@ import React from "react";
 import { useIdeRevealBus } from "@/features/ide/model/ideRevealBus";
 import { useUIStore } from "@/shared/config/uiStore";
 import { useTabShown } from "@/shared/ui/tab-shown/tabShown";
+import { frameAllow } from "@/shared/lib/dom/frameAllow";
+import { openPreviewTab } from "@/widgets/workspace-grid";
 
-import { desktopFilesPage } from "../model/desktopFilesFrame";
+import { DESKTOP_FILE_FRAME_PERMISSIONS, desktopFilesPage } from "../model/desktopFilesFrame";
 import { openDiskPage } from "../model/diskPageTab";
 import {
   EDITOR_DIAGNOSTICS,
   EDITOR_OPEN,
   EDITOR_OPEN_PAGE,
+  EDITOR_OPEN_PREVIEW,
   EDITOR_REVEAL_IN_EXPLORER,
   EDITOR_REVEAL_LINE,
   EDITOR_SHOWN,
@@ -28,12 +31,14 @@ import { dropFileDiagnostics, reportFileDiagnostics } from "../model/fileDiagnos
 import { fileFrameTitle, fileTabPageId, markMachineFile, takeFileReveal, takeFileWhy } from "../model/machineFileTab";
 import { useDesktopFilesFrame } from "../model/useDesktopFilesFrame";
 
-// The page's "Reveal in Explorer View" names only the key; this tab knows which section lists it.
-const onMessageOn = (machine: string | undefined) => (message: EditorToApp): void => {
+// The page's "Reveal in Explorer View" and "Open Preview" name only the key; this tab knows which
+// section lists it, which is where main's Show Source on the preview goes back to (HL11).
+export const onMessageOn = (machine: string | undefined) => (message: EditorToApp): void => {
   if (message.type === EDITOR_TITLE) markMachineFile(message.key, message.title, message.dirty);
   // "Edit as page" on an .omd file: the app opens only a page its own store knows (ADR 0100 LF45).
   else if (message.type === EDITOR_OPEN_PAGE) void openDiskPage(message.pageId);
   else if (message.type === EDITOR_REVEAL_IN_EXPLORER) revealFileInExplorer(message.key, machine);
+  else if (message.type === EDITOR_OPEN_PREVIEW) openPreviewTab(message.url, message.title, message.placement, message.file, { live: message.live, machine });
 };
 
 export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = ({ fileKey, machine }) => {
@@ -69,7 +74,7 @@ export const DesktopFileTab: React.FC<{ fileKey: string; machine?: string }> = (
 
   return (
     <div className="relative h-full min-h-0 w-full bg-[var(--osio-code-bg)]">
-      <iframe ref={frameRef} src={desktopFilesPage(machine)} title={fileFrameTitle(machine, machines)} className="absolute inset-0 h-full w-full border-0" />
+      <iframe ref={frameRef} src={desktopFilesPage(machine)} title={fileFrameTitle(machine, machines)} allow={frameAllow(DESKTOP_FILE_FRAME_PERMISSIONS)} className="absolute inset-0 h-full w-full border-0" />
     </div>
   );
 };

@@ -20,9 +20,14 @@ import { buildIdeFileTree, flattenIdeTree } from "@/features/ide/model/ideFileTr
 import { pagePathOf } from "@/features/ide/model/pagePathOf";
 import { useDiagnosticsStore, type IdeDiagnostic } from "@/features/ide/model/diagnosticsStore";
 import { useUIStore } from "@/shared/config/uiStore";
-import { defaultProblemTarget, problemGroups, type ProblemResolver } from "@/features/ide/model/problemTarget";
+import { defaultProblemTarget, problemGroups, type ProblemResolver, type ProblemTarget } from "@/features/ide/model/problemTarget";
+import { PROBLEM_COPY_FAILED, PROBLEM_ITEMS, runProblemItem } from "@/features/ide/model/problemMenu";
+import { ContextMenu } from "@/shared/ui/molecules/ContextMenu";
+import { menuPointOf } from "@/shared/ui/molecules/contextMenuPlace";
 
 const EMPTY: never[] = [];
+
+type ProblemMenu = { at: { x: number; y: number }; back: HTMLElement; target: ProblemTarget; problem: IdeDiagnostic };
 
 function severityIcon(severity: number) {
   if (severity === 1) return <AlertCircle size={12} className="text-[var(--osio-danger)]" />;
@@ -38,6 +43,8 @@ export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ reso
   const pages = usePageStore((s) => s.pages[workspaceId]) ?? EMPTY;
   const byUri = useDiagnosticsStore((s) => s.byUri);
   const tsChecked = useUIStore((s) => s.tsProblems);
+  const [menu, setMenu] = React.useState<ProblemMenu | null>(null);
+  const [notice, setNotice] = React.useState<string | null>(null);
 
   // relPath → page, so a diagnostic URI resolves back to the page it opens.
   const pageByPath = React.useMemo(() => {
@@ -93,6 +100,11 @@ export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ reso
                 key={`${group.uri}:${i}`}
                 type="button"
                 onClick={() => group.target.open({ line: d.line, character: d.character })}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  setNotice(null);
+                  setMenu({ at: menuPointOf(event), back: event.currentTarget, target: group.target, problem: d });
+                }}
                 title={d.message}
                 className="flex min-h-6 w-full items-center gap-1.5 py-0.5 pl-8 pr-3 text-left hover:bg-[var(--osio-code-btn-hover)]"
               >
@@ -105,6 +117,16 @@ export const IdeProblemsPanel: React.FC<{ resolve?: ProblemResolver }> = ({ reso
             ))}
         </div>
       ))}
+      {notice && <p role="status" className="px-3 py-1 text-2xs text-[var(--osio-code-fg-muted)]">{notice}</p>}
+      {menu && (
+        <ContextMenu
+          at={menu.at}
+          label="Problem actions"
+          items={PROBLEM_ITEMS}
+          onRun={(id) => void runProblemItem(id, menu.target, menu.problem).then((done) => { if (!done) setNotice(PROBLEM_COPY_FAILED); })}
+          onClose={() => { menu.back.focus(); setMenu(null); }}
+        />
+      )}
     </div>
   );
 };

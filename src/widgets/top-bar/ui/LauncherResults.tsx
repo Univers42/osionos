@@ -221,14 +221,17 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
   });
 
   return (
-    <>
+    // One list for the kit (data-glass-list): the rows and the footer stay where they end and the
+    // expanding glass uncovers them (data-glass-still, P12), so nothing slides over the input row.
+    // Include the footer in the desktop height limit so long lists leave the backdrop reachable.
+    <div data-glass-list="" data-glass-still="" className={cx("flex min-h-0 flex-col", touch ? "flex-1" : "max-h-[60vh]")}>
       <ul
         id={LISTBOX_ID}
         role="listbox"
         aria-label="Results"
         // Keeps the caret in the input when a row is clicked, so a row that narrows the bar can be typed after.
         onMouseDown={(event) => event.preventDefault()}
-        className={cx("overflow-y-auto overscroll-contain py-1.5", touch ? "min-h-0 flex-1" : "max-h-[60vh]", panelRow && "min-h-60")}
+        className={cx("overflow-y-auto overscroll-contain py-1.5", touch && "min-h-0 flex-1", panelRow && "min-h-60")}
       >
         {touch && view.hint && <li role="presentation" className="px-4 pb-1 pt-2 text-xs text-[var(--osio-fg-muted)]">{view.hint}</li>}
         {rows.length === 0 && (
@@ -266,6 +269,6 @@ export const LauncherResults: React.FC<LauncherResultsProps> = ({ commands, sett
           )}
         </div>
       )}
-    </>
+    </div>
   );
 };

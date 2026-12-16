@@ -57,6 +57,10 @@ export const LazyEmbedAppView = lazy(() =>
   import("@/widgets/embed-app/ui/EmbedAppView").then((m) => ({ default: m.EmbedAppView })),
 );
 
+export const LazyWhiteboardPane = lazy(() =>
+  import("@/features/whiteboard/ui/WhiteboardPane").then((m) => ({ default: m.WhiteboardPane })),
+);
+
 export const LazyTrashView = lazy(() =>
   import("@/pages/trash-view/ui/TrashView").then((m) => ({ default: m.TrashView })),
 );
@@ -71,6 +75,10 @@ export const LazyProfilePageView = lazy(() =>
 
 export const LazyHomeWorkspaceMode = lazy(() =>
   import("@/widgets/home-variants/ui/HomeWorkspaceMode").then((m) => ({ default: m.HomeWorkspaceMode })),
+);
+
+export const LazyAppsDesktop = lazy(() =>
+  import("@/widgets/apps-desktop/ui/AppsDesktop").then((m) => ({ default: m.AppsDesktop })),
 );
 
 // The BaaS console is its own self-contained lazy boundary (Suspense lives

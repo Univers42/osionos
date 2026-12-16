@@ -47,14 +47,14 @@ async function expectChrome(page, panel, recipeClass = "osio-surface-overlay") {
   expect(await readChrome(panel.first())).toEqual(want);
 }
 
-async function expectMenuRows(page, menu) {
+async function expectMenuRows(page, menu, heightToken = "--osio-control-h-sm") {
   const row = menu.getByRole("menuitem").first();
   await expect(row).toBeVisible();
   const box = await row.evaluate((element) => {
     const style = getComputedStyle(element);
     return { height: style.height, radius: style.borderTopLeftRadius, paddingLeft: style.paddingLeft };
   });
-  expect(box.height).toBe(await tokenValue(page, "height", "--osio-control-h-sm"));
+  expect(box.height).toBe(await tokenValue(page, "height", heightToken));
   expect(box.radius).toBe(await tokenValue(page, "border-top-left-radius", "--osio-radius-xs"));
 }
 
@@ -76,7 +76,8 @@ test.describe("shell menus draw the overlay chrome", () => {
     await explorerRow(page, "Quarterly plan").click({ button: "right" });
     const menu = page.getByRole("menu");
     await expectChrome(page, menu);
-    await expectMenuRows(page, menu);
+    // The compact desktop context menu (compact-menus unit): xs rows, a step under the bar's sm.
+    await expectMenuRows(page, menu, "--osio-control-h-xs");
   });
 
   test("the sidebar page context menu draws Delete in the danger tone, like the block menu", async ({ page, baseURL }) => {

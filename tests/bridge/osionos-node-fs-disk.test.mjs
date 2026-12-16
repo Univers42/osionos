@@ -1,3 +1,15 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   osionos-node-fs-disk.test.mjs                      :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/15 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/15 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+
 // The editor's disk ops on a temp-dir fixture (devil verdict 2026-11-01 editor on disk, F8, F9, F10,
 // F11, F13, F15; groot ADR 0044): every path resolves under its root, a save never clobbers, a delete
 // never follows a symlink out.
@@ -152,6 +164,44 @@ test('F11: a file over 8 MiB is not opened', async (t) => {
 	writeFileSync(join(root, 'big.bin'), Buffer.alloc(FS_LIMITS.maxFileBytes + 1));
 	await assert.rejects(read(root, 'big.bin', 0, 10), code('TooLarge'));
 	assert.equal((await stat(root, 'big.bin')).size, FS_LIMITS.maxFileBytes + 1);
+});
+
+test('F13: a read-only file stays intact until write permission is restored', async (t) => {
+	if (process.getuid?.() === 0) return t.skip('root bypasses mode bits');
+	if (process.platform === 'win32') return t.skip('requires POSIX mode bits');
+	const { root } = fixture(t);
+	const file = join(root, 'a.txt');
+	const before = readFileSync(file);
+	const entries = readdirSync(root).sort();
+	const options = { expect: sha(before), create: false, overwrite: true };
+	chmodSync(file, 0o444);
+	assert.equal((await stat(root, 'a.txt')).readOnly, true);
+	await assert.rejects(save(root, 'a.txt', Buffer.from('mine'), options), (error) => error?.wireCode === 'PermissionDenied' && error.why === 'os');
+	assert.deepEqual(readFileSync(file), before);
+	assert.equal(statSync(file).mode & 0o7777, 0o444);
+	assert.deepEqual(readdirSync(root).sort(), entries);
+
+	chmodSync(file, 0o644);
+	assert.equal((await stat(root, 'a.txt')).readOnly, false);
+	await save(root, 'a.txt', Buffer.from('mine'), options);
+	assert.equal(readFileSync(file, 'utf8'), 'mine');
+});
+
+test('F13: a writable file needs a writable folder for the save temp file', async (t) => {
+	if (process.getuid?.() === 0) return t.skip('root bypasses mode bits');
+	if (process.platform === 'win32') return t.skip('requires POSIX mode bits');
+	const { root } = fixture(t);
+	const dir = join(root, 'src');
+	const file = join(dir, 'a.txt');
+	writeFileSync(file, 'inside');
+	chmodSync(file, 0o644);
+	assert.equal((await stat(root, 'src')).readOnly, false);
+	await t.test('a 0555 folder prevents replacement', async (child) => {
+		child.after(() => chmodSync(dir, 0o755));
+		chmodSync(dir, 0o555);
+		assert.equal((await stat(root, 'src')).readOnly, true);
+		assert.equal((await stat(root, 'src/a.txt')).readOnly, true);
+	});
 });
 
 test('F13: the disk changed after load gives a Conflict, and the disk bytes stay as they were', async (t) => {

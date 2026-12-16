@@ -1,6 +1,6 @@
 // What a dragged row of a "This computer" folder carries and which drops its trees take (ruling
 // 2026-12-13 amendment E): a token and nothing else (LF62), only a drag this document saw a
-// person start, in the same folder (LF63), armed from its start to its drop (LF64).
+// person start, in the same folder (LF63).
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -12,14 +12,8 @@ const ROOT_A = "d15c5a0be0000001";
 const ROOT_B = "d15c5a0be0000002";
 const NONCE = /^[a-z0-9]{16,32}$/;
 
-function armedLedger() {
-  const ledger = createDragLedger();
-  ledger.setArmed(true);
-  return ledger;
-}
-
 test("LF62: a file row and a folder row, in each of two folders, carry one flavour holding only a token", () => {
-  const ledger = armedLedger();
+  const ledger = createDragLedger();
   const seen = new Set<string>();
   for (const root of [ROOT_A, ROOT_B]) {
     for (const [rel, pageId] of [["docs/notes.omd", `${root}:docs/notes.omd`], ["docs", undefined]] as const) {
@@ -41,7 +35,7 @@ test("the app's own tree still names a row by its path and its page", () => {
 });
 
 test("LF63: only a drag this document saw a person start, in the same folder, is taken", () => {
-  const ledger = armedLedger();
+  const ledger = createDragLedger();
   const a = ledger.forRoot(ROOT_A);
   const b = ledger.forRoot(ROOT_B);
   // (a) a drag from elsewhere carrying a path: no record, so no highlight and no move.
@@ -65,25 +59,9 @@ test("LF63: only a drag this document saw a person start, in the same folder, is
   assert.equal(a.claim(real), null);
 });
 
-test("LF64: armed at the start and ever since, or nothing moves", () => {
-  const ledger = armedLedger();
+test("a drag that ended takes its record with it; an untouched one moves with no click gate", () => {
+  const ledger = createDragLedger();
   const a = ledger.forRoot(ROOT_A);
-  // Arm, dragstart, covered, shown again: being shown arms nothing, so the drop moves nothing.
-  const covered = a.start("a/x", true);
-  ledger.setArmed(false);
-  assert.equal(a.claim(covered), null);
-  // Disarmed, then armed again by another press: a different arming from the drag's.
-  ledger.setArmed(true);
-  const rearmed = a.start("a/x", true);
-  ledger.setArmed(false);
-  ledger.setArmed(true);
-  assert.equal(a.claim(rearmed), null);
-  // Never armed at the start.
-  ledger.setArmed(false);
-  const unarmed = a.start("a/x", true);
-  ledger.setArmed(true);
-  assert.equal(a.claim(unarmed), null);
-  // A drag that ended takes its record with it; an armed, untouched one moves.
   const ended = a.start("a/x", true);
   a.end();
   assert.equal(a.claim(ended), null);

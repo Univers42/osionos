@@ -14,11 +14,25 @@ const WIRE_ERRORS = new Set<FsErrorCode>([
 // text ever reaches a screen.
 const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
-  "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name",
-  "not-previewable", "machine-root", "no-web-tab", "busy", "private",
+  "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name", "cannot-repair",
+  "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
+  // A link whose target is outside its root (groot #264).
+  "link-outside",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
+  // Run panel (groot ADR 0109 U4).
+  "task-changed", "platform", "tasks-off", "terminal-full", "ticket",
+  // Open in Browser (groot ADR 0117 HL14 HL15).
+  "not-html", "declined",
+  // Source Control's Discard (groot ruling scm-row-menus SR3 SR5).
+  "git-filter", "restore-failed",
+  // Live Server (groot ADR 0122 HL28 HL30).
+  "broad", "limit",
 ]);
+
+// groot ruling R262: main narrows a setgid or sticky folder now, so it no longer answers "special".
+export type MakePrivateRepair = "admin" | "root" | "other" | "still-shared" | "server";
+const WIRE_REPAIRS = new Set<unknown>(["admin", "root", "other", "still-shared", "server"]);
 
 /** The node's own word for a save over a file that changed: not an error, a choice for the person.
  *  A delete main's box was asking about answers it too, when the item changed meanwhile. */
@@ -59,14 +73,22 @@ export interface NodeFsClient {
   request(op: string, fields: Record<string, unknown>): Promise<Record<string, unknown>>;
   onWatch(id: number, listener: (message: WatchMessage) => void): () => void;
   onRootsChanged(listener: () => void): () => void;
+  /** Main's live servers changed (groot ADR 0122); absent where no server can run. */
+  onServesChanged?(listener: () => void): () => void;
   close(): void;
 }
 
 /** A wire error code as the VFS taxonomy; an unknown code is Io, never trusted as-is. A `why` from
  *  the closed set becomes the error's detail; any other is dropped. */
-export function wireError(code: unknown, why?: unknown): Error {
+export function wireError(code: unknown, why?: unknown, repair?: unknown): Error {
   if (code === "Conflict") return new DiskConflict();
-  return fsError(WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io", undefined, WIRE_WHYS.has(why) ? (why as string) : undefined);
+  const error = fsError(
+    WIRE_ERRORS.has(code as FsErrorCode) ? (code as FsErrorCode) : "Io",
+    undefined,
+    WIRE_WHYS.has(why) ? (why as string) : undefined,
+  );
+  if (WIRE_REPAIRS.has(repair)) return Object.assign(error, { repair: repair as MakePrivateRepair });
+  return error;
 }
 
 export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
@@ -111,7 +133,7 @@ export function createNodeFsClient(deps: NodeFsDeps): NodeFsClient {
     if (!waiter) return;
     pending.delete(message.id as number);
     if (message.ok === true) waiter.resolve(message);
-    else waiter.reject(wireError(message.error, message.why));
+    else waiter.reject(wireError(message.error, message.why, message.repair));
   }
 
   function connect(): void {

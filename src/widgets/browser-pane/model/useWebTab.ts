@@ -51,7 +51,7 @@ function openTyped(backend: BrowserBackend, tabId: string, text: string): Promis
 export function useWebTab(tab: WebTabRef & { title?: string }, backend: BrowserBackend = browserBackend()): WebTab {
   const state = useBackendState(backend, tab.tabId);
   const [intent] = useState(() => webTabIntent(tab.tabId));
-  const [requested, setRequested] = useState(() => ((intent === "load" || intent === "preview") && Boolean(tab.url)) || isSearchIntent(intent));
+  const [requested, setRequested] = useState(() => ((intent === "load" || intent === "preview" || intent === "live-preview") && Boolean(tab.url || tab.appId)) || isSearchIntent(intent));
   const [refusal, setRefusal] = useState<string | null>(null);
   const wantsAddress = intent === "address";
   // The address at first mount: a later change is the page navigating, not a reason to open.
@@ -66,14 +66,14 @@ export function useWebTab(tab: WebTabRef & { title?: string }, backend: BrowserB
   }, []);
   const open = useCallback(async (text: string) => {
     setRequested(true);
-    return settle(await openTyped(backend, tab.tabId, text));
-  }, [backend, tab.tabId, settle]);
+    return settle(await (tab.appId ? backend.openApp(tab.tabId, tab.appId) : openTyped(backend, tab.tabId, text)));
+  }, [backend, tab.tabId, tab.appId, settle]);
   // The intent is read again here, not taken from state: it is forgotten on the first run, so a
   // second mount of the same tab (StrictMode, a pane remount) does not open the page twice.
   useEffect(() => {
     ensureClosedWebTabWatch();
-    void startWebTab(backend, { tabId: tab.tabId, url: startUrl }, webTabIntent(tab.tabId))?.then(settle);
+    void startWebTab(backend, { tabId: tab.tabId, url: startUrl, appId: tab.appId }, webTabIntent(tab.tabId))?.then(settle);
     forgetWebTabIntent(tab.tabId);
-  }, [backend, tab.tabId, startUrl, settle]);
+  }, [backend, tab.tabId, tab.appId, startUrl, settle]);
   return { state, view: paneView({ state, url: tab.url, requested }), refusal, wantsAddress, open };
 }

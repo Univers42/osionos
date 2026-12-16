@@ -7,11 +7,12 @@ import { Button } from "@osionos/ui/atoms/Button";
 import { isFsError } from "../features/ide/vfs/errors";
 import { DiskConflict } from "../features/ide/vfs/nodeFsClient";
 import { refusalLine } from "./diskRefusals";
+import { isOsRefusal } from "./fileWritable";
 
-export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "locked" | "gone" | "deleted" | "failed";
+export type SaveState = "saved" | "saving" | "conflict" | "readOnly" | "osReadOnly" | "locked" | "gone" | "deleted" | "failed";
 
 export const SAVE_WORDS: Record<SaveState, string> = {
-  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
+  saved: "Saved", saving: "Saving…", conflict: "Changed on this computer", readOnly: "Read-only folder", osReadOnly: "Read-only file", locked: "Read-only folder", gone: "Folder removed", deleted: "File deleted", failed: "Could not save",
 };
 
 // The reasons main gives that no "Allow edits…" can lift (writes contract): the folder is locked and
@@ -24,9 +25,10 @@ export function lockedLine(error: unknown): string | null {
   return refusalLine("save", error) ?? null;
 }
 
-/** What a refused save shows: the conflict choice, main's lock, the "Allow edits…" step, or a failure. */
+/** What a refused save shows: the conflict choice, the OS's own refusal, main's lock, the "Allow edits…" step, or a failure. */
 export function saveStateOf(error: unknown): SaveState {
   if (error instanceof DiskConflict) return "conflict";
+  if (isOsRefusal(error)) return "osReadOnly";
   if (lockedLine(error) !== null) return "locked";
   return isFsError(error) && error.code === "ReadOnly" ? "readOnly" : "failed";
 }
@@ -59,10 +61,10 @@ const Bar: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   </div>
 );
 
-type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void };
+type NoticeProps = { state: SaveState; refusal?: string; onKeepMine(): void; onTakeDisk(): void; onAllowEdits(): void; onMakeWritable?: () => void; onMakePrivate?: () => void };
 
 /** `refusal`: the locking line from `lockedLine`, shown while `state` is "locked". */
-export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits }) => {
+export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, onTakeDisk, onAllowEdits, onMakeWritable, onMakePrivate }) => {
   if (state === "conflict") {
     return (
       <Bar>
@@ -80,10 +82,19 @@ export const SaveNotice: React.FC<NoticeProps> = ({ state, refusal, onKeepMine, 
       </Bar>
     );
   }
+  if (state === "osReadOnly") {
+    return (
+      <Bar>
+        <span className="min-w-0 flex-1">Your system does not let you change this file. Your changes are not saved.</span>
+        {onMakeWritable && <Button size="sm" onClick={onMakeWritable}>Make writable…</Button>}
+      </Bar>
+    );
+  }
   if (state === "locked") {
     return (
       <Bar>
         <span className="min-w-0 flex-1">{refusal ?? "This folder is read-only here."} Your changes are not saved.</span>
+        {onMakePrivate && <Button size="sm" onClick={onMakePrivate}>Make private…</Button>}
       </Bar>
     );
   }

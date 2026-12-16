@@ -52,3 +52,25 @@ test("the launcher's AI guess and its settings are served by main (ADR 0114 LS34
   assert.equal(servedLocally("PUT", "/api/ai/local/guess/settings"), true);
   assert.equal(servedLocally("GET", "/api/ai/local/guess"), false);
 });
+
+test("ASAP Local serves the userspace marketplace routes only (AO13, AO23)", () => {
+  const ID = "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b";
+  assert.equal(servedLocally("GET", "/api/marketplace/apps"), true);
+  assert.equal(servedLocally("POST", "/api/marketplace/apps"), true);
+  assert.equal(servedLocally("GET", `/api/marketplace/apps/${ID}`), true);
+  assert.equal(servedLocally("PATCH", `/api/marketplace/apps/${ID}`), true);
+  assert.equal(servedLocally("DELETE", `/api/marketplace/apps/${ID}`), true);
+  assert.equal(servedLocally("GET", "/api/marketplace/installed"), true);
+  assert.equal(servedLocally("POST", "/api/marketplace/installed"), true);
+  assert.equal(servedLocally("POST", "/api/marketplace/publish"), false);
+  assert.equal(servedLocally("GET", "/api/marketplace/header-template"), false);
+  assert.equal(servedLocally("GET", "/api/marketplace/workspaces/w1/apps"), false);
+  assert.equal(servedLocally("GET", "/api/marketplace/apps/a/b"), false);
+});
+
+test("the Second Brain's graph is read from the workspace folders, by the bridge's two routes", () => {
+  assert.equal(servedLocally("GET", "/api/graph/pages"), true);
+  assert.equal(servedLocally("GET", "/api/graph/data"), true);
+  assert.equal(servedLocally("POST", "/api/graph/pages"), false);
+  assert.equal(servedLocally("GET", "/api/graph/neighbors"), false);
+});

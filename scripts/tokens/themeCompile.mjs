@@ -24,5 +24,9 @@ export function compileThemeDoc(doc) {
   for (const group of THEME_GROUPS) {
     for (const [key, value] of Object.entries(doc[group] ?? {})) vars[`--osio-${key}`] = scaleCorner(key, value);
   }
+  // The liquid-glass canvas paints its own corner lights; a theme's backdrop must win there too,
+  // so the backdrop also feeds --osio-glass-lights (liquid-glass-surfaces.css). "none" refuses the
+  // backdrop in both materials; a theme that sets no backdrop leaves the corner lights' fallback.
+  if (vars["--osio-canvas-backdrop"] !== undefined) vars["--osio-glass-lights"] = vars["--osio-canvas-backdrop"];
   return { ...(doc.base ? { base: doc.base } : {}), ...(doc.palette ? { palette: doc.palette } : {}), vars };
 }

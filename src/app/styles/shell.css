@@ -242,11 +242,15 @@ body[data-pane-resizing] [data-osio-pane] {
 
 /* The desktop window has no system title bar (frame: false), so the top bar is
    what the user drags it by. Its controls must stay clickable: a drag region
-   swallows clicks on everything inside it that is not no-drag. */
+   swallows real mouse clicks on everything inside it that is not no-drag (the
+   owner's Mac 0.6.81: panel options took keys but every click moved the window).
+   Floating layers portal outside the bar yet paint over its strip (the one-bar
+   launcher panel, the title menus' glass popup), so the roles and layers carry
+   no-drag wherever they are; the bar's empty background stays draggable. */
 [data-window-drag] {
   -webkit-app-region: drag;
 }
-[data-window-drag] :is(button, a, input, select, textarea, [role="button"], [role="menuitem"], [role="combobox"], [tabindex]) {
+:is(button, a, input, select, textarea, label, [contenteditable], [tabindex], [role="button"], [role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="combobox"], [role="option"], [role="listbox"], [role="menu"], [role="dialog"], [role="tab"], [data-glass-popup], .osio-launcher-panel) {
   -webkit-app-region: no-drag;
 }
 

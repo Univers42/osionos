@@ -33,3 +33,9 @@ test("every tree's toolbar offers New file, New folder, Collapse all and Refresh
     for (const name of ["New file", "New folder", "Collapse all", "Refresh"]) assert.ok(labels.includes(name), `${name} in ${labels.join(", ")}`);
   }
 });
+
+test("a tree with an area menu keeps an empty strip below its rows, so a right-click always finds blank space", () => {
+  const html = (onAreaMenu?: () => void) => renderToString(React.createElement(WorkspaceExplorer, { ops: OPS, onOpen: () => undefined, plainFiles: true, ...(onAreaMenu ? { onAreaMenu } : {}) }));
+  assert.match(html(() => undefined), /data-explorer-area-strip/);
+  assert.doesNotMatch(html(), /data-explorer-area-strip/);
+});

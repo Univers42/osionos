@@ -5,7 +5,10 @@
 // An alias may point at another alias. That is deliberate where two names must
 // never drift apart: the Update button and links are the accent.
 
+import { hexToOklch } from "./oklch.mjs";
+import { PALETTES } from "./palettes.mjs";
 import { modeTokens, pinsOf } from "./ramps.mjs";
+import { LOW_COLOUR_CHROMA, meanSyntaxChroma, quietSyntax, syntaxTokens } from "./syntax.mjs";
 
 export const ALIASES = {
   "--osio-bg-canvas": "--osio-n-0",
@@ -81,11 +84,30 @@ export function resolveTokens(tokens, aliasPins = {}) {
   return resolved;
 }
 
-/** The pins of `palette` for `mode` that name an alias rather than a generated token. */
+/** The pins of `palette` for `mode` that name an alias rather than a generated token.
+ *  A palette whose own syntax set reads as grey (mean chroma under the floor) gets
+ *  the quiet coloured set for Theme, so code keeps its colours in a monochrome UI;
+ *  its grey syntax pins give way to it (they stay the Monochrome choice, syntax.mjs),
+ *  while a pin that is itself coloured keeps its colour. */
 export function aliasPinsOf(palette, mode) {
   const generated = modeTokens(palette, mode);
-  return Object.fromEntries(Object.entries(pinsOf(palette, mode)).filter(([name]) => !(name in generated)));
+  const explicit = Object.fromEntries(Object.entries(pinsOf(palette, mode)).filter(([name]) => !(name in generated)));
+  const resolved = resolveTokens(generated, explicit);
+  if (meanSyntaxChroma(resolved) >= LOW_COLOUR_CHROMA) return explicit;
+  const grounds = [resolved["--osio-bg-surface"], resolved["--osio-bg-subtle"]];
+  const kept = Object.fromEntries(Object.entries(explicit).filter(([name, value]) =>
+    !name.startsWith("--osio-syntax-") || hexToOklch(value).c >= LOW_COLOUR_CHROMA));
+  return { ...syntaxTokens(quietSyntax(mode, grounds)), ...kept };
 }
 
 /** Every token and alias of `palette` in `mode`, resolved to its literal value. */
 export const resolvedTokens = (palette, mode) => resolveTokens(modeTokens(palette, mode), aliasPinsOf(palette, mode));
+
+/** Every palette's code grounds in `mode` — the surface the editor paints and the
+ *  subtle fill the page code block paints — what a shared syntax set must read on. */
+export function allCodeGrounds(mode) {
+  return PALETTES.flatMap((palette) => {
+    const tokens = resolvedTokens(palette, mode);
+    return [tokens["--osio-bg-surface"], tokens["--osio-bg-subtle"]];
+  });
+}

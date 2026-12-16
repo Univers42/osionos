@@ -50,7 +50,7 @@ describe('custom app create', () => {
 			assert.equal(row.visibility, 'private');
 			assert.equal(valueOf(row, 'custom'), true);
 			assert.equal(valueOf(row, 'launchKind'), 'external');
-			assert.equal(valueOf(row, 'launchUrl'), 'https://192.168.1.1:8443/');
+			assert.equal(valueOf(row, 'launchUrl'), 'http://192.168.1.1:8443/');
 		});
 	});
 
