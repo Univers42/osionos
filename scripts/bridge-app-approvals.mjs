@@ -27,7 +27,8 @@
  * An approval is for an address, not for an app: the row keeps a digest of the address list that
  * was approved, and an app whose address has changed since reads as pending again for everyone,
  * whatever the stored state says (AO52). No write path has to remember to reset anything for
- * members to stop being sent to the new address.
+ * members to stop being sent to the new address; the two paths that write an app row still call
+ * resetApprovalsOnAddressChange, so the stored row and the audit trail say it too.
  *
  * Every request, decision and removal is audited before it is written, refusals included (AO56).
  *
@@ -43,7 +44,7 @@ import { accountError, callerSession, clientMetaOf, readBody, respondWithError }
 import { writeAudit } from './bridge-guard.mjs';
 import { decodeCursor, inFilter, keyset, pageOf } from './bridge-paging.mjs';
 import { MARKETPLACE_WORKSPACE_ID } from './bridge-page-read.mjs';
-import { appAddressKey, isCustomAppProperties, normalizeAppAddress } from './bridge-custom-app-rules.mjs';
+import { appAddressChanged, appAddressKey, isCustomAppProperties, normalizeAppAddress } from './bridge-custom-app-rules.mjs';
 import { APPROVAL_STATES, approvalAccess, decidedState, visibleStates, workspaceRoleOf } from './bridge-app-approval-rules.mjs';
 
 const ROUTE = /^\/api\/workspaces\/([0-9a-f-]{36})\/apps(?:\/([0-9a-f-]{36})(\/decision|\/launch)?)?$/i;
@@ -202,6 +203,28 @@ async function unshare(ctx, service, session, request, workspaceId, appId, respo
 	await audit(ctx, session, request, 'apps.approval.remove', { workspaceId, appId, from: row.state, to: null });
 	await service.del(`${TABLE}?${inScope(workspaceId)}&app_id=eq.${appId}`, { prefer: 'return=minimal' });
 	return ctx.reply(response, 200, { ok: true, removed: true });
+}
+
+/**
+ * The stored half of AO52: an app whose address is about to change goes back to pending in every
+ * scope that had approved it, one audit row per scope written first (AO56). Members already lose
+ * the app through effectiveState; this makes the queue and the record say why. Called by the two
+ * paths that write an app row, before they write: a change that cannot be audited is not made.
+ * Answers how many approvals were reset.
+ */
+export async function resetApprovalsOnAddressChange({ pg, config, env = process.env }, { session, request, app, nextProperties }) {
+	if (!appApprovalsEnabled(env) || !Array.isArray(nextProperties) || !isCustomAppProperties(app?.properties)) return 0;
+	if (!appAddressChanged(app.properties, nextProperties)) return 0;
+	const service = pg.asService();
+	const found = await service.get(`${TABLE}?app_id=eq.${app.id}&state=eq.approved&select=scope_kind,scope_id`);
+	const approved = Array.isArray(found) ? found : [];
+	if (approved.length === 0) return 0;
+	const meta = clientMetaOf(request, config);
+	for (const row of approved) {
+		await writeAudit(pg, { session, meta, eventType: 'apps.approval.reset', details: { scopeKind: row.scope_kind, scopeId: row.scope_id, appId: app.id, from: 'approved', to: 'pending', reason: 'address_changed' } });
+	}
+	await service.patch(`${TABLE}?app_id=eq.${app.id}&state=eq.approved`, PENDING, { prefer: 'return=minimal' });
+	return approved.length;
 }
 
 function dispatch(ctx, service, session, request, url, match, response) {

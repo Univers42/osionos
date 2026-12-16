@@ -48,7 +48,8 @@ const prop = (key, value) => ({ key, label: key, type: 'text', value });
 const customProps = (url) => [prop('custom', true), prop('launchKind', 'external'), prop('launchUrl', url)];
 const app = (id, owner, url, extra = {}) => ({
 	id, workspace_id: MARKETPLACE_WORKSPACE_ID, owner_id: owner, visibility: 'private', title: `app ${id.slice(7, 8)}`, icon: null,
-	surface: 'app', properties: customProps(url), content: [], archived_at: null, ...extra,
+	surface: 'app', properties: customProps(url), content: [], collaborators: [], archived_at: null,
+	created_at: '2026-12-01T00:00:00.000Z', updated_at: '2026-12-01T00:00:00.000Z', ...extra,
 });
 const member = (user, role) => ({ workspace_id: WS, user_id: user, role, permissions: ['read'] });
 const approval = (id, state, at, extra = {}) => ({
@@ -80,16 +81,19 @@ function world() {
 // The mock compares a quoted cursor value with its quotes on; real PostgREST unquotes it.
 const unquoteKeysetCursor = (fetchImpl) => (url, init) => fetchImpl(String(url).replace(/or=\([^&]*\)/, (found) => found.replaceAll('%22', '')), init);
 
-/** One call against a fresh bridge. `seed` may be a world the test already shaped. */
-async function call(actor, method, path, { body, seed = world(), id = WS, server = ON, failWhen } = {}) {
+/** One request against a fresh bridge. `seed` may be a world the test already shaped. */
+async function request(actor, method, route, { body, seed = world(), server = ON, failWhen } = {}) {
 	const mock = createPostgrestMock(seed, failWhen ? { failWhen } : {});
 	const result = await withBridge(config, unquoteKeysetCursor(mock.fetchImpl), async (base) => {
-		const response = await fetch(`${base}/api/workspaces/${id}/apps${path}`, { method, headers: actors[actor], body: body === undefined ? undefined : JSON.stringify(body) });
+		const response = await fetch(`${base}${route}`, { method, headers: actors[actor], body: body === undefined ? undefined : JSON.stringify(body) });
 		const text = await response.text();
 		return { status: response.status, text, body: text ? JSON.parse(text) : null };
 	}, server);
 	return { ...result, mock };
 }
+
+/** One call to the approval routes of a workspace. */
+const call = (actor, method, path, { id = WS, ...options } = {}) => request(actor, method, `/api/workspaces/${id}/apps${path}`, options);
 
 const rowsOf = (mock) => mock.rows('osionos_app_approvals');
 const rowOf = (mock, id, scope = WS) => rowsOf(mock).find((row) => row.app_id === id && row.scope_id === scope);
@@ -259,6 +263,64 @@ describe('an approval is for an address (AO52)', () => {
 		const after = { ...seed, osionos_app_approvals: rowsOf(decided.mock) };
 		const launch = await call('viewer', 'GET', `/${APPROVED}/launch`, { seed: after });
 		assert.deepEqual([launch.status, launch.body.url], [200, 'http://10.0.0.9/']);
+	});
+});
+
+describe('the owner changes the address of an approved app (AO52, AO56)', () => {
+	// The two paths that write an app row: its own route, and the generic page update.
+	const WRITES = [['the app route', `/api/marketplace/apps/${APPROVED}`], ['the page route', `/api/pages/${APPROVED}`]];
+	const moved = { properties: customProps('https://elsewhere.example/') };
+	const writesOf = (mock) => mock.calls.filter((entry) => entry.method !== 'GET').map((entry) => entry.table);
+	const elsewhere = () => {
+		const seed = world();
+		seed.osionos_workspace_members.push({ ...member(EDITOR, 'editor'), workspace_id: OTHER_WS });
+		seed.osionos_app_approvals.push({ ...approval(APPROVED, 'approved', '2026-12-01T00:00:04.000000+00:00'), scope_id: OTHER_WS });
+		return seed;
+	};
+
+	for (const [name, route] of WRITES) {
+		it(`${name}: every workspace that approved it has it pending again, each audited before the address is written`, async () => {
+			const result = await request('editor', 'PATCH', route, { body: moved, seed: elsewhere() });
+			assert.equal(result.status, 200, result.text);
+			for (const scope of [WS, OTHER_WS]) {
+				const row = rowOf(result.mock, APPROVED, scope);
+				assert.deepEqual([row.state, row.decided_by, row.decided_at, row.approved_address_digest], ['pending', null, null, null], scope);
+			}
+			const events = result.mock.rows('osionos_bridge_audit_events');
+			assert.deepEqual(events.map((row) => [row.event_type, row.actor_id, row.details.scopeId, row.details.appId, row.details.from, row.details.to]).sort(),
+				[WS, OTHER_WS].map((scope) => ['apps.approval.reset', EDITOR, scope, APPROVED, 'approved', 'pending']).sort());
+			assert.deepEqual(writesOf(result.mock), ['osionos_bridge_audit_events', 'osionos_bridge_audit_events', 'osionos_app_approvals', 'osionos_pages']);
+			assert.equal(rowOf(result.mock, PENDING).state, 'pending');
+			assert.equal(rowOf(result.mock, REFUSED).state, 'refused');
+		});
+
+		it(`${name}: an edit that keeps the address resets nothing`, async () => {
+			const result = await request('editor', 'PATCH', route, { body: { title: 'Renamed', properties: customProps('https://app2.example/') } });
+			assert.equal(result.status, 200, result.text);
+			assert.equal(rowOf(result.mock, APPROVED).state, 'approved');
+			assert.deepEqual(audits(result.mock), []);
+		});
+
+		it(`${name}: no audit row, no new address`, async () => {
+			const failWhen = (entry) => (entry.table === 'osionos_bridge_audit_events' ? { status: 500, body: { message: 'down' } } : null);
+			const result = await request('editor', 'PATCH', route, { body: moved, failWhen });
+			assert.equal(result.status, 503, result.text);
+			assert.equal(rowOf(result.mock, APPROVED).state, 'approved');
+			assert.deepEqual(result.mock.rows('osionos_pages').find((row) => row.id === APPROVED).properties, customProps('https://app2.example/'));
+		});
+
+		it(`${name}: with the flag off the address changes and the approvals table is never asked`, async () => {
+			const result = await request('editor', 'PATCH', route, { body: moved, server: {} });
+			assert.equal(result.status, 200, result.text);
+			assert.equal(result.mock.calls.filter((entry) => entry.table === 'osionos_app_approvals').length, 0);
+		});
+	}
+
+	it('an app nobody approved costs one read and no write', async () => {
+		const result = await request('editor', 'PATCH', `/api/marketplace/apps/${MINE}`, { body: moved });
+		assert.equal(result.status, 200, result.text);
+		assert.deepEqual(result.mock.calls.filter((entry) => entry.table === 'osionos_app_approvals').map((entry) => entry.method), ['GET']);
+		assert.deepEqual(audits(result.mock), []);
 	});
 });
 
