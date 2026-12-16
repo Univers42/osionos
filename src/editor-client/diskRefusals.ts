@@ -21,6 +21,7 @@ const REFUSALS: Readonly<Record<string, string>> = {
   "Unsupported:name": "That machine takes names of plain text up to 255 bytes, and this one is not.",
   "ReadOnly:server-read-only": "That machine only lets this key read. Give the key write access there to edit.",
   "Unsupported:machine": "This folder is on another machine, so there is nothing on this computer to reveal, copy the path of or open a terminal in.",
+  "PermissionDenied:link-outside": "This link points outside the folder, so ASAP does not follow it.",
   "PermissionDenied:unsafe-name": "This name holds a control character, so ASAP will not copy it as a path.",
 
   "move:AlreadyExists": "That folder already has something with this name.",

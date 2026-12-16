@@ -16,6 +16,8 @@ const WIRE_WHYS = new Set<unknown>([
   "no-trash", "link", "git", "page", "too-large", "shared-path", "not-yours", "unsafe-rename",
   "no-atomic-replace", "name", "server-read-only", "machine", "unsafe-name", "cannot-repair",
   "not-previewable", "machine-root", "no-web-tab", "busy", "private", "os",
+  // A link whose target is outside its root (groot #264).
+  "link-outside",
   // Source Control (groot ADR 0109 U3).
   "not-a-repo", "git-missing", "git-failed", "timeout", "git-identity", "read-only", "git-off",
   // Run panel (groot ADR 0109 U4).
