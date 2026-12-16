@@ -19,7 +19,7 @@ export { SNAPSHOT_LIMIT, appSnapshots, createSnapshotStore, useAppSnapshot } fro
 export type { SnapshotDeps, SnapshotStore } from "./appSnapshots";
 export type { BrowserAction, BrowserBackend, BrowserChord, BrowserProblem, BrowserState, ChordEvent, DesktopBrowserBridge, OpenResult, PreviewFileEvent, PreviewOptions, ProblemKind } from "./browserBackend";
 export { createWebBackend } from "./webBackend";
-export { lastBrowserState } from "./lastBrowserState";
+export { PAUSED_LABEL, isBrowserPaused, lastBrowserState, useBrowserPaused, watchBrowserState } from "./lastBrowserState";
 export { SEARCH_ENGINES, isFixedSearchEngine, searchEngineHost } from "./searchEngines";
 export type { SearchEngine, WebSearchOffer } from "./searchEngines";
 export { allowSearchTemplate, chooseSearchEngine, chosenSearchEngine, currentWebSearch, typedSearchTemplate } from "./searchEngineChoice";

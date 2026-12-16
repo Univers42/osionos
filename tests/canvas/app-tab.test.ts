@@ -7,13 +7,16 @@ import "./support/memory-local-storage.ts";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { appTabsAvailable, chooseBrowserBackend, createSnapshotStore, createWebBackend, webTabIntent, type BrowserBackend, type DesktopBrowserBridge, type SnapshotDeps } from "@/shared/lib/webTab";
+import { PAUSED_LABEL, appTabsAvailable, chooseBrowserBackend, createSnapshotStore, createWebBackend, isBrowserPaused, watchBrowserState, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type SnapshotDeps } from "@/shared/lib/webTab";
+import type { PageEntry } from "@/entities/page";
+import { AppTile } from "@/widgets/apps-desktop/ui/AppTile";
 import { openRefusalMessage, paneView, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
 import { DiscardedApp } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { NativePageSlot } from "@/widgets/browser-pane/ui/NativePageSlot";
 import { useWorkspaceLayout } from "@/widgets/workspace-grid";
 import { collectPanes } from "@/widgets/workspace-grid/model/layoutTree";
+import { TabButton } from "@/widgets/workspace-grid/ui/TabButton";
 import { appTabId, openAppTab } from "@/widgets/workspace-grid/model/webTabActions";
 
 const APP = "00000000-0000-4000-8000-000000000001";
@@ -140,4 +143,40 @@ test("the slot of an app's view shows the app's picture while the view is taken 
   const backend = { place: () => undefined, act: () => undefined };
   assert.match(renderToStaticMarkup(React.createElement(NativePageSlot, { tabId: "t1", title: "CRM", backend, picture: "blob:1" })), /background-image:url\(&quot;blob:1&quot;\)/u);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(NativePageSlot, { tabId: "t1", title: "CRM", backend })), /background-image/u);
+});
+
+test("AO37: a frozen app's tab says Paused, no updates, and only that tab's readers are woken", () => {
+  let report: (state: BrowserState) => void = () => undefined;
+  const backend = chooseBrowserBackend({ osionosDesktop: { browser: bridge({ onState: (listener) => { report = listener; return () => undefined; } }) } });
+  const tabId = appTabId(APP);
+  const woken: string[] = [];
+  const stop = watchBrowserState(tabId, () => woken.push("app"));
+  const stopOther = watchBrowserState("tab-other", () => woken.push("other"));
+  const state: BrowserState = { tabId, url: "http://192.168.1.5:3000/", title: "CRM", loading: false, canGoBack: false, canGoForward: false, live: true, problem: null };
+  const tab = { tabId, pageId: `__web__:${tabId}`, workspaceId: "", kind: "browser" as const, title: "CRM", appId: APP };
+  const strip = () => renderToStaticMarkup(React.createElement(TabButton, { tab, paneId: "pane", active: false, onSelect: () => undefined, onClose: () => undefined }));
+
+  report(state);
+  assert.equal(isBrowserPaused(tabId), false);
+  assert.ok(!strip().includes(PAUSED_LABEL), "a running app's tab says nothing");
+
+  report({ ...state, paused: true });
+  assert.equal(isBrowserPaused(tabId), true);
+  assert.ok(strip().includes(`title="CRM: ${PAUSED_LABEL}"`));
+  assert.ok(strip().includes(`<span class="sr-only">${PAUSED_LABEL}</span>`));
+
+  backend.close(tabId);
+  assert.equal(isBrowserPaused(tabId), false, "a closed tab is not paused");
+  assert.deepEqual(woken, ["app", "app", "app"]);
+
+  stop();
+  stopOther();
+  report({ ...state, paused: true });
+  assert.deepEqual(woken, ["app", "app", "app"], "a reader that left is not called");
+
+  const prop = (key: string, value: unknown) => ({ key, label: key, type: "text", value });
+  const app = { _id: APP, title: "CRM", properties: [prop("custom", true), prop("launchUrl", "https://crm.example/")] } as unknown as PageEntry;
+  const tile = renderToStaticMarkup(React.createElement(AppTile, { app, shelf: "private", onDetails: () => undefined }));
+  assert.ok(tile.includes(`title="CRM: ${PAUSED_LABEL}"`), "the tile says so too");
+  backend.close(tabId);
 });

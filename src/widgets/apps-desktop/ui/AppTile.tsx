@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Pause } from "lucide-react";
 
 import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import type { PageEntry } from "@/entities/page";
@@ -20,6 +20,8 @@ import { APP_HEALTH_LABEL, useAppHealth } from "@/features/marketplace/model/app
 import { customAppLink } from "@/features/marketplace/model/customApp";
 import { launchApp } from "@/features/marketplace/model/marketplaceActions";
 import { AppHealthDot } from "@/features/marketplace/ui/AppHealthDot";
+import { PAUSED_LABEL, useBrowserPaused } from "@/shared/lib/webTab";
+import { appTabId } from "@/widgets/workspace-grid/model/webTabActions";
 
 import { openPrivateApp } from "../model/openPrivateApp";
 
@@ -58,12 +60,15 @@ const FACE = "flex w-full flex-col items-center gap-1.5 rounded-lg px-1 py-2 tex
 export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
   const health = useAppHealth(app._id);
   const link = shelf === "private" ? customAppLink(app) : null;
-  const note = shelf === "public" ? "Get" : shelf === "private" && !link ? "Address no longer opens" : health ? APP_HEALTH_LABEL[health] : null;
+  const paused = useBrowserPaused(appTabId(app._id));
+  const word = shelf === "public" ? "Get" : shelf === "private" && !link ? "Address no longer opens" : health ? APP_HEALTH_LABEL[health] : null;
+  const note = paused ? [word, PAUSED_LABEL].filter(Boolean).join(". ") : word;
   const face = (
     <>
       <span className="relative">
         <AppIcon app={app} />
         {health ? <AppHealthDot state={health} className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 ring-2 ring-[var(--osio-bg-page)]" /> : null}
+        {paused ? <span aria-hidden="true" className="absolute -left-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--osio-bg-page)] text-[var(--osio-fg-muted)] ring-1 ring-[var(--osio-border-default)]"><Pause size={9} /></span> : null}
       </span>
       <span className="line-clamp-2 w-full break-words text-xs leading-tight text-[var(--osio-fg-default)]">{app.title}</span>
       {note ? <span className={shelf === "public" ? "text-3xs font-semibold uppercase text-[var(--osio-accent-text)]" : "sr-only"}>{note}</span> : null}
