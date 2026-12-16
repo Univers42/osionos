@@ -1,0 +1,18 @@
+Material Icon Theme — vendored for the Modern file-icon pack (FI-19).
+Source: https://github.com/material-extensions/vscode-material-icon-theme
+Pinned commit: 8d12ab25bf8ba6ba0de82496c8e0462f3538875c (fetched 2026-12-15).
+Licence: MIT, verbatim in LICENSE beside this file.
+Regenerate: node scripts/generate-file-icons.mjs (see the script header).
+
+Vendored: 1134 SVGs (only the kinds the tables reference), the generated
+kind tables, open-folder variants (Material's canonical open path replaces the #folder
+path) and colour clones (see the Caveat in the generator: an approximation of upstream).
+Skipped: icon-pack-gated definitions (enabledFor), light/highContrast variants (the base
+SVG serves both themes; mono and forced-colors cover contrast, FI-10), root-folder icons.
+
+Per-file licence scan (rg -il 'licen|copyright' over the vendored SVGs):
+  no per-file licence or copyright notes found.
+
+Brand logos identify file formats only (nominative use, as VS Code and GitHub ship them):
+never in marketing, app branding or store screenshots. A drop-on-request takes a
+one-line override. This is not legal advice; counsel is the owner's call.

@@ -21,18 +21,26 @@ export type ImportResult =
 
 const axisNames = (): (keyof Appearance)[] => Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[];
 
+// fileIcons is the one object-valued axis: two equal choices are one value, not two
+// references, so it compares by its fields (every other axis is a string or number).
+function axisChanged(appearance: Appearance, key: keyof Appearance): boolean {
+  if (key !== "fileIcons") return appearance[key] !== DEFAULT_APPEARANCE[key];
+  const { pack, variant } = appearance.fileIcons;
+  return pack !== DEFAULT_APPEARANCE.fileIcons.pack || variant !== DEFAULT_APPEARANCE.fileIcons.variant;
+}
+
 /** Only the keys of `appearance` whose value is not the default. */
 export function diffFromDefault(appearance: Appearance): Partial<Appearance> {
   const changed: Record<string, unknown> = {};
   for (const key of axisNames()) {
-    if (appearance[key] !== DEFAULT_APPEARANCE[key]) changed[key] = appearance[key];
+    if (axisChanged(appearance, key)) changed[key] = appearance[key];
   }
   return changed as Partial<Appearance>;
 }
 
 /** Whether any of the given axes is off its default. */
 export function isChanged(appearance: Appearance, keys: readonly (keyof Appearance)[]): boolean {
-  return keys.some((key) => appearance[key] !== DEFAULT_APPEARANCE[key]);
+  return keys.some((key) => axisChanged(appearance, key));
 }
 
 /** The patch that puts the given axes back to their defaults. */
