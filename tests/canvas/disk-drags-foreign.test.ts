@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createDragLedger } from "../../src/editor-client/diskDrags.ts";
+import { createDragLedger, onPageTookDrag, pageTookDrag } from "../../src/editor-client/diskDrags.ts";
 import { fsError } from "../../src/features/ide/vfs/errors.ts";
 import { DRAG_TOKEN_MIME, dropForeign, effectsOf, takesForeign } from "../../src/features/ide/ui/explorerForeignDrops.ts";
 import { EXPLORER_DRAG_MIME, acceptsDragOver, rowDragData } from "../../src/features/ide/ui/WorkspaceExplorerRow.tsx";
@@ -79,6 +79,34 @@ test("MW74: a drag that landed nowhere revokes; one that landed does not", () =>
   const before = source.client.sent.length;
   drags.end("move");
   assert.equal(source.client.sent.length, before);
+});
+
+// ADR 0125 TD-15: a row dropped in a page body; the page's read is the ack.
+test("TD-15: a page's read revokes the token of a drag that landed, whatever its effect, once", () => {
+  for (const effect of ["move", "copy", "link"] as const) {
+    const source = frame();
+    const drags = source.forRoot(ROOT_A);
+    const [[, token]] = rowDragData(drags, "a.txt", undefined, true);
+    drags.end(effect);
+    assert.ok(!source.client.sent.some(({ op }) => op === "dragRevoke"), `${effect}: nothing revoked at dragend`);
+    source.ledger.pageTook();
+    assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } }, effect);
+    source.ledger.pageTook();
+    assert.equal(source.client.sent.filter(({ op }) => op === "dragRevoke").length, 1, `${effect}: revoked once`);
+  }
+});
+
+test("TD-15: the read reaches every mounted ledger, and none after it unmounts", () => {
+  const source = frame();
+  const [[, token]] = rowDragData(source.forRoot(ROOT_A), "a.txt", undefined, true);
+  const stop = onPageTookDrag(source.ledger.pageTook);
+  pageTookDrag();
+  stop();
+  assert.deepEqual(source.client.sent.at(-1), { op: "dragRevoke", fields: { token } });
+  rowDragData(source.forRoot(ROOT_A), "b.txt", undefined, true);
+  const sent = source.client.sent.length;
+  pageTookDrag();
+  assert.equal(source.client.sent.length, sent);
 });
 
 test("MW75: a row dropped back in its own folder moves there and its nonce dies in main", () => {

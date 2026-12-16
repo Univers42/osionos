@@ -19,7 +19,7 @@ import { DesktopRowMenu } from "./DesktopRowMenu";
 import { hostItemsOf } from "./desktopHostActions";
 import { confirmsDeleteInFrame, emptyFoldersCopy, offersHiddenFolders, opensFolderNatively, showsFolderBrowser } from "./desktopSession";
 import { clipKeyHandler, createClipActions } from "./diskClip";
-import { createDragLedger, type DragLedger } from "./diskDrags";
+import { createDragLedger, onPageTookDrag, type DragLedger } from "./diskDrags";
 import { askingToEdit, createDiskOps, tellingMoves, tellingRenames } from "./diskOps";
 import { dotListing } from "./dotFiles";
 import { wordingRefusals } from "./diskRefusals";
@@ -174,6 +174,7 @@ type ViewProps = { session: EditorSession; pickRequests: number; trees: TreesReq
  *  tree saw the person start that drag (LF63), and reaches another frame only through main (MW104). */
 export const ExplorerView: React.FC<ViewProps> = (props) => {
   const [ledger] = React.useState(() => createDragLedger(undefined, props.session.desktop ? props.session.client : undefined));
+  React.useEffect(() => onPageTookDrag(ledger.pageTook), [ledger]);
   return <div data-files-explorer="" className="h-full min-h-0"><Folders {...props} ledger={ledger} /></div>;
 };
 

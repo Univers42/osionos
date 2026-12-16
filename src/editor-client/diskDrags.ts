@@ -19,6 +19,21 @@ export type RootDrops = { edits(): boolean; told(line: string | null): void };
 
 export interface DragLedger {
   forRoot(rootId: string, drops?: RootDrops): ExplorerDrags;
+  /** A page took this document's last drag (ADR 0125 TD-15): its token in main goes before the read. */
+  pageTook(): void;
+}
+
+// The page asks the frame a row came from to read it (EDITOR_DROP_READ): each mounted explorer's
+// ledger hears it here, since the message reaches the frame's root and the ledger lives in the view.
+const pageTakers = new Set<() => void>();
+
+export function pageTookDrag(): void {
+  for (const take of pageTakers) take();
+}
+
+export function onPageTookDrag(take: () => void): () => void {
+  pageTakers.add(take);
+  return () => { pageTakers.delete(take); };
 }
 
 function randomNonce(): string {
@@ -82,11 +97,13 @@ export function createDragLedger(nonce: () => string = randomNonce, client?: Dra
         end(dropEffect) {
           held = null;
           own = null;
+          // A drag that landed keeps its token for a redeem still on the way; the next start, a page's
+          // read (pageTook) or main's 30 s expiry ends it (MW105).
           if (dropEffect === "none") revoke();
-          else shared = null;
         },
         ...(foreign ? { foreign } : {}),
       };
     },
+    pageTook: revoke,
   };
 }
