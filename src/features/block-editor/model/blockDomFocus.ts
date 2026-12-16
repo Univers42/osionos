@@ -50,14 +50,30 @@ function requestVirtualBlockFocus(blockId: string, placement: CaretPlacement) {
  * back to the document when there is no `.osionos-page` ancestor.
  */
 export function paneRootOf(node: Node | null | undefined): ParentNode {
-  const el = node instanceof Element ? node : (node?.parentElement ?? null);
-  return el?.closest<HTMLElement>(".osionos-page") ?? document;
+  return paneOf(node) ?? document;
 }
 
-/** The pane that currently holds the caret — for scoping an imperative focus. */
+function paneOf(node: Node | Element | null | undefined): ParentNode | null {
+  const el = typeof (node as Element | null)?.closest === "function" ? (node as Element) : (node?.parentElement ?? null);
+  return el?.closest<HTMLElement>(".osionos-page") ?? null;
+}
+
+/**
+ * The pane the person acts in, for scoping an imperative focus: the one holding the focused
+ * element, else the one holding the selection's anchor, else the document. The focus decides
+ * first because pressing a button leaves the selection where it was: on a second new page, the
+ * "Click here to start writing" press left it in the first page's tab (kept mounted, hidden), the
+ * new line was looked up there and never focused (asap #298). A focus outside any pane, such as a
+ * menu drawn in a portal, leaves the decision to the selection.
+ */
+export function actingPaneRoot(focused: Element | null, anchor: Node | null, fallback: ParentNode = document): ParentNode {
+  return paneOf(focused) ?? paneOf(anchor) ?? fallback;
+}
+
+/** The pane the person acts in now (actingPaneRoot over the live focus and selection). */
 export function selectionPaneRoot(): ParentNode {
   const sel = globalThis.getSelection?.();
-  return paneRootOf(sel && sel.rangeCount ? sel.anchorNode : null);
+  return actingPaneRoot(document.activeElement, sel && sel.rangeCount ? sel.anchorNode : null);
 }
 
 function resolveEditableBlock(
