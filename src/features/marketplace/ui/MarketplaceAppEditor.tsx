@@ -20,10 +20,13 @@ import type { PageEntry, PagePropertyEntry } from "@/entities/page";
 import { appTabsAvailable } from "@/shared/lib/webTab";
 
 import { APP_KEYS, readAppMeta } from "../model/appMeta";
-import { updateApp, publishApp, removeApp } from "../model/useMarketplaceApps";
+import { saveApp, updateApp, publishApp, removeApp } from "../model/useMarketplaceApps";
 import { normalizeAppAddress } from "../model/customApp";
+import { hostsOf, surfacesProperty, widgetDraft, widgetFromDraft, type WidgetDraft } from "../model/appWidget";
+import { appForbiddenOrigins } from "@/shared/lib/embed";
 import { hasAppHealth } from "../model/appHealth";
 import { AppAddressInfo } from "./AppAddressInfo";
+import { AppWidgetFields } from "./AppWidgetFields";
 import { RemoveAppButton } from "./RemoveAppButton";
 
 const FIELD = "w-full rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]";
@@ -44,12 +47,13 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
     title: app.title, icon: app.icon ?? "icon:box", company: meta.company, website: meta.website,
     description: meta.description, version: meta.version, launchUrl: meta.launchUrl, categories: meta.categories.join(", "), verified: meta.verified,
   });
+  const [widget, setWidget] = useState<WidgetDraft>(() => widgetDraft(meta));
   const [busy, setBusy] = useState(false);
   const [warning, setWarning] = useState<ModerationWarning | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const set = (k: keyof typeof f, v: string | boolean) => setF((p) => ({ ...p, [k]: v }));
 
-  const properties = (): PagePropertyEntry[] => [
+  const properties = (surface?: PagePropertyEntry): PagePropertyEntry[] => [
     { key: APP_KEYS.company, label: "Company", type: "text", value: f.company },
     { key: APP_KEYS.verified, label: "Verified", type: "checkbox", value: f.verified },
     { key: APP_KEYS.website, label: "Website", type: "url", value: f.website },
@@ -62,6 +66,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
     { key: APP_KEYS.launchKind, label: "Launch", type: "text", value: meta.custom ? "external" : "embed" },
     ...(meta.custom ? [{ key: APP_KEYS.custom, label: "Custom", type: "checkbox", value: true } satisfies PagePropertyEntry] : []),
     { key: APP_KEYS.launchUrl, label: "Launch URL", type: "url", value: f.launchUrl },
+    ...(surface ? [surface] : []),
   ];
 
   const save = async () => {
@@ -70,10 +75,22 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
       setFailed(address.message);
       return;
     }
+    // Only a custom app's widget is ruled on and drawn; the address list is the stored one
+    // with the first address as typed, which is what the bridge will compare too.
+    const drawn = meta.custom ? widgetFromDraft(widget, [f.launchUrl, ...meta.endpoints.slice(1).map((endpoint) => endpoint.url)], hostsOf(appForbiddenOrigins())) : null;
+    if (drawn && !drawn.ok) {
+      setFailed(drawn.message);
+      return;
+    }
     setFailed(null);
     setBusy(true);
-    await updateApp(app._id, { title: f.title, icon: f.icon, properties: properties() });
+    const surface = drawn ? surfacesProperty({ window: meta.surfaces.window, widget: drawn.widget }) : undefined;
+    const saved = await saveApp(app._id, { title: f.title, icon: f.icon, properties: properties(surface) });
     setBusy(false);
+    if (!saved.ok) {
+      setFailed(saved.message);
+      return;
+    }
     onSaved();
   };
   // The modal closes ONLY when the app is really published: a warning from L0
@@ -130,6 +147,7 @@ export const MarketplaceAppEditor: React.FC<Props> = ({ app, onClose, onSaved })
         <label className="flex items-center gap-2 text-sm text-[var(--osio-fg-default)]">
           <input name="verified" type="checkbox" checked={f.verified} onChange={(e) => set("verified", e.target.checked)} /> Verified publisher
         </label>
+        {meta.custom ? <AppWidgetFields draft={widget} onChange={setWidget} fieldClass={FIELD} labelClass={LABEL} /> : null}
         {meta.custom && hasAppHealth() ? <AppAddressInfo appId={app._id} /> : null}
         <div className="mt-1 flex items-center justify-between gap-3">
           <span className="text-xs text-[var(--osio-fg-subtle)]">{meta.custom ? "Private — only you see it. Custom apps cannot be published." : meta.published ? "Published — visible to everyone." : "Draft — only you see it until you publish."}</span>
