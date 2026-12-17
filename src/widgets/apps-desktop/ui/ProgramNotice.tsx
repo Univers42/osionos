@@ -17,6 +17,7 @@ import { X } from "lucide-react";
 
 import { Button } from "@osionos/ui/atoms/Button";
 import { IconButton } from "@osionos/ui/atoms/IconButton";
+import { BRAND } from "@/shared/config/brand";
 import { acceptProgramsOffer, dismissProgramNotice, useProgramNotice } from "@/shared/lib/programs/programBridge";
 
 export const ProgramNotice: React.FC = () => {
@@ -25,7 +26,7 @@ export const ProgramNotice: React.FC = () => {
   return (
     <div role="status" className="flex flex-wrap items-center gap-2 px-6 pb-1 text-xs text-[var(--osio-fg-muted)]">
       <span>{notice.text}</span>
-      {notice.offer ? <Button size="sm" onClick={() => void acceptProgramsOffer()}>Open programs inside osionos (beta)</Button> : null}
+      {notice.offer ? <Button size="sm" onClick={() => void acceptProgramsOffer()}>Open programs inside {BRAND.name} (beta)</Button> : null}
       <IconButton label="Dismiss this note" size="xs" tone="muted" onClick={dismissProgramNotice}><X size={12} /></IconButton>
     </div>
   );

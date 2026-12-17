@@ -44,7 +44,7 @@ test("the line says why, offers programs inside by a named button, and is dismis
   assert.match(html, /role="status"/);
   assert.doesNotMatch(html, /aria-live/, "an explicit aria-live would read as a floating layer and hide a program pane");
   assert.match(html, /Kate opened in its own window\./);
-  assert.match(html, /<button[^>]*type="button"[^>]*>Open programs inside osionos \(beta\)<\/button>/);
+  assert.match(html, /<button[^>]*type="button"[^>]*>Open programs inside ASAP \(beta\)<\/button>/);
   assert.match(html, /<button[^>]*aria-label="Dismiss this note"/);
 
   const plain = render({ reason: "wayland", text: "Kate opened in its own window: ASAP cannot hold another program's window on a Wayland session.", offer: false });
@@ -62,7 +62,7 @@ test("the offer's answer: yes says when it takes effect, no quiets it, a closed 
   await acceptProgramsOffer(bridge(async () => ({ ok: true, on: true })));
   const yes = useProgramNotice.getState().notice;
   assert.equal(yes?.offer, false);
-  assert.match(yes?.text ?? "", /^From your next click, a program opens inside osionos/);
+  assert.match(yes?.text ?? "", /^From your next click, a program opens inside ASAP/);
 
   useProgramNotice.setState({ notice: OFFER });
   await acceptProgramsOffer(bridge(async () => ({ ok: true, on: false })));

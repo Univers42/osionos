@@ -15,6 +15,7 @@
 // and a tab by its id; where the program's window is, main alone decides.
 import { create } from "zustand";
 
+import { BRAND } from "@/shared/config/brand";
 import type { ViewRect } from "@/shared/lib/dom/nativeViewSlot";
 
 export type ProgramOpening = { ok: true } | { ok: false; reason: string };
@@ -169,6 +170,6 @@ export function dismissProgramNotice(): void {
  *  the run, a closed box leaves the line as it was. */
 export async function acceptProgramsOffer(bridge: ProgramsBridge | null = programsBridge()): Promise<void> {
   const on = await chooseProgramsInside(bridge);
-  if (on === true) useProgramNotice.setState({ notice: { reason: "on", text: "From your next click, a program opens inside osionos where this desktop can hold it.", offer: false } });
+  if (on === true) useProgramNotice.setState({ notice: { reason: "on", text: `From your next click, a program opens inside ${BRAND.name} where this desktop can hold it.`, offer: false } });
   else if (on === false) dismissProgramNotice();
 }
