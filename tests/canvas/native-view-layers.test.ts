@@ -237,6 +237,20 @@ test("PP9: a menu moved over the slot by a style change alone hides a program pa
   assert.equal(sent.at(-1), null);
 }, true));
 
+// S10 MD15: on macOS the program is its own window over the slot, so the slot's null is what hides
+// it (main hides on a null rect, test/mac-dock.test.js); a box covering the slot must send it, and
+// its close must send the slot back.
+test("MD15: a box covering a program pane sends null at once and the slot back when it closes", () => withFakeDom(({ sent, layers, stepFrame }) => {
+  assert.deepEqual(sent, [SLOT]);
+  let open = true;
+  layers.push(layer(() => (open ? { x: 0, y: 0, width: 1200, height: 900 } : { x: 0, y: 0, width: 0, height: 0 }), "over", "[data-covers-native-views]"));
+  stepFrame();
+  assert.equal(sent.at(-1), null, "the covered program stayed shown");
+  open = false;
+  stepFrame();
+  assert.deepEqual(sent.at(-1), SLOT, "the program did not come back when the box closed");
+}, true));
+
 // F5: the portal walk visits every node portalled outside #root (a long menu is hundreds), once
 // per pane per frame; measured 2.6 ms p95 per frame for four panes over a 500-node menu
 // (tests/e2e/functional/nativeViewSlotCost.spec.mjs). Panes under #root see the same portals.
