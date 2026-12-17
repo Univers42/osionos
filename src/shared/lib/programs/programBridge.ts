@@ -106,7 +106,7 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   not_linux: "ASAP holds programs inside a tab on Linux only.",
   wayland: "ASAP cannot hold another program's window on a Wayland session.",
   not_x11_session: "ASAP holds programs inside a tab on an X11 session only.",
-  no_display: "ASAP found no X11 display to hold it on.",
+  no_display: "ASAP found no X11 display to hold programs on.",
   x11_failed: "ASAP could not reach the X11 display.",
   no_wm: "ASAP found no window manager to work with.",
   wm_not_measured: "ASAP holds programs inside a tab only under KWin, the window manager it was tested with.",
@@ -116,6 +116,31 @@ const OUTSIDE: Readonly<Record<string, string>> = {
 /** Why a program opened in its own window, in words; a reason the page does not know is never shown. */
 export const programOutside = (title: string, reason: string): string =>
   `${title} opened in its own window: ${OUTSIDE[reason] ?? "ASAP cannot hold it inside a tab here."}`;
+
+/** What the Settings switch shows: main's opt-in, and why programs still open outside while it is
+ *  on; "cannot" where this session never holds one, so a switch would change nothing. */
+export type ProgramsInsideState =
+  | { kind: "unknown" }
+  | { kind: "off" }
+  | { kind: "on"; why: string | null }
+  | { kind: "cannot"; why: string };
+
+// Main answers these before it reads the opt-in (desktop-program-views.js loadedFor, chooseOptIn);
+// every other reason but "off" comes after it, so it means on, and outside for now.
+const NEVER_HERE = new Set(["not_linux", "wayland", "not_x11_session", "refused"]);
+const whyOutside = (reason: string): string => OUTSIDE[reason] ?? "ASAP cannot hold programs inside a tab here.";
+
+export function programsInsideState(answer: ProgramAvailability): ProgramsInsideState {
+  if (answer.available) return { kind: "on", why: null };
+  if (answer.reason === "off") return { kind: "off" };
+  if (answer.reason === "") return { kind: "unknown" };
+  if (NEVER_HERE.has(answer.reason)) return { kind: "cannot", why: whyOutside(answer.reason) };
+  return { kind: "on", why: whyOutside(answer.reason) };
+}
+
+/** The switch's state from main; a desktop without the switch is not asked, since nothing shows it. */
+export const readProgramsInside = (bridge: ProgramsBridge): Promise<ProgramsInsideState> =>
+  canChooseProgramsInside(bridge) ? programAvailability(bridge).then(programsInsideState) : Promise.resolve({ kind: "unknown" });
 
 /** The one line the Apps desktop shows after a program opened outside: why, or the offer. */
 export type ProgramNotice = { reason: string; text: string; offer: boolean };
