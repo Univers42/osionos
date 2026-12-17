@@ -24,7 +24,6 @@ export interface ProgramsBridge {
   open(tabId: string, appId: string): Promise<ProgramOpening>;
   place(tabId: string, rect: ViewRect | null): void;
   close(tabId: string): Promise<unknown>;
-  focus(tabId: string): Promise<boolean>;
   onState(listener: (change: { tabId: string; state: string }) => void): () => void;
 }
 
@@ -44,8 +43,8 @@ export function programTabsAvailable(bridge: ProgramsBridge | null = programsBri
   return answer;
 }
 
-/** A program tab's phase: starting until main holds the window, or why it is not in the tab. */
-export type ProgramPhase = { phase: "starting" } | { phase: "held" } | { phase: "failed"; reason: string };
+/** A program tab's phase: starting until main holds the window, hidden when unplaceable, or why it is not in the tab. */
+export type ProgramPhase = { phase: "starting" } | { phase: "held" } | { phase: "hidden" } | { phase: "failed"; reason: string };
 
 export const useProgramPhases = create<Record<string, ProgramPhase>>(() => ({}));
 

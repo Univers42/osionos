@@ -19,9 +19,22 @@ export type ViewRect = { x: number; y: number; width: number; height: number };
 // ancestors: an ancestor answers where the slot is clipped (the dock's rounded corner, seen live
 // on Linux 2026-12-12), and an overlay is never an ancestor of what it covers.
 // Caveat: the view is a square, so at a clipped corner it draws over the rounding.
-interface HitNode { contains(other: HitNode | null): boolean }
+export interface HitNode { contains(other: HitNode | null): boolean }
+export interface PortalNode extends HitNode {
+  id?: string;
+  children?: Iterable<PortalNode>;
+  getBoundingClientRect(): ViewRect;
+}
+export interface ParentLike { children?: Iterable<PortalNode> }
+
 export function slotOwnsHit(slot: HitNode, top: HitNode | null): boolean {
   return top !== null && (slot.contains(top) || top.contains(slot));
+}
+
+export function samePlacement(a: ViewRect | null, b: ViewRect | null): boolean {
+  if (a === b) return true;
+  if (a === null || b === null) return false;
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
 // A real mouse click lands on the native view wherever its rect is, not only at a sample point:
@@ -51,15 +64,40 @@ export function slotPlacement(rect: ViewRect, ownsPoint: (x: number, y: number) 
 // The floating layers the page draws over the slot: menus, listboxes, dialogs, tooltips, toasts
 // (a status that announces itself with aria-live), the glass popup and the one-bar launcher panel.
 const FLOATING_LAYERS = '[role="menu"],[role="listbox"],[role="dialog"],[role="tooltip"],[role="status"][aria-live],[data-glass-popup],.osio-launcher-panel';
+// Caveat: a positioned element inside #root with no marker and no floating-layer role still is
+// not seen; per-frame cost is one rect read per portal element.
+const STRICT_LAYERS = `${FLOATING_LAYERS},[data-covers-native-views]`;
 
-function openLayerRects(slot: HTMLElement): ViewRect[] {
+/** Collects non-empty rects of every element under a direct child of `body` other than `#root`
+ *  (React portals), skipping the slot, anything inside it, and its ancestors. */
+export function portalLayerRects(body: ParentLike, slot: HitNode, rootId = "root"): ViewRect[] {
   const rects: ViewRect[] = [];
-  for (const layer of document.querySelectorAll<HTMLElement>(FLOATING_LAYERS)) {
+  const stack: PortalNode[] = [];
+  for (const child of body.children ?? []) {
+    if (child.id !== rootId) stack.push(child);
+  }
+  while (stack.length > 0) {
+    const node = stack.pop();
+    if (!node || slot.contains(node)) continue;
+    if (!node.contains(slot)) {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      if (width > 0 && height > 0) rects.push({ x, y, width, height });
+    }
+    if (node.children) for (const child of node.children) stack.push(child);
+  }
+  return rects;
+}
+
+function openLayerRects(slot: HTMLElement, strict = false): ViewRect[] {
+  const rects: ViewRect[] = [];
+  const selector = strict ? STRICT_LAYERS : FLOATING_LAYERS;
+  for (const layer of document.querySelectorAll<HTMLElement>(selector)) {
     // A layer inside the slot is its own content; one around it is its frame, not an overlay.
     if (slot.contains(layer) || layer.contains(slot)) continue;
     const { x, y, width, height } = layer.getBoundingClientRect();
     if (width > 0 && height > 0) rects.push({ x, y, width, height });
   }
+  if (strict) rects.push(...portalLayerRects(document.body, slot));
   return rects;
 }
 
@@ -77,15 +115,24 @@ export function watchNativeViewSlot(
   slot: HTMLElement,
   send: (rect: ViewRect | null) => void,
   wake?: (schedule: () => void) => () => void,
+  { strict = false }: { strict?: boolean } = {},
 ): () => void {
   let frame = 0;
+  let stopped = false;
+  let last: ViewRect | null | undefined;
+  const schedule = () => { if (!stopped && !frame) frame = requestAnimationFrame(measure); };
   const measure = () => {
     frame = 0;
+    if (stopped) return;
     const { x, y, width, height } = slot.getBoundingClientRect();
     const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
-    send(slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot)));
+    const next = slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot, strict));
+    if (!strict || last === undefined || !samePlacement(last, next)) {
+      last = next;
+      send(next);
+    }
+    if (strict) schedule();
   };
-  const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
   const resizes = new ResizeObserver(schedule);
   resizes.observe(slot);
   const mutations = new MutationObserver(schedule);
@@ -94,6 +141,7 @@ export function watchNativeViewSlot(
   const stopWaking = wake?.(schedule);
   schedule();
   return () => {
+    stopped = true;
     cancelAnimationFrame(frame);
     resizes.disconnect();
     mutations.disconnect();

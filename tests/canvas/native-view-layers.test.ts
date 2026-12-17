@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { slotPlacement, watchNativeViewSlot, type ViewRect } from "../../src/shared/lib/dom/nativeViewSlot.ts";
+import { portalLayerRects, samePlacement, slotPlacement, watchNativeViewSlot, type ParentLike, type PortalNode, type ViewRect } from "../../src/shared/lib/dom/nativeViewSlot.ts";
 
 const SLOT: ViewRect = { x: 100, y: 100, width: 400, height: 300 };
 const owns = () => true;
@@ -57,14 +57,18 @@ const layer = (rect: () => ViewRect, place: "over" | "around" | "inside" = "over
 
 // The same node stand-ins as terminal-view-callers.test.ts: the watcher runs against a fake
 // document whose layers answer with rects, and frames are flushed by hand.
-function withFakeDom(run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void }) => void) {
+function withFakeDom(
+  run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void; stepFrame: () => void; setSlotRect: (r: ViewRect) => void }) => void,
+  strict = false,
+) {
   const sent: unknown[] = [];
   const frames: Array<() => void> = [];
   const observers: Array<() => void> = [];
   const layers: FakeLayer[] = [];
-  const slot = { contains: (other: unknown) => other === slot || (other as FakeLayer | null)?.insideSlot === true, getBoundingClientRect: () => SLOT };
+  let currentSlot = SLOT;
+  const slot = { contains: (other: unknown) => other === slot || (other as FakeLayer | null)?.insideSlot === true, getBoundingClientRect: () => currentSlot };
   const saved = ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "ResizeObserver", "MutationObserver"].map((name) => [name, Reflect.get(globalThis, name)] as const);
-  Reflect.set(globalThis, "document", { body: {}, elementFromPoint: () => slot, querySelectorAll: () => layers });
+  Reflect.set(globalThis, "document", { body: { children: [] }, elementFromPoint: () => slot, querySelectorAll: () => layers });
   Reflect.set(globalThis, "window", { addEventListener: () => undefined, removeEventListener: () => undefined });
   Reflect.set(globalThis, "requestAnimationFrame", (cb: () => void) => frames.push(cb));
   Reflect.set(globalThis, "cancelAnimationFrame", () => undefined);
@@ -75,11 +79,12 @@ function withFakeDom(run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasur
     observe() { observers.push(this.run); }
     disconnect() {}
   });
-  const remeasure = () => { for (const fire of observers) fire(); for (const cb of frames.splice(0)) cb(); };
+  const stepFrame = () => { for (const cb of frames.splice(0)) cb(); };
+  const remeasure = () => { for (const fire of observers) fire(); stepFrame(); };
   try {
-    const stop = watchNativeViewSlot(slot as unknown as HTMLElement, (rect) => sent.push(rect));
+    const stop = watchNativeViewSlot(slot as unknown as HTMLElement, (rect) => sent.push(rect), undefined, { strict });
     remeasure();
-    run({ sent, layers, remeasure });
+    run({ sent, layers, remeasure, stepFrame, setSlotRect: (r) => { currentSlot = r; } });
     stop();
   } finally {
     for (const [name, value] of saved) Reflect.set(globalThis, name, value);
@@ -103,3 +108,47 @@ test("a layer inside the slot, or one the slot sits in, is not an overlay", () =
   remeasure();
   assert.deepEqual(sent.at(-1), SLOT);
 }));
+
+function portalNode(rect: ViewRect, opts: { id?: string; children?: PortalNode[]; insideSlot?: boolean } = {}): PortalNode & { insideSlot?: boolean } {
+  return {
+    id: opts.id,
+    insideSlot: opts.insideSlot,
+    children: opts.children,
+    contains: (other) => other === null ? false : (opts.children?.some((c) => c === other || c.contains(other)) ?? false),
+    getBoundingClientRect: () => rect,
+  };
+}
+
+test("portalLayerRects: 1 px sliver hides, edge touch does not, zero-size container with 1 px child hides, inside-slot ignored", () => {
+  const slot = { contains: (other: unknown) => other === slot || (other as { insideSlot?: boolean } | null)?.insideSlot === true };
+  const root = portalNode({ x: 0, y: 0, width: 1000, height: 1000 }, { id: "root" });
+  const sliver = portalNode({ x: 200, y: 50, width: 1, height: 200 });
+  const edgeTouch = portalNode({ x: 500, y: 100, width: 20, height: 20 });
+  const zeroContainer = portalNode({ x: 0, y: 0, width: 0, height: 0 }, { children: [portalNode({ x: 250, y: 150, width: 1, height: 10 })] });
+  const inside = portalNode({ x: 120, y: 120, width: 50, height: 50 }, { insideSlot: true });
+
+  const body = (children: PortalNode[]): ParentLike => ({ children });
+  assert.equal(slotPlacement(SLOT, owns, portalLayerRects(body([root, sliver]), slot)), null);
+  assert.deepEqual(slotPlacement(SLOT, owns, portalLayerRects(body([root, edgeTouch]), slot)), SLOT);
+  assert.equal(slotPlacement(SLOT, owns, portalLayerRects(body([root, zeroContainer]), slot)), null);
+  assert.deepEqual(slotPlacement(SLOT, owns, portalLayerRects(body([root, inside]), slot)), SLOT);
+});
+
+test("samePlacement compares rects by value and handles null", () => {
+  assert.equal(samePlacement(null, null), true);
+  assert.equal(samePlacement(SLOT, null), false);
+  assert.equal(samePlacement(null, SLOT), false);
+  assert.equal(samePlacement(SLOT, { ...SLOT }), true);
+  assert.equal(samePlacement(SLOT, { ...SLOT, x: SLOT.x + 1 }), false);
+});
+
+test("strict watcher sends once for identical frames and again when the rect changes", () => withFakeDom(({ sent, stepFrame, setSlotRect }) => {
+  assert.deepEqual(sent, [SLOT]);
+  stepFrame();
+  stepFrame();
+  assert.equal(sent.length, 1, "identical frames must not re-send");
+  const moved = { ...SLOT, x: 120 };
+  setSlotRect(moved);
+  stepFrame();
+  assert.deepEqual(sent, [SLOT, moved]);
+}, true));

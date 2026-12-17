@@ -12,7 +12,7 @@
 
 // A program tab's pane (groot ruling PH1–PH12): main draws the program's own window over the slot
 // wherever the slot is visible and hides it while the page covers it (the shared occlusion check,
-// PH7). Focusing the slot hands the keyboard to the program (PH5).
+// PH7). The program gets the keyboard when the owner clicks it, through the window manager (PP7h).
 import React, { useEffect, useRef } from "react";
 
 import { watchNativeViewSlot } from "@/shared/lib/dom/nativeViewSlot";
@@ -25,19 +25,30 @@ const ProgramSlot: React.FC<{ tabId: string; title: string }> = ({ tabId, title 
     const slot = slotRef.current;
     const bridge = programsBridge();
     if (!slot || !bridge) return undefined;
-    return watchNativeViewSlot(slot, (rect) => bridge.place(tabId, rect));
+    return watchNativeViewSlot(slot, (rect) => bridge.place(tabId, rect), undefined, { strict: true });
   }, [tabId]);
   return (
-    <div ref={slotRef} tabIndex={0} role="region" aria-label={`Program: ${title}`} data-native-view-slot
-      onFocus={() => void programsBridge()?.focus(tabId).catch(() => false)}
-      className="h-full w-full bg-[var(--osio-bg-page)] focus-visible:outline-none" />
+    <div ref={slotRef} role="region" aria-label={`Program: ${title}`} data-native-view-slot
+      className="h-full w-full bg-[var(--osio-bg-page)]" />
   );
 };
 
 /** The pane for a phase; none means the program is no longer held for this tab. */
 export const ProgramPaneView: React.FC<{ tab: WorkspaceTab; phase: ProgramPhase | undefined }> = ({ tab, phase }) => {
   const title = tab.title ?? "This program";
-  if (phase?.phase === "held") return <ProgramSlot tabId={tab.tabId} title={title} />;
+  // Held or hidden, the slot keeps its place in the tree, so a toggle never remounts its watcher.
+  if (phase?.phase === "held" || phase?.phase === "hidden") {
+    return (
+      <div className="flex h-full w-full flex-col">
+        <div role="status" className="px-3 text-xs text-[var(--osio-fg-muted)] empty:hidden">
+          {phase.phase === "hidden" ? `${title} is hidden: ASAP could not place it over this pane.` : null}
+        </div>
+        <div className="min-h-0 flex-1">
+          <ProgramSlot tabId={tab.tabId} title={title} />
+        </div>
+      </div>
+    );
+  }
   const text = phase?.phase === "starting" ? `Starting ${title}…` : programFailure(title, phase?.phase === "failed" ? phase.reason : "not_running");
   return (
     <div role="status" className="flex h-full items-center justify-center p-6 text-center text-sm text-[var(--osio-fg-muted)]">

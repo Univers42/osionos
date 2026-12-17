@@ -29,7 +29,6 @@ function programs({ available = true, open }: { available?: boolean; open?: () =
     open: async (tabId, appId) => { calls.push(["open", tabId, appId]); return open ? open() : { ok: true }; },
     place: (tabId, rect) => { calls.push(["place", tabId, rect]); },
     close: async (tabId) => { calls.push(["close", tabId]); return { released: true }; },
-    focus: async (tabId) => { calls.push(["focus", tabId]); return true; },
     onState: (fn) => { listener = fn; return () => { listener = null; }; },
   };
   return { bridge, calls, state: (tabId: string, state: string) => listener?.({ tabId, state }) };
@@ -80,13 +79,30 @@ test("where it cannot (macOS, Windows, Wayland, no desktop), a click starts the 
   assert.equal(await programTabsAvailable(null), false);
 });
 
-test("the pane says it is starting, then why the program is not inside it; held, it is a focusable region that hands the keyboard over", () => {
+test("the pane says it is starting, then why the program is not inside it; held has the slot without tabindex; hidden shows status above the slot", () => {
   const html = (phase: ProgramPhase | undefined) => renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: programTab("program-a"), phase }));
   assert.match(html({ phase: "starting" }), /role="status"[^>]*><p[^>]*>Starting Kate…/u);
   assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
   assert.match(html({ phase: "failed", reason: "x11_failed: boom" }), /Kate could not open inside ASAP\./u, "an unknown reason is never shown raw");
   assert.match(html(undefined), /Kate is not running in this tab any more\./u);
-  assert.match(html({ phase: "held" }), /tabindex="0" role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+  const heldHtml = html({ phase: "held" });
+  assert.doesNotMatch(heldHtml, /tabindex/iu);
+  assert.match(heldHtml, /role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+  const hiddenHtml = html({ phase: "hidden" });
+  assert.match(hiddenHtml, /role="status"[^>]*>Kate is hidden: ASAP could not place it over this pane\./u);
+  assert.match(hiddenHtml, /role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+});
+
+test("main reporting hidden keeps the tab open and switches phase between hidden and held", async () => {
+  const fake = programs();
+  await openSystemProgram(KATE, fake.bridge);
+  fake.state(programTabId(KATE.id), "hidden");
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "hidden" });
+  assert.ok(openTab(KATE.id));
+  fake.state(programTabId(KATE.id), "held");
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held" });
+  closeOpenTab(KATE.id);
+  await tick();
 });
 
 test("a failed open keeps the tab and words the reason; a program that exits takes its tab", async () => {
