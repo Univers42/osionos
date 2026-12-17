@@ -10,16 +10,20 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-// Panes a drop or a split just made, so their PaneView grows in once. Kept outside the
-// persisted layout: a pane restored from storage or rebuilt by a reload must not animate.
-const freshPaneIds = new Set<string>();
+// Panes a drop or a split just made, so their PaneView enters once: a pane a drop made fades in
+// under the card that travels into it (dropGhost.ts), a pane a split made grows in. Kept outside
+// the persisted layout: a pane restored from storage or rebuilt by a reload must not animate.
+export type FreshPaneKind = "drop" | "split";
 
-export const markFreshPane = (paneId: string) => {
-  freshPaneIds.add(paneId);
+const freshPanes = new Map<string, FreshPaneKind>();
+
+export const markFreshPane = (paneId: string, kind: FreshPaneKind = "split") => {
+  freshPanes.set(paneId, kind);
 };
 
-export const isFreshPane = (paneId: string) => freshPaneIds.has(paneId);
+/** How a pane was just made, or undefined for a pane that already existed. */
+export const freshPaneKind = (paneId: string): FreshPaneKind | undefined => freshPanes.get(paneId);
 
 export const forgetFreshPane = (paneId: string) => {
-  freshPaneIds.delete(paneId);
+  freshPanes.delete(paneId);
 };

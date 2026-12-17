@@ -15,6 +15,8 @@ import { usePageStore } from "@/store/usePageStore";
 import { useDragSession } from "@/store/dragSession";
 import { useWorkspaceLayout } from "../model/workspaceLayout";
 import { pageEntryToTab } from "../model/pageToTab";
+import { cssZoomOf } from "@/shared/lib/dom/cssZoom";
+import { liftDropGhost } from "./dropGhost";
 import type { WorkspaceTab } from "../model/layoutTree";
 import { computeDropZone, zoneToSplit, TAB_DND_MIME, type DropZone } from "../model/paneDropZone";
 
@@ -67,9 +69,12 @@ export function usePaneDnd(paneId: string) {
       pending.frame = 0;
       const box = zoneRef.current;
       if (!box) return;
+      // The pointer and the rect are on-screen px; a length written to style inside a zoomed pane
+      // is CSS px (cssZoom.ts).
       const rect = box.getBoundingClientRect();
-      box.style.setProperty("--osio-drop-x", `${pending.x - rect.left}px`);
-      box.style.setProperty("--osio-drop-y", `${pending.y - rect.top}px`);
+      const zoom = cssZoomOf(box);
+      box.style.setProperty("--osio-drop-x", `${(pending.x - rect.left) / zoom}px`);
+      box.style.setProperty("--osio-drop-y", `${(pending.y - rect.top) / zoom}px`);
     });
   }
 
@@ -96,8 +101,11 @@ export function usePaneDnd(paneId: string) {
       else openTab(dropped.tab, paneId);
       return;
     }
-    if (dropped.move) splitMoveTab(dropped.move.fromPaneId, dropped.move.tabId, paneId, split.direction, split.side);
-    else splitWith(paneId, split.direction, dropped.tab, split.side);
+    const ghost = liftDropGhost(zoneRef.current);
+    const made = dropped.move
+      ? splitMoveTab(dropped.move.fromPaneId, dropped.move.tabId, paneId, split.direction, split.side, "drop")
+      : splitWith(paneId, split.direction, dropped.tab, split.side, "drop");
+    ghost?.flyTo(made);
   }
   return {
     dragActive,

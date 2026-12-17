@@ -11,13 +11,13 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { Folder, Pause, X } from "lucide-react";
-import { IconValueView } from "@osionos/ui/atoms/IconValueView";
+import { Pause, X } from "lucide-react";
 import { PAUSED_LABEL, useBrowserPaused } from "@/shared/lib/webTab";
 import { useDragSession } from "@/store/dragSession";
 import type { WorkspaceTab } from "../model/layoutTree";
 import { TAB_DND_MIME } from "../model/paneDropZone";
 import { SETTLE_ANIMATION } from "../model/tabDropHint";
+import { TabGlyph, tabTitle } from "./TabGlyph";
 
 interface Props {
   tab: WorkspaceTab;
@@ -51,7 +51,7 @@ function liftForDragImage(tabElement: HTMLElement): void {
 export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onClose, onMenu, replaceTarget, dragSource, dropShift, settling, onSettled }) => {
   const beginTabDrag = useDragSession((s) => s.beginTabDrag);
   const endDrag = useDragSession((s) => s.endDrag);
-  const title = tab.title || (tab.kind === "home" ? "Home" : "Untitled");
+  const title = tabTitle(tab);
   const paused = useBrowserPaused(tab.tabId);
 
   return (
@@ -82,9 +82,7 @@ export const TabButton: React.FC<Props> = ({ tab, paneId, active, onSelect, onCl
         replaceTarget ? "ring-2 ring-inset ring-[var(--osio-accent)] bg-[var(--osio-accent-subtle)]" : "",
       ].join(" ")}
     >
-      {tab.kind === "folder"
-        ? <Folder size={14} className="shrink-0 text-[var(--osio-fg-muted)]" />
-        : <IconValueView value={tab.icon ?? "icon:page"} size={14} className="shrink-0" />}
+      <TabGlyph tab={tab} />
       <span className="truncate flex-1">{title}</span>
       {paused ? <><Pause size={10} aria-hidden="true" className="shrink-0 text-[var(--osio-fg-subtle)]" /><span className="sr-only">{PAUSED_LABEL}</span></> : null}
       <button

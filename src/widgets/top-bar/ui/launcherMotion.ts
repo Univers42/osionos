@@ -19,22 +19,19 @@
 // reopen, the bottom edge of the resumed clip starts off by that difference.
 
 import { prefersReducedMotion } from "@/entities/page/ui/coverMedia";
+import { motionMs, motionToken } from "@/shared/lib/dom/motionTokens";
 import { anchorBox } from "../model/launcherAnchor";
 
 const SHELL = "osio-launcher-shell";
 const GLASS_MIN_WIDTH = 480;
 const EDGE = 8;
 
-function cssToken(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-}
-
 function baseMs(): number {
-  return parseFloat(cssToken("--osio-dur-base")) || 180;
+  return motionMs("--osio-dur-base", 180);
 }
 
 function play(element: HTMLElement, frames: Keyframe[] | PropertyIndexedKeyframes, duration: number): Animation {
-  const easing = cssToken("--osio-spring-smooth") || "ease-out";
+  const easing = motionToken("--osio-spring-smooth") || "ease-out";
   try {
     return element.animate(frames, { duration, easing });
   } catch {

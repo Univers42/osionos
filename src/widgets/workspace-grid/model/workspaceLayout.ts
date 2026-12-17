@@ -22,7 +22,7 @@ import { emptyLayout, freshLayout, layoutScope, loadLayout, saveLayout } from ".
 import { activePageToTab } from "./pageToTab";
 import { mirrorActiveTab } from "./layoutSync";
 import { normalizePaneZoom, stepPaneZoom, withPaneZoom, type PaneZoomChange } from "./paneZoom";
-import { markFreshPane } from "./freshPanes";
+import { markFreshPane, type FreshPaneKind } from "./freshPanes";
 
 interface LayoutState {
   root: LayoutNode;
@@ -47,8 +47,9 @@ interface LayoutState {
   /** Step one pane's zoom along the ladder, or put it back to 100%. */
   zoomPane: (paneId: string, change: PaneZoomChange) => void;
   moveTab: (fromPaneId: string, tabId: string, toPaneId: string, index?: number) => void;
-  splitWith: (paneId: string, direction: "row" | "column", tab: WorkspaceTab, side: "before" | "after") => void;
-  splitMoveTab: (fromPaneId: string, tabId: string, targetPaneId: string, direction: "row" | "column", side: "before" | "after") => void;
+  /** Both return the new pane's id; `made` says whether a drop or a split made it (freshPanes.ts). */
+  splitWith: (paneId: string, direction: "row" | "column", tab: WorkspaceTab, side: "before" | "after", made?: FreshPaneKind) => string;
+  splitMoveTab: (fromPaneId: string, tabId: string, targetPaneId: string, direction: "row" | "column", side: "before" | "after", made?: FreshPaneKind) => string | undefined;
   splitActivePane: (paneId: string, direction: "row" | "column") => void;
   closePane: (paneId: string) => void;
   /** Set the sizes of every split one divider drag moved, saved once. */
@@ -253,17 +254,18 @@ export const useWorkspaceLayout = create<LayoutState>((set, get) => {
       commit(root, toPaneId, moved);
     },
 
-    splitWith: (paneId, direction, tab, side) => {
+    splitWith: (paneId, direction, tab, side, made = "split") => {
       const newPane: PaneNode = { type: "pane", id: genId("pane"), tabs: [tab], activeTabId: tab.tabId };
       const root = splitPane(get().root, paneId, direction, newPane, side);
-      markFreshPane(newPane.id);
+      markFreshPane(newPane.id, made);
       commit(root, newPane.id, tab);
+      return newPane.id;
     },
 
-    splitMoveTab: (fromPaneId, tabId, targetPaneId, direction, side) => {
+    splitMoveTab: (fromPaneId, tabId, targetPaneId, direction, side, made = "split") => {
       const state = get();
       const moved = findPane(state.root, fromPaneId)?.tabs.find((t) => t.tabId === tabId);
-      if (!moved) return;
+      if (!moved) return undefined;
       const newPane: PaneNode = { type: "pane", id: genId("pane"), tabs: [moved], activeTabId: moved.tabId };
       let root = splitPane(state.root, targetPaneId, direction, newPane, side);
       root = updatePane(root, fromPaneId, (p) => {
@@ -271,8 +273,9 @@ export const useWorkspaceLayout = create<LayoutState>((set, get) => {
         return { ...p, tabs, activeTabId: p.activeTabId === tabId ? (tabs[0]?.tabId ?? null) : p.activeTabId };
       });
       if (findPane(root, fromPaneId)?.tabs.length === 0) root = removePane(root, fromPaneId) ?? root;
-      markFreshPane(newPane.id);
+      markFreshPane(newPane.id, made);
       commit(root, newPane.id, moved);
+      return newPane.id;
     },
 
     splitActivePane: (paneId, direction) => {

@@ -64,7 +64,7 @@ test.describe("tab dragging motion", () => {
     await endDrag(page);
   });
 
-  test("a tab dropped on a pane's right edge shows the zone, then splits into a pane that grows in", async ({ page, baseURL }) => {
+  test("a tab dropped on a pane's right edge shows the zone, then splits into a pane that fades in", async ({ page, baseURL }) => {
     await seed(page);
     const [, second] = await openThreeTabs(page, baseURL);
     await startDrag(page, second);
@@ -77,7 +77,7 @@ test.describe("tab dragging motion", () => {
     const panes = page.locator("[data-osio-pane]");
     await expect(panes).toHaveCount(2);
     await expect(panes.nth(0)).not.toHaveAttribute("data-pane-enter", /.*/);
-    await expect(panes.nth(1)).toHaveAttribute("data-pane-enter", "");
+    await expect(panes.nth(1)).toHaveAttribute("data-pane-enter", "drop");
     await expect(panes.nth(1).locator(`[data-tab-id="${second}"]`)).toHaveCount(1);
   });
 });
