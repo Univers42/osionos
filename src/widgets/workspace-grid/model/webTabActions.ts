@@ -16,8 +16,8 @@
 import { onAppRemoved } from "@/features/marketplace/model/appRemoved";
 import { displayHost } from "@/shared/lib/embed";
 import {
-  browserBackend, currentWebSearch, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onPreviewFile, webTabMode,
-  type BrowserBackend, type WebTabIntent,
+  browserBackend, currentWebSearch, desktopBrowserBridge, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onMenuOpen, onPreviewFile,
+  webTabMode, type BrowserBackend, type DesktopBrowserBridge, type WebTabIntent,
 } from "@/shared/lib/webTab";
 import { collectPanes, findOpenTab, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
 import { forgetPreviewFile, previewFileOf, rememberPreviewFile, routePreviewFile } from "./previewSource";
@@ -124,6 +124,38 @@ export function openWebSearch(query: string, deps: WebSearchDeps = searchDeps())
   return true;
 }
 
+// ADR 0129: main's page menu asks for a link in a new tab, or a web search of the selected words.
+export type MenuOpenEvent = { fromTabId: string; url: string } | { fromTabId: string; search: string };
+const MAX_MENU_TEXT = 8192;
+const isMenuText = (value: unknown): value is string => typeof value === "string" && value !== "" && value.length <= MAX_MENU_TEXT;
+
+/** The message as main sends it, or null: it is unchecked until here. */
+export function readMenuOpenEvent(data: unknown): MenuOpenEvent | null {
+  if (typeof data !== "object" || data === null) return null;
+  const { fromTabId, url, search } = data as Record<string, unknown>;
+  if (!isMenuText(fromTabId)) return null;
+  if (isMenuText(url) && search === undefined) return { fromTabId, url };
+  if (isMenuText(search) && url === undefined) return { fromTabId, search };
+  return null;
+}
+
+/** A link opens in a background tab beside its page, as Firefox opens one, and loads at once through
+ *  main's own grant (WM1). It carries no intent: a later open of the tab is the owner's own click. */
+export function routeMenuOpen(data: unknown, bridge: Pick<DesktopBrowserBridge, "openLink"> | null = desktopBrowserBridge()): void {
+  const event = readMenuOpenEvent(data);
+  if (!event) return;
+  if ("search" in event) {
+    openWebSearch(event.search);
+    return;
+  }
+  if (!bridge?.openLink) return;
+  const layout = useWorkspaceLayout.getState();
+  const paneId = collectPanes(layout.root).find((pane) => pane.tabs.some((tab) => tab.tabId === event.fromTabId))?.id ?? layout.activePaneId;
+  const tabId = genId("tab");
+  layout.openBackgroundTab({ tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: displayHost(event.url), icon: "icon:compass", url: event.url }, paneId);
+  void bridge.openLink(tabId, event.fromTabId, event.url);
+}
+
 const webTabIdsIn = (root: LayoutNode) => collectPanes(root).flatMap((pane) => pane.tabs).filter((tab) => tab.kind === "browser").map((tab) => tab.tabId);
 
 export function removedWebTabIds(prev: LayoutNode, next: LayoutNode): string[] {
@@ -144,12 +176,13 @@ export function watchClosedWebTabs(backend: BrowserBackend): () => void {
 
 let closedWebTabWatch: (() => void) | null = null;
 
-/** Started by the first web tab opened or mounted, with main's preview-page menu; both live as long as the page. */
+/** Started by the first web tab opened or mounted, with main's page menu; both live as long as the page. */
 export function ensureClosedWebTabWatch(): void {
   if (closedWebTabWatch) return;
   const stopClosed = watchClosedWebTabs(browserBackend());
   const stopPreviewFile = onPreviewFile(routePreviewFile);
+  const stopMenuOpen = onMenuOpen((data) => routeMenuOpen(data));
   // A removed app has no address to load and nothing stored to show: its tab goes with it.
   const stopRemoved = onAppRemoved((appId) => useWorkspaceLayout.getState().closeTabsForPages(new Set([webTabPageId(appTabId(appId))])));
-  closedWebTabWatch = () => { stopClosed(); stopPreviewFile(); stopRemoved(); };
+  closedWebTabWatch = () => { stopClosed(); stopPreviewFile(); stopMenuOpen(); stopRemoved(); };
 }

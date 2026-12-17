@@ -79,6 +79,10 @@ export interface DesktopBrowserBridge extends Omit<BrowserBackend, "search" | "o
   onChord(listener: (event: ChordEvent) => void): () => void;
   /** Absent in a desktop build from before HL11; the event is unchecked until readPreviewFileEvent. */
   onPreviewFile?(listener: (event: unknown) => void): () => void;
+  /** ADR 0129: a link or a search the page menu offers; absent before it. Unchecked until readMenuOpenEvent. */
+  onMenuOpen?(listener: (event: unknown) => void): () => void;
+  /** Opens in `tabId` the link the page menu offered from `fromTabId`; main refuses any link it did not offer (WM1). */
+  openLink?(tabId: string, fromTabId: string, url: string): Promise<OpenResult>;
 }
 
 type BridgeScope = { osionosDesktop?: { browser?: DesktopBrowserBridge } };
@@ -135,6 +139,11 @@ export function browserBackend(): BrowserBackend {
 /** The desktop's chords while a web view has focus; a plain browser has none. */
 export function onBrowserChord(listener: (event: ChordEvent) => void): () => void {
   return desktopBrowserBridge()?.onChord(listener) ?? (() => undefined);
+}
+
+/** Main's page menu asking for a new tab or a search; a plain browser or an older desktop sends none. */
+export function onMenuOpen(listener: (event: unknown) => void): () => void {
+  return desktopBrowserBridge()?.onMenuOpen?.(listener) ?? (() => undefined);
 }
 
 /** Main's file items on a preview page's menu; a plain browser or an older desktop sends none. */
