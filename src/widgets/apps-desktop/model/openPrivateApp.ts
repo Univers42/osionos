@@ -41,8 +41,8 @@ function openOnDesktop(app: Pick<PageEntry, "_id" | "title">, href: string, back
 }
 
 /** The same open with no link under the pointer (the launcher): a plain browser gets a new tab. */
-export function launchPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: string): void {
+export function launchPrivateApp(app: Pick<PageEntry, "_id" | "title">, href: string, background = false): void {
   checkAppHealth(app._id);
-  if (webTabMode() === "desktop") openOnDesktop(app, href, false);
+  if (webTabMode() === "desktop") openOnDesktop(app, href, background);
   else globalThis.open?.(href, "_blank", "noopener,noreferrer");
 }

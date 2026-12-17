@@ -10,8 +10,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutGrid, Monitor, Plus } from "lucide-react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutGrid, Monitor, Plus, Table2 } from "lucide-react";
 
 import type { PageEntry } from "@/entities/page";
 import { clusterApps, desktopRows, tileColumns, widgetRows, type DesktopRow, type WidgetCell, type WidgetRow } from "@/features/marketplace/model/appClusters";
@@ -28,11 +28,22 @@ import { getActivePageUserId } from "@/shared/api/client";
 import { PanelSectionLabel } from "@/shared/ui";
 import { VirtualWindow } from "@/shared/ui/virtual-window/VirtualWindow";
 
+import type { AppShelfRows } from "../model/appsDatabaseModel";
+import { useAppsLook, type AppsLook } from "../model/appsDesktopLook";
+import { ON_THIS_COMPUTER, SHELF_NAME, type AppShelf } from "../model/openApp";
 import { TILE_WIDTH, ownWidgets, type OwnWidget } from "../model/ownWidgets";
-import { AppTile, type AppShelf } from "./AppTile";
+import { AppTile } from "./AppTile";
 import { SystemAppTile } from "./SystemAppTile";
 import { SystemPathSheet } from "./SystemPathSheet";
 import { WidgetTile } from "./WidgetTile";
+
+// The database kit is a large chunk: it loads when its look is chosen, not with the desktop.
+const AppsDatabase = lazy(() => import("./AppsDatabase"));
+
+const LOOKS: ReadonlyArray<{ look: AppsLook; label: string; Icon: typeof LayoutGrid }> = [
+  { look: "tiles", label: "Tiles", Icon: LayoutGrid },
+  { look: "database", label: "Database", Icon: Table2 },
+];
 
 // The two row heights, in px. The grid draws only the rows on screen, so a catalogue of
 // thousands costs what one screen of tiles costs.
@@ -51,11 +62,6 @@ const rowHeight = (row: Row | undefined): number => (row?.kind === "widgets" ? r
 function useWidgets(apps: readonly PageEntry[]): ReadonlyMap<PageEntry, WidgetCell<OwnWidget>> {
   return useMemo(() => new Map(ownWidgets(apps, getActivePageUserId()).map((item) => [item.app, { item, w: item.plan.w, h: item.plan.h }])), [apps]);
 }
-const SHELVES: ReadonlyArray<{ shelf: AppShelf; label: string; from: "mine" | "installed" | "recommended" }> = [
-  { shelf: "private", label: "Private", from: "mine" },
-  { shelf: "installed", label: "Installed", from: "installed" },
-  { shelf: "public", label: "Public", from: "recommended" },
-];
 
 /** How many tiles fit across the element, kept current as it resizes. */
 function useColumns(ref: React.RefObject<HTMLElement | null>): number {
@@ -93,19 +99,41 @@ export const AppsDesktop: React.FC = () => {
   const shared = useWorkspaceApps(workspace?._id, true).apps;
 
   const widgets = useWidgets(apps);
-  const rows = useMemo<Row[]>(() => {
+  const look = useAppsLook((s) => s.look);
+  const setLook = useAppsLook((s) => s.setLook);
+  // The account's web apps, shelf by shelf, for both looks. What the workspace approved sits
+  // right after the owner's own apps.
+  const { shelves, shownWidgets } = useMemo(() => {
     const clusters = clusterApps(apps, query, install.isInstalled);
-    const shown = clusters.widgets.flatMap((app) => widgets.get(app) ?? []);
-    const [mine, ...rest] = SHELVES.map(({ shelf, label, from }) => ({ label, items: clusters[from].map((app: PageEntry): Tile => ({ app, shelf })) }));
-    const computer = { label: "On this computer", items: shownSystemApps(systemApps ?? [], query).map((system): Tile => ({ system })) };
-    // What the workspace approved sits right after the owner's own apps; an empty shelf draws nothing.
-    const approved = { label: workspace?.name ?? "Workspace", items: approvedApps(shared, query).map((app): Tile => ({ app, shelf: "workspace" })) };
-    return [...widgetRows("Widgets", shown, columns), ...desktopRows([mine, approved, computer, ...rest], columns)];
-  }, [apps, query, install, columns, shared, workspace?.name, widgets, systemApps]);
+    const web: AppShelfRows[] = [
+      { shelf: "private", apps: clusters.mine },
+      { shelf: "workspace", apps: approvedApps(shared, query) },
+      { shelf: "installed", apps: clusters.installed },
+      { shelf: "public", apps: clusters.recommended },
+    ];
+    return { shelves: web, shownWidgets: clusters.widgets.flatMap((app) => widgets.get(app) ?? []) };
+  }, [apps, query, install, shared, widgets]);
+  const programs = useMemo(() => shownSystemApps(systemApps ?? [], query), [systemApps, query]);
+  const rows = useMemo<Row[]>(() => {
+    const [mine, approved, ...rest] = shelves.map(({ shelf, apps: listed }) => ({
+      label: shelf === "workspace" ? workspace?.name ?? SHELF_NAME.workspace : SHELF_NAME[shelf],
+      items: listed.map((app): Tile => ({ app, shelf })),
+    }));
+    const computer = { label: ON_THIS_COMPUTER, items: programs.map((system): Tile => ({ system })) };
+    // An empty shelf draws nothing.
+    return [...widgetRows("Widgets", shownWidgets, columns), ...desktopRows([mine, approved, computer, ...rest], columns)];
+  }, [shelves, shownWidgets, columns, workspace?.name, programs]);
   // A new function whenever the rows change: the window measures again only then, which is
   // what makes a row that kept its place but changed its height take the new one.
   const rowKey = useCallback((index: number) => (rows.length > index ? index : -1), [rows]);
   const empty = !loading && rows.length === 0;
+  // Both looks say the same thing when there is nothing to show: an empty database is a bare toolbar.
+  const nothingShown = (
+    <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
+      <LayoutGrid size={28} strokeWidth={1.5} className="text-[var(--osio-fg-subtle)]" aria-hidden="true" />
+      <p className="text-sm text-[var(--osio-fg-subtle)]">{error ? "Apps are unavailable right now." : query ? "No app matches that search." : "No apps yet. Add one by its address, or drop a link or a shortcut here."}</p>
+    </div>
+  );
 
   return (
     <section aria-label="Apps desktop" className={`flex h-full min-h-0 flex-col ${DROP_TARGET}`} {...dropProps}>
@@ -120,6 +148,13 @@ export const AppsDesktop: React.FC = () => {
           aria-label="Search apps"
           className="w-56 max-w-[40vw] rounded-md border border-[var(--osio-border-default)] bg-[var(--osio-bg-surface)] px-2 py-1.5 text-sm text-[var(--osio-fg-default)] placeholder:text-[var(--osio-fg-subtle)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--osio-accent)]"
         />
+        <div role="radiogroup" aria-label="Show apps as" className="flex shrink-0 overflow-hidden rounded-md border border-[var(--osio-border-default)]">
+          {LOOKS.map(({ look: option, label, Icon }) => (
+            <button key={option} type="button" role="radio" aria-checked={look === option} onClick={() => setLook(option)} title={label} aria-label={label} className={`flex items-center px-2 py-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--osio-accent)] ${look === option ? "bg-[var(--osio-bg-hover)] text-[var(--osio-fg-default)]" : "text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]"}`}>
+              <Icon size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
         {hasSystemApps() ? (
           <button type="button" onClick={() => setPathOpen(true)} className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--osio-border-default)] px-2 py-1.5 text-sm text-[var(--osio-fg-muted)] hover:bg-[var(--osio-bg-hover)] hover:text-[var(--osio-fg-default)]">
             <Monitor size={16} aria-hidden="true" />
@@ -132,14 +167,23 @@ export const AppsDesktop: React.FC = () => {
         </button>
       </header>
       {refusal || systemRefusal ? <p role="status" className="px-6 pb-1 text-xs text-[var(--osio-danger)]">{refusal ?? systemRefusal}</p> : null}
+      {look === "database" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
+          {shownWidgets.length > 0 ? (
+            <div className="flex flex-wrap gap-2 pb-4">
+              {shownWidgets.map(({ item, w, h }) => <WidgetTile key={item.app._id} app={item.app} plan={item.plan} href={item.href} width={w * TILE_WIDTH - TILE_GAP} height={h * TILE_WIDTH - TILE_GAP} />)}
+            </div>
+          ) : null}
+          {empty ? nothingShown : (
+            <Suspense fallback={<p role="status" className="py-8 text-sm text-[var(--osio-fg-subtle)]">Loading.</p>}>
+              <AppsDatabase shelves={shelves} programs={programs} onDetails={open} />
+            </Suspense>
+          )}
+        </div>
+      ) : (
       <div ref={grid} className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
         <VirtualWindow count={rows.length} getScrollElement={() => grid.current} estimateSize={(index) => rowHeight(rows[index])} getItemKey={rowKey} overscan={4}>
-          {({ items, totalSize }) => empty ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
-              <LayoutGrid size={28} strokeWidth={1.5} className="text-[var(--osio-fg-subtle)]" aria-hidden="true" />
-              <p className="text-sm text-[var(--osio-fg-subtle)]">{error ? "Apps are unavailable right now." : query ? "No app matches that search." : "No apps yet. Add one by its address, or drop a link or a shortcut here."}</p>
-            </div>
-          ) : (
+          {({ items, totalSize }) => empty ? nothingShown : (
             <div style={{ height: totalSize, position: "relative" }}>
               {items.map((item) => {
                 const row = rows[item.index];
@@ -167,6 +211,7 @@ export const AppsDesktop: React.FC = () => {
           )}
         </VirtualWindow>
       </div>
+      )}
       {sheets}
       {pathOpen ? <SystemPathSheet onClose={() => setPathOpen(false)} /> : null}
     </section>

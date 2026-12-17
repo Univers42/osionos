@@ -14,7 +14,9 @@ import React from "react";
 import { EyeOff, X } from "lucide-react";
 
 import { appMonogram } from "@/features/marketplace/model/appClusters";
-import { hideSystemApp, launchSystemApp, removeFromSystemPath, useSystemAppIcon, type SystemApp } from "@/features/marketplace/model/systemApps";
+import { hideSystemApp, removeFromSystemPath, useSystemAppIcon, type SystemApp } from "@/features/marketplace/model/systemApps";
+
+import { openApp, programOpening } from "../model/openApp";
 
 // The same plate and tints as a web app's tile (AppTile.tsx), so the shelves read as one desktop.
 const TINTS = [
@@ -34,12 +36,16 @@ const SystemIcon: React.FC<{ app: SystemApp }> = ({ app }) => {
   return <span aria-hidden="true" className={`${PLATE} text-xl font-semibold ${TINTS[tint]}`}>{letter}</span>;
 };
 
-/** One program of this computer: a click starts it through the desktop, by its id (AO109). */
+// A program has no details page: the opening for one never asks for it.
+const NO_DETAILS = { background: false, details: () => undefined };
+
+/** One program of this computer: a click starts it through the desktop, by its id (AO109), through
+ *  the same opener as its card in the database look. */
 export const SystemAppTile: React.FC<{ app: SystemApp }> = ({ app }) => {
   const leave = app.removable ? { label: "Remove from your path", Icon: X, act: () => removeFromSystemPath(app.id) } : { label: "Hide from Apps", Icon: EyeOff, act: () => hideSystemApp(app.id, true) };
   return (
     <div className="group relative w-24" title={app.missing ? `${app.name}: no longer on this computer` : app.name}>
-      <button type="button" onClick={() => void launchSystemApp(app.id)} disabled={app.missing} className={`${FACE} disabled:opacity-50`}>
+      <button type="button" onClick={() => openApp(programOpening(app), NO_DETAILS)} disabled={app.missing} className={`${FACE} disabled:opacity-50`}>
         <SystemIcon app={app} />
         <span className="line-clamp-2 w-full break-words text-xs leading-tight text-[var(--osio-fg-default)]">{app.name}</span>
       </button>

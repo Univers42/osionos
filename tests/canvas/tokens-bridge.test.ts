@@ -136,6 +136,7 @@ const DATABASE_RENDERERS = [
   "src/widgets/database-view/ui/DatabaseBlock.tsx",
   "src/widgets/database-view/ui/WorkspaceDatabaseBlock.tsx",
   "src/features/settings/people/PeopleDatabasePanel.tsx",
+  "src/widgets/apps-desktop/ui/AppsDatabase.tsx",
 ];
 
 test("the entry stylesheet leaves the bridge to the database chunk", () => {

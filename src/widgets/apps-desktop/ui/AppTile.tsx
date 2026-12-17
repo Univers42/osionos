@@ -17,16 +17,14 @@ import { IconValueView } from "@osionos/ui/atoms/IconValueView";
 import type { PageEntry } from "@/entities/page";
 import { appMonogram } from "@/features/marketplace/model/appClusters";
 import { APP_HEALTH_LABEL, useAppHealth } from "@/features/marketplace/model/appHealth";
-import { customAppLink } from "@/features/marketplace/model/customApp";
-import { launchApp } from "@/features/marketplace/model/marketplaceActions";
 import { AppHealthDot } from "@/features/marketplace/ui/AppHealthDot";
 import { PAUSED_LABEL, useBrowserPaused } from "@/shared/lib/webTab";
 import { appTabId } from "@/widgets/workspace-grid/model/webTabActions";
 
+import { appOpening, openApp, type AppShelf } from "../model/openApp";
 import { openPrivateApp } from "../model/openPrivateApp";
 
-/** `workspace`: an app the active workspace approved; it opens like a private one and is edited by its owner only. */
-export type AppShelf = "private" | "workspace" | "installed" | "public";
+export type { AppShelf } from "../model/openApp";
 
 interface Props {
   app: PageEntry;
@@ -61,7 +59,8 @@ const FACE = "flex w-full flex-col items-center gap-1.5 rounded-lg px-1 py-2 tex
 export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
   const health = useAppHealth(app._id);
   const byAddress = shelf === "private" || shelf === "workspace";
-  const link = byAddress ? customAppLink(app) : null;
+  const opening = appOpening(app, shelf);
+  const link = opening.kind === "address" ? opening : null;
   const paused = useBrowserPaused(appTabId(app._id));
   const word = shelf === "public" ? "Get" : byAddress && !link ? "Address no longer opens" : health ? APP_HEALTH_LABEL[health] : null;
   const note = paused ? [word, PAUSED_LABEL].filter(Boolean).join(". ") : word;
@@ -82,7 +81,7 @@ export const AppTile: React.FC<Props> = ({ app, shelf, onDetails }) => {
       {link ? (
         <a href={link.href} target="_blank" rel="noopener noreferrer" onClick={openPrivate} onAuxClick={(event) => { if (event.button === 1) openPrivate(event); }} className={FACE}>{face}</a>
       ) : (
-        <button type="button" onClick={shelf === "installed" ? () => launchApp(app) : onDetails} className={FACE}>{face}</button>
+        <button type="button" onClick={() => openApp(opening, { background: false, details: onDetails })} className={FACE}>{face}</button>
       )}
       {shelf === "public" || shelf === "workspace" ? null : (
         <button type="button" onClick={onDetails} aria-label={`${app.title}: details`} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
