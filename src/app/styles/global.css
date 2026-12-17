@@ -42,6 +42,7 @@
 @import "./backgrounds.css";
 @import "./bots.css";
 @import "./motion.css";
+@import "./update-ready.css";
 @import "./tab-drag.css";
 /* The liquid-glass material (a theme's `material` token, or the Liquid Glass surface): rim, gloss,
    lens, controls, then what is see-through. */

@@ -1,0 +1,28 @@
+/* The top bar's Update button once the desktop shell found a newer ASAP Local release
+   (UpdateButton.tsx): a sheen crosses it every few seconds and a soft glow breathes around it.
+   The solid fill set in the component marks it on its own when motion is reduced (global.css). */
+.osio-update-ready {
+  position: relative;
+  overflow: hidden;
+  animation: osio-update-glow 2.4s var(--osio-ease-standard) infinite;
+}
+
+.osio-update-ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, white 45%, transparent) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: osio-update-sheen 3.2s var(--osio-ease-standard) infinite;
+}
+
+@keyframes osio-update-sheen {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+@keyframes osio-update-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--osio-update) 50%, transparent); }
+  50% { box-shadow: 0 0 12px 2px color-mix(in srgb, var(--osio-update) 45%, transparent); }
+}

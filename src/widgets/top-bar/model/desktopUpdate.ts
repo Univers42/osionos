@@ -67,9 +67,17 @@ export function installNotice(answer: InstallAnswer, version: string): UpdateNot
   return { kind: "info", title: `Restarting into ASAP Local ${version}…` };
 }
 
-/** The button's label while an update runs. */
-export function progressLabel(progress: UpdateProgress | null): string {
-  if (!progress) return "Update";
+/** How often the button asks the shell whether a newer release is out (the shell caches 60 s). */
+export const CHECK_EVERY_MS = 30 * 60_000;
+
+/** The release a check found above this copy, or null: nothing newer, unsupported, or no answer. */
+export function pendingVersion(state: UpdateState): string | null {
+  return state.supported && !state.error && state.available && state.latest ? state.latest : null;
+}
+
+/** The button's label: the update's progress while one runs, else the release waiting for a click. */
+export function progressLabel(progress: UpdateProgress | null, pending: string | null = null): string {
+  if (!progress) return pending ? `Update to ${pending}` : "Update";
   if (progress.phase === "download") return progress.percent === null ? "Downloading…" : `Updating ${progress.percent}%`;
   return "Installing…";
 }
