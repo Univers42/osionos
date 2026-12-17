@@ -134,14 +134,9 @@ export const addSystemProgram = (scope?: Scope) => settle(bridgeOf(scope)?.addPr
 export const addSystemFolder = (scope?: Scope) => settle(bridgeOf(scope)?.addFolder());
 export const removeFromSystemPath = (entry: string, scope?: Scope) => settle(bridgeOf(scope)?.remove(entry));
 
-/** Main's box asks how the program opens; on an answer the shelf is read again, so every tile,
- *  card and menu shows the new way. */
-export async function chooseSystemAppOpensAs(id: string, scope?: Scope): Promise<boolean> {
-  const bridge = bridgeOf(scope);
-  if (!(await settle(bridge?.chooseOpensAs?.(id)))) return false;
-  await bridge?.list().then(show, () => {});
-  return true;
-}
+/** Main's box asks how the program opens. Main pushes the changed shelf before it answers, and
+ *  connectSystemApps already listens, so no second read: a list makes main rescan every folder. */
+export const chooseSystemAppOpensAs = (id: string, scope?: Scope): Promise<boolean> => settle(bridgeOf(scope)?.chooseOpensAs?.(id));
 
 /** Bytes an app opened from a web address keeps on disk, or null where the desktop cannot say. */
 export async function systemAppStorage(id: string, scope?: Scope): Promise<number | null> {

@@ -10,14 +10,14 @@
 /*                                                                            */
 /* ************************************************************************** */
 // A program's menu on the Apps desktop (ruling OR11, OR15): "Opens as…" asks main's own box (the
-// page sends the id, never a web address), the shelf is read again after an answer, and the menu
-// says what the program keeps on disk. An older desktop keeps the tile's one corner button.
+// page sends the id, never a web address), the shelf shows the answer from main's own push, and
+// the menu says what the program keeps on disk. An older desktop keeps the tile's one corner button.
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { canChooseOpensAs, chooseSystemAppOpensAs, systemAppStorage, useSystemAppsStore, type SystemApp, type SystemAppsBridge, type SystemAppsView } from "@/features/marketplace/model/systemApps";
+import { canChooseOpensAs, chooseSystemAppOpensAs, connectSystemApps, systemAppStorage, useSystemAppsStore, type SystemApp, type SystemAppsBridge, type SystemAppsView } from "@/features/marketplace/model/systemApps";
 import { SystemAppMenuRows, opensAsHint } from "@/widgets/apps-desktop/ui/SystemAppMenu";
 import { SystemAppTile } from "@/widgets/apps-desktop/ui/SystemAppTile";
 
@@ -27,9 +27,17 @@ const app = (name: string, extra: Partial<SystemApp> = {}): SystemApp => ({ id: 
 function newer(answers: { opensAs?: unknown; storage?: unknown } = {}) {
   const calls: unknown[][] = [];
   const view: SystemAppsView = { apps: [app("Figma", { opensAs: WEB })], folders: [], programs: [] };
+  let push: (view: SystemAppsView) => void = () => undefined;
   const systemApps = {
-    list: async () => { calls.push(["list"]); return view; },
-    chooseOpensAs: async (id: string) => { calls.push(["chooseOpensAs", id]); return answers.opensAs ?? { ok: true, opensAs: WEB }; },
+    list: async () => { calls.push(["list"]); return { ...view, apps: [app("Figma")] }; },
+    onChange: (listener: (view: SystemAppsView) => void) => { push = listener; return () => undefined; },
+    // Main sends systemApps:changed before it answers a choice (desktop-system-apps.js `after`).
+    chooseOpensAs: async (id: string) => {
+      calls.push(["chooseOpensAs", id]);
+      const answer = answers.opensAs ?? { ok: true, opensAs: WEB };
+      if ((answer as { ok?: boolean }).ok) push(view);
+      return answer;
+    },
     storageOf: async (id: string) => { calls.push(["storageOf", id]); return answers.storage ?? { ok: true, bytes: 13_107_200 }; },
   } as unknown as SystemAppsBridge;
   return { scope: { osionosDesktop: { systemApps } }, calls };
@@ -66,15 +74,21 @@ test("the hint says how the program opens; a web address main did not mint is ne
   assert.equal(opensAsHint(app("Bad", { opensAs: { ...WEB, origin: "http://www.figma.com" } as never }), null), "A program");
 });
 
-test("Opens as… sends the id only, then reads the shelf again; a closed box reads nothing", async () => {
+test("Opens as… sends the id only; the shelf shows main's push without a second read; a closed box reads nothing", async () => {
   const fake = newer();
   assert.equal(canChooseOpensAs(fake.scope), true);
   assert.equal(canChooseOpensAs({ osionosDesktop: { systemApps: {} as SystemAppsBridge } }), false);
+  assert.equal(connectSystemApps(fake.scope), true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(useSystemAppsStore.getState().view?.apps[0]?.opensAs, undefined);
+  fake.calls.length = 0;
   assert.equal(await chooseSystemAppOpensAs("d0000000000000001", fake.scope), true);
-  assert.deepEqual(fake.calls, [["chooseOpensAs", "d0000000000000001"], ["list"]]);
+  assert.deepEqual(fake.calls, [["chooseOpensAs", "d0000000000000001"]], "a list would make main rescan every folder (F11)");
   assert.equal(useSystemAppsStore.getState().view?.apps[0]?.opensAs?.kind, "web", "the shelf shows the new way");
 
   const closed = newer({ opensAs: { ok: false, reason: "cancelled" } });
+  connectSystemApps(closed.scope);
+  closed.calls.length = 0;
   assert.equal(await chooseSystemAppOpensAs("d0000000000000001", closed.scope), false);
   assert.deepEqual(closed.calls, [["chooseOpensAs", "d0000000000000001"]]);
   assert.equal(useSystemAppsStore.getState().refusal, null, "a closed box is no refusal");
