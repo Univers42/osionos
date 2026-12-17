@@ -1,0 +1,83 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*                                                        :::      ::::::::   */
+/*   program-notice.test.ts                             :+:      :+:    :+:   */
+/*                                                    +:+ +:+         +:+     */
+/*   By: dlesieur <dlesieur@student.42.fr>          +#+  +:+       +#+        */
+/*                                                +#+#+#+#+#+   +#+           */
+/*   Created: 2026/12/17 00:00:00 by dlesieur          #+#    #+#             */
+/*   Updated: 2026/12/17 00:00:00 by dlesieur         ###   ########.fr       */
+/*                                                                            */
+/* ************************************************************************** */
+// The one line the Apps desktop shows after a program opened in its own window: why, in words, and
+// where the owner has not turned programs inside on, the offer to. Both controls are buttons with
+// names (keyboard and screen reader); a no or a dismissal quiets that reason for the run.
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { acceptProgramsOffer, dismissProgramNotice, showProgramNotice, useProgramNotice, type ProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { ProgramNotice as ProgramNoticeLine } from "@/widgets/apps-desktop/ui/ProgramNotice";
+
+const OFFER = { reason: "off", text: "Kate opened in its own window.", offer: true };
+
+// Server rendering reads zustand's initial state, not what setState wrote (modeMenu.test.ts).
+function render(notice: ProgramNotice | null): string {
+  Object.assign(useProgramNotice.getInitialState(), { notice });
+  return renderToStaticMarkup(React.createElement(ProgramNoticeLine));
+}
+
+function bridge(answer: () => Promise<{ ok: boolean; on?: boolean }>): ProgramsBridge {
+  return {
+    available: async () => ({ available: false, reason: "off" }),
+    open: async () => ({ ok: true }),
+    place: () => undefined,
+    close: async () => undefined,
+    onState: () => () => undefined,
+    chooseOptIn: answer,
+  };
+}
+
+test("the line says why, offers programs inside by a named button, and is dismissed by a named one", () => {
+  const html = render(OFFER);
+  assert.match(html, /role="status"/);
+  assert.doesNotMatch(html, /aria-live/, "an explicit aria-live would read as a floating layer and hide a program pane");
+  assert.match(html, /Kate opened in its own window\./);
+  assert.match(html, /<button[^>]*type="button"[^>]*>Open programs inside osionos \(beta\)<\/button>/);
+  assert.match(html, /<button[^>]*aria-label="Dismiss this note"/);
+
+  const plain = render({ reason: "wayland", text: "Kate opened in its own window: ASAP cannot hold another program's window on a Wayland session.", offer: false });
+  assert.doesNotMatch(plain, /Open programs inside/, "no offer where turning it on would not help");
+  assert.match(plain, /Wayland session/);
+
+  assert.equal(render(null), "");
+});
+
+test("the offer's answer: yes says when it takes effect, no quiets it, a closed box changes nothing", async () => {
+  useProgramNotice.setState({ notice: OFFER });
+  await acceptProgramsOffer(bridge(async () => ({ ok: false })));
+  assert.deepEqual(useProgramNotice.getState().notice, OFFER, "a closed box leaves the line");
+
+  await acceptProgramsOffer(bridge(async () => ({ ok: true, on: true })));
+  const yes = useProgramNotice.getState().notice;
+  assert.equal(yes?.offer, false);
+  assert.match(yes?.text ?? "", /^From your next click, a program opens inside osionos/);
+
+  useProgramNotice.setState({ notice: OFFER });
+  await acceptProgramsOffer(bridge(async () => ({ ok: true, on: false })));
+  assert.equal(useProgramNotice.getState().notice, null);
+  showProgramNotice(OFFER);
+  assert.equal(useProgramNotice.getState().notice, null, "a no quiets the offer for the run");
+});
+
+test("a dismissed reason stays quiet; another reason still shows", () => {
+  const mac = { reason: "not_linux", text: "Kate opened in its own window: ASAP holds programs inside a tab on Linux only.", offer: false };
+  showProgramNotice(mac);
+  dismissProgramNotice();
+  showProgramNotice(mac);
+  assert.equal(useProgramNotice.getState().notice, null);
+  const wm = { reason: "wm_not_measured", text: "Kate opened in its own window.", offer: false };
+  showProgramNotice(wm);
+  assert.deepEqual(useProgramNotice.getState().notice, wm);
+});

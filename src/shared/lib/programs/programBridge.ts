@@ -131,3 +131,11 @@ export function dismissProgramNotice(): void {
   if (shown) quiet.add(shown.reason);
   useProgramNotice.setState({ notice: null });
 }
+
+/** The offer's button. Main's box asks: a yes says when it takes effect, a no quiets the offer for
+ *  the run, a closed box leaves the line as it was. */
+export async function acceptProgramsOffer(bridge: ProgramsBridge | null = programsBridge()): Promise<void> {
+  const on = await chooseProgramsInside(bridge);
+  if (on === true) useProgramNotice.setState({ notice: { reason: "on", text: "From your next click, a program opens inside osionos where this desktop can hold it.", offer: false } });
+  else if (on === false) dismissProgramNotice();
+}

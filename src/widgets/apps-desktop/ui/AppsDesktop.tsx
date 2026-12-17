@@ -33,6 +33,7 @@ import { useAppsLook, type AppsLook } from "../model/appsDesktopLook";
 import { ON_THIS_COMPUTER, SHELF_NAME, type AppShelf } from "../model/openApp";
 import { TILE_WIDTH, ownWidgets, type OwnWidget } from "../model/ownWidgets";
 import { AppTile } from "./AppTile";
+import { ProgramNotice } from "./ProgramNotice";
 import { SystemAppTile } from "./SystemAppTile";
 import { SystemPathSheet } from "./SystemPathSheet";
 import { WidgetTile } from "./WidgetTile";
@@ -167,6 +168,7 @@ export const AppsDesktop: React.FC = () => {
         </button>
       </header>
       {refusal || systemRefusal ? <p role="status" className="px-6 pb-1 text-xs text-[var(--osio-danger)]">{refusal ?? systemRefusal}</p> : null}
+      <ProgramNotice />
       {look === "database" ? (
         <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-8">
           {shownWidgets.length > 0 ? (
