@@ -130,10 +130,10 @@ export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
 export interface WebTabRef { tabId: string; url?: string; appId?: string }
 
 /** What an app opened from its web address shows in its address field (ruling OR7): its name while
- *  the top frame is on its home origin, the origin it went to while away, so a sign-in page on
- *  another site never reads as the app. */
+ *  the top frame is on its home origin or has not loaded yet, the origin it went to while away, so
+ *  a sign-in page on another site never reads as the app. */
 export function appChromeLabel(url: string, homeOrigin: string, name: string): string {
-  if (name && isSameOrigin(url, homeOrigin)) return name;
+  if (name && (!url || isSameOrigin(url, homeOrigin))) return name;
   try {
     const { origin } = new URL(url);
     return origin === "null" ? url : origin;

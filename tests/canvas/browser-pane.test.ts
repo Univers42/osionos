@@ -170,6 +170,7 @@ test("OR7: an app opened from its web address is named at home and shows the ori
   assert.equal(appChromeLabel("https://mail.example.com:8443/", HOME, "Mail"), "https://mail.example.com:8443");
   assert.equal(appChromeLabel(`${HOME}/`, HOME, ""), HOME);
   assert.equal(appChromeLabel("not a url", HOME, "Mail"), "not a url");
+  assert.equal(appChromeLabel("", HOME, "Mail"), "Mail", "before the first navigation the app is named");
 });
 
 test("OR7: an off-home navigation shows the origin in the app's chrome, and a navigation back home shows the name", () => {
