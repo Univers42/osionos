@@ -101,14 +101,11 @@ export const IsolationNotice: React.FC<{ url: string }> = ({ url }) =>
   ) : null;
 
 // Ruling OR12/OR14: an app opened from its web address runs in a held view with no permission
-// prompts and no download shelf, and main freezes it while its tab is hidden. The owner reads that
-// here rather than finding a call that never rings.
-const INSIDE_APP_LINE = "This app opened from its web address, so calls, screen sharing, downloads and notifications do not work here. While its tab is hidden the app is paused: no timers, sound or notifications run.";
-const INSIDE_APP_SHORT = "Opened from its web address: calls, screen sharing, downloads and notifications do not work. Paused while hidden.";
+// prompts and no download shelf, has none of its desktop program's tray, shortcut or auto-start,
+// and main freezes it while its tab is hidden. The owner reads that here rather than finding a call
+// that never rings, so the line wraps instead of truncating in a narrow pane.
+const INSIDE_APP_LINE = "This app opened from its web address, so calls, screen sharing, downloads and notifications do not work here, and it has no tray icon, global shortcut or start-at-login. While its tab is hidden the app is paused: no timers, sound or notifications run.";
 
 export const InsideAppNotice: React.FC = () => (
-  <p title={INSIDE_APP_LINE} className="truncate px-3 py-1 text-xs text-[var(--osio-fg-muted)]">
-    <span aria-hidden="true">{INSIDE_APP_SHORT}</span>
-    <span className="sr-only">{INSIDE_APP_LINE}</span>
-  </p>
+  <p className="px-3 py-1 text-xs text-[var(--osio-fg-muted)]">{INSIDE_APP_LINE}</p>
 );

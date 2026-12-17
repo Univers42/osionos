@@ -193,8 +193,9 @@ test("OR7: the page's title does not rename an app opened from its web address; 
 
 test("OR12/OR14: an app opened from its web address says what cannot work inside and that a hidden app is paused", () => {
   const line = renderToStaticMarkup(React.createElement(InsideAppNotice));
-  for (const words of ["calls", "screen sharing", "downloads", "notifications", "paused", "timers", "sound"]) assert.match(line, new RegExp(words, "u"), words);
+  for (const words of ["calls", "screen sharing", "downloads", "notifications", "paused", "timers", "sound", "tray icon", "global shortcut", "start-at-login"]) assert.match(line, new RegExp(words, "u"), words);
   assert.match(line, /class="[^"]*text-\[var\(--osio-fg-muted\)\]/u);
+  assert.doesNotMatch(line, /\btruncate\b|aria-hidden|sr-only/u, "the whole line wraps in sight: a narrow pane never hides the limits");
   const inPane = renderToStaticMarkup(React.createElement(BrowserPane, { tab: { ...appTab, tabId: "app-program-0000000000aa", pageId: "__web__:app-program-0000000000aa" } }));
   assert.ok(inPane.includes(line), "the app tab carries the line");
   assert.equal(renderToStaticMarkup(React.createElement(BrowserPane, { tab })).includes("screen sharing"), false, "a web tab does not");
