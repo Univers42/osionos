@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, explorerRow, openSlashMenuFromEditor, selectSlashMenuEntry } from "../../browser/core/app.mjs";
 import { USER_ID, WORKSPACE, giveTheAppABridgeOrigin, seedSession, stubRestOfTheBridge } from "../support/bridgeSession.mjs";
-import { applyShippedTheme, shippedThemeNames } from "../support/themeSwitch.mjs";
+import { lowContrastInEveryTheme } from "../support/themeContrast.mjs";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups";
 const REFERRER = "strict-origin-when-cross-origin";
@@ -134,43 +134,14 @@ test.describe("an app widget inside a page", () => {
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
-  // The owner's rule (2026-12-16): contrast holds after a live theme switch, in every theme.
-  // Caveat: the ground is the stack of background colours under the text, blended where they
-  // are see-through; a background picture or a backdrop blur is not in the number.
+  // The owner's rule (2026-12-16): contrast holds after a live theme switch, in every theme
+  // (how it is measured, and what it cannot see: support/themeContrast.mjs).
   test("the card, the picker and the widget tiles stay readable after a live switch to every shipped theme", async ({ page, baseURL }) => {
     await openPage(page, baseURL, [{ _id: "mine", title: "Mine", content: [block(1, PUBLISHED), block(2), block(3, OWN), block(4, PLAIN)] }]);
     await expect(page.getByRole("article", { name: "Clock widget" })).toHaveAttribute("data-widget-stage", "shown");
     await expect(page.getByRole("article", { name: "Plain widget" })).toContainText("not https");
-    const names = await shippedThemeNames(page);
-    expect(names.length).toBeGreaterThan(5);
-    const low = [];
-    for (const name of names) {
-      await applyShippedTheme(page, name);
-      low.push(...(await page.evaluate((theme) => {
-        const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-        const rgba = (color) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = "#000"; pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
-        const over = ([r, g, b, a], [R, G, B]) => [r * a + R * (1 - a), g * a + G * (1 - a), b * a + B * (1 - a)];
-        const ground = (el) => { const layers = []; for (let node = el; node; node = node.parentElement) { const c = rgba(getComputedStyle(node).backgroundColor); if (c[3] > 0) layers.push(c); if (c[3] === 1) break; } return layers.reduceRight((under, layer) => over(layer, under), [255, 255, 255]); };
-        const light = (c) => { const [r, g, b] = c.map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-        const found = [];
-        let measured = 0;
-        for (const root of document.querySelectorAll('[data-app-widget], [role="group"][aria-label="Pick an app widget"], article[aria-label$=" widget"]')) {
-          for (const el of [root, ...root.querySelectorAll("*")]) {
-            const text = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).join("");
-            if (!text || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
-            measured += 1;
-            const back = ground(el);
-            const ink = over(rgba(getComputedStyle(el).color), back);
-            const [hi, lo] = [light(ink), light(back)].sort((a, b) => b - a);
-            const ratio = (hi + 0.05) / (lo + 0.05);
-            if (ratio < 4.5) found.push(`${theme}: "${text.slice(0, 24)}" ${ratio.toFixed(2)}`);
-          }
-        }
-        // Non-vacuous: the card's two texts, the picker's label and buttons, both tiles' bars and the held tile's note.
-        if (measured < 9) found.push(`${theme}: only ${measured} texts measured`);
-        return found;
-      }, name)));
-    }
+    // Non-vacuous: the card's two texts, the picker's label and buttons, both tiles' bars and the held tile's note.
+    const low = await lowContrastInEveryTheme(page, '[data-app-widget], [role="group"][aria-label="Pick an app widget"], article[aria-label$=" widget"]', 9);
     expect(low).toEqual([]);
   });
 });
