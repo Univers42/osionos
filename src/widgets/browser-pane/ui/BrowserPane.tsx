@@ -21,13 +21,13 @@ import { useWorkspaceLayout, webTabPageId } from "@/widgets/workspace-grid";
 import { findOpenTab, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 import { ensurePageFocusWatch, neighbourPageTab, recentPageTabIds } from "@/widgets/workspace-grid/model/webTabNeighbours";
 
-import { chordAction } from "../model/browserPaneView";
+import { appChromeLabel, chordAction } from "../model/browserPaneView";
 import { saveDisabledReason, saveToPage } from "../model/saveToPage";
 import { pageStoreSaveDeps } from "../model/saveToPageDeps";
 import { useAutoReload } from "../model/useAutoReload";
 import { useWebTab, type WebTab } from "../model/useWebTab";
 import { BrowserToolbar } from "./BrowserToolbar";
-import { DiscardedApp, EndedNotice, LoadPrompt, IsolationNotice, ProblemNotice, ReturningNotice } from "./BrowserStatus";
+import { DiscardedApp, EndedNotice, InsideAppNotice, LoadPrompt, IsolationNotice, ProblemNotice, ReturningNotice } from "./BrowserStatus";
 import { NativePageSlot } from "./NativePageSlot";
 import { WebPageFrame } from "./WebPageFrame";
 
@@ -101,6 +101,8 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   const target = useSaveTarget(tab.tabId);
   const address = web.state?.url ?? tab.url ?? "";
   const preview = isPreviewAddress(address);
+  // The field shows a name or a preview's file name; the address itself still goes to save.
+  const shown = tab.homeOrigin ? appChromeLabel(address, tab.homeOrigin, tab.title ?? "") : preview ? previewName(address) : address;
   const save = () => { if (target) saveToPage({ pageId: target.pageId, title: target.title ?? "" }, { url: address, title: web.state?.title || tab.title || "" }, pageStoreSaveDeps()); };
   useEffect(() => { if (web.wantsAddress) addressRef.current?.focus(); }, [web.wantsAddress]);
   const act = (action: BrowserAction) => {
@@ -109,9 +111,10 @@ export const BrowserPane: React.FC<BrowserPaneProps> = ({ tab }) => {
   };
   return (
     <div className="flex h-full flex-col bg-[var(--osio-bg-page)]">
-      <BrowserToolbar mode={mode} state={web.state} address={preview ? previewName(address) : address} addressRef={addressRef} onSubmit={web.open} onAct={act} fixed={Boolean(tab.appId)} saveBlocked={saveDisabledReason(target, address)} onSave={save} preview={preview} />
+      <BrowserToolbar mode={mode} state={web.state} address={shown} addressRef={addressRef} onSubmit={web.open} onAct={act} fixed={Boolean(tab.appId)} saveBlocked={saveDisabledReason(target, address)} onSave={save} preview={preview} />
       {web.refusal ? <p role="alert" className="px-3 py-1 text-xs text-[var(--osio-danger)]">{web.refusal}</p> : null}
       <IsolationNotice url={address} />
+      {tab.homeOrigin ? <InsideAppNotice /> : null}
       {mode === "web" ? <p className="px-3 py-1 text-xs text-[var(--osio-fg-subtle)]">Sites that refuse to be embedded open in a new tab.</p> : null}
       <div className="min-h-0 flex-1"><PageArea web={web} tab={tab} mode={mode} reloads={reloads} returning={returning} act={act} /></div>
     </div>

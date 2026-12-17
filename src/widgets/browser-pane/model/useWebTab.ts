@@ -35,11 +35,11 @@ function useBackendState(backend: BrowserBackend, tabId: string): BrowserState |
   return state;
 }
 
-function useStoredInStep(tab: WebTabRef & { title?: string }, state: BrowserState | null): void {
+function useStoredInStep(tab: WebTabRef & { title?: string; homeOrigin?: string }, state: BrowserState | null): void {
   useEffect(() => {
-    const patch = storedTabPatch({ tabId: tab.tabId, url: tab.url, title: tab.title }, state);
+    const patch = storedTabPatch({ tabId: tab.tabId, url: tab.url, title: tab.title, homeOrigin: tab.homeOrigin }, state);
     if (patch) useWorkspaceLayout.getState().updateTabsForPage(webTabPageId(tab.tabId), patch);
-  }, [state, tab.tabId, tab.url, tab.title]);
+  }, [state, tab.tabId, tab.url, tab.title, tab.homeOrigin]);
 }
 
 /** The address field: an address opens, words search with the chosen engine. */
@@ -48,7 +48,7 @@ function openTyped(backend: BrowserBackend, tabId: string, text: string): Promis
   return url ? backend.open(tabId, url) : backend.search(tabId, typedSearchTemplate(), text.trim());
 }
 
-export function useWebTab(tab: WebTabRef & { title?: string }, backend: BrowserBackend = browserBackend()): WebTab {
+export function useWebTab(tab: WebTabRef & { title?: string; homeOrigin?: string }, backend: BrowserBackend = browserBackend()): WebTab {
   const state = useBackendState(backend, tab.tabId);
   const [intent] = useState(() => webTabIntent(tab.tabId));
   const [requested, setRequested] = useState(() => ((intent === "load" || intent === "preview" || intent === "live-preview") && Boolean(tab.url || tab.appId)) || isSearchIntent(intent));

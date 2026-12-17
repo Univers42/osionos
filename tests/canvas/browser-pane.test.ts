@@ -12,9 +12,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { EMBED_REFERRER_POLICY, THIRD_PARTY_SANDBOX } from "@/shared/lib/embed";
 import { chooseBrowserBackend, forgetWebTabIntent, lastBrowserState, markWebTabIntent, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type OpenResult } from "@/shared/lib/webTab";
-import { chordAction, openRefusalMessage, paneView, problemMessage, startWebTab, storedTabPatch } from "@/widgets/browser-pane/model/browserPaneView";
+import { appChromeLabel, chordAction, openRefusalMessage, paneView, problemMessage, startWebTab, storedTabPatch } from "@/widgets/browser-pane/model/browserPaneView";
 import { BrowserPane } from "@/widgets/browser-pane/ui/BrowserPane";
-import { LoadPrompt, IsolationNotice, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
+import { InsideAppNotice, LoadPrompt, IsolationNotice, ProblemNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
 import { WebPageFrame } from "@/widgets/browser-pane/ui/WebPageFrame";
 import type { WorkspaceTab } from "@/widgets/workspace-grid";
@@ -156,6 +156,50 @@ test("a report with no title yet keeps the stored title; one that matches the ta
   assert.equal(storedTabPatch(stored, live({ title: "" })), null);
   assert.equal(storedTabPatch(stored, live({ title: "Example" })), null);
   assert.equal(storedTabPatch(stored, null), null);
+});
+
+// A program set to open from its web address (contract item 4): an app tab with a home origin.
+const HOME = "https://mail.example.com";
+const appTab: WorkspaceTab = { tabId: "app-program-0123456789ab", pageId: "__web__:app-program-0123456789ab", workspaceId: "", kind: "browser", title: "Mail", url: `${HOME}/`, appId: "program-0123456789ab", homeOrigin: HOME };
+
+test("OR7: an app opened from its web address is named at home and shows the origin while away", () => {
+  assert.equal(appChromeLabel(`${HOME}/inbox?folder=1`, HOME, "Mail"), "Mail");
+  assert.equal(appChromeLabel("https://mail.example.com./inbox", HOME, "Mail"), "Mail");
+  assert.equal(appChromeLabel("https://login.idp.example/sso?next=%2F", HOME, "Mail"), "https://login.idp.example");
+  assert.equal(appChromeLabel("http://mail.example.com/", HOME, "Mail"), "http://mail.example.com");
+  assert.equal(appChromeLabel("https://mail.example.com:8443/", HOME, "Mail"), "https://mail.example.com:8443");
+  assert.equal(appChromeLabel(`${HOME}/`, HOME, ""), HOME);
+  assert.equal(appChromeLabel("not a url", HOME, "Mail"), "not a url");
+});
+
+test("OR7: an off-home navigation shows the origin in the app's chrome, and a navigation back home shows the name", () => {
+  const { bridge, emit } = drivenBridge([]);
+  const backend = chooseBrowserBackend({ osionosDesktop: { browser: bridge } });
+  const field = () => /<input[^>]*aria-label="Web address"[^>]*>/u.exec(renderToStaticMarkup(React.createElement(BrowserPane, { tab: appTab })))?.[0] ?? "";
+  emit(live({ tabId: appTab.tabId, url: "https://login.idp.example/sso?next=%2F", title: "Sign in" }));
+  assert.match(field(), /value="https:\/\/login\.idp\.example"/u);
+  emit(live({ tabId: appTab.tabId, url: `${HOME}/inbox`, title: "Inbox (3)" }));
+  assert.match(field(), /value="Mail"/u);
+  backend.close(appTab.tabId);
+  // A web tab and an app tab with no home origin still show the address itself.
+  assert.match(renderToStaticMarkup(React.createElement(BrowserPane, { tab })), /value="https:\/\/example\.com\/"/u);
+});
+
+test("OR7: the page's title does not rename an app opened from its web address; the address still follows it", () => {
+  const stored = { tabId: appTab.tabId, url: `${HOME}/`, title: "Mail", homeOrigin: HOME };
+  assert.deepEqual(storedTabPatch(stored, live({ tabId: appTab.tabId, url: "https://login.idp.example/sso", title: "Sign in" })), { url: "https://login.idp.example/sso", title: "Mail" });
+  assert.equal(storedTabPatch(stored, live({ tabId: appTab.tabId, url: `${HOME}/`, title: "Inbox (3)" })), null);
+});
+
+test("OR12/OR14: an app opened from its web address says what cannot work inside and that a hidden app is paused", () => {
+  const line = renderToStaticMarkup(React.createElement(InsideAppNotice));
+  for (const words of ["calls", "screen sharing", "downloads", "notifications", "paused", "timers", "sound"]) assert.match(line, new RegExp(words, "u"), words);
+  assert.match(line, /class="[^"]*text-\[var\(--osio-fg-muted\)\]/u);
+  const inPane = renderToStaticMarkup(React.createElement(BrowserPane, { tab: { ...appTab, tabId: "app-program-0000000000aa", pageId: "__web__:app-program-0000000000aa" } }));
+  assert.ok(inPane.includes(line), "the app tab carries the line");
+  assert.equal(renderToStaticMarkup(React.createElement(BrowserPane, { tab })).includes("screen sharing"), false, "a web tab does not");
+  const appWithoutHome = { ...appTab, tabId: "app-0e4b6c1e-3c9a-4a8e-9d3e-111111111111", pageId: "__web__:app-0e4b6c1e-3c9a-4a8e-9d3e-111111111111", appId: "0e4b6c1e-3c9a-4a8e-9d3e-111111111111", homeOrigin: undefined };
+  assert.equal(renderToStaticMarkup(React.createElement(BrowserPane, { tab: appWithoutHome })).includes("screen sharing"), false, "a marketplace app tab does not");
 });
 
 test("LP23: only an HTML preview carries the isolation line: one line, the full text on hover and to a screen reader", () => {

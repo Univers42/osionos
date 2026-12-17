@@ -12,6 +12,7 @@
 
 // What a web tab shows, decided from plain data so the restore rule (ADR 0111 BD14) is
 // tested without a DOM: no page loads until the user asked for it in this session.
+import { isSameOrigin } from "@/shared/lib/embed";
 import { isPreviewAddress, isSearchIntent, type BrowserBackend, type BrowserChord, type BrowserProblem, type BrowserState, type OpenResult, type ProblemKind, type WebTabIntent } from "@/shared/lib/webTab";
 
 export type PaneView = "blank" | "load" | "ended" | "page" | "problem";
@@ -128,6 +129,19 @@ export const WEB_FRAME_LOAD_TIMEOUT_MS = 8000;
 
 export interface WebTabRef { tabId: string; url?: string; appId?: string }
 
+/** What an app opened from its web address shows in its address field (ruling OR7): its name while
+ *  the top frame is on its home origin, the origin it went to while away, so a sign-in page on
+ *  another site never reads as the app. */
+export function appChromeLabel(url: string, homeOrigin: string, name: string): string {
+  if (name && isSameOrigin(url, homeOrigin)) return name;
+  try {
+    const { origin } = new URL(url);
+    return origin === "null" ? url : origin;
+  } catch {
+    return url;
+  }
+}
+
 /** A tab opened in this session with an address loads at once, one opened for a search searches;
  *  one opened for a preview asks main to show it; any other waits for a click. */
 export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "openPreview" | "openApp">, tab: WebTabRef, intent: WebTabIntent | null): Promise<OpenResult> | null {
@@ -139,10 +153,12 @@ export function startWebTab(backend: Pick<BrowserBackend, "open" | "search" | "o
   return intent === "load" && tab.url ? backend.open(tab.tabId, tab.url) : null;
 }
 
-// A page with no <title> yet reports "", which would wipe the tab's stored name mid-load.
+// A page with no <title> yet reports "", which would wipe the tab's stored name mid-load. An app
+// opened from its web address keeps its own name: the name is what OR7 shows at home, and a page
+// title ("Inbox (3)") would rename the app on every unread count.
 /** The url and title to store for `tab` after `state`, null when nothing changes. */
-export function storedTabPatch(tab: WebTabRef & { title?: string }, state: BrowserState | null): { url: string; title: string | undefined } | null {
+export function storedTabPatch(tab: WebTabRef & { title?: string; homeOrigin?: string }, state: BrowserState | null): { url: string; title: string | undefined } | null {
   if (!state) return null;
-  const title = state.title || tab.title;
+  const title = tab.homeOrigin ? tab.title : state.title || tab.title;
   return state.url === tab.url && title === tab.title ? null : { url: state.url, title };
 }
