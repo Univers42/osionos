@@ -58,33 +58,38 @@ const layer = (rect: () => ViewRect, place: "over" | "around" | "inside" = "over
   getBoundingClientRect: rect,
 });
 type FakeFocus = { matches: (selector: string) => boolean } | null;
+type FakePortals = { add: (node: PortalNode) => void; setRootHoldsSlot: (held: boolean) => void; watch: (send: (rect: ViewRect | null) => void) => () => void };
 
 // The same node stand-ins as terminal-view-callers.test.ts: the watcher runs against a fake
 // document whose layers answer with rects, and frames are flushed by hand.
 function withFakeDom(
-  run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void; stepFrame: () => void; setSlotRect: (r: ViewRect) => void; focus: (active: FakeFocus) => void }) => void,
+  run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void; stepFrame: () => void; setSlotRect: (r: ViewRect) => void; focus: (active: FakeFocus) => void; portals: FakePortals }) => void,
   strict = false,
 ) {
   const sent: unknown[] = [];
-  const frames: Array<() => void> = [];
+  const frames: Array<(time: number) => void> = [];
   const observers: Array<() => void> = [];
   const layers: FakeLayer[] = [];
   let currentSlot = SLOT;
   const slot = { contains: (other: unknown) => other === slot || (other as FakeLayer | null)?.insideSlot === true, getBoundingClientRect: () => currentSlot };
   const saved = ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "ResizeObserver", "MutationObserver"].map((name) => [name, Reflect.get(globalThis, name)] as const);
-  const listeners = new Map<string, Set<() => void>>();
+  const listeners = new Map<string, Set<(event?: unknown) => void>>();
+  const bodyChildren: PortalNode[] = [];
+  let rootHoldsSlot = true;
+  const root = { contains: (other: unknown) => rootHoldsSlot && other === slot };
   const fakeDocument: { activeElement: FakeFocus } & Record<string, unknown> = {
     activeElement: null,
-    body: { children: [] },
+    body: { children: bodyChildren },
+    getElementById: (id: string) => (id === "root" ? root : null),
     elementFromPoint: () => slot,
     querySelectorAll: (selector: string) => layers.filter((one) => one.matches === undefined || selector.includes(one.matches)),
   };
   Reflect.set(globalThis, "document", fakeDocument);
   Reflect.set(globalThis, "window", {
-    addEventListener: (name: string, run: () => void) => listeners.set(name, (listeners.get(name) ?? new Set()).add(run)),
-    removeEventListener: (name: string, run: () => void) => listeners.get(name)?.delete(run),
+    addEventListener: (name: string, run: (event?: unknown) => void) => listeners.set(name, (listeners.get(name) ?? new Set()).add(run)),
+    removeEventListener: (name: string, run: (event?: unknown) => void) => listeners.get(name)?.delete(run),
   });
-  Reflect.set(globalThis, "requestAnimationFrame", (cb: () => void) => frames.push(cb));
+  Reflect.set(globalThis, "requestAnimationFrame", (cb: (time: number) => void) => frames.push(cb));
   Reflect.set(globalThis, "cancelAnimationFrame", () => undefined);
   Reflect.set(globalThis, "ResizeObserver", class { observe() {} disconnect() {} });
   Reflect.set(globalThis, "MutationObserver", class {
@@ -93,14 +98,22 @@ function withFakeDom(
     observe() { observers.push(this.run); }
     disconnect() {}
   });
-  const stepFrame = () => { for (const cb of frames.splice(0)) cb(); };
+  // Every callback of one real frame gets the same timestamp.
+  let frameTime = 0;
+  const stepFrame = () => { frameTime += 16; for (const cb of frames.splice(0)) cb(frameTime); };
   const remeasure = () => { for (const fire of observers) fire(); stepFrame(); };
   try {
     const stop = watchNativeViewSlot(slot as unknown as HTMLElement, (rect) => sent.push(rect), undefined, { strict });
     remeasure();
     // A focus move fires focusin as the focus changes, before any frame (no stepFrame here).
-    const focus = (active: FakeFocus) => { fakeDocument.activeElement = active; for (const fire of listeners.get("focusin") ?? []) fire(); };
-    run({ sent, layers, remeasure, stepFrame, setSlotRect: (r) => { currentSlot = r; }, focus });
+    // One focus move is one event object, handed to every listener.
+    const focus = (active: FakeFocus) => { fakeDocument.activeElement = active; const event = {}; for (const fire of listeners.get("focusin") ?? []) fire(event); };
+    const portals: FakePortals = {
+      add: (node) => { bodyChildren.push(node); },
+      setRootHoldsSlot: (held) => { rootHoldsSlot = held; },
+      watch: (send) => watchNativeViewSlot(slot as unknown as HTMLElement, send, undefined, { strict }),
+    };
+    run({ sent, layers, remeasure, stepFrame, setSlotRect: (r) => { currentSlot = r; }, focus, portals });
     stop();
   } finally {
     for (const [name, value] of saved) Reflect.set(globalThis, name, value);
@@ -222,4 +235,53 @@ test("PP9: a menu moved over the slot by a style change alone hides a program pa
   rect = { ...rect, x: 480 };
   stepFrame();
   assert.equal(sent.at(-1), null);
+}, true));
+
+// F5: the portal walk visits every node portalled outside #root (a long menu is hundreds), once
+// per pane per frame; measured 2.6 ms p95 per frame for four panes over a 500-node menu
+// (tests/e2e/functional/nativeViewSlotCost.spec.mjs). Panes under #root see the same portals.
+function countingPortal(rect: ViewRect): { node: PortalNode; reads: () => number } {
+  let reads = 0;
+  const node: PortalNode = { contains: () => false, getBoundingClientRect: () => { reads += 1; return rect; } };
+  return { node, reads: () => reads };
+}
+
+test("F5: program panes under #root walk the page's portals once per frame and once per focus move, not once each", () => withFakeDom(({ stepFrame, focus, portals }) => {
+  const portal = countingPortal(AWAY);
+  portals.add(portal.node);
+  const others = [0, 1, 2].map(() => portals.watch(() => undefined));
+  stepFrame();
+  const beforeFrame = portal.reads();
+  stepFrame();
+  assert.equal(portal.reads() - beforeFrame, 1, "each of the four panes walked the portals itself in one frame");
+  const beforeFocus = portal.reads();
+  focus({ matches: () => false });
+  assert.equal(portal.reads() - beforeFocus, 1, "each of the four panes walked the portals itself for one focus move");
+  for (const stop of others) stop();
+}, true));
+
+test("F5: a shared walk still hides every pane a portal covers, and the next frame sees the portal gone", () => withFakeDom(({ sent, stepFrame, portals }) => {
+  let over = true;
+  portals.add({ contains: () => false, getBoundingClientRect: () => (over ? { x: 300, y: 0, width: 1, height: 1000 } : NONE) });
+  const second: Array<ViewRect | null> = [];
+  const stop = portals.watch((rect) => second.push(rect));
+  stepFrame();
+  assert.equal(sent.at(-1), null, "the first pane missed the portal over it");
+  assert.equal(second.at(-1), null, "the second pane missed the portal the first one walked");
+  over = false;
+  stepFrame();
+  assert.deepEqual([sent.at(-1), second.at(-1)], [SLOT, SLOT], "a walk from an earlier frame was reused");
+  stop();
+}, true));
+
+test("F5: a pane outside #root walks the portals itself, since a portal may hold it", () => withFakeDom(({ stepFrame, portals }) => {
+  portals.setRootHoldsSlot(false);
+  const portal = countingPortal(AWAY);
+  portals.add(portal.node);
+  const other = portals.watch(() => undefined);
+  stepFrame();
+  const before = portal.reads();
+  stepFrame();
+  assert.equal(portal.reads() - before, 2);
+  other();
 }, true));

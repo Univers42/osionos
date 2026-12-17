@@ -88,7 +88,21 @@ export function portalLayerRects(body: ParentLike, slot: HitNode, rootId = "root
   return rects;
 }
 
-function openLayerRects(slot: HTMLElement, strict = false): ViewRect[] {
+// A pane under #root is neither in a portal nor around one, so its walk does not depend on the
+// pane: one walk per frame (keyed by the frame's timestamp) or per focus move (keyed by the event)
+// serves every program pane. Walked once each, four panes over a 500-node menu cost 2.6 ms p95
+// per frame (tests/e2e/functional/nativeViewSlotCost.spec.mjs).
+// Caveat: a portal that another frame callback or focus listener changes between two panes'
+// measures is seen by the later panes one frame late.
+let sharedWalk: { key: unknown; rects: ViewRect[] } | null = null;
+
+function portalRectsFor(slot: HTMLElement, key: unknown): ViewRect[] {
+  if (key === undefined || document.getElementById("root")?.contains(slot) !== true) return portalLayerRects(document.body, slot);
+  if (sharedWalk?.key !== key) sharedWalk = { key, rects: portalLayerRects(document.body, slot) };
+  return sharedWalk.rects;
+}
+
+function openLayerRects(slot: HTMLElement, strict: boolean, key: unknown): ViewRect[] {
   const rects: ViewRect[] = [];
   const selector = strict ? STRICT_LAYERS : FLOATING_LAYERS;
   for (const layer of document.querySelectorAll<HTMLElement>(selector)) {
@@ -97,7 +111,7 @@ function openLayerRects(slot: HTMLElement, strict = false): ViewRect[] {
     const { x, y, width, height } = layer.getBoundingClientRect();
     if (width > 0 && height > 0) rects.push({ x, y, width, height });
   }
-  if (strict) rects.push(...portalLayerRects(document.body, slot));
+  if (strict) rects.push(...portalRectsFor(slot, key));
   return rects;
 }
 
@@ -142,12 +156,13 @@ export function watchNativeViewSlot(
   let stopped = false;
   let last: ViewRect | null | undefined;
   const schedule = () => { if (!stopped && !frame) frame = requestAnimationFrame(measure); };
-  const measure = () => {
+  // `key`: the frame's timestamp or the focus event, shared by every pane measuring for it.
+  const measure = (key?: unknown) => {
     frame = 0;
     if (stopped) return;
     const { x, y, width, height } = slot.getBoundingClientRect();
     const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
-    const next = strict && focusTakerOpen(slot) ? null : slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot, strict));
+    const next = strict && focusTakerOpen(slot) ? null : slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot, strict, key));
     if (!strict || last === undefined || !samePlacement(last, next)) {
       last = next;
       send(next);
@@ -159,7 +174,7 @@ export function watchNativeViewSlot(
   const mutations = new MutationObserver(schedule);
   mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "inert"] });
   // A focus move is measured as it happens, not at the next frame: the pane hides before a key can follow it.
-  const measureNow = () => { cancelAnimationFrame(frame); measure(); };
+  const measureNow = (event: Event) => { cancelAnimationFrame(frame); measure(event); };
   for (const name of EVENTS) window.addEventListener(name, schedule, true);
   if (strict) window.addEventListener("focusin", measureNow, true);
   const stopWaking = wake?.(schedule);
@@ -172,6 +187,7 @@ export function watchNativeViewSlot(
     for (const name of EVENTS) window.removeEventListener(name, schedule, true);
     if (strict) window.removeEventListener("focusin", measureNow, true);
     stopWaking?.();
+    sharedWalk = null;
     send(null);
   };
 }
