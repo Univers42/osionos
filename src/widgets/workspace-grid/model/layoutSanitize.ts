@@ -14,9 +14,11 @@ const EMBED_TAB_IDENTIFIER: Readonly<Record<string, string>> = {
   __whiteboard__: "osionos.whiteboard",
 };
 
-/** Whether a restored tab may stay: non-embed tabs always; embed tabs need their
+/** Whether a restored tab may stay: never a program tab (its program went back to the desktop
+ *  with the page it was held for, PH9); other non-embed tabs always; embed tabs need their
  *  configured URL to be set and the stored URL to be reachable from this page. */
 export function isTabRestorable(tab: WorkspaceTab, pageHostname: string): boolean {
+  if (tab.kind === "program") return false;
   if (tab.kind !== "embed") return true;
   const identifier = EMBED_TAB_IDENTIFIER[tab.pageId];
   if (identifier && configuredUrlFor(identifier) === "") return false;

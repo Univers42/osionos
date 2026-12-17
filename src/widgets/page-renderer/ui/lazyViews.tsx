@@ -143,3 +143,7 @@ export const LazyCodeFileView = lazy(() =>
 export const LazyBrowserPane = lazy(() =>
   import("@/widgets/browser-pane/ui/BrowserPane").then((m) => ({ default: m.BrowserPane })),
 );
+
+export const LazyProgramPane = lazy(() =>
+  import("@/widgets/program-pane/ui/ProgramPane").then((m) => ({ default: m.ProgramPane })),
+);

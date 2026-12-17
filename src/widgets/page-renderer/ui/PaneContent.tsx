@@ -25,6 +25,7 @@ import {
   LazyAgentConversationPage,
   LazyBaasConsoleView,
   LazyBrowserPane,
+  LazyProgramPane,
   LazyChannelMessagesView,
   LazyCollabBrowseView,
   LazyCommunityList,
@@ -163,6 +164,7 @@ const PaneContentImpl: React.FC<PaneContentProps> = ({ tab, paneId, chrome }) =>
   if (tab.kind === "embed") return <LazyFrame><LazyEmbedAppView url={tab.url ?? ""} title={tab.title ?? ""} /></LazyFrame>;
 
   if (tab.kind === "browser") return <LazyFrame><LazyBrowserPane tab={tab} /></LazyFrame>;
+  if (tab.kind === "program") return <LazyFrame><LazyProgramPane tab={tab} /></LazyFrame>;
 
   if (tab.kind === "whiteboard") return <LazyFrame><LazyWhiteboardPane tab={tab} /></LazyFrame>;
 

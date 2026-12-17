@@ -16,9 +16,9 @@ import { addRecent, saveRecents } from "@/store/pageStore.helpers";
 import { usePageStore } from "@/store/usePageStore";
 import type { WorkspaceTab } from "./layoutTree";
 
-/** The legacy ActivePage projection of a tab (null for Home/Trash/Folder/Console/Settings/Library/theme JSON/web/whiteboard tabs). */
+/** The legacy ActivePage projection of a tab (null for Home/Trash/Folder/Console/Settings/Library/theme JSON/web/whiteboard/program tabs). */
 export function tabToActivePage(tab: WorkspaceTab): ActivePage | null {
-  if (tab.kind === "home" || tab.kind === "trash" || tab.kind === "folder" || tab.kind === "console" || tab.kind === "settings" || tab.kind === "page-library" || tab.kind === "theme-json" || tab.kind === "browser" || tab.kind === "whiteboard") return null;
+  if (tab.kind === "home" || tab.kind === "trash" || tab.kind === "folder" || tab.kind === "console" || tab.kind === "settings" || tab.kind === "page-library" || tab.kind === "theme-json" || tab.kind === "browser" || tab.kind === "whiteboard" || tab.kind === "program") return null;
   return {
     id: tab.pageId,
     workspaceId: tab.workspaceId,

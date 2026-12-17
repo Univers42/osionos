@@ -11,7 +11,7 @@
 /* ************************************************************************** */
 
 /** A single open document inside a pane (an "onglet"). */
-export type TabKind = "page" | "database" | "channel" | "folder" | "home" | "trash" | "profile" | "console" | "messages" | "group" | "collab" | "community" | "embed" | "admin" | "chat" | "settings" | "theme-json" | "page-library" | "machine-file" | "browser" | "whiteboard";
+export type TabKind = "page" | "database" | "channel" | "folder" | "home" | "trash" | "profile" | "console" | "messages" | "group" | "collab" | "community" | "embed" | "admin" | "chat" | "settings" | "theme-json" | "page-library" | "machine-file" | "browser" | "whiteboard" | "program";
 
 export interface WorkspaceTab {
   tabId: string;
@@ -30,7 +30,8 @@ export interface WorkspaceTab {
   /** Source URL for `kind: "embed"` tabs (Mail/Calendar iframe apps), and the page a `kind: "browser"` web tab shows; absent on an empty web tab. */
   url?: string;
   /** For a `kind: "browser"` tab that is one of the owner's apps: the app's id. The desktop opens
-   *  it by this id, in the app's own view; `url` is then only what the placeholder names. */
+   *  it by this id, in the app's own view; `url` is then only what the placeholder names.
+   *  For a `kind: "program"` tab: the id of the program on this computer it holds. */
   appId?: string;
 }
 
@@ -109,4 +110,12 @@ export function activeTabOf(root: LayoutNode, paneId: string): WorkspaceTab | nu
   const pane = findPane(root, paneId) ?? collectPanes(root)[0];
   if (!pane) return null;
   return pane.tabs.find((entry) => entry.tabId === pane.activeTabId) ?? pane.tabs[0] ?? null;
+}
+
+/** The ids of the `kind` tabs open in `prev` and gone from `next`, by whatever path they left. */
+export function removedTabIds(prev: LayoutNode, next: LayoutNode, kind: TabKind): string[] {
+  if (prev === next) return [];
+  const idsIn = (root: LayoutNode) => collectPanes(root).flatMap((pane) => pane.tabs).filter((tab) => tab.kind === kind).map((tab) => tab.tabId);
+  const kept = new Set(idsIn(next));
+  return idsIn(prev).filter((tabId) => !kept.has(tabId));
 }

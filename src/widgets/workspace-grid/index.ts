@@ -15,3 +15,4 @@ export { useWorkspaceLayout } from "./model/workspaceLayout";
 export { homeTab, trashTab } from "./model/layoutPersist";
 export { ensureClosedWebTabWatch, openPreviewTab, openWebSearch, openWebTab, openWebTabBeside, WEB_TAB_TITLE, webTabPageId } from "./model/webTabActions";
 export type { WebSearchDeps } from "./model/webTabActions";
+export { openSystemProgram } from "./model/programTabActions";

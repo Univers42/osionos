@@ -1,0 +1,134 @@
+// A program from this computer opened inside a tab (groot ruling PH1–PH12): where the desktop can
+// hold one, a click opens a "program" tab and main is asked by tab id and program id; the pane
+// says what it waits for or why the program is not in it; a tab that leaves by any path hands its
+// program back; a program that exits takes its tab; a restored layout never brings one back.
+// Where the desktop cannot hold one, the click starts the program in its own window as before.
+import assert from "node:assert/strict";
+import test from "node:test";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import "./support/memory-local-storage.ts";
+
+import type { SystemAppsBridge } from "@/features/marketplace/model/systemApps";
+import { programTabsAvailable, useProgramPhases, type ProgramOpening, type ProgramPhase, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { ProgramPaneView } from "@/widgets/program-pane/ui/ProgramPane";
+import { pruneUnrestorableTabs } from "@/widgets/workspace-grid/model/layoutSanitize";
+import { tabToActivePage } from "@/widgets/workspace-grid/model/layoutSync";
+import { collectPanes, findOpenTab, removedTabIds, type LayoutNode, type WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
+import { openSystemProgram, programPageId, programTabId } from "@/widgets/workspace-grid/model/programTabActions";
+import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayout";
+
+const KATE = { id: "d00000000000000a1", name: "Kate" };
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+function programs({ available = true, open }: { available?: boolean; open?: () => Promise<ProgramOpening> } = {}) {
+  const calls: unknown[][] = [];
+  let listener: ((change: { tabId: string; state: string }) => void) | null = null;
+  const bridge: ProgramsBridge = {
+    available: async () => ({ available }),
+    open: async (tabId, appId) => { calls.push(["open", tabId, appId]); return open ? open() : { ok: true }; },
+    place: (tabId, rect) => { calls.push(["place", tabId, rect]); },
+    close: async (tabId) => { calls.push(["close", tabId]); return { released: true }; },
+    focus: async (tabId) => { calls.push(["focus", tabId]); return true; },
+    onState: (fn) => { listener = fn; return () => { listener = null; }; },
+  };
+  return { bridge, calls, state: (tabId: string, state: string) => listener?.({ tabId, state }) };
+}
+
+const openTab = (appId: string) => findOpenTab(useWorkspaceLayout.getState().root, programPageId(programTabId(appId)));
+const closeOpenTab = (appId: string) => {
+  const found = openTab(appId);
+  if (found) useWorkspaceLayout.getState().closeTab(found.paneId, found.tab.tabId);
+};
+const programTab = (tabId: string, title = "Kate"): WorkspaceTab => ({ tabId, pageId: programPageId(tabId), workspaceId: "", kind: "program", title, appId: KATE.id });
+const pane = (tabs: WorkspaceTab[]): LayoutNode => ({ type: "pane", id: "pane-a", tabs, activeTabId: tabs[0]?.tabId ?? null });
+
+test("where the desktop can hold a program, a click opens it in a focused tab of the focused pane and asks main by ids", async () => {
+  const fake = programs();
+  await openSystemProgram(KATE, fake.bridge);
+  const found = openTab(KATE.id);
+  const state = useWorkspaceLayout.getState();
+  assert.equal(found?.tab.kind, "program");
+  assert.equal(found?.tab.title, "Kate");
+  assert.equal(found?.paneId, state.activePaneId);
+  assert.equal(collectPanes(state.root).find((p) => p.id === state.activePaneId)?.activeTabId, programTabId(KATE.id));
+  assert.deepEqual(fake.calls, [["open", programTabId(KATE.id), KATE.id]]);
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held" });
+  await openSystemProgram(KATE, fake.bridge);
+  assert.equal(fake.calls.length, 1, "an open program's tab is focused, never started twice");
+  closeOpenTab(KATE.id);
+  await tick();
+  assert.deepEqual(fake.calls.at(-1), ["close", programTabId(KATE.id)], "a tab that leaves hands its program back");
+  assert.equal(useProgramPhases.getState()[programTabId(KATE.id)], undefined);
+});
+
+test("where it cannot (macOS, Windows, Wayland, no desktop), a click starts the program in its own window", async () => {
+  const launched: string[] = [];
+  const systemApps = { launch: async (id: string) => { launched.push(id); return { ok: true }; } } as unknown as SystemAppsBridge;
+  const scope = globalThis as { osionosDesktop?: unknown };
+  scope.osionosDesktop = { systemApps };
+  try {
+    const fake = programs({ available: false });
+    await openSystemProgram(KATE, fake.bridge);
+    await openSystemProgram(KATE, null);
+    assert.deepEqual(launched, [KATE.id, KATE.id]);
+    assert.deepEqual(fake.calls, []);
+    assert.equal(openTab(KATE.id), null);
+  } finally {
+    delete scope.osionosDesktop;
+  }
+  assert.equal(await programTabsAvailable(null), false);
+});
+
+test("the pane says it is starting, then why the program is not inside it; held, it is a focusable region that hands the keyboard over", () => {
+  const html = (phase: ProgramPhase | undefined) => renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: programTab("program-a"), phase }));
+  assert.match(html({ phase: "starting" }), /role="status"[^>]*><p[^>]*>Starting Kate…/u);
+  assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
+  assert.match(html({ phase: "failed", reason: "x11_failed: boom" }), /Kate could not open inside ASAP\./u, "an unknown reason is never shown raw");
+  assert.match(html(undefined), /Kate is not running in this tab any more\./u);
+  assert.match(html({ phase: "held" }), /tabindex="0" role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+});
+
+test("a failed open keeps the tab and words the reason; a program that exits takes its tab", async () => {
+  const outside = programs({ open: async () => ({ ok: false, reason: "opened_outside" }) });
+  await openSystemProgram(KATE, outside.bridge);
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "failed", reason: "opened_outside" });
+  assert.ok(openTab(KATE.id));
+  closeOpenTab(KATE.id);
+  const fake = programs();
+  await openSystemProgram(KATE, fake.bridge);
+  fake.state(programTabId(KATE.id), "closed");
+  assert.equal(openTab(KATE.id), null);
+  await openSystemProgram(KATE, fake.bridge);
+  fake.state(programTabId(KATE.id), "released");
+  assert.equal(openTab(KATE.id), null, "a program main gave back to the desktop leaves no empty tab");
+});
+
+test("a tab closed while its program starts gets no phase when the answer comes", async () => {
+  let answer: (value: ProgramOpening) => void = () => {};
+  const fake = programs({ open: () => new Promise((resolve) => { answer = resolve; }) });
+  const opening = openSystemProgram(KATE, fake.bridge);
+  await tick();
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "starting" });
+  closeOpenTab(KATE.id);
+  await tick();
+  assert.deepEqual(fake.calls.at(-1), ["close", programTabId(KATE.id)], "main aborts the find");
+  answer({ ok: false, reason: "closed" });
+  await opening;
+  assert.equal(useProgramPhases.getState()[programTabId(KATE.id)], undefined);
+});
+
+test("a restored layout never brings a program tab back, and a program tab is never an ActivePage", () => {
+  const restored = pruneUnrestorableTabs(pane([programTab("program-a"), { ...programTab("tab-home"), kind: "home", pageId: "__home__" }]), "localhost");
+  assert.deepEqual(collectPanes(restored)[0].tabs.map((t) => t.tabId), ["tab-home"]);
+  assert.equal(collectPanes(restored)[0].activeTabId, "tab-home");
+  assert.equal(tabToActivePage(programTab("program-a")), null);
+});
+
+test("removedTabIds names only the tabs of the kind asked that left", () => {
+  const prev = pane([programTab("program-a"), programTab("program-b"), { ...programTab("tab-web"), kind: "browser" }]);
+  const next = pane([programTab("program-b")]);
+  assert.deepEqual(removedTabIds(prev, next, "program"), ["program-a"]);
+  assert.deepEqual(removedTabIds(prev, next, "browser"), ["tab-web"]);
+  assert.deepEqual(removedTabIds(prev, prev, "program"), []);
+});

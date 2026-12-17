@@ -19,7 +19,7 @@ import {
   browserBackend, currentWebSearch, desktopBrowserBridge, fillSearchTemplate, forgetWebTabIntent, markWebTabIntent, normalizeBrowserUrl, onMenuOpen, onPreviewFile,
   webTabMode, type BrowserBackend, type DesktopBrowserBridge, type WebTabIntent,
 } from "@/shared/lib/webTab";
-import { collectPanes, findOpenTab, findPane, genId, type LayoutNode, type WorkspaceTab } from "./layoutTree";
+import { collectPanes, findOpenTab, findPane, genId, removedTabIds, type LayoutNode, type WorkspaceTab } from "./layoutTree";
 import { forgetPreviewFile, previewFileOf, rememberPreviewFile, routePreviewFile } from "./previewSource";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
@@ -156,13 +156,8 @@ export function routeMenuOpen(data: unknown, bridge: Pick<DesktopBrowserBridge, 
   void bridge.openLink(tabId, event.fromTabId, event.url);
 }
 
-const webTabIdsIn = (root: LayoutNode) => collectPanes(root).flatMap((pane) => pane.tabs).filter((tab) => tab.kind === "browser").map((tab) => tab.tabId);
 
-export function removedWebTabIds(prev: LayoutNode, next: LayoutNode): string[] {
-  if (prev === next) return [];
-  const kept = new Set(webTabIdsIn(next));
-  return webTabIdsIn(prev).filter((tabId) => !kept.has(tabId));
-}
+export const removedWebTabIds = (prev: LayoutNode, next: LayoutNode): string[] => removedTabIds(prev, next, "browser");
 
 export function watchClosedWebTabs(backend: BrowserBackend): () => void {
   return useWorkspaceLayout.subscribe((state, prev) => {
