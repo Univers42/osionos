@@ -101,6 +101,25 @@ function openLayerRects(slot: HTMLElement, strict = false): ViewRect[] {
   return rects;
 }
 
+// PP7(d): a program holds the keyboard once the owner clicks it, so before an ASAP dialog, prompt,
+// launcher or secret field takes the focus, a strict (program) pane hides wherever it sits; an
+// overlap alone would leave keys typed into a dialog beside the pane going to the program.
+// Caveat: a non-modal panel marked role="dialog" (a picker) also hides every program pane, even
+// far from it; a focus taker drawn with no dialog role, aria-modal or launcher class is not seen.
+const FOCUS_TAKERS = '[role="dialog"],[role="alertdialog"],[aria-modal="true"],.osio-launcher-panel';
+const SECRET_FIELD = 'input[type="password"]';
+
+function focusTakerOpen(slot: HTMLElement): boolean {
+  const active = document.activeElement;
+  if (active && !slot.contains(active) && active.matches(SECRET_FIELD)) return true;
+  for (const taker of document.querySelectorAll<HTMLElement>(FOCUS_TAKERS)) {
+    if (slot.contains(taker) || taker.contains(slot)) continue;
+    const { width, height } = taker.getBoundingClientRect();
+    if (width > 0 && height > 0) return true;
+  }
+  return false;
+}
+
 const EVENTS = ["resize", "transitionend", "animationend", "pointerup", "keyup"] as const;
 
 /** Reports the slot's place to `send` at most once per animation frame, null while it is covered
@@ -110,7 +129,9 @@ const EVENTS = ["resize", "transitionend", "animationend", "pointerup", "keyup"]
  *  never hidden, so a tab switch made from code is seen), a CSS transition or animation ending,
  *  a pointer or key release, and a wake. A move or an overlay driven only by a style change
  *  outside those is caught at the next of them, not at once; until then the view keeps its last
- *  place. */
+ *  place. `strict` (a program pane) re-measures every frame instead, so a sliver or a style-only
+ *  move hides it within one frame (PP9), hides it while a focus taker is open, and re-measures at
+ *  once when the focus moves. */
 export function watchNativeViewSlot(
   slot: HTMLElement,
   send: (rect: ViewRect | null) => void,
@@ -126,7 +147,7 @@ export function watchNativeViewSlot(
     if (stopped) return;
     const { x, y, width, height } = slot.getBoundingClientRect();
     const ownsPoint = (px: number, py: number) => slotOwnsHit(slot, document.elementFromPoint(px, py));
-    const next = slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot, strict));
+    const next = strict && focusTakerOpen(slot) ? null : slotPlacement({ x, y, width, height }, ownsPoint, openLayerRects(slot, strict));
     if (!strict || last === undefined || !samePlacement(last, next)) {
       last = next;
       send(next);
@@ -137,7 +158,10 @@ export function watchNativeViewSlot(
   resizes.observe(slot);
   const mutations = new MutationObserver(schedule);
   mutations.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "open", "inert"] });
+  // A focus move is measured as it happens, not at the next frame: the pane hides before a key can follow it.
+  const measureNow = () => { cancelAnimationFrame(frame); measure(); };
   for (const name of EVENTS) window.addEventListener(name, schedule, true);
+  if (strict) window.addEventListener("focusin", measureNow, true);
   const stopWaking = wake?.(schedule);
   schedule();
   return () => {
@@ -146,6 +170,7 @@ export function watchNativeViewSlot(
     resizes.disconnect();
     mutations.disconnect();
     for (const name of EVENTS) window.removeEventListener(name, schedule, true);
+    if (strict) window.removeEventListener("focusin", measureNow, true);
     stopWaking?.();
     send(null);
   };

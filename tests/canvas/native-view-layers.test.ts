@@ -48,17 +48,21 @@ test("an empty slot stays hidden whatever the layers say", () => {
   assert.equal(slotPlacement({ ...SLOT, height: 0 }, owns, [{ x: 0, y: 0, width: 1, height: 1 }]), null);
 });
 
-type FakeLayer = { insideSlot?: boolean; contains: (other: unknown) => boolean; getBoundingClientRect: () => ViewRect };
-const layer = (rect: () => ViewRect, place: "over" | "around" | "inside" = "over"): FakeLayer => ({
+// `matches`: the selector part a layer answers to (a dialog's role); a layer without one answers to
+// every query, as all of them did before the focus-taker check.
+type FakeLayer = { insideSlot?: boolean; matches?: string; contains: (other: unknown) => boolean; getBoundingClientRect: () => ViewRect };
+const layer = (rect: () => ViewRect, place: "over" | "around" | "inside" = "over", matches?: string): FakeLayer => ({
   insideSlot: place === "inside",
+  matches,
   contains: (other) => place === "around" && other !== null,
   getBoundingClientRect: rect,
 });
+type FakeFocus = { matches: (selector: string) => boolean } | null;
 
 // The same node stand-ins as terminal-view-callers.test.ts: the watcher runs against a fake
 // document whose layers answer with rects, and frames are flushed by hand.
 function withFakeDom(
-  run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void; stepFrame: () => void; setSlotRect: (r: ViewRect) => void }) => void,
+  run: (ctx: { sent: unknown[]; layers: FakeLayer[]; remeasure: () => void; stepFrame: () => void; setSlotRect: (r: ViewRect) => void; focus: (active: FakeFocus) => void }) => void,
   strict = false,
 ) {
   const sent: unknown[] = [];
@@ -68,8 +72,18 @@ function withFakeDom(
   let currentSlot = SLOT;
   const slot = { contains: (other: unknown) => other === slot || (other as FakeLayer | null)?.insideSlot === true, getBoundingClientRect: () => currentSlot };
   const saved = ["document", "window", "requestAnimationFrame", "cancelAnimationFrame", "ResizeObserver", "MutationObserver"].map((name) => [name, Reflect.get(globalThis, name)] as const);
-  Reflect.set(globalThis, "document", { body: { children: [] }, elementFromPoint: () => slot, querySelectorAll: () => layers });
-  Reflect.set(globalThis, "window", { addEventListener: () => undefined, removeEventListener: () => undefined });
+  const listeners = new Map<string, Set<() => void>>();
+  const fakeDocument: { activeElement: FakeFocus } & Record<string, unknown> = {
+    activeElement: null,
+    body: { children: [] },
+    elementFromPoint: () => slot,
+    querySelectorAll: (selector: string) => layers.filter((one) => one.matches === undefined || selector.includes(one.matches)),
+  };
+  Reflect.set(globalThis, "document", fakeDocument);
+  Reflect.set(globalThis, "window", {
+    addEventListener: (name: string, run: () => void) => listeners.set(name, (listeners.get(name) ?? new Set()).add(run)),
+    removeEventListener: (name: string, run: () => void) => listeners.get(name)?.delete(run),
+  });
   Reflect.set(globalThis, "requestAnimationFrame", (cb: () => void) => frames.push(cb));
   Reflect.set(globalThis, "cancelAnimationFrame", () => undefined);
   Reflect.set(globalThis, "ResizeObserver", class { observe() {} disconnect() {} });
@@ -84,7 +98,9 @@ function withFakeDom(
   try {
     const stop = watchNativeViewSlot(slot as unknown as HTMLElement, (rect) => sent.push(rect), undefined, { strict });
     remeasure();
-    run({ sent, layers, remeasure, stepFrame, setSlotRect: (r) => { currentSlot = r; } });
+    // A focus move fires focusin as the focus changes, before any frame (no stepFrame here).
+    const focus = (active: FakeFocus) => { fakeDocument.activeElement = active; for (const fire of listeners.get("focusin") ?? []) fire(); };
+    run({ sent, layers, remeasure, stepFrame, setSlotRect: (r) => { currentSlot = r; }, focus });
     stop();
   } finally {
     for (const [name, value] of saved) Reflect.set(globalThis, name, value);
@@ -151,4 +167,59 @@ test("strict watcher sends once for identical frames and again when the rect cha
   setSlotRect(moved);
   stepFrame();
   assert.deepEqual(sent, [SLOT, moved]);
+}, true));
+
+// PP7(d): a program holds the keyboard once the owner clicks it, so before an ASAP dialog, prompt,
+// launcher or secret field takes the focus, every program pane hides, wherever it sits.
+const AWAY: ViewRect = { x: 900, y: 0, width: 200, height: 80 };
+const NONE: ViewRect = { x: 0, y: 0, width: 0, height: 0 };
+
+for (const taker of ['[role="dialog"]', '[role="alertdialog"]', '[aria-modal="true"]', ".osio-launcher-panel"]) {
+  test(`PP7(d): an open ${taker} hides a program pane it does not overlap, and the pane comes back when it closes`, () => withFakeDom(({ sent, layers, stepFrame }) => {
+    let open = true;
+    layers.push(layer(() => (open ? AWAY : NONE), "over", taker));
+    stepFrame();
+    assert.equal(sent.at(-1), null, `${taker} away from the slot left the program pane shown`);
+    open = false;
+    stepFrame();
+    assert.deepEqual(sent.at(-1), SLOT, "the pane did not come back when it closed");
+  }, true));
+}
+
+test("PP7(d): a dialog the pane sits in is its frame, not a focus taker", () => withFakeDom(({ sent, layers, stepFrame }) => {
+  layers.push(layer(() => ({ x: 0, y: 0, width: 2000, height: 2000 }), "around", '[role="dialog"]'));
+  stepFrame();
+  assert.deepEqual(sent.at(-1), SLOT);
+}, true));
+
+test("PP7(d): a secret field taking the focus hides a program pane at once, before the next frame", () => withFakeDom(({ sent, focus, stepFrame }) => {
+  const field = { matches: (selector: string) => selector.includes('input[type="password"]') };
+  focus(field);
+  assert.equal(sent.at(-1), null, "the pane waited for a frame, or ignored the secret field");
+  focus({ matches: () => false });
+  stepFrame();
+  assert.deepEqual(sent.at(-1), SLOT, "the pane did not come back when the focus left the secret field");
+}, true));
+
+test("a web view keeps the overlap rule: a dialog away from its slot leaves it shown", () => withFakeDom(({ sent, layers, remeasure }) => {
+  layers.push(layer(() => AWAY, "over", '[role="dialog"]'));
+  remeasure();
+  assert.deepEqual(sent.at(-1), SLOT);
+}));
+
+// PP9: per-frame strict measuring, no DOM change or event needed.
+test("PP9: a 1 px sliver crossing the slot hides a program pane within one frame", () => withFakeDom(({ sent, layers, stepFrame }) => {
+  layers.push(layer(() => ({ x: 300, y: 0, width: 1, height: 1000 }), "over", '[role="tooltip"]'));
+  stepFrame();
+  assert.equal(sent.at(-1), null);
+}, true));
+
+test("PP9: a menu moved over the slot by a style change alone hides a program pane within one frame", () => withFakeDom(({ sent, layers, stepFrame }) => {
+  let rect: ViewRect = { x: 600, y: 120, width: 120, height: 200 };
+  layers.push(layer(() => rect, "over", '[role="menu"]'));
+  stepFrame();
+  assert.deepEqual(sent.at(-1), SLOT);
+  rect = { ...rect, x: 480 };
+  stepFrame();
+  assert.equal(sent.at(-1), null);
 }, true));

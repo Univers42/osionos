@@ -58,3 +58,49 @@ test("a dropdown over a corner of the slot hides the native view; closing it bri
     document.querySelector('[data-testid="fake-native-slot"]').remove();
   });
 });
+
+// PP7(d) in a real engine: a program pane (strict) hides for a dialog that does not touch it, and a
+// secret field taking the focus hides it in the same task, before any frame can let a key through.
+test("a program pane hides for a dialog away from it and for a secret field taking the focus", async ({ page, baseURL }) => {
+  await openFreshPage(page, baseURL);
+  await page.evaluate(async (rect) => {
+    const { watchNativeViewSlot } = await import("/src/shared/lib/dom/nativeViewSlot.ts");
+    const slot = document.createElement("div");
+    slot.setAttribute("data-testid", "fake-program-slot");
+    Object.assign(slot.style, { position: "fixed", left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`, zIndex: "2147483647", background: "#123456" });
+    document.body.append(slot);
+    window.__slotReports = [];
+    window.__stopSlot = watchNativeViewSlot(slot, (place) => window.__slotReports.push(place), undefined, { strict: true });
+  }, SLOT_RECT);
+  const lastReport = () => page.evaluate(() => window.__slotReports.at(-1));
+  await expect.poll(lastReport, { timeout: 10_000 }).toEqual(SLOT_RECT);
+
+  await page.evaluate(() => {
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("data-testid", "far-dialog");
+    Object.assign(dialog.style, { position: "fixed", left: "10px", top: "10px", width: "120px", height: "80px", zIndex: "2147483647", background: "#654321" });
+    document.body.append(dialog);
+  });
+  await expect.poll(lastReport, { timeout: 10_000 }).toBeNull();
+  await page.evaluate(() => document.querySelector('[data-testid="far-dialog"]').remove());
+  await expect.poll(lastReport, { timeout: 10_000 }).toEqual(SLOT_RECT);
+
+  const hiddenInSameTask = await page.evaluate(() => {
+    const secret = document.createElement("input");
+    secret.type = "password";
+    secret.setAttribute("data-testid", "secret-field");
+    Object.assign(secret.style, { position: "fixed", left: "10px", top: "10px" });
+    document.body.append(secret);
+    secret.focus();
+    return window.__slotReports.at(-1);
+  });
+  expect(hiddenInSameTask).toBeNull();
+  await page.evaluate(() => document.querySelector('[data-testid="secret-field"]').remove());
+  await expect.poll(lastReport, { timeout: 10_000 }).toEqual(SLOT_RECT);
+
+  await page.evaluate(() => {
+    window.__stopSlot();
+    document.querySelector('[data-testid="fake-program-slot"]').remove();
+  });
+});
