@@ -55,9 +55,16 @@ export interface SystemAppsBridge {
   remove(entry: string): Promise<Result>;
   onChange(listener: (view: SystemAppsView) => void): () => void;
   /** Newer desktops: main asks the owner in its own box; no address ever travels from the page (OR17). */
-  chooseOpensAs?(id: string): Promise<{ ok: true; opensAs: OpensAs } | { ok: false; reason: string }>;
+  chooseOpensAs?(id: string): Promise<{ ok: true; opensAs: OpensAs } | { ok: true; private: PrivateAppOffer } | { ok: false; reason: string }>;
   /** Newer desktops: what an app opened from a web address keeps on disk (OR15). */
   storageOf?(id: string): Promise<{ ok: true; bytes: number } | { ok: false; reason: string }>;
+}
+
+/** A local address the owner typed in main's box, which a program never opens as (OR5): main
+ *  offers it to Private apps instead, as its own reading of the address. */
+export interface PrivateAppOffer {
+  name: string;
+  address: string;
 }
 
 type Scope = { osionosDesktop?: { systemApps?: SystemAppsBridge } };
@@ -80,6 +87,21 @@ export function webOpensAs(value: unknown): { origin: string; appId: string } | 
   try {
     const url = new URL(origin);
     return url.protocol === "https:" && url.origin === origin ? { origin, appId } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Main's offer, read only in its own shape; an older desktop never sends one. */
+export function privateAppOffer(reply: unknown): PrivateAppOffer | null {
+  if (!reply || typeof reply !== "object" || (reply as { ok?: unknown }).ok !== true) return null;
+  const offer = (reply as { private?: unknown }).private;
+  if (!offer || typeof offer !== "object") return null;
+  const { name, address } = offer as Record<string, unknown>;
+  if (typeof name !== "string" || name.trim() === "" || typeof address !== "string") return null;
+  try {
+    const { protocol } = new URL(address);
+    return protocol === "http:" || protocol === "https:" ? { name, address } : null;
   } catch {
     return null;
   }
@@ -120,8 +142,9 @@ export function shownSystemApps(apps: readonly SystemApp[], query: string): Syst
   return apps.filter((app) => !app.hidden && (needle === "" || app.name.toLowerCase().split(/[\s._-]+/u).some((word) => word.startsWith(needle)) || app.name.toLowerCase().startsWith(needle)));
 }
 
-const settle = async (pending: Promise<Result> | undefined): Promise<boolean> => {
-  const result = await pending?.catch(() => ({ ok: false as const, reason: "failed" }));
+const failed = (): Result => ({ ok: false, reason: "failed" });
+const settle = async (pending: Promise<Result> | undefined): Promise<boolean> => settled(await pending?.catch(failed));
+const settled = (result: Result | undefined): boolean => {
   if (!result) return false;
   // Main's boxes spell a closed box "cancelled"; older calls spelled it "canceled".
   useSystemAppsStore.setState({ refusal: result.ok || result.reason === "canceled" || result.reason === "cancelled" ? null : systemAppRefusal(result.reason) });
@@ -135,8 +158,12 @@ export const addSystemFolder = (scope?: Scope) => settle(bridgeOf(scope)?.addFol
 export const removeFromSystemPath = (entry: string, scope?: Scope) => settle(bridgeOf(scope)?.remove(entry));
 
 /** Main's box asks how the program opens. Main pushes the changed shelf before it answers, and
- *  connectSystemApps already listens, so no second read: a list makes main rescan every folder. */
-export const chooseSystemAppOpensAs = (id: string, scope?: Scope): Promise<boolean> => settle(bridgeOf(scope)?.chooseOpensAs?.(id));
+ *  connectSystemApps already listens, so no second read: a list makes main rescan every folder.
+ *  `offer` is a local address main hands to Private apps instead (D1). */
+export async function chooseSystemAppOpensAs(id: string, scope?: Scope): Promise<{ ok: boolean; offer: PrivateAppOffer | null }> {
+  const reply = await bridgeOf(scope)?.chooseOpensAs?.(id).catch(failed);
+  return { ok: settled(reply), offer: privateAppOffer(reply) };
+}
 
 /** Bytes an app opened from a web address keeps on disk, or null where the desktop cannot say. */
 export async function systemAppStorage(id: string, scope?: Scope): Promise<number | null> {

@@ -41,7 +41,7 @@ const NO_DETAILS = { background: false, details: () => undefined };
 
 /** One program of this computer: a click starts it through the desktop, by its id (AO109), through
  *  the same opener as its card in the database look. */
-export const SystemAppTile: React.FC<{ app: SystemApp }> = ({ app }) => {
+export const SystemAppTile: React.FC<{ app: SystemApp; onPrivateAdded?: () => void }> = ({ app, onPrivateAdded }) => {
   // An older desktop cannot choose how a program opens: its tile keeps the one corner button.
   const leave = systemAppLeave(app);
   return (
@@ -50,7 +50,7 @@ export const SystemAppTile: React.FC<{ app: SystemApp }> = ({ app }) => {
         <SystemIcon app={app} />
         <span className="line-clamp-2 w-full break-words text-xs leading-tight text-[var(--osio-fg-default)]">{app.name}</span>
       </button>
-      {canChooseOpensAs() ? <SystemAppMenu app={app} /> : <button type="button" onClick={() => void leave.act()} aria-label={`${app.name}: ${leave.label.toLowerCase()}`} title={leave.label} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
+      {canChooseOpensAs() ? <SystemAppMenu app={app} onPrivateAdded={onPrivateAdded} /> : <button type="button" onClick={() => void leave.act()} aria-label={`${app.name}: ${leave.label.toLowerCase()}`} title={leave.label} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
         <leave.Icon size={14} />
       </button>}
     </div>

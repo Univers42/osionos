@@ -17,9 +17,11 @@
 import React from "react";
 import { AppWindow, Ellipsis, EyeOff, Globe, X } from "lucide-react";
 
-import { canTellStorage, chooseSystemAppOpensAs, hideSystemApp, removeFromSystemPath, systemAppStorage, webOpensAs, type SystemApp } from "@/features/marketplace/model/systemApps";
+import { canTellStorage, hideSystemApp, removeFromSystemPath, systemAppStorage, webOpensAs, type SystemApp } from "@/features/marketplace/model/systemApps";
 import { formatBytes } from "@/shared/chat/mediaProcessing";
 import { MenuItem, PopoverMenu } from "@/shared/ui";
+
+import { chooseHowProgramOpens } from "../model/privateFromProgram";
 
 /** How a program leaves the shelf: one the owner added leaves the path, a system one is hidden. */
 export const systemAppLeave = (app: SystemApp) => (app.removable
@@ -35,12 +37,13 @@ export function opensAsHint(app: SystemApp, bytes: number | null): string {
   return bytes === null ? host : `${host} · ${formatBytes(bytes)} on this computer`;
 }
 
-export const SystemAppMenuRows: React.FC<{ app: SystemApp; bytes: number | null; onClose: () => void }> = ({ app, bytes, onClose }) => {
+/** `onPrivateAdded` re-reads the shelf when main offered a local address to Private apps. */
+export const SystemAppMenuRows: React.FC<{ app: SystemApp; bytes: number | null; onClose: () => void; onPrivateAdded?: () => void }> = ({ app, bytes, onClose, onPrivateAdded = () => undefined }) => {
   const leave = systemAppLeave(app);
   const Way = webOpensAs(app.opensAs) ? Globe : AppWindow;
   return (
     <div className="w-[240px] p-1">
-      <MenuItem icon={<Way size={16} aria-hidden="true" />} onClick={() => { onClose(); void chooseSystemAppOpensAs(app.id); }}>
+      <MenuItem icon={<Way size={16} aria-hidden="true" />} onClick={() => { onClose(); void chooseHowProgramOpens(app.id, onPrivateAdded); }}>
         <span className="block">Opens as…</span>
         <span className="block truncate text-xs text-[var(--osio-fg-muted)]">{opensAsHint(app, bytes)}</span>
       </MenuItem>
@@ -51,7 +54,7 @@ export const SystemAppMenuRows: React.FC<{ app: SystemApp; bytes: number | null;
   );
 };
 
-export const SystemAppMenu: React.FC<{ app: SystemApp }> = ({ app }) => {
+export const SystemAppMenu: React.FC<{ app: SystemApp; onPrivateAdded?: () => void }> = ({ app, onPrivateAdded }) => {
   const [open, setOpen] = React.useState(false);
   const [bytes, setBytes] = React.useState<number | null>(null);
   const anchorRef = React.useRef<HTMLSpanElement>(null);
@@ -68,7 +71,7 @@ export const SystemAppMenu: React.FC<{ app: SystemApp }> = ({ app }) => {
         </button>
       </span>
       <PopoverMenu anchorRef={anchorRef} open={open} onClose={close} label={app.name} align="end">
-        <SystemAppMenuRows app={app} bytes={bytes} onClose={close} />
+        <SystemAppMenuRows app={app} bytes={bytes} onClose={close} onPrivateAdded={onPrivateAdded} />
       </PopoverMenu>
     </>
   );

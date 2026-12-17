@@ -203,7 +203,7 @@ export const AppsDesktop: React.FC = () => {
                       </div>
                     ) : (
                       <div className="flex gap-2">
-                        {row.items.map((tile) => ("system" in tile ? <SystemAppTile key={`system:${tile.system.id}`} app={tile.system} /> : <AppTile key={`${tile.shelf}:${tile.app._id}`} app={tile.app} shelf={tile.shelf} onDetails={() => open(tile.app)} />))}
+                        {row.items.map((tile) => ("system" in tile ? <SystemAppTile key={`system:${tile.system.id}`} app={tile.system} onPrivateAdded={reload} /> : <AppTile key={`${tile.shelf}:${tile.app._id}`} app={tile.app} shelf={tile.shelf} onDetails={() => open(tile.app)} />))}
                       </div>
                     )}
                   </div>

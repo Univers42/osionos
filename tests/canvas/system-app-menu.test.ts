@@ -82,14 +82,14 @@ test("Opens as… sends the id only; the shelf shows main's push without a secon
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(useSystemAppsStore.getState().view?.apps[0]?.opensAs, undefined);
   fake.calls.length = 0;
-  assert.equal(await chooseSystemAppOpensAs("d0000000000000001", fake.scope), true);
+  assert.equal((await chooseSystemAppOpensAs("d0000000000000001", fake.scope)).ok, true);
   assert.deepEqual(fake.calls, [["chooseOpensAs", "d0000000000000001"]], "a list would make main rescan every folder (F11)");
   assert.equal(useSystemAppsStore.getState().view?.apps[0]?.opensAs?.kind, "web", "the shelf shows the new way");
 
   const closed = newer({ opensAs: { ok: false, reason: "cancelled" } });
   connectSystemApps(closed.scope);
   closed.calls.length = 0;
-  assert.equal(await chooseSystemAppOpensAs("d0000000000000001", closed.scope), false);
+  assert.equal((await chooseSystemAppOpensAs("d0000000000000001", closed.scope)).ok, false);
   assert.deepEqual(closed.calls, [["chooseOpensAs", "d0000000000000001"]]);
   assert.equal(useSystemAppsStore.getState().refusal, null, "a closed box is no refusal");
 });
