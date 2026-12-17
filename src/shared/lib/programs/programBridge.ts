@@ -25,22 +25,49 @@ export interface ProgramsBridge {
   place(tabId: string, rect: ViewRect | null): void;
   close(tabId: string): Promise<unknown>;
   onState(listener: (change: { tabId: string; state: string }) => void): () => void;
+  /** Newer desktops: main shows its own box and writes the owner's answer; the page never sets it. */
+  chooseOptIn?(): Promise<{ ok: boolean; on?: boolean }>;
 }
 
 type Scope = { osionosDesktop?: { programs?: ProgramsBridge } };
 export const programsBridge = (scope: Scope = globalThis as Scope): ProgramsBridge | null => scope.osionosDesktop?.programs ?? null;
 
-const asked = new WeakMap<ProgramsBridge, Promise<boolean>>();
+/** `reason` names why not: "off" (the owner has not turned programs inside on), a platform or
+ *  window manager main cannot hold a window on, or "refused". Empty when available. */
+export type ProgramAvailability = { available: boolean; reason: string };
 
-/** Whether this desktop can hold a program in a tab; asked once per bridge, false without one. */
-export function programTabsAvailable(bridge: ProgramsBridge | null = programsBridge()): Promise<boolean> {
-  if (!bridge) return Promise.resolve(false);
+// Caveat: one answer per bridge for the run. An opt-in changed by any route but
+// chooseProgramsInside (the config edited by hand, another window) is seen after a restart only.
+const asked = new WeakMap<ProgramsBridge, Promise<ProgramAvailability>>();
+
+/** Whether this desktop can hold a program in a tab, and why not; asked once per bridge on the
+ *  first program click (the answer opens an X11 connection in main, so never at launch). */
+export function programAvailability(bridge: ProgramsBridge): Promise<ProgramAvailability> {
   let answer = asked.get(bridge);
   if (!answer) {
-    answer = bridge.available().then((reply) => reply?.available === true, () => false);
+    answer = bridge.available().then(
+      (reply) => ({ available: reply?.available === true, reason: typeof reply?.reason === "string" ? reply.reason : "" }),
+      () => ({ available: false, reason: "refused" }),
+    );
     asked.set(bridge, answer);
   }
   return answer;
+}
+
+/** Whether this desktop can hold a program in a tab; false without one. */
+export const programTabsAvailable = (bridge: ProgramsBridge | null = programsBridge()): Promise<boolean> =>
+  bridge ? programAvailability(bridge).then((reply) => reply.available) : Promise.resolve(false);
+
+/** Whether this desktop can ask the owner to turn programs inside on. */
+export const canChooseProgramsInside = (bridge: ProgramsBridge | null = programsBridge()): boolean => typeof bridge?.chooseOptIn === "function";
+
+/** Main's own box asks the owner; the owner's answer (true: on), or null when nothing was asked or
+ *  the box failed. The cached availability is forgotten either way, so the next click asks again. */
+export async function chooseProgramsInside(bridge: ProgramsBridge | null = programsBridge()): Promise<boolean | null> {
+  if (!bridge || typeof bridge.chooseOptIn !== "function") return null;
+  const reply = await bridge.chooseOptIn().catch(() => null);
+  asked.delete(bridge);
+  return reply?.ok === true ? reply.on === true : null;
 }
 
 /** A program tab's phase: starting until main holds the window, hidden when unplaceable, or why it is not in the tab. */
@@ -69,3 +96,38 @@ const FAILURE: Readonly<Record<string, string>> = {
 
 /** What the tab says when the program is not inside it. */
 export const programFailure = (title: string, reason: string): string => `${title} ${FAILURE[reason] ?? "could not open inside ASAP."}`;
+
+const OUTSIDE: Readonly<Record<string, string>> = {
+  off: "programs inside a tab are off on this desktop.",
+  old: "this version of ASAP cannot hold programs inside a tab.",
+  not_linux: "ASAP holds programs inside a tab on Linux only.",
+  wayland: "ASAP cannot hold another program's window on a Wayland session.",
+  not_x11_session: "ASAP holds programs inside a tab on an X11 session only.",
+  no_display: "ASAP found no X11 display to hold it on.",
+  x11_failed: "ASAP could not reach the X11 display.",
+  no_wm: "ASAP found no window manager to work with.",
+  wm_not_measured: "ASAP holds programs inside a tab only under KWin, the window manager it was tested with.",
+  focus_policy_not_measured: "ASAP was not tested with this window manager's focus setting.",
+};
+
+/** Why a program opened in its own window, in words; a reason the page does not know is never shown. */
+export const programOutside = (title: string, reason: string): string =>
+  `${title} opened in its own window: ${OUTSIDE[reason] ?? "ASAP cannot hold it inside a tab here."}`;
+
+/** The one line the Apps desktop shows after a program opened outside: why, or the offer. */
+export type ProgramNotice = { reason: string; text: string; offer: boolean };
+
+export const useProgramNotice = create<{ notice: ProgramNotice | null }>(() => ({ notice: null }));
+
+// A reason the owner dismissed stays quiet for the run, so a Mac does not repeat "Linux only" on every click.
+const quiet = new Set<string>();
+
+export function showProgramNotice(notice: ProgramNotice): void {
+  if (!quiet.has(notice.reason)) useProgramNotice.setState({ notice });
+}
+
+export function dismissProgramNotice(): void {
+  const shown = useProgramNotice.getState().notice;
+  if (shown) quiet.add(shown.reason);
+  useProgramNotice.setState({ notice: null });
+}

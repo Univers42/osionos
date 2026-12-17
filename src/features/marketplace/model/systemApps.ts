@@ -18,6 +18,10 @@ import { useEffect, useState } from "react";
 
 export type SystemAppKind = "bundle" | "desktop" | "shortcut" | "program";
 
+/** How a program opens, as main wrote it (ruling OR11): itself, or an https origin in an app tab
+ *  main minted the id of. Absent: the program itself. */
+export type OpensAs = { kind: "program" } | { kind: "web"; origin: string; appId: string };
+
 export interface SystemApp {
   id: string;
   name: string;
@@ -29,6 +33,7 @@ export interface SystemApp {
   missing: boolean;
   /** Added one by one, so it leaves the path itself rather than being hidden. */
   removable: boolean;
+  opensAs?: OpensAs;
 }
 
 export interface SystemAppsView {
@@ -49,6 +54,10 @@ export interface SystemAppsBridge {
   addFolder(): Promise<Result>;
   remove(entry: string): Promise<Result>;
   onChange(listener: (view: SystemAppsView) => void): () => void;
+  /** Newer desktops: main asks the owner in its own box; no address ever travels from the page (OR17). */
+  chooseOpensAs?(id: string): Promise<{ ok: true; opensAs: OpensAs } | { ok: false; reason: string }>;
+  /** Newer desktops: what an app opened from a web address keeps on disk (OR15). */
+  storageOf?(id: string): Promise<{ ok: true; bytes: number } | { ok: false; reason: string }>;
 }
 
 type Scope = { osionosDesktop?: { systemApps?: SystemAppsBridge } };
@@ -56,11 +65,33 @@ const bridgeOf = (scope: Scope = globalThis as Scope): SystemAppsBridge | null =
 
 export const hasSystemApps = (scope?: Scope): boolean => bridgeOf(scope) !== null;
 
+/** Whether this desktop can set how a program opens, and say what one keeps on disk. */
+export const canChooseOpensAs = (scope?: Scope): boolean => typeof bridgeOf(scope)?.chooseOpensAs === "function";
+export const canTellStorage = (scope?: Scope): boolean => typeof bridgeOf(scope)?.storageOf === "function";
+
+const MINTED_APP_ID = /^program-[0-9a-f]{12}$/u;
+
+/** The web address a program opens as, read through the same rule main wrote it with: an https
+ *  origin and nothing more, and an app id main minted. Anything else: the program itself. */
+export function webOpensAs(value: unknown): { origin: string; appId: string } | null {
+  if (!value || typeof value !== "object") return null;
+  const { kind, origin, appId } = value as Record<string, unknown>;
+  if (kind !== "web" || typeof origin !== "string" || typeof appId !== "string" || !MINTED_APP_ID.test(appId)) return null;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:" && url.origin === origin ? { origin, appId } : null;
+  } catch {
+    return null;
+  }
+}
+
 const REFUSAL: Readonly<Record<string, string>> = {
   gone: "That program is no longer on this computer.",
   no_launcher: "This computer has no launcher to start it (gio or gtk-launch).",
   launch_failed: "That program did not start.",
   unknown: "That entry is not on your path any more.",
+  unknown_app: "That program is not on this computer's list any more.",
+  refused: "ASAP did not allow that from this window.",
 };
 export const systemAppRefusal = (reason: string): string => REFUSAL[reason] ?? "That did not work. Try again.";
 
@@ -92,7 +123,8 @@ export function shownSystemApps(apps: readonly SystemApp[], query: string): Syst
 const settle = async (pending: Promise<Result> | undefined): Promise<boolean> => {
   const result = await pending?.catch(() => ({ ok: false as const, reason: "failed" }));
   if (!result) return false;
-  useSystemAppsStore.setState({ refusal: result.ok || result.reason === "canceled" ? null : systemAppRefusal(result.reason) });
+  // Main's boxes spell a closed box "cancelled"; older calls spelled it "canceled".
+  useSystemAppsStore.setState({ refusal: result.ok || result.reason === "canceled" || result.reason === "cancelled" ? null : systemAppRefusal(result.reason) });
   return result.ok;
 };
 
@@ -101,6 +133,21 @@ export const hideSystemApp = (id: string, hidden: boolean, scope?: Scope) => set
 export const addSystemProgram = (scope?: Scope) => settle(bridgeOf(scope)?.addProgram());
 export const addSystemFolder = (scope?: Scope) => settle(bridgeOf(scope)?.addFolder());
 export const removeFromSystemPath = (entry: string, scope?: Scope) => settle(bridgeOf(scope)?.remove(entry));
+
+/** Main's box asks how the program opens; on an answer the shelf is read again, so every tile,
+ *  card and menu shows the new way. */
+export async function chooseSystemAppOpensAs(id: string, scope?: Scope): Promise<boolean> {
+  const bridge = bridgeOf(scope);
+  if (!(await settle(bridge?.chooseOpensAs?.(id)))) return false;
+  await bridge?.list().then(show, () => {});
+  return true;
+}
+
+/** Bytes an app opened from a web address keeps on disk, or null where the desktop cannot say. */
+export async function systemAppStorage(id: string, scope?: Scope): Promise<number | null> {
+  const reply = await bridgeOf(scope)?.storageOf?.(id).catch(() => null);
+  return reply?.ok === true && Number.isFinite(reply.bytes) && reply.bytes >= 0 ? reply.bytes : null;
+}
 
 // Icons by id for this run. Caveat: unbounded, but one entry per program the owner scrolled
 // past (66 on the Linux test machine, a few KB each), and the desktop keeps the real cache on disk.

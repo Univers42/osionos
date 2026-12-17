@@ -18,7 +18,8 @@
 import type { PageEntry } from "@/entities/page";
 import { customAppLink } from "@/features/marketplace/model/customApp";
 import { launchApp } from "@/features/marketplace/model/marketplaceActions";
-import { launchSystemApp, type SystemApp } from "@/features/marketplace/model/systemApps";
+import type { SystemApp } from "@/features/marketplace/model/systemApps";
+import { openSystemProgram } from "@/widgets/workspace-grid/model/programTabActions";
 
 import { launchPrivateApp } from "./openPrivateApp";
 
@@ -37,12 +38,14 @@ export type AppOpening =
   | { kind: "installed"; app: PageEntry }
   /** A catalogue app not installed, or an own app whose address no longer opens: its page. */
   | { kind: "details"; app: PageEntry }
-  /** A program of this computer, started by the desktop from the id it listed (AO109). */
-  | { kind: "program"; id: string }
+  /** A program of this computer, by the id the desktop listed (AO109): inside osionos where the
+   *  desktop can hold it, or as the web address the owner set; else in its own window. */
+  | { kind: "program"; id: string; name: string; opensAs?: SystemApp["opensAs"] }
   /** A program whose file is gone: nothing to start. */
   | { kind: "nothing" };
 
-export const programOpening = (program: Pick<SystemApp, "id" | "missing">): AppOpening => (program.missing ? { kind: "nothing" } : { kind: "program", id: program.id });
+export const programOpening = (program: Pick<SystemApp, "id" | "name" | "missing" | "opensAs">): AppOpening =>
+  program.missing ? { kind: "nothing" } : { kind: "program", id: program.id, name: program.name, opensAs: program.opensAs };
 
 export function appOpening(app: PageEntry, shelf: AppShelf): AppOpening {
   const link = shelf === "private" || shelf === "workspace" ? customAppLink(app) : null;
@@ -61,5 +64,5 @@ export function openApp(opening: AppOpening, how: OpenHow): void {
   if (opening.kind === "address") launchPrivateApp(opening.app, opening.href, how.background);
   else if (opening.kind === "installed") launchApp(opening.app);
   else if (opening.kind === "details") how.details(opening.app);
-  else if (opening.kind === "program") void launchSystemApp(opening.id);
+  else if (opening.kind === "program") void openSystemProgram(opening);
 }

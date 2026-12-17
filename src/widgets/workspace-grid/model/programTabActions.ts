@@ -13,10 +13,14 @@
 // Opening a program from this computer inside a tab (groot ruling PH1–PH12), and handing it back
 // when the tab leaves. Like the web tab's, the close hangs on the layout store, so the strip, a
 // pane closed whole or an identity switch all ask main the same way (PH8). Where the desktop
-// cannot hold a program (macOS, Windows, Wayland), a click starts it in its own window as before.
-import { launchSystemApp } from "@/features/marketplace/model/systemApps";
-import { programsBridge, programTabsAvailable, setProgramPhase, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+// cannot hold a program (macOS, Windows, Wayland), a click starts it in its own window and says
+// why. A program the owner set to open as a web address opens that address's app tab instead.
+import { launchSystemApp, webOpensAs } from "@/features/marketplace/model/systemApps";
+import { agentOs, type HostOs } from "@/shared/lib/hostOs";
+import { canChooseProgramsInside, programAvailability, programOutside, programsBridge, setProgramPhase, showProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { appTabsAvailable } from "@/shared/lib/webTab";
 import { findOpenTab, removedTabIds, type WorkspaceTab } from "./layoutTree";
+import { openAppTab } from "./webTabActions";
 import { useWorkspaceLayout } from "./workspaceLayout";
 
 // One tab per program: opening one that is already open focuses its tab.
@@ -47,23 +51,42 @@ function ensureProgramTabWatch(bridge: ProgramsBridge): void {
   watchProgramTabs(bridge);
 }
 
-/** Opens a program of this computer in a tab of the focused pane, or focuses its open tab; where
- *  the desktop cannot hold one, starts it in its own window. */
-export async function openSystemProgram(app: { id: string; name: string }, bridge: ProgramsBridge | null = programsBridge()): Promise<void> {
-  if (!bridge || !(await programTabsAvailable(bridge))) {
-    await launchSystemApp(app.id);
-    return;
+export type ProgramOutcome = { how: "web" } | { how: "tab" } | { how: "window"; reason: string };
+type Host = { appTabs?: boolean; os?: HostOs };
+
+// Caveat: the user agent cannot tell an X11 session from Wayland, and main answers "off" before
+// it looks at the platform; a Linux owner who turns programs inside on under Wayland is told
+// "Wayland" on the next click instead of now.
+async function openOutside(app: { id: string; name: string }, bridge: ProgramsBridge | null, reason: string, os: HostOs): Promise<ProgramOutcome> {
+  const started = await launchSystemApp(app.id);
+  const why = reason === "off" && os !== "linux" ? "not_linux" : reason;
+  const offer = why === "off" && canChooseProgramsInside(bridge);
+  if (started) showProgramNotice({ reason: why, text: offer ? `${app.name} opened in its own window.` : programOutside(app.name, why), offer });
+  return { how: "window", reason: why };
+}
+
+/** The one route a program click takes: its web address's app tab when the owner set one and the
+ *  desktop has app tabs; else a tab of the focused pane holding the program (or its open tab);
+ *  else its own window, with the reason said. */
+export async function openSystemProgram(app: { id: string; name: string; opensAs?: unknown }, bridge: ProgramsBridge | null = programsBridge(), host: Host = {}): Promise<ProgramOutcome> {
+  const web = webOpensAs(app.opensAs);
+  if (web && (host.appTabs ?? appTabsAvailable())) {
+    openAppTab({ appId: web.appId, title: app.name, url: web.origin, homeOrigin: web.origin });
+    return { how: "web" };
   }
+  const { available, reason } = bridge ? await programAvailability(bridge) : { available: false, reason: "old" };
+  if (!bridge || !available) return openOutside(app, bridge, reason, host.os ?? agentOs());
   ensureProgramTabWatch(bridge);
   const tabId = programTabId(app.id);
   const tab: WorkspaceTab = { tabId, pageId: programPageId(tabId), workspaceId: "", kind: "program", title: app.name, icon: "icon:box", appId: app.id };
   const layout = useWorkspaceLayout.getState();
   const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
   layout.openTab(tab, layout.activePaneId);
-  if (isOpen) return;
+  if (isOpen) return { how: "tab" };
   setProgramPhase(tabId, { phase: "starting" });
   const answer = await bridge.open(tabId, app.id).catch(() => ({ ok: false as const, reason: "launch_failed" }));
   // A tab closed while its program started has nothing left to tell.
-  if (!findOpenTab(useWorkspaceLayout.getState().root, tab.pageId)) return;
+  if (!findOpenTab(useWorkspaceLayout.getState().root, tab.pageId)) return { how: "tab" };
   setProgramPhase(tabId, answer.ok ? { phase: "held" } : { phase: "failed", reason: answer.reason });
+  return { how: "tab" };
 }

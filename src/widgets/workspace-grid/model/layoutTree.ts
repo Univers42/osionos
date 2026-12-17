@@ -33,6 +33,9 @@ export interface WorkspaceTab {
    *  it by this id, in the app's own view; `url` is then only what the placeholder names.
    *  For a `kind: "program"` tab: the id of the program on this computer it holds. */
   appId?: string;
+  /** For an app tab opened from a program set to a web address: the origin it opens on. Display
+   *  only: while the top frame is elsewhere the chrome names where it is (ruling OR7). */
+  homeOrigin?: string;
 }
 
 /** Leaf of the layout tree: a tab-group (one visible tab at a time). */

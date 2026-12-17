@@ -54,11 +54,11 @@ export const appTabId = (appId: string) => `app-${appId}`;
  *  `url` is what the tab names while nothing is loaded; the desktop opens by `appId` alone.
  *  In the background the tab joins the strip without taking the pane: its pane is not drawn, so
  *  the load starts here, and the desktop holds the page once it has loaded (AO12). */
-export function openAppTab(app: { appId: string; title: string; url: string }, { background = false, backend }: { background?: boolean; backend?: Pick<BrowserBackend, "openApp"> } = {}): void {
+export function openAppTab(app: { appId: string; title: string; url: string; homeOrigin?: string }, { background = false, backend }: { background?: boolean; backend?: Pick<BrowserBackend, "openApp"> } = {}): void {
   ensureClosedWebTabWatch();
   const tabId = appTabId(app.appId);
   const layout = useWorkspaceLayout.getState();
-  const tab: WorkspaceTab = { tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId };
+  const tab: WorkspaceTab = { tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId, ...(app.homeOrigin ? { homeOrigin: app.homeOrigin } : {}) };
   const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
   if (background) {
     if (isOpen) return;
