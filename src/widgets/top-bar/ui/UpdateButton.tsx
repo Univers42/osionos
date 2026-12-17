@@ -18,16 +18,39 @@ import { useUserStore } from "@/features/auth";
 import { useToastStore } from "@osionos/ui/primitives/useToastStore";
 import { usePageStore } from "@/store/usePageStore";
 import { rebuildServerUp, runHostRebuild } from "../model/rebuild";
+import { checkNotice, desktopUpdater, installNotice, progressLabel, type DesktopUpdater, type UpdateProgress, type UpdateState } from "../model/desktopUpdate";
 
 /**
- * Update button (blue). When the host rebuild daemon (`make rebuild-server`) is
- * running it rebuilds the Docker stack via `make all` so code changes become
- * visible — a sandboxed browser button can't run host commands itself, hence the
- * daemon. When the daemon is off it falls back to pulling the latest workspace.
+ * Update button (blue). In the ASAP Local desktop app it updates the installed app: the shell
+ * finds the newest release, asks in its own box, checks who built it, installs it and restarts.
+ * In a browser, when the host rebuild daemon (`make rebuild-server`) is running it rebuilds the
+ * Docker stack via `make all` — a sandboxed browser button can't run host commands itself, hence
+ * the daemon. When the daemon is off it falls back to pulling the latest workspace.
  */
 export const UpdateButton: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [progress, setProgress] = useState<UpdateProgress | null>(null);
+
+  async function updateApp(updater: DesktopUpdater): Promise<void> {
+    const toast = useToastStore.getState();
+    const state: UpdateState = await updater.check().catch((error: unknown) => ({ supported: true, error: error instanceof Error ? error.message : String(error) }));
+    const notice = checkNotice(state);
+    if (notice || !state.latest) {
+      if (notice) toast.push(notice);
+      return;
+    }
+    const stop = updater.onProgress(setProgress);
+    try {
+      const done = installNotice(await updater.install(state.latest), state.latest);
+      if (done) toast.push(done);
+    } catch (error) {
+      toast.push({ kind: "error", title: "The update did not install", description: error instanceof Error ? error.message : String(error) });
+    } finally {
+      stop();
+      setProgress(null);
+    }
+  }
 
   async function refresh(): Promise<void> {
     const user = useUserStore.getState();
@@ -40,6 +63,11 @@ export const UpdateButton: React.FC = () => {
     if (busy) return;
     setBusy(true);
     try {
+      const updater = desktopUpdater();
+      if (updater) {
+        await updateApp(updater);
+        return;
+      }
       if (await rebuildServerUp()) {
         setConfirming(true);
         return;
@@ -72,7 +100,7 @@ export const UpdateButton: React.FC = () => {
     <>
     <button
       type="button"
-      aria-label="Update — rebuild the app (make all) or refresh the workspace"
+      aria-label={desktopUpdater() ? "Update ASAP Local to the newest release" : "Update — rebuild the app (make all) or refresh the workspace"}
       disabled={busy}
       onClick={() => { void onUpdate(); }}
       className={cx(
@@ -80,7 +108,7 @@ export const UpdateButton: React.FC = () => {
       )}
     >
       <RefreshCw size={12} aria-hidden className={busy ? "animate-spin" : undefined} />
-      Update
+      <span aria-live="polite" className="tabular-nums">{progressLabel(progress)}</span>
     </button>
     {confirming ? (
       <ConfirmDialog
