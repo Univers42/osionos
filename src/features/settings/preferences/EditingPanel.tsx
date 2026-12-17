@@ -8,6 +8,7 @@ import { BRAND } from "@/shared/config/brand";
 import { useUIStore } from "@/shared/config/uiStore";
 import { PanelStatus, Section, SettingRow } from '../ui/settingsKit';
 import { AccessibilitySettings } from './AccessibilitySettings';
+import { ProgramsInsideSetting } from './ProgramsInsideSetting';
 import { DATE_FORMAT_OPTIONS, NUMBER_FORMAT_OPTIONS, OPEN_ON_START_OPTIONS, WEEK_START_OPTIONS, setAutoTimezone, setTimezone } from './options';
 import { usePreferences } from './usePreferences';
 
@@ -60,6 +61,7 @@ export const EditingPanel: React.FC<{ activeUserId: string }> = ({ activeUserId 
       </Section>
       <Section title="Desktop app">
         <TsProblemsSetting />
+        <ProgramsInsideSetting />
         <SettingRow title="Open on start" description={`Choose what page opens when you start ${BRAND.name} and when you switch workspaces`} action={<Dropdown label="Open on start" value={desktop?.openOnStart ?? 'last-visited-page'} options={OPEN_ON_START_OPTIONS.map((option) => ({ value: option.value, label: option.label }))} onChange={(value) => update({ desktop: { ...preferences?.desktop, openOnStart: value } })} align="end" width="auto" />} />
       </Section>
     </PanelStatus>

@@ -43,7 +43,7 @@ export const PREFERENCE_SETTINGS_SECTIONS: readonly SettingsSection[] = [
       { id: "input-options", label: "Input options", keywords: ["enter", "newline", "send"] },
       { id: "accessibility", label: "Accessibility", keywords: ["motion", "animation", "underline", "links", "hovercard", "gif", "paste", "url"] },
       { id: "language-time", label: "Language and time", keywords: ["language", "number", "date", "timezone", "week"] },
-      { id: "desktop-app", label: "Desktop app", keywords: ["startup", "open", "last visited"] },
+      { id: "desktop-app", label: "Desktop app", keywords: ["startup", "open", "last visited", "programs", "inside", "beta"] },
     ],
   },
   {
