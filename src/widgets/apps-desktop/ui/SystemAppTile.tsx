@@ -11,12 +11,12 @@
 /* ************************************************************************** */
 
 import React from "react";
-import { EyeOff, X } from "lucide-react";
 
 import { appMonogram } from "@/features/marketplace/model/appClusters";
-import { hideSystemApp, removeFromSystemPath, useSystemAppIcon, type SystemApp } from "@/features/marketplace/model/systemApps";
+import { canChooseOpensAs, useSystemAppIcon, type SystemApp } from "@/features/marketplace/model/systemApps";
 
 import { openApp, programOpening } from "../model/openApp";
+import { SystemAppMenu, systemAppLeave } from "./SystemAppMenu";
 
 // The same plate and tints as a web app's tile (AppTile.tsx), so the shelves read as one desktop.
 const TINTS = [
@@ -42,16 +42,17 @@ const NO_DETAILS = { background: false, details: () => undefined };
 /** One program of this computer: a click starts it through the desktop, by its id (AO109), through
  *  the same opener as its card in the database look. */
 export const SystemAppTile: React.FC<{ app: SystemApp }> = ({ app }) => {
-  const leave = app.removable ? { label: "Remove from your path", Icon: X, act: () => removeFromSystemPath(app.id) } : { label: "Hide from Apps", Icon: EyeOff, act: () => hideSystemApp(app.id, true) };
+  // An older desktop cannot choose how a program opens: its tile keeps the one corner button.
+  const leave = systemAppLeave(app);
   return (
     <div className="group relative w-24" title={app.missing ? `${app.name}: no longer on this computer` : app.name}>
       <button type="button" onClick={() => openApp(programOpening(app), NO_DETAILS)} disabled={app.missing} className={`${FACE} disabled:opacity-50`}>
         <SystemIcon app={app} />
         <span className="line-clamp-2 w-full break-words text-xs leading-tight text-[var(--osio-fg-default)]">{app.name}</span>
       </button>
-      <button type="button" onClick={() => void leave.act()} aria-label={`${app.name}: ${leave.label.toLowerCase()}`} title={leave.label} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
+      {canChooseOpensAs() ? <SystemAppMenu app={app} /> : <button type="button" onClick={() => void leave.act()} aria-label={`${app.name}: ${leave.label.toLowerCase()}`} title={leave.label} className="osio-reveal absolute right-0 top-0 rounded-md p-1 text-[var(--osio-fg-subtle)] opacity-0 transition-opacity hover:text-[var(--osio-fg-default)] focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100">
         <leave.Icon size={14} />
-      </button>
+      </button>}
     </div>
   );
 };
