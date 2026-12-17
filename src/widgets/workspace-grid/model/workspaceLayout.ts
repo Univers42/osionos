@@ -66,7 +66,7 @@ interface LayoutState {
   /** Refresh title/icon on every open tab of a page (rename / icon change) so the
    *  tab strip never shows a stale snapshot — and a stale snapshot can never flow
    *  back over the live title when the tab is refocused. */
-  updateTabsForPage: (pageId: string, patch: { title?: string; icon?: string; url?: string }) => void;
+  updateTabsForPage: (pageId: string, patch: { title?: string; icon?: string; url?: string; homeOrigin?: string }) => void;
 }
 
 export const useWorkspaceLayout = create<LayoutState>((set, get) => {

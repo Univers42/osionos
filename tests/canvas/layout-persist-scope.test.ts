@@ -79,6 +79,16 @@ test("a persisted draw tab loads as the whiteboard tab and keeps its tabId", () 
   assert.equal(loaded.tabs.some((tab) => tab.kind === "draw"), false);
 });
 
+test("OR7: an app tab's home address survives a save and a restore", () => {
+  const layout = freshLayout();
+  const pane = layout.root as { tabs: Record<string, unknown>[]; activeTabId: string | null };
+  pane.tabs.push({ tabId: "app-program-0123456789ab", pageId: "__web__:app-program-0123456789ab", workspaceId: "", kind: "browser", title: "Mail", url: "https://mail.example/inbox", appId: "program-0123456789ab", homeOrigin: "https://mail.example" });
+  const scope = layoutScope("u-app", "w-app");
+  saveLayout(layout, scope);
+  const loaded = loadLayout(scope).root as { tabs: { tabId: string; homeOrigin?: string }[] };
+  assert.equal(loaded.tabs.find((tab) => tab.tabId === "app-program-0123456789ab")?.homeOrigin, "https://mail.example");
+});
+
 test("migrateLegacyTabs is idempotent and returns the same tree when nothing is retired", () => {
   const layout = freshLayout();
   assert.equal(migrateLegacyTabs(layout.root), layout.root);

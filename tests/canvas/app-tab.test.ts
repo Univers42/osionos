@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PAUSED_LABEL, appTabsAvailable, chooseBrowserBackend, createSnapshotStore, createWebBackend, isBrowserPaused, watchBrowserState, webTabIntent, type BrowserBackend, type BrowserState, type DesktopBrowserBridge, type SnapshotDeps } from "@/shared/lib/webTab";
 import type { PageEntry } from "@/entities/page";
 import { AppTile } from "@/widgets/apps-desktop/ui/AppTile";
-import { openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
+import { appChromeLabel, openRefusalMessage, paneView, problemMessage, startWebTab } from "@/widgets/browser-pane/model/browserPaneView";
 import { wantsBackground } from "@/widgets/apps-desktop/model/openPrivateApp";
 import { DiscardedApp } from "@/widgets/browser-pane/ui/BrowserStatus";
 import { BrowserToolbar } from "@/widgets/browser-pane/ui/BrowserToolbar";
@@ -84,6 +84,18 @@ test("opening an app twice focuses its one tab", () => {
   openAppTab(app);
   assert.equal(tabs().length, 1);
   assert.match(appTabId(APP), /^[A-Za-z0-9_.:-]{1,128}$/u, "an id main accepts");
+});
+
+test("OR7: an app opened again from a changed web address keeps its one tab, whose home becomes the new address", () => {
+  const appId = "program-0123456789ab";
+  const first = "https://old.mail.example";
+  const moved = "https://mail.example";
+  openAppTab({ appId, title: "Mail", url: first, homeOrigin: first });
+  openAppTab({ appId, title: "Mail", url: moved, homeOrigin: moved });
+  const tabs = collectPanes(useWorkspaceLayout.getState().root).flatMap((pane) => pane.tabs).filter((tab) => tab.appId === appId);
+  assert.equal(tabs.length, 1);
+  assert.equal(tabs[0].homeOrigin, moved);
+  assert.equal(appChromeLabel(`${moved}/inbox`, tabs[0].homeOrigin ?? "", "Mail"), "Mail", "at its new home the chrome names the app");
 });
 
 function store(limit = 3) {

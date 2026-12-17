@@ -59,7 +59,10 @@ export function openAppTab(app: { appId: string; title: string; url: string; hom
   const tabId = appTabId(app.appId);
   const layout = useWorkspaceLayout.getState();
   const tab: WorkspaceTab = { tabId, pageId: webTabPageId(tabId), workspaceId: "", kind: "browser", title: app.title, icon: "icon:compass", url: app.url, appId: app.appId, ...(app.homeOrigin ? { homeOrigin: app.homeOrigin } : {}) };
-  const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
+  const open = findOpenTab(layout.root, tab.pageId);
+  const isOpen = Boolean(open);
+  // The app's web address can change between two opens; its chrome names it only at its current home (OR7).
+  if (app.homeOrigin && open && open.tab.homeOrigin !== app.homeOrigin) layout.updateTabsForPage(tab.pageId, { homeOrigin: app.homeOrigin });
   if (background) {
     if (isOpen) return;
     layout.openBackgroundTab(tab, layout.activePaneId);
