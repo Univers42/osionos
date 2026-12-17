@@ -109,7 +109,7 @@ test("search keystroke", async ({ page }) => {
 test("open the filter picker", async ({ page }) => {
   test.setTimeout(300_000);
   const { floor, bar } = await bootWithRows(page);
-  const button = bar.getByRole("button", { name: "Filter", exact: true });
+  const button = bar.getByRole("button", { name: /^Filter( \d+)?$/ });
   await runInteraction(page, {
     ...caseFor("filterPicker", OPEN_TARGET), floor, startEvent: "click",
     before: async () => { await page.keyboard.press("Escape"); },
@@ -121,7 +121,7 @@ test("open the filter picker", async ({ page }) => {
 test("toggle a sort", async ({ page }) => {
   test.setTimeout(300_000);
   const { floor, bar } = await bootWithRows(page);
-  await bar.getByRole("button", { name: "Sort", exact: true }).click();
+  await bar.getByRole("button", { name: /^Sort( \d+)?$/ }).click();
   const sort = page.getByRole("dialog", { name: "Sort" });
   await sort.getByRole("button", { name: "Story Points", exact: true }).click();
   const direction = sort.getByRole("button", { name: /^Direction:/ });

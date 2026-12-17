@@ -112,7 +112,7 @@ test.describe("database-settings-popover", () => {
     const block = await insertInlineDatabase(page);
     await expect(block.getByText("Untitled Database").first()).toBeVisible({ timeout: 15_000 });
     await block.hover();
-    const button = block.getByRole("button", { name: "Sort", exact: true });
+    const button = block.getByRole("button", { name: /^Sort( \d+)?$/ });
     await button.click();
     const dialog = page.locator('dialog[open][aria-label="Sort"]');
     // With no sort yet it opens on the property search.

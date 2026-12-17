@@ -52,9 +52,9 @@ test.describe("database-inline-header", () => {
     // settings / split New — all present (hover-revealed by the embed CSS).
     // Icon-only in embeds (Notion parity) — assert by accessible name.
     await block.hover();
-    await expect(block.locator('[aria-label="Filter"]')).toBeVisible();
-    await expect(block.locator('[aria-label="Sort"]')).toBeVisible();
-    await expect(block.locator('[aria-label="Automations"]')).toBeVisible();
+    await expect(block.locator('[aria-label^="Filter"]')).toBeVisible();
+    await expect(block.locator('[aria-label^="Sort"]')).toBeVisible();
+    await expect(block.locator('[aria-label^="Automations"]')).toBeVisible();
     await expect(block.locator('[aria-label="Search"]')).toBeVisible();
     await expect(block.locator('[aria-label="Open as full page"]')).toBeVisible();
     await expect(block.locator('[aria-label="View settings"]')).toBeVisible();
@@ -370,7 +370,7 @@ test.describe("database-inline-header", () => {
     // Sort ascending from the panel lights up the toolbar Sort counter.
     await block.locator("thead").getByRole("button", { name: "Titre" }).click();
     await page.getByRole("button", { name: "Sort ascending" }).click();
-    await expect(block.locator('[aria-label="Sort"]').getByText("1")).toBeVisible();
+    await expect(block.locator('[aria-label^="Sort"]').getByText("1")).toBeVisible();
 
     // Hide the duplicate from the view.
     await block.locator("thead").getByRole("button", { name: "New column copy" }).click();

@@ -24,7 +24,7 @@ import { dataRows, hasFrame, insertNamedTable } from "../support/databaseHelpers
 
 async function openFilterPicker(page, block) {
   await block.hover();
-  await block.getByRole("button", { name: "Filter", exact: true }).click();
+  await block.getByRole("button", { name: /^Filter( \d+)?$/ }).click();
   const picker = page.getByRole("dialog", { name: "Add filter" });
   await expect(picker).toBeVisible();
   return picker;
@@ -61,7 +61,7 @@ test.describe("database-filter-sort-ux", () => {
     expect(await hasFrame(search.locator("..")), "its box shows focus").toBe(true);
 
     const gap = () => page.evaluate(() => {
-      const button = [...document.querySelectorAll('button[aria-label="Filter"]')].find((b) => b.getBoundingClientRect().width > 0);
+      const button = [...document.querySelectorAll('button[aria-label^="Filter"]')].find((b) => b.getBoundingClientRect().width > 0);
       const dialog = document.querySelector('dialog[open][aria-label="Add filter"]');
       return Math.round(dialog.getBoundingClientRect().top - button.getBoundingClientRect().bottom);
     });
@@ -101,7 +101,7 @@ test.describe("database-filter-sort-ux", () => {
   test("Sort asks which property first, from a searchable list rather than a native select", async ({ page }) => {
     const block = await insertNamedTable(page, ["Beta", "Alpha"]);
     await block.hover();
-    await block.getByRole("button", { name: "Sort", exact: true }).click();
+    await block.getByRole("button", { name: /^Sort( \d+)?$/ }).click();
     const sort = page.getByRole("dialog", { name: "Sort" });
     await expect(sort.getByRole("textbox", { name: "Sort by property" })).toBeFocused();
     await expect(dataRows(block).first()).toContainText("Beta");

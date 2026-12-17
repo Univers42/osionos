@@ -19,7 +19,7 @@ test.describe("automations-sheet", () => {
   test("⚡ opens the sheet, empty state shows the templates", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await expect(dialog.getByText("Automations", { exact: true })).toBeVisible();
     await expect(dialog.getByText("Stamp the finish date")).toBeVisible();
@@ -30,7 +30,7 @@ test.describe("automations-sheet", () => {
   test("build When Status changes to Done → Show a message 'Shipped', Save, list shows sentence", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await expect(dialog.getByText("Edit automation")).toBeVisible();
@@ -57,7 +57,7 @@ test.describe("automations-sheet", () => {
   test("the rule survives a reload", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await dialog.getByLabel("Rule name").fill("r");
@@ -72,7 +72,7 @@ test.describe("automations-sheet", () => {
     const block2 = liveInlineDatabase(page);
     await block2.waitFor({ timeout: 15_000 });
     await block2.hover();
-    await block2.locator('[aria-label="Automations"]').click();
+    await block2.locator('[aria-label^="Automations"]').click();
     const dialog2 = page.locator("dialog");
     await expect(dialog2.getByText("show a message")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -81,7 +81,7 @@ test.describe("automations-sheet", () => {
   test("the switch turns it off and the toast no longer appears", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await dialog.getByLabel("Rule name").fill("r");
@@ -93,7 +93,7 @@ test.describe("automations-sheet", () => {
 
     // turn off
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog2 = page.locator("dialog");
     const toggle = dialog2.getByRole("switch").first();
     await toggle.click();
@@ -106,7 +106,7 @@ test.describe("automations-sheet", () => {
   test("Escape with an unsaved edit shows the discard confirm, Keep editing keeps the draft", async ({ page }) => {
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await dialog.getByText("+ Add action").click();
@@ -125,7 +125,7 @@ test.describe("automations-sheet", () => {
     const block = await insertInlineDatabase(page);
     await page.setViewportSize({ width: 400, height: 860 });
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     const box = await dialog.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(390);
@@ -139,27 +139,27 @@ test.describe("automations-sheet", () => {
     await page.emulateMedia({ colorScheme: "light" });
     const block = await insertInlineDatabase(page);
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await page.screenshot({ path: "target/screens/automations-sheet-light-1440.png" });
     await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "dark" });
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     await page.locator("dialog").getByText("+ New automation").click();
     await page.screenshot({ path: "target/screens/automations-sheet-dark-1440.png" });
     await page.keyboard.press("Escape");
     await page.setViewportSize({ width: 400, height: 860 });
     await page.emulateMedia({ colorScheme: "light" });
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     await page.locator("dialog").getByText("+ New automation").click();
     await page.screenshot({ path: "target/screens/automations-sheet-light-400.png" });
     await page.keyboard.press("Escape");
     await page.emulateMedia({ colorScheme: "dark" });
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     await page.locator("dialog").getByText("+ New automation").click();
     await page.screenshot({ path: "target/screens/automations-sheet-dark-400.png" });
   });

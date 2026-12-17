@@ -36,7 +36,7 @@ test.describe("database-automations", () => {
     const block = await insertInlineDatabase(page);
 
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await expect(dialog.getByText("Automations", { exact: true })).toBeVisible();
     await expect(dialog.getByText("+ New automation")).toBeVisible();
@@ -58,7 +58,7 @@ test.describe("database-automations", () => {
 
     // The ⚡ button now carries the local-rule count pill.
     await block.hover();
-    await expect(block.locator('[aria-label="Automations"]')).toContainText("1");
+    await expect(block.locator('[aria-label^="Automations"]')).toContainText("1");
   });
 
   test("Row edited rule: set_property + notify fire on a cell edit", async ({ page }) => {
@@ -68,7 +68,7 @@ test.describe("database-automations", () => {
 
     // Rule: on row edit, set Target = "auto-set" and notify.
     await block.hover();
-    await block.locator('[aria-label="Automations"]').click();
+    await block.locator('[aria-label^="Automations"]').click();
     const dialog = page.locator("dialog");
     await dialog.getByText("+ New automation").click();
     await expect(dialog.getByText("Edit automation")).toBeVisible();

@@ -30,8 +30,8 @@ test.describe("database-sort-filter", () => {
 
   test("sort & filter panels open and apply on an existing database view", async ({ page }) => {
     await openDatabaseSurface(page);
-    const sortBtn = page.locator('[aria-label="Sort"]').first();
-    const filterBtn = page.locator('[aria-label="Filter"]').first();
+    const sortBtn = page.locator('[aria-label^="Sort"]').first();
+    const filterBtn = page.locator('[aria-label^="Filter"]').first();
     await expect(sortBtn).toBeVisible();
 
     // SORT — mounts SortPanel (crash site). Panel opens + chrome intact = no blank.

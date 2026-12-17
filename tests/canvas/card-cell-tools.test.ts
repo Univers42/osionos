@@ -26,3 +26,15 @@ test("read-only card tools lock values and absent tools preserve card editabilit
   assert.equal(isCardEditable(checkbox), true);
   assert.equal(isCardEditable(computed), false);
 });
+
+test("a card of a database that takes no write offers no editor, whatever the value's type", () => {
+  const text = { id: "text", name: "Text", type: "text" } as const;
+  const checkbox = { id: "checkbox", name: "Checkbox", type: "checkbox" } as const;
+  const title = { id: "title", name: "Name", type: "title" } as const;
+
+  for (const property of [text, checkbox, title]) {
+    assert.equal(isCardEditable(property, undefined, true), false, property.type);
+    assert.equal(isCardEditable(property, { readOnly: false }, true), false, property.type);
+    assert.equal(isCardEditable(property, undefined, false), true, property.type);
+  }
+});
