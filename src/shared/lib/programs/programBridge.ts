@@ -89,14 +89,21 @@ export const setProgramPhase = (tabId: string, phase: ProgramPhase | null) =>
   }, true);
 
 const FAILURE: Readonly<Record<string, string>> = {
-  opened_outside: "opened in its own window: ASAP could not tell which new window was its own, so it left it on the desktop.",
-  launch_failed: "did not start.",
+  opened_outside: "opened in its own window: ASAP could not tell which new window was its own, so it left it on the desktop. Close it, then open it again from Apps.",
+  launch_failed: "did not start. Open it again from Apps; if it still does not start, open it from your computer's own launcher to see why.",
   gone: "is no longer on this computer.",
   no_launcher: "cannot start: this computer has no launcher for it (gio or gtk-launch).",
   busy: "is already open in another tab.",
   not_running: "is not running in this tab any more.",
   no_class: "opened in its own window: it does not name its windows, so ASAP cannot hold it safely.",
   hold_failed: "opened in its own window: ASAP could not hold it, so it left it on the desktop.",
+  // S10, macOS: main's refusals before docking (MD14), a program handed back, and the dock's own state.
+  fullscreen: "opened in its own window because ASAP is in full screen. Leave full screen to keep programs inside a tab.",
+  stage_manager: "opened in its own window because Stage Manager is on. Turn Stage Manager off in Control Center to keep programs inside a tab.",
+  two_displays: "opened in its own window because the ASAP window lies across two displays. Move it onto one display to keep programs inside a tab.",
+  another_space: "went back to its own window because ASAP moved to another desktop (Space). Open it again from Apps to put it back in this tab.",
+  not_trusted: "opened in its own window: macOS does not let ASAP move other programs' windows. Allow ASAP in System Settings → Privacy & Security → Accessibility.",
+  helper_off: "opened in its own window: keeping programs inside a tab stopped working several times, so it turned itself off. Restart ASAP to try again.",
 };
 
 /** What the tab says when the program is not inside it. */
@@ -106,7 +113,10 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   off: "programs inside a tab are off on this desktop.",
   old: "this version of ASAP cannot hold programs inside a tab.",
   not_admitted: "this release of ASAP does not offer programs inside a tab yet.",
-  not_linux: "ASAP holds programs inside a tab on Linux only.",
+  // A Mac answers this for an unadmitted release, and for "off" (the page cannot tell them apart).
+  not_linux: "this computer does not offer programs inside a tab, or they are off in Settings.",
+  not_trusted: "macOS does not let ASAP move other programs' windows. Allow ASAP in System Settings → Privacy & Security → Accessibility.",
+  helper_off: "keeping programs inside a tab stopped working several times, so it turned itself off. Restart ASAP to try again.",
   wayland: "ASAP cannot hold another program's window on a Wayland session.",
   not_x11_session: "ASAP holds programs inside a tab on an X11 session only.",
   no_display: "ASAP found no X11 display to hold programs on.",
@@ -156,7 +166,7 @@ export type ProgramNotice = { reason: string; text: string; offer: boolean };
 
 export const useProgramNotice = create<{ notice: ProgramNotice | null }>(() => ({ notice: null }));
 
-// A reason the owner dismissed stays quiet for the run, so a Mac does not repeat "Linux only" on every click.
+// A reason the owner dismissed stays quiet for the run, so a Mac does not repeat "not offered here" on every click.
 const quiet = new Set<string>();
 
 export function showProgramNotice(notice: ProgramNotice): void {

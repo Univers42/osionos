@@ -25,8 +25,10 @@ import { contrastRatio } from "../../scripts/tokens/oklch.mjs";
 import { useProgramNotice } from "@/shared/lib/programs/programBridge";
 import { ProgramNotice } from "@/widgets/apps-desktop/ui/ProgramNotice";
 import { SystemAppMenuRows } from "@/widgets/apps-desktop/ui/SystemAppMenu";
+import { ProgramPaneView } from "@/widgets/program-pane/ui/ProgramPane";
 import { InsideAppNotice } from "@/widgets/browser-pane/ui/BrowserStatus";
 import type { SystemApp } from "@/features/marketplace/model/systemApps";
+import type { WorkspaceTab } from "@/widgets/workspace-grid/model/layoutTree";
 
 const AA_TEXT = 4.5;
 const APP: SystemApp = { id: "/usr/bin/figma", name: "Figma", kind: "program", source: "system", hidden: false, missing: false, removable: false, opensAs: { kind: "web", origin: "https://www.figma.com", appId: "program-0123456789ab" } };
@@ -39,10 +41,14 @@ function textToken(html: string, element: RegExp): string {
   return token;
 }
 
+const PROGRAM_TAB: WorkspaceTab = { tabId: "program:t1", pageId: "program:t1", workspaceId: "", kind: "program", title: "Kate", appId: "d1" };
 Object.assign(useProgramNotice.getInitialState(), { notice: { reason: "off", text: "Figma opened in its own window.", offer: true } });
 const WORDS = [
   { what: "program notice", token: textToken(renderToStaticMarkup(React.createElement(ProgramNotice)), /role="status" class="([^"]*)"/u), grounds: ["--osio-bg-page"] },
   { what: "opens-as hint", token: textToken(renderToStaticMarkup(React.createElement(SystemAppMenuRows, { app: APP, bytes: 1024, onClose: () => undefined })), /<span class="(block truncate text-xs[^"]*)"/u), grounds: ["--osio-bg-elevated", "--osio-bg-hover"] },
+  // S10: the tab's why-and-what-to-do line (a macOS reason) and its hidden line.
+  { what: "program tab line", token: textToken(renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: PROGRAM_TAB, phase: { phase: "failed", reason: "not_trusted" } })), /^<div role="status" class="([^"]*)"/u), grounds: ["--osio-bg-page"] },
+  { what: "program hidden line", token: textToken(renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: PROGRAM_TAB, phase: { phase: "hidden" } })), /<div role="status" class="([^"]*)"/u), grounds: ["--osio-bg-page"] },
   { what: "inside-app line", token: textToken(renderToStaticMarkup(React.createElement(InsideAppNotice)), /^<p [^>]*class="([^"]*)"/u), grounds: ["--osio-bg-page"] },
 ];
 

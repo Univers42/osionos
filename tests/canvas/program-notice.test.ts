@@ -17,7 +17,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { acceptProgramsOffer, dismissProgramNotice, programOutside, showProgramNotice, useProgramNotice, type ProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { acceptProgramsOffer, dismissProgramNotice, programFailure, programOutside, showProgramNotice, useProgramNotice, type ProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
 import { ProgramNotice as ProgramNoticeLine } from "@/widgets/apps-desktop/ui/ProgramNotice";
 
 const OFFER = { reason: "off", text: "Kate opened in its own window.", offer: true };
@@ -72,7 +72,7 @@ test("the offer's answer: yes says when it takes effect, no quiets it, a closed 
 });
 
 test("a dismissed reason stays quiet; another reason still shows", () => {
-  const mac = { reason: "not_linux", text: "Kate opened in its own window: ASAP holds programs inside a tab on Linux only.", offer: false };
+  const mac = { reason: "not_linux", text: "Kate opened in its own window: this computer does not offer programs inside a tab, or they are off in Settings.", offer: false };
   showProgramNotice(mac);
   dismissProgramNotice();
   showProgramNotice(mac);
@@ -80,6 +80,34 @@ test("a dismissed reason stays quiet; another reason still shows", () => {
   const wm = { reason: "wm_not_measured", text: "Kate opened in its own window.", offer: false };
   showProgramNotice(wm);
   assert.deepEqual(useProgramNotice.getState().notice, wm);
+});
+
+// S10: each macOS reason says what happened and what the owner can do about it.
+const MAC_FAILURES: ReadonlyArray<[string, RegExp]> = [
+  ["fullscreen", /full screen\. Leave full screen/u],
+  ["stage_manager", /Stage Manager is on\. Turn Stage Manager off/u],
+  ["two_displays", /across two displays\. Move it onto one display/u],
+  ["another_space", /another desktop \(Space\)\. Open it again from Apps/u],
+  ["not_trusted", /Allow ASAP in System Settings → Privacy & Security → Accessibility/u],
+  ["helper_off", /turned itself off\. Restart ASAP/u],
+  ["opened_outside", /left it on the desktop\. Close it, then open it again from Apps/u],
+  ["launch_failed", /did not start\. Open it again from Apps/u],
+];
+
+test("S10: every macOS reason in the tab says what happened and what to do", () => {
+  const general = programFailure("Kate", "a_reason_this_page_does_not_know");
+  for (const [reason, says] of MAC_FAILURES) {
+    const line = programFailure("Kate", reason);
+    assert.notEqual(line, general, reason);
+    assert.match(line, /^Kate /u, reason);
+    assert.match(line, says, reason);
+  }
+});
+
+test("S10: a Mac that cannot dock now says why and what to do; none says Linux only", () => {
+  assert.match(programOutside("Kate", "not_trusted"), /^Kate opened in its own window: macOS does not let ASAP move .*Allow ASAP in System Settings → Privacy & Security → Accessibility\./u);
+  assert.match(programOutside("Kate", "helper_off"), /^Kate opened in its own window: .*turned itself off\. Restart ASAP/u);
+  assert.doesNotMatch(programOutside("Kate", "not_linux"), /Linux/u);
 });
 
 test("main's not-allowed answer and a missing window each say why, not the general line", () => {

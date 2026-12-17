@@ -106,11 +106,11 @@ test("programs off on Linux: the program opens in its own window and the owner i
   assert.deepEqual(useProgramNotice.getState().notice, { reason: "off", text: "Kate opened in its own window.", offer: true });
 }));
 
-test("programs off on a Mac says Linux only and offers nothing; a desktop with no opt-in call offers nothing", () => withLaunch(async () => {
+test("programs off on a Mac says they are not offered here or off, and offers nothing; a desktop with no opt-in call offers nothing", () => withLaunch(async () => {
   const fake = programs({ available: false, reason: "off" }, { chooseOptIn: async () => ({ ok: true, on: true }) });
   assert.deepEqual(await openSystemProgram({ id: "d1", name: "Kate" }, fake.bridge, { os: "mac" }), { how: "window", reason: "not_linux" });
   assert.equal(useProgramNotice.getState().notice?.offer, false);
-  assert.match(useProgramNotice.getState().notice?.text ?? "", /Kate opened in its own window: ASAP holds programs inside a tab on Linux only\./u);
+  assert.match(useProgramNotice.getState().notice?.text ?? "", /Kate opened in its own window: this computer does not offer programs inside a tab, or they are off in Settings\./u);
   const older = programs({ available: false, reason: "off" });
   await openSystemProgram({ id: "d1", name: "Kate" }, older.bridge, { os: "linux" });
   assert.equal(useProgramNotice.getState().notice?.offer, false);

@@ -75,9 +75,9 @@ test("the row: a checked switch when on, the reason when on but outside, no swit
   const outside = row({ kind: "on", why: "ASAP found no window manager to work with." });
   assert.match(outside, /aria-checked="true"/u);
   assert.match(outside, /On, but programs open in their own window for now: ASAP found no window manager to work with\./u);
-  const mac = row({ kind: "cannot", why: "ASAP holds programs inside a tab on Linux only." });
+  const mac = row({ kind: "cannot", why: "This computer does not offer programs inside a tab, or they are off in Settings." });
   assert.doesNotMatch(mac, /role="switch"/u);
-  assert.match(mac, /ASAP holds programs inside a tab on Linux only\./u);
+  assert.match(mac, /This computer does not offer programs inside a tab, or they are off in Settings\./u);
 });
 
 test("reading the switch asks main once while it is on, and again while it is off", async () => {
