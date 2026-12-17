@@ -34,7 +34,8 @@ type Scope = { osionosDesktop?: { programs?: ProgramsBridge } };
 export const programsBridge = (scope: Scope = globalThis as Scope): ProgramsBridge | null => scope.osionosDesktop?.programs ?? null;
 
 /** `reason` names why not: "off" (the owner has not turned programs inside on), a platform or
- *  window manager main cannot hold a window on, or "refused". Empty when available. */
+ *  window manager main cannot hold a window on, "refused", or "not_admitted" (a release without the
+ *  gate; an older one answers "off" there). Empty when available. */
 export type ProgramAvailability = { available: boolean; reason: string };
 
 // A session that can never hold a program does not change during a run; anything else may (X11 up
@@ -104,6 +105,7 @@ export const programFailure = (title: string, reason: string): string => `${titl
 const OUTSIDE: Readonly<Record<string, string>> = {
   off: "programs inside a tab are off on this desktop.",
   old: "this version of ASAP cannot hold programs inside a tab.",
+  not_admitted: "this release of ASAP does not offer programs inside a tab yet.",
   not_linux: "ASAP holds programs inside a tab on Linux only.",
   wayland: "ASAP cannot hold another program's window on a Wayland session.",
   not_x11_session: "ASAP holds programs inside a tab on an X11 session only.",
@@ -130,7 +132,8 @@ export type ProgramsInsideState =
 
 // Main answers these before it reads the opt-in (desktop-program-views.js loadedFor, chooseOptIn);
 // every other reason but "off" comes after it, so it means on, and outside for now.
-const NEVER_HERE = new Set(["not_linux", "wayland", "not_x11_session", "refused"]);
+// "not_admitted": a release without the gate, where a press would do nothing (D3).
+const NEVER_HERE = new Set(["not_linux", "wayland", "not_x11_session", "refused", "not_admitted"]);
 const whyOutside = (reason: string): string => {
   const why = OUTSIDE[reason] ?? "ASAP cannot hold programs inside a tab here.";
   return why.charAt(0).toUpperCase() + why.slice(1);

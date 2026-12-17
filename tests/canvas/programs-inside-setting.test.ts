@@ -19,7 +19,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { searchSettings } from "@/features/settings/model/sections";
 import { ProgramsInsideRow, ProgramsInsideSetting } from "@/features/settings/preferences/ProgramsInsideSetting";
-import { programsInsideState, readProgramsInside, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { programOutside, programsInsideState, readProgramsInside, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
 
 function withPrograms(programs: Record<string, unknown> | null, run: () => void): void {
   const scope = globalThis as { osionosDesktop?: unknown };
@@ -43,6 +43,13 @@ test("a desktop that can ask shows a named switch; drawing it asks main nothing"
     assert.match(html, /<button[^>]*role="switch"[^>]*aria-checked="false"[^>]*aria-label="Open programs inside ASAP \(beta\)"/u);
   });
   assert.deepEqual(calls, []);
+});
+
+// D3: an unadmitted release answered "off", so the switch showed and a press did nothing visible.
+test("a release that does not offer programs inside shows one line why and no switch (D3)", () => {
+  const state = programsInsideState({ available: false, reason: "not_admitted" });
+  assert.deepEqual(state, { kind: "cannot", why: "This release of ASAP does not offer programs inside a tab yet." });
+  assert.equal(programOutside("Slack", "not_admitted"), "Slack opened in its own window: this release of ASAP does not offer programs inside a tab yet.");
 });
 
 test("main's answer decides the switch: on, off, on but outside for now, or no switch where it never can", () => {
