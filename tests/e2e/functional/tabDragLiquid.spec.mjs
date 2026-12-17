@@ -7,28 +7,14 @@
 
 import { expect, test } from "@playwright/test";
 
-import { openFreshPage } from "../../browser/core/app.mjs";
-import { dragEventAt, endDrag, restingPoint, startDrag, strip, stripTabIds } from "../support/tabDrag.mjs";
+import { dragEventAt, endDrag, openTabs as openStripTabs, restingPoint, seedDragVisit, startDrag, strip, stripTabIds } from "../support/tabDrag.mjs";
 
-async function seed(page) {
-  await page.route("**/*", (route) => (route.request().method() === "GET" ? route.fallback() : route.abort()));
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem("liquid-seeded")) return;
-    sessionStorage.setItem("liquid-seeded", "1");
-    localStorage.setItem("osionos:theme-mode", "light");
-    localStorage.setItem("osionos:default-look", "liquid-glass");
-  });
-}
+const seed = (page) => seedDragVisit(page);
 
 async function openTabs(page, baseURL, count) {
-  await openFreshPage(page, baseURL);
+  const ids = await openStripTabs(page, baseURL, count);
   await expect(page.locator("html")).toHaveAttribute("data-material", "liquid-glass");
-  while ((await stripTabIds(page)).length < count) {
-    const before = (await stripTabIds(page)).length;
-    await page.getByRole("button", { name: /New page/i }).first().click();
-    await expect.poll(async () => (await stripTabIds(page)).length).toBe(before + 1);
-  }
-  return stripTabIds(page);
+  return ids;
 }
 
 const slot = (page) => strip(page).locator(".osio-tab-slot");

@@ -3,6 +3,33 @@
 // image and its dragenter/dragleave ordering are not exercised — usePaneDnd and useTabStripDrop
 // only read dragover/drop/dragend, which is what this drives.
 
+import { expect } from "@playwright/test";
+
+import { openFreshPage } from "../../browser/core/app.mjs";
+
+/** Writes off every request but reads, and starts the visit on a light theme, Liquid Glass when
+ *  `glass` (the look a fresh profile gets), the plain look otherwise. */
+export async function seedDragVisit(page, { glass = true } = {}) {
+  await page.route("**/*", (route) => (route.request().method() === "GET" ? route.fallback() : route.abort()));
+  await page.addInitScript((glass) => {
+    if (sessionStorage.getItem("drag-visit-seeded")) return;
+    sessionStorage.setItem("drag-visit-seeded", "1");
+    localStorage.setItem("osionos:theme-mode", "light");
+    if (glass) localStorage.setItem("osionos:default-look", "liquid-glass");
+  }, glass);
+}
+
+/** Opens the app and new pages until the first pane's strip holds `count` tabs; returns their ids. */
+export async function openTabs(page, baseURL, count) {
+  await openFreshPage(page, baseURL);
+  while ((await stripTabIds(page)).length < count) {
+    const before = (await stripTabIds(page)).length;
+    await page.getByRole("button", { name: /New page/i }).first().click();
+    await expect.poll(async () => (await stripTabIds(page)).length).toBe(before + 1);
+  }
+  return stripTabIds(page);
+}
+
 export const strip = (page) => page.locator("[data-osio-pane] [data-drop-list]").first();
 
 export const stripTabIds = (page) => strip(page).evaluate((list) => [...list.querySelectorAll(":scope > [data-drop-item]")].map((tab) => tab.dataset.tabId));

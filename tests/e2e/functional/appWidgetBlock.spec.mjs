@@ -8,6 +8,7 @@ import { expect, test } from "@playwright/test";
 
 import { activateFirstEditor, explorerRow, openSlashMenuFromEditor, selectSlashMenuEntry } from "../../browser/core/app.mjs";
 import { USER_ID, WORKSPACE, giveTheAppABridgeOrigin, seedSession, stubRestOfTheBridge } from "../support/bridgeSession.mjs";
+import { applyShippedTheme, shippedThemeNames } from "../support/themeSwitch.mjs";
 
 const SANDBOX = "allow-scripts allow-same-origin allow-forms allow-popups";
 const REFERRER = "strict-origin-when-cross-origin";
@@ -140,18 +141,11 @@ test.describe("an app widget inside a page", () => {
     await openPage(page, baseURL, [{ _id: "mine", title: "Mine", content: [block(1, PUBLISHED), block(2), block(3, OWN), block(4, PLAIN)] }]);
     await expect(page.getByRole("article", { name: "Clock widget" })).toHaveAttribute("data-widget-stage", "shown");
     await expect(page.getByRole("article", { name: "Plain widget" })).toContainText("not https");
-    const names = await page.evaluate(async () => (await import("/src/shared/config/themes/index.ts")).SHIPPED_THEMES.map((theme) => theme.name));
+    const names = await shippedThemeNames(page);
     expect(names.length).toBeGreaterThan(5);
     const low = [];
     for (const name of names) {
-      await page.evaluate(async (wanted) => {
-        const { SHIPPED_THEMES } = await import("/src/shared/config/themes/index.ts");
-        const { compileTheme } = await import("/src/shared/config/themeDoc.ts");
-        const { applyCompiledTheme } = await import("/src/shared/config/themeApply.ts");
-        applyCompiledTheme(compileTheme(SHIPPED_THEMES.find((theme) => theme.name === wanted)));
-      }, name);
-      // Past any colour transition the theme starts.
-      await page.waitForTimeout(350);
+      await applyShippedTheme(page, name);
       low.push(...(await page.evaluate((theme) => {
         const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
         const rgba = (color) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = "#000"; pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255]; };
