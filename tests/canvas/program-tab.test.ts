@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import "./support/memory-local-storage.ts";
 
 import type { SystemAppsBridge } from "@/features/marketplace/model/systemApps";
-import { programTabsAvailable, useProgramPhases, type ProgramOpening, type ProgramPhase, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { useProgramPhases, type ProgramOpening, type ProgramPhase, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
 import { ProgramPaneView } from "@/widgets/program-pane/ui/ProgramPane";
 import { pruneUnrestorableTabs } from "@/widgets/workspace-grid/model/layoutSanitize";
 import { tabToActivePage } from "@/widgets/workspace-grid/model/layoutSync";
@@ -21,11 +21,11 @@ import { useWorkspaceLayout } from "@/widgets/workspace-grid/model/workspaceLayo
 const KATE = { id: "d00000000000000a1", name: "Kate" };
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-function programs({ available = true, open }: { available?: boolean; open?: () => Promise<ProgramOpening> } = {}) {
+function programs({ available = true, answers, open }: { available?: boolean; answers?: { available: boolean; reason?: string }[]; open?: () => Promise<ProgramOpening> } = {}) {
   const calls: unknown[][] = [];
   let listener: ((change: { tabId: string; state: string }) => void) | null = null;
   const bridge: ProgramsBridge = {
-    available: async () => ({ available }),
+    available: async () => { calls.push(["available"]); return answers?.shift() ?? { available }; },
     open: async (tabId, appId) => { calls.push(["open", tabId, appId]); return open ? open() : { ok: true }; },
     place: (tabId, rect) => { calls.push(["place", tabId, rect]); },
     close: async (tabId) => { calls.push(["close", tabId]); return { released: true }; },
@@ -51,10 +51,10 @@ test("where the desktop can hold a program, a click opens it in a focused tab of
   assert.equal(found?.tab.title, "Kate");
   assert.equal(found?.paneId, state.activePaneId);
   assert.equal(collectPanes(state.root).find((p) => p.id === state.activePaneId)?.activeTabId, programTabId(KATE.id));
-  assert.deepEqual(fake.calls, [["open", programTabId(KATE.id), KATE.id]]);
+  assert.deepEqual(fake.calls, [["available"], ["open", programTabId(KATE.id), KATE.id]]);
   assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held" });
   await openSystemProgram(KATE, fake.bridge);
-  assert.equal(fake.calls.length, 1, "an open program's tab is focused, never started twice");
+  assert.equal(fake.calls.length, 2, "an open program's tab is focused, never started twice; a yes is asked once");
   closeOpenTab(KATE.id);
   await tick();
   assert.deepEqual(fake.calls.at(-1), ["close", programTabId(KATE.id)], "a tab that leaves hands its program back");
@@ -71,12 +71,54 @@ test("where it cannot (macOS, Windows, Wayland, no desktop), a click starts the 
     await openSystemProgram(KATE, fake.bridge);
     await openSystemProgram(KATE, null);
     assert.deepEqual(launched, [KATE.id, KATE.id]);
-    assert.deepEqual(fake.calls, []);
+    assert.deepEqual(fake.calls, [["available"]]);
     assert.equal(openTab(KATE.id), null);
   } finally {
     delete scope.osionosDesktop;
   }
-  assert.equal(await programTabsAvailable(null), false);
+});
+
+test("a passing refusal (no X11 yet, no window manager measured) is asked again on the next click; a session reason is not", async () => {
+  const launched: string[] = [];
+  const scope = globalThis as { osionosDesktop?: unknown };
+  scope.osionosDesktop = { systemApps: { launch: async (id: string) => { launched.push(id); return { ok: true }; } } };
+  try {
+    const flaky = programs({ answers: [{ available: false, reason: "x11_failed" }, { available: true }] });
+    assert.deepEqual(await openSystemProgram(KATE, flaky.bridge, { os: "linux" }), { how: "window", reason: "x11_failed" });
+    assert.deepEqual(await openSystemProgram(KATE, flaky.bridge, { os: "linux" }), { how: "tab" });
+    assert.deepEqual(flaky.calls, [["available"], ["available"], ["open", programTabId(KATE.id), KATE.id]]);
+    closeOpenTab(KATE.id);
+    await tick();
+    const thrown = programs();
+    let throws = true;
+    thrown.bridge.available = async () => { thrown.calls.push(["available"]); if (throws) { throws = false; throw new Error("ipc"); } return { available: true }; };
+    assert.deepEqual(await openSystemProgram(KATE, thrown.bridge, { os: "linux" }), { how: "window", reason: "refused" });
+    assert.deepEqual(await openSystemProgram(KATE, thrown.bridge, { os: "linux" }), { how: "tab" });
+    closeOpenTab(KATE.id);
+    await tick();
+    const wayland = programs({ answers: [{ available: false, reason: "wayland" }, { available: true }] });
+    await openSystemProgram(KATE, wayland.bridge, { os: "linux" });
+    await openSystemProgram(KATE, wayland.bridge, { os: "linux" });
+    assert.deepEqual(wayland.calls, [["available"]], "a session that can never hold a program is asked once per run");
+    assert.equal(launched.length, 4);
+  } finally {
+    delete scope.osionosDesktop;
+  }
+});
+
+test("a click on a tab whose program failed to open asks main again; one starting or held is only focused", async () => {
+  const outcomes: ProgramOpening[] = [{ ok: false, reason: "launch_failed" }, { ok: true }];
+  const fake = programs({ open: async () => outcomes.shift() ?? { ok: true } });
+  await openSystemProgram(KATE, fake.bridge);
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "failed", reason: "launch_failed" });
+  await openSystemProgram(KATE, fake.bridge);
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held" });
+  assert.equal(fake.calls.filter((call) => call[0] === "open").length, 2);
+  const twice = [openSystemProgram(KATE, fake.bridge), openSystemProgram(KATE, fake.bridge)];
+  await Promise.all(twice);
+  assert.equal(fake.calls.filter((call) => call[0] === "open").length, 2, "a held program is focused, never started again");
+  closeOpenTab(KATE.id);
+  await tick();
 });
 
 test("the pane says it is starting, then why the program is not inside it; held has the slot without tabindex; hidden shows status above the slot", () => {

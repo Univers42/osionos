@@ -17,7 +17,7 @@
 // why. A program the owner set to open as a web address opens that address's app tab instead.
 import { launchSystemApp, webOpensAs } from "@/features/marketplace/model/systemApps";
 import { agentOs, type HostOs } from "@/shared/lib/hostOs";
-import { canChooseProgramsInside, programAvailability, programOutside, programsBridge, setProgramPhase, showProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { canChooseProgramsInside, programAvailability, programOutside, programsBridge, setProgramPhase, showProgramNotice, useProgramPhases, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
 import { appTabsAvailable } from "@/shared/lib/webTab";
 import { findOpenTab, removedTabIds, type WorkspaceTab } from "./layoutTree";
 import { openAppTab } from "./webTabActions";
@@ -80,9 +80,10 @@ export async function openSystemProgram(app: { id: string; name: string; opensAs
   const tabId = programTabId(app.id);
   const tab: WorkspaceTab = { tabId, pageId: programPageId(tabId), workspaceId: "", kind: "program", title: app.name, icon: "icon:box", appId: app.id };
   const layout = useWorkspaceLayout.getState();
-  const isOpen = Boolean(findOpenTab(layout.root, tab.pageId));
   layout.openTab(tab, layout.activePaneId);
-  if (isOpen) return { how: "tab" };
+  // A tab whose program failed or is gone asks main again; one on its way, held or hidden is only focused.
+  const phase = useProgramPhases.getState()[tabId]?.phase;
+  if (phase === "starting" || phase === "held" || phase === "hidden") return { how: "tab" };
   setProgramPhase(tabId, { phase: "starting" });
   const answer = await bridge.open(tabId, app.id).catch(() => ({ ok: false as const, reason: "launch_failed" }));
   // A tab closed while its program started has nothing left to tell.

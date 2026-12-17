@@ -36,27 +36,30 @@ export const programsBridge = (scope: Scope = globalThis as Scope): ProgramsBrid
  *  window manager main cannot hold a window on, or "refused". Empty when available. */
 export type ProgramAvailability = { available: boolean; reason: string };
 
-// Caveat: one answer per bridge for the run. An opt-in changed by any route but
-// chooseProgramsInside (the config edited by hand, another window) is seen after a restart only.
+// A session that can never hold a program does not change during a run; anything else may (X11 up
+// late, a window manager measured, the opt-in edited by hand), so only a yes or a session reason
+// is kept, and main is asked again on the next click.
+const SESSION_REASONS = new Set(["not_linux", "wayland", "not_x11_session", "no_display"]);
+const lasting = (answer: ProgramAvailability) => answer.available || SESSION_REASONS.has(answer.reason);
+
+// Caveat: a kept yes outlives an opt-in turned off by hand; the next open is then refused by main
+// and its tab says it could not open inside, until a restart or the Settings switch asks again.
 const asked = new WeakMap<ProgramsBridge, Promise<ProgramAvailability>>();
 
-/** Whether this desktop can hold a program in a tab, and why not; asked once per bridge on the
- *  first program click (the answer opens an X11 connection in main, so never at launch). */
+/** Whether this desktop can hold a program in a tab, and why not; asked on a program click or the
+ *  Settings row, never at launch (once on, the answer opens an X11 connection in main). Clicks
+ *  made while an ask is pending share it. */
 export function programAvailability(bridge: ProgramsBridge): Promise<ProgramAvailability> {
-  let answer = asked.get(bridge);
-  if (!answer) {
-    answer = bridge.available().then(
-      (reply) => ({ available: reply?.available === true, reason: typeof reply?.reason === "string" ? reply.reason : "" }),
-      () => ({ available: false, reason: "refused" }),
-    );
-    asked.set(bridge, answer);
-  }
+  const kept = asked.get(bridge);
+  if (kept) return kept;
+  const answer: Promise<ProgramAvailability> = bridge.available().then(
+    (reply) => ({ available: reply?.available === true, reason: typeof reply?.reason === "string" ? reply.reason : "" }),
+    () => ({ available: false, reason: "refused" }),
+  );
+  asked.set(bridge, answer);
+  void answer.then((settled) => { if (!lasting(settled) && asked.get(bridge) === answer) asked.delete(bridge); });
   return answer;
 }
-
-/** Whether this desktop can hold a program in a tab; false without one. */
-export const programTabsAvailable = (bridge: ProgramsBridge | null = programsBridge()): Promise<boolean> =>
-  bridge ? programAvailability(bridge).then((reply) => reply.available) : Promise.resolve(false);
 
 /** Whether this desktop can ask the owner to turn programs inside on. */
 export const canChooseProgramsInside = (bridge: ProgramsBridge | null = programsBridge()): boolean => typeof bridge?.chooseOptIn === "function";

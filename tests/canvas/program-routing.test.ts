@@ -144,16 +144,19 @@ test("a program that did not start says nothing about windows", async () => {
   }
 });
 
-test("choosing programs inside asks main and forgets the cached answer, so the next click asks again", async () => {
+test("off is asked again on every click (main answers it before loading X11); a yes is kept until the owner chooses again", async () => {
   let on = false;
-  const fake = programs({ available: false, reason: "off" }, { chooseOptIn: async () => { on = true; return { ok: true, on }; } });
+  const fake = programs({ available: false, reason: "off" }, { chooseOptIn: async () => { on = !on; return { ok: true, on }; } });
   fake.bridge.available = async () => { fake.calls.push("available"); return on ? { available: true } : { available: false, reason: "off" }; };
   assert.deepEqual(await programAvailability(fake.bridge), { available: false, reason: "off" });
   assert.deepEqual(await programAvailability(fake.bridge), { available: false, reason: "off" });
-  assert.equal(fake.calls.length, 1, "asked once per bridge");
+  assert.equal(fake.calls.length, 2, "an opt-in edited by hand is seen on the next click");
   assert.equal(await chooseProgramsInside(fake.bridge), true);
   assert.deepEqual(await programAvailability(fake.bridge), { available: true, reason: "" });
-  assert.equal(fake.calls.length, 2);
+  assert.deepEqual(await programAvailability(fake.bridge), { available: true, reason: "" });
+  assert.equal(fake.calls.length, 3, "a yes is asked once");
+  assert.equal(await chooseProgramsInside(fake.bridge), false);
+  assert.deepEqual(await programAvailability(fake.bridge), { available: false, reason: "off" }, "choosing again forgets the kept yes");
   assert.equal(await chooseProgramsInside(programs({ available: false, reason: "off" }).bridge), null, "a desktop with no opt-in call");
   assert.equal(await chooseProgramsInside(programs({ available: false }, { chooseOptIn: async () => ({ ok: false }) }).bridge), null);
 });
