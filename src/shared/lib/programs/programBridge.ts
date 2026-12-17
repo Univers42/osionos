@@ -111,6 +111,8 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   no_wm: "ASAP found no window manager to work with.",
   wm_not_measured: "ASAP holds programs inside a tab only under KWin, the window manager it was tested with.",
   focus_policy_not_measured: "ASAP was not tested with this window manager's focus setting.",
+  refused: "this ASAP window is not allowed to hold programs.",
+  no_window: "ASAP had no window to hold a program in.",
 };
 
 /** Why a program opened in its own window, in words; a reason the page does not know is never shown. */
@@ -128,7 +130,10 @@ export type ProgramsInsideState =
 // Main answers these before it reads the opt-in (desktop-program-views.js loadedFor, chooseOptIn);
 // every other reason but "off" comes after it, so it means on, and outside for now.
 const NEVER_HERE = new Set(["not_linux", "wayland", "not_x11_session", "refused"]);
-const whyOutside = (reason: string): string => OUTSIDE[reason] ?? "ASAP cannot hold programs inside a tab here.";
+const whyOutside = (reason: string): string => {
+  const why = OUTSIDE[reason] ?? "ASAP cannot hold programs inside a tab here.";
+  return why.charAt(0).toUpperCase() + why.slice(1);
+};
 
 export function programsInsideState(answer: ProgramAvailability): ProgramsInsideState {
   if (answer.available) return { kind: "on", why: null };

@@ -51,7 +51,7 @@ test("main's answer decides the switch: on, off, on but outside for now, or no s
   for (const reason of ["not_linux", "wayland", "not_x11_session", "refused"]) {
     const state = programsInsideState({ available: false, reason });
     assert.equal(state.kind, "cannot", reason);
-    assert.ok(state.kind === "cannot" && state.why.length > 0, reason);
+    assert.ok(state.kind === "cannot" && /^[A-Z].+\.$/u.test(state.why), `${reason}: a sentence`);
   }
   // Main answers these only once the owner turned it on (desktop-program-views.js loadedFor).
   for (const reason of ["no_display", "x11_failed", "no_window", "no_wm", "wm_not_measured", "focus_policy_not_measured", "later_reason"]) {

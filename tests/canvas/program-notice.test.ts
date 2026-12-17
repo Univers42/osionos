@@ -17,7 +17,7 @@ import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { acceptProgramsOffer, dismissProgramNotice, showProgramNotice, useProgramNotice, type ProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
+import { acceptProgramsOffer, dismissProgramNotice, programOutside, showProgramNotice, useProgramNotice, type ProgramNotice, type ProgramsBridge } from "@/shared/lib/programs/programBridge";
 import { ProgramNotice as ProgramNoticeLine } from "@/widgets/apps-desktop/ui/ProgramNotice";
 
 const OFFER = { reason: "off", text: "Kate opened in its own window.", offer: true };
@@ -80,4 +80,13 @@ test("a dismissed reason stays quiet; another reason still shows", () => {
   const wm = { reason: "wm_not_measured", text: "Kate opened in its own window.", offer: false };
   showProgramNotice(wm);
   assert.deepEqual(useProgramNotice.getState().notice, wm);
+});
+
+test("main's not-allowed answer and a missing window each say why, not the general line", () => {
+  const general = programOutside("Kate", "a_reason_this_page_does_not_know");
+  for (const reason of ["refused", "no_window"]) {
+    const line = programOutside("Kate", reason);
+    assert.match(line, /^Kate opened in its own window: /u, reason);
+    assert.notEqual(line, general, reason);
+  }
 });
