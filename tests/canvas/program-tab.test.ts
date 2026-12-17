@@ -83,6 +83,8 @@ test("the pane says it is starting, then why the program is not inside it; held 
   const html = (phase: ProgramPhase | undefined) => renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: programTab("program-a"), phase }));
   assert.match(html({ phase: "starting" }), /role="status"[^>]*><p[^>]*>Starting Kate…/u);
   assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
+  assert.match(html({ phase: "failed", reason: "no_class" }), /Kate opened in its own window: it does not name its windows/u);
+  assert.match(html({ phase: "failed", reason: "hold_failed" }), /Kate opened in its own window: ASAP could not hold it/u);
   assert.match(html({ phase: "failed", reason: "x11_failed: boom" }), /Kate could not open inside ASAP\./u, "an unknown reason is never shown raw");
   assert.match(html(undefined), /Kate is not running in this tab any more\./u);
   const heldHtml = html({ phase: "held" });

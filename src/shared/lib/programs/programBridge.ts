@@ -63,6 +63,8 @@ const FAILURE: Readonly<Record<string, string>> = {
   no_launcher: "cannot start: this computer has no launcher for it (gio or gtk-launch).",
   busy: "is already open in another tab.",
   not_running: "is not running in this tab any more.",
+  no_class: "opened in its own window: it does not name its windows, so ASAP cannot hold it safely.",
+  hold_failed: "opened in its own window: ASAP could not hold it, so it left it on the desktop.",
 };
 
 /** What the tab says when the program is not inside it. */
