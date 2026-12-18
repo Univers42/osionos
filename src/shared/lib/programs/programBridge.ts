@@ -76,7 +76,7 @@ export async function chooseProgramsInside(bridge: ProgramsBridge | null = progr
 }
 
 /** A program tab's phase: starting until main holds the window, hidden when unplaceable, or why it is not in the tab. */
-export type ProgramPhase = { phase: "starting" } | { phase: "held" } | { phase: "hidden" } | { phase: "failed"; reason: string };
+export type ProgramPhase = { phase: "starting"; since: number } | { phase: "held" } | { phase: "hidden" } | { phase: "failed"; reason: string };
 
 export const useProgramPhases = create<Record<string, ProgramPhase>>(() => ({}));
 

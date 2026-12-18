@@ -123,7 +123,9 @@ test("a click on a tab whose program failed to open asks main again; one startin
 
 test("the pane says it is starting, then why the program is not inside it; held has the slot without tabindex; hidden shows status above the slot", () => {
   const html = (phase: ProgramPhase | undefined) => renderToStaticMarkup(React.createElement(ProgramPaneView, { tab: programTab("program-a"), phase }));
-  assert.match(html({ phase: "starting" }), /role="status"[^>]*><p[^>]*>Starting Kate…/u);
+  assert.match(html({ phase: "starting", since: Date.now() }), /role="status"[^>]*><p[^>]*>Starting Kate…/u);
+  // Main waits up to 15 s for the window: the pane shows how long so far, never read out each second.
+  assert.match(html({ phase: "starting", since: Date.now() - 7_000 }), /Starting Kate…<span aria-hidden="true"> 7 s<\/span>/u);
   assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
   assert.match(html({ phase: "failed", reason: "no_class" }), /Kate opened in its own window: it does not name its windows/u);
   assert.match(html({ phase: "failed", reason: "hold_failed" }), /Kate opened in its own window: ASAP could not hold it/u);
@@ -171,7 +173,9 @@ test("a tab closed while its program starts gets no phase when the answer comes"
   const fake = programs({ open: () => new Promise((resolve) => { answer = resolve; }) });
   const opening = openSystemProgram(KATE, fake.bridge);
   await tick();
-  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "starting" });
+  const starting = useProgramPhases.getState()[programTabId(KATE.id)];
+  assert.equal(starting?.phase, "starting");
+  assert.ok(starting?.phase === "starting" && Date.now() - starting.since < 5_000, "the tab notes when the program started");
   closeOpenTab(KATE.id);
   await tick();
   assert.deepEqual(fake.calls.at(-1), ["close", programTabId(KATE.id)], "main aborts the find");

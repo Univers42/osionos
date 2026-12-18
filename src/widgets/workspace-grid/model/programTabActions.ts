@@ -84,7 +84,7 @@ export async function openSystemProgram(app: { id: string; name: string; opensAs
   // A tab whose program failed or is gone asks main again; one on its way, held or hidden is only focused.
   const phase = useProgramPhases.getState()[tabId]?.phase;
   if (phase === "starting" || phase === "held" || phase === "hidden") return { how: "tab" };
-  setProgramPhase(tabId, { phase: "starting" });
+  setProgramPhase(tabId, { phase: "starting", since: Date.now() });
   const answer = await bridge.open(tabId, app.id).catch(() => ({ ok: false as const, reason: "launch_failed" }));
   // A tab closed while its program started has nothing left to tell.
   if (!findOpenTab(useWorkspaceLayout.getState().root, tab.pageId)) return { how: "tab" };
