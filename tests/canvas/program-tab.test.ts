@@ -23,7 +23,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function programs({ available = true, answers, open }: { available?: boolean; answers?: { available: boolean; reason?: string }[]; open?: () => Promise<ProgramOpening> } = {}) {
   const calls: unknown[][] = [];
-  let listener: ((change: { tabId: string; state: string }) => void) | null = null;
+  let listener: ((change: { tabId: string; state: string; fixedSize?: boolean }) => void) | null = null;
   const bridge: ProgramsBridge = {
     available: async () => { calls.push(["available"]); return answers?.shift() ?? { available }; },
     open: async (tabId, appId) => { calls.push(["open", tabId, appId]); return open ? open() : { ok: true }; },
@@ -31,7 +31,7 @@ function programs({ available = true, answers, open }: { available?: boolean; an
     close: async (tabId) => { calls.push(["close", tabId]); return { released: true }; },
     onState: (fn) => { listener = fn; return () => { listener = null; }; },
   };
-  return { bridge, calls, state: (tabId: string, state: string) => listener?.({ tabId, state }) };
+  return { bridge, calls, state: (tabId: string, state: string, extra: { fixedSize?: boolean } = {}) => listener?.({ tabId, state, ...extra }) };
 }
 
 const openTab = (appId: string) => findOpenTab(useWorkspaceLayout.getState().root, programPageId(programTabId(appId)));
@@ -138,6 +138,11 @@ test("the pane says it is starting, then why the program is not inside it; held 
   const hiddenHtml = html({ phase: "hidden" });
   assert.match(hiddenHtml, /role="status"[^>]*>Kate is hidden: ASAP could not place it over this pane\./u);
   assert.match(hiddenHtml, /role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+  // MD11: a program that refused the pane's size was centred by main; the pane says why it is small.
+  const fixedHtml = html({ phase: "held", fixedSize: true });
+  assert.match(fixedHtml, /role="status"[^>]*>Kate keeps its own size, so it sits in the middle of this pane\./u);
+  assert.match(fixedHtml, /role="region" aria-label="Program: Kate" data-native-view-slot="true"/u);
+  assert.doesNotMatch(heldHtml, /keeps its own size/u);
 });
 
 test("main reporting hidden keeps the tab open and switches phase between hidden and held", async () => {
@@ -148,6 +153,8 @@ test("main reporting hidden keeps the tab open and switches phase between hidden
   assert.ok(openTab(KATE.id));
   fake.state(programTabId(KATE.id), "held");
   assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held" });
+  fake.state(programTabId(KATE.id), "held", { fixedSize: true });
+  assert.deepEqual(useProgramPhases.getState()[programTabId(KATE.id)], { phase: "held", fixedSize: true });
   closeOpenTab(KATE.id);
   await tick();
 });

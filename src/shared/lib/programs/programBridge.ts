@@ -25,7 +25,7 @@ export interface ProgramsBridge {
   open(tabId: string, appId: string): Promise<ProgramOpening>;
   place(tabId: string, rect: ViewRect | null): void;
   close(tabId: string): Promise<unknown>;
-  onState(listener: (change: { tabId: string; state: string }) => void): () => void;
+  onState(listener: (change: { tabId: string; state: string; fixedSize?: boolean }) => void): () => void;
   /** Newer desktops: main shows its own box and writes the owner's answer; the page never sets it. */
   chooseOptIn?(): Promise<{ ok: boolean; on?: boolean }>;
 }
@@ -76,7 +76,8 @@ export async function chooseProgramsInside(bridge: ProgramsBridge | null = progr
 }
 
 /** A program tab's phase: starting until main holds the window, hidden when unplaceable, or why it is not in the tab. */
-export type ProgramPhase = { phase: "starting"; since: number } | { phase: "held" } | { phase: "hidden" } | { phase: "failed"; reason: string };
+// fixedSize (MD11): the program refused the pane's size, so main centred it in the pane.
+export type ProgramPhase = { phase: "starting"; since: number } | { phase: "held"; fixedSize?: true } | { phase: "hidden" } | { phase: "failed"; reason: string };
 
 export const useProgramPhases = create<Record<string, ProgramPhase>>(() => ({}));
 

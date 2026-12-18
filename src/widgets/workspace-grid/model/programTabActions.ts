@@ -36,8 +36,8 @@ export function watchProgramTabs(bridge: ProgramsBridge): () => void {
       void bridge.close(tabId).catch(() => undefined);
     }
   });
-  const stopState = bridge.onState(({ tabId, state }) => {
-    if (state === "held") return setProgramPhase(tabId, { phase: "held" });
+  const stopState = bridge.onState(({ tabId, state, fixedSize }) => {
+    if (state === "held") return setProgramPhase(tabId, fixedSize === true ? { phase: "held", fixedSize: true } : { phase: "held" });
     if (state === "hidden") return setProgramPhase(tabId, { phase: "hidden" });
     useWorkspaceLayout.getState().closeTabsForPages(new Set([programPageId(tabId)]));
   });

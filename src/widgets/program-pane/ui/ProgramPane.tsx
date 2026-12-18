@@ -52,7 +52,8 @@ export const ProgramPaneView: React.FC<{ tab: WorkspaceTab; phase: ProgramPhase 
     return (
       <div className="flex h-full w-full flex-col">
         <div role="status" className="px-3 text-xs text-[var(--osio-fg-muted)] empty:hidden">
-          {phase.phase === "hidden" ? `${title} is hidden: ASAP could not place it over this pane.` : null}
+          {phase.phase === "hidden" ? `${title} is hidden: ASAP could not place it over this pane.`
+            : phase.fixedSize ? `${title} keeps its own size, so it sits in the middle of this pane.` : null}
         </div>
         <div className="min-h-0 flex-1">
           <ProgramSlot tabId={tab.tabId} title={title} />
