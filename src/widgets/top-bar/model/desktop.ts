@@ -32,6 +32,8 @@ interface ElectronBridge extends WindowControlBridge {
   isMaximized?: () => Promise<boolean>;
   onMaximizedChange?: (listener: StateListener) => () => void;
   nativeWindowButtons?: boolean;
+  zoomFactor?: () => number;
+  placeWindowButtons?: (barHeight: number) => void;
   isFullScreen?: () => Promise<boolean>;
   onFullScreenChange?: (listener: StateListener) => () => void;
 }
@@ -86,6 +88,21 @@ export function windowControls(): WindowControlBridge | null {
 /** True when the system draws the window's buttons over the bar's top-left corner (macOS). */
 export function hasNativeWindowButtons(): boolean {
   return electronBridge()?.nativeWindowButtons === true;
+}
+
+// WHY 80: the system's buttons end 74 points from the window's edge (12 in, three 16-point buttons
+// 23 apart, read through Accessibility on macOS 27.2.1), plus a 6-point gap; 8 is the bar's padding.
+const NATIVE_CORNER_POINTS = 80;
+const BAR_PADDING_PX = 8;
+
+/** Centers the system's buttons in a bar `barHeight` CSS px tall and returns the CSS width their
+ *  corner needs. Both follow the page zoom: the buttons never scale, the bar does. A shell built
+ *  before zoomFactor existed reads as zoom 1 and keeps its buttons where it put them. */
+export function placeNativeWindowButtons(barHeight: number): number {
+  const bridge = electronBridge();
+  const zoom = bridge?.zoomFactor?.() || 1;
+  bridge?.placeWindowButtons?.(barHeight * zoom);
+  return Math.ceil(NATIVE_CORNER_POINTS / zoom) - BAR_PADDING_PX;
 }
 
 function watchState(read: (() => Promise<boolean>) | undefined, subscribe: ((listener: StateListener) => () => void) | undefined, listener: StateListener): () => void {
