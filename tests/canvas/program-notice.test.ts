@@ -110,6 +110,16 @@ test("S10: a Mac that cannot dock now says why and what to do; none says Linux o
   assert.doesNotMatch(programOutside("Kate", "not_linux"), /Linux/u);
 });
 
+test("LP12/LP13: a launch that ended, or one handed to another program, says so and never says crashed", () => {
+  const general = programFailure("Kate", "a_reason_this_page_does_not_know");
+  assert.match(programFailure("Kate", "ended_without_window"), /^Kate stopped before it showed a window\. Open it again from Apps/u);
+  assert.match(programFailure("Kate", "handoff"), /^Kate opened in its own window: it starts through another program/u);
+  for (const reason of ["ended_without_window", "handoff"]) {
+    assert.notEqual(programFailure("Kate", reason), general, reason);
+    assert.doesNotMatch(programFailure("Kate", reason), /crash/iu, reason);
+  }
+});
+
 test("main's not-allowed answer and a missing window each say why, not the general line", () => {
   const general = programOutside("Kate", "a_reason_this_page_does_not_know");
   for (const reason of ["refused", "no_window"]) {

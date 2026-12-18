@@ -98,6 +98,9 @@ const FAILURE: Readonly<Record<string, string>> = {
   no_class: "opened in its own window: it does not name its windows, so ASAP cannot hold it safely.",
   hold_failed: "opened in its own window: ASAP could not hold it, so it left it on the desktop.",
   no_new_window: "started but showed no window. It may be running in the system tray; if it is still starting, its window opens on the desktop.",
+  // LP12/LP13: main names only what it saw: the launched process ended, or it started through another program.
+  ended_without_window: "stopped before it showed a window. Open it again from Apps; if it stops again, open it from your computer's own launcher to see why.",
+  handoff: "opened in its own window: it starts through another program (Flatpak, or a launcher that hands it on), so ASAP cannot prove which window is its own.",
   // S10, macOS: main's refusals before docking (MD14), a program handed back, and the dock's own state.
   fullscreen: "opened in its own window because ASAP is in full screen. Leave full screen to keep programs inside a tab.",
   stage_manager: "opened in its own window because Stage Manager is on. Turn Stage Manager off in Control Center to keep programs inside a tab.",
