@@ -95,7 +95,6 @@ const FAILURE: Readonly<Record<string, string>> = {
   no_launcher: "cannot start: this computer has no launcher for it (gio or gtk-launch).",
   busy: "is already open in another tab.",
   not_running: "is not running in this tab any more.",
-  no_class: "opened in its own window: it does not name its windows, so ASAP cannot hold it safely.",
   hold_failed: "opened in its own window: ASAP could not hold it, so it left it on the desktop.",
   no_new_window: "started but showed no window. It may be running in the system tray; if it is still starting, its window opens on the desktop.",
   // LP12/LP13: main names only what it saw: the launched process ended, or it started through another program.

@@ -127,7 +127,6 @@ test("the pane says it is starting, then why the program is not inside it; held 
   // Main waits up to 15 s for the window: the pane shows how long so far, never read out each second.
   assert.match(html({ phase: "starting", since: Date.now() - 7_000 }), /Starting Kate…<span aria-hidden="true"> 7 s<\/span>/u);
   assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
-  assert.match(html({ phase: "failed", reason: "no_class" }), /Kate opened in its own window: it does not name its windows/u);
   assert.match(html({ phase: "failed", reason: "hold_failed" }), /Kate opened in its own window: ASAP could not hold it/u);
   // A tray-only program (KNotes) shows no window: never told it "opened in its own window".
   assert.match(html({ phase: "failed", reason: "no_new_window" }), /Kate started but showed no window\. It may be running in the system tray/u);
