@@ -88,7 +88,7 @@ const MAC_FAILURES: ReadonlyArray<[string, RegExp]> = [
   ["stage_manager", /Stage Manager is on\. Turn Stage Manager off/u],
   ["two_displays", /across two displays\. Move it onto one display/u],
   ["another_space", /another desktop \(Space\)\. Open it again from Apps/u],
-  ["not_trusted", /Allow ASAP in System Settings → Privacy & Security → Accessibility/u],
+  ["not_trusted", /Turn on osionos \(the name macOS lists\) in System Settings → Privacy & Security → Accessibility/u],
   ["helper_off", /turned itself off\. Restart ASAP/u],
   ["opened_outside", /left it on the desktop\. Close it, then open it again from Apps/u],
   ["launch_failed", /did not start\. Open it again from Apps/u],
@@ -105,7 +105,7 @@ test("S10: every macOS reason in the tab says what happened and what to do", () 
 });
 
 test("S10: a Mac that cannot dock now says why and what to do; none says Linux only", () => {
-  assert.match(programOutside("Kate", "not_trusted"), /^Kate opened in its own window: macOS does not let ASAP move .*Allow ASAP in System Settings → Privacy & Security → Accessibility\./u);
+  assert.match(programOutside("Kate", "not_trusted"), /^Kate opened in its own window: macOS does not let ASAP move .*Turn on osionos \(the name macOS lists\) in System Settings → Privacy & Security → Accessibility\./u);
   assert.match(programOutside("Kate", "helper_off"), /^Kate opened in its own window: .*turned itself off\. Restart ASAP/u);
   assert.doesNotMatch(programOutside("Kate", "not_linux"), /Linux/u);
 });

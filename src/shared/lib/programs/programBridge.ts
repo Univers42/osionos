@@ -106,7 +106,7 @@ const FAILURE: Readonly<Record<string, string>> = {
   stage_manager: "opened in its own window because Stage Manager is on. Turn Stage Manager off in Control Center to keep programs inside a tab.",
   two_displays: "opened in its own window because the ASAP window lies across two displays. Move it onto one display to keep programs inside a tab.",
   another_space: "went back to its own window because ASAP moved to another desktop (Space). Open it again from Apps to put it back in this tab.",
-  not_trusted: "opened in its own window: macOS does not let ASAP move other programs' windows. Allow ASAP in System Settings → Privacy & Security → Accessibility.",
+  not_trusted: "opened in its own window: macOS does not let ASAP move other programs' windows. Turn on osionos (the name macOS lists) in System Settings → Privacy & Security → Accessibility.",
   helper_off: "opened in its own window: keeping programs inside a tab stopped working several times, so it turned itself off. Restart ASAP to try again.",
 };
 
@@ -119,7 +119,7 @@ const OUTSIDE: Readonly<Record<string, string>> = {
   not_admitted: "this release of ASAP does not offer programs inside a tab yet.",
   // A Mac answers this for an unadmitted release, and for "off" (the page cannot tell them apart).
   not_linux: "this computer does not offer programs inside a tab, or they are off in Settings.",
-  not_trusted: "macOS does not let ASAP move other programs' windows. Allow ASAP in System Settings → Privacy & Security → Accessibility.",
+  not_trusted: "macOS does not let ASAP move other programs' windows. Turn on osionos (the name macOS lists) in System Settings → Privacy & Security → Accessibility.",
   helper_off: "keeping programs inside a tab stopped working several times, so it turned itself off. Restart ASAP to try again.",
   wayland: "ASAP cannot hold another program's window on a Wayland session.",
   not_x11_session: "ASAP holds programs inside a tab on an X11 session only.",
