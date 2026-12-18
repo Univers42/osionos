@@ -127,6 +127,8 @@ test("the pane says it is starting, then why the program is not inside it; held 
   assert.match(html({ phase: "failed", reason: "opened_outside" }), /Kate opened in its own window/u);
   assert.match(html({ phase: "failed", reason: "no_class" }), /Kate opened in its own window: it does not name its windows/u);
   assert.match(html({ phase: "failed", reason: "hold_failed" }), /Kate opened in its own window: ASAP could not hold it/u);
+  // A tray-only program (KNotes) shows no window: never told it "opened in its own window".
+  assert.match(html({ phase: "failed", reason: "no_new_window" }), /Kate started but showed no window\. It may be running in the system tray/u);
   assert.match(html({ phase: "failed", reason: "x11_failed: boom" }), /Kate could not open inside ASAP\./u, "an unknown reason is never shown raw");
   assert.match(html(undefined), /Kate is not running in this tab any more\./u);
   const heldHtml = html({ phase: "held" });

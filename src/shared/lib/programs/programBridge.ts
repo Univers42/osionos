@@ -97,6 +97,7 @@ const FAILURE: Readonly<Record<string, string>> = {
   not_running: "is not running in this tab any more.",
   no_class: "opened in its own window: it does not name its windows, so ASAP cannot hold it safely.",
   hold_failed: "opened in its own window: ASAP could not hold it, so it left it on the desktop.",
+  no_new_window: "started but showed no window. It may be running in the system tray; if it is still starting, its window opens on the desktop.",
   // S10, macOS: main's refusals before docking (MD14), a program handed back, and the dock's own state.
   fullscreen: "opened in its own window because ASAP is in full screen. Leave full screen to keep programs inside a tab.",
   stage_manager: "opened in its own window because Stage Manager is on. Turn Stage Manager off in Control Center to keep programs inside a tab.",
